@@ -5,6 +5,7 @@
   import Tasks from '$lib/Tasks.svelte';
   import Calendar from '$lib/Calendar.svelte';
   import Notes from '$lib/Notes.svelte';
+  import { SUBJECT_COLORS } from '$lib/model';
 
   const tabs = [
     { id: 'tasks', label: 'Tasks', icon: 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9' },
@@ -18,6 +19,50 @@
   })();
   let tab = $state<TabId>(tabs.some((t) => t.id === saved) ? (saved as TabId) : 'tasks');
   let selected = $state<string | null>(null);
+
+  // Subject shown on the Tasks page (null = all tasks). Remembered across launches.
+  const savedSubject = (() => {
+    try { return localStorage.getItem('vega.subject'); } catch { return null; }
+  })();
+  let subjectPick = $state<string | null>(savedSubject);
+  const subjectId = $derived(store.subject(subjectPick) ? subjectPick : null);
+  let adding = $state(false);
+  let newName = $state('');
+
+  function pickSubject(id: string | null) {
+    subjectPick = id;
+    select('tasks');
+    try { id ? localStorage.setItem('vega.subject', id) : localStorage.removeItem('vega.subject'); } catch {}
+  }
+  function createSubject(e: SubmitEvent) {
+    e.preventDefault();
+    const name = newName.trim();
+    if (name) pickSubject(store.addSubject(name));
+    newName = '';
+    adding = false;
+  }
+
+  // Per-subject menu (rename, color, delete), opened from the ⋯ button or right-click.
+  let menuId = $state<string | null>(null);
+  let confirmDelete = $state(false);
+  const menuSubject = $derived(store.subject(menuId));
+  function openMenu(id: string) {
+    confirmDelete = false;
+    menuId = menuId === id ? null : id;
+  }
+  function deleteSubject(id: string) {
+    if (!confirmDelete) { confirmDelete = true; return; }
+    store.removeSubject(id);
+    menuId = null;
+    if (subjectPick === id) pickSubject(null);
+  }
+  function onWindowClick(e: MouseEvent) {
+    if (menuId && !(e.target as Element).closest('.subrow')) menuId = null;
+  }
+  function onWindowKey(e: KeyboardEvent) {
+    if (e.key === 'Escape') menuId = null;
+  }
+  const openIn = (id: string) => store.tasks.filter((t) => !t.done && t.subjectId === id).length;
   const openCount = $derived(store.tasks.filter((t) => !t.done).length);
 
   function select(id: TabId) {
@@ -26,7 +71,7 @@
   }
   function onKey(e: KeyboardEvent) {
     const i = tabs.findIndex((t) => t.id === tab);
-    const n = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : -1;
+    const n = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? i - 1 : -1;
     if (n < 0) return;
     e.preventDefault();
     const next = tabs[(n + tabs.length) % tabs.length].id;
@@ -54,6 +99,7 @@
   });
 </script>
 
+<svelte:window onclick={onWindowClick} onkeydown={onWindowKey} />
 <div class="stars" aria-hidden="true"></div>
 {#if store.loaded}
   <div class="shell">
@@ -69,6 +115,51 @@
             {t.label}
             {#if t.id === 'tasks' && openCount}<span class="badge">{openCount}</span>{/if}
           </button>
+          {#if t.id === 'tasks'}
+            <div class="subnav" role="group" aria-label="Subjects">
+              {#each store.subjects as sub (sub.id)}
+                <div class="subrow" oncontextmenu={(e) => { e.preventDefault(); openMenu(sub.id); }} role="presentation">
+                  <button class="subitem" class:active={tab === 'tasks' && subjectId === sub.id}
+                    onclick={() => pickSubject(sub.id)}>
+                    <span class="dot" style:background={sub.color}></span>
+                    <span class="sname">{sub.name}</span>
+                    {#if openIn(sub.id)}<span class="badge">{openIn(sub.id)}</span>{/if}
+                  </button>
+                  <button class="more" class:open={menuId === sub.id} aria-label="Edit {sub.name}"
+                    aria-haspopup="menu" aria-expanded={menuId === sub.id} onclick={() => openMenu(sub.id)}>⋯</button>
+                  {#if menuSubject && menuId === sub.id}
+                    <div class="menu" role="menu">
+                      <label class="menu-label" for="rename-{sub.id}">Name</label>
+                      <!-- svelte-ignore a11y_autofocus -->
+                      <input id="rename-{sub.id}" autofocus value={sub.name}
+                        onchange={(e) => store.updateSubject(sub, { name: e.currentTarget.value.trim() || sub.name })}
+                        onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+                      <span class="menu-label">Color</span>
+                      <div class="swatches" role="radiogroup" aria-label="Subject color">
+                        {#each SUBJECT_COLORS as c}
+                          <button class="swatch" class:on={sub.color === c} style:background={c} role="radio"
+                            aria-checked={sub.color === c} aria-label={c} onclick={() => store.updateSubject(sub, { color: c })}></button>
+                        {/each}
+                      </div>
+                      <button class="danger menu-del" onclick={() => deleteSubject(sub.id)}>
+                        {confirmDelete ? 'Click again to confirm' : 'Delete subject'}
+                      </button>
+                      {#if confirmDelete}<span class="menu-note">Its tasks are kept, unassigned.</span>{/if}
+                    </div>
+                  {/if}
+                </div>
+              {/each}
+              {#if adding}
+                <form onsubmit={createSubject} class="subadd">
+                  <!-- svelte-ignore a11y_autofocus -->
+                  <input autofocus placeholder="Subject name" bind:value={newName} onblur={() => (adding = false)}
+                    onkeydown={(e) => e.key === 'Escape' && (adding = false)} />
+                </form>
+              {:else}
+                <button class="subitem add" onclick={() => (adding = true)}>＋ Add subject</button>
+              {/if}
+            </div>
+          {/if}
         {/each}
       </div>
     </aside>
@@ -76,7 +167,7 @@
       {#if store.error}<p class="err">{store.error}</p>{/if}
       <div role="tabpanel" id="panel-{tab}" aria-labelledby="tab-{tab}" tabindex="-1">
       {#if tab === 'tasks'}
-        <Tasks />
+        <Tasks {subjectId} />
       {:else if tab === 'calendar'}
         <div class="cal-split">
           <Calendar bind:selected />

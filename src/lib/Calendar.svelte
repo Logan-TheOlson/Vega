@@ -36,7 +36,7 @@
       <button class="day" class:other={c.other} class:today={c.key === today} class:sel={c.key === selected}
         onclick={() => (selected = selected === c.key ? null : c.key)}>
         {c.d.getDate()}
-        {#if counts[c.key]}<span class="dot">{counts[c.key]}</span>{/if}
+        {#if counts[c.key]}<span class="day-count">{counts[c.key]}</span>{/if}
       </button>
     {/each}
   </div>

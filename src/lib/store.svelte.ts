@@ -1,12 +1,13 @@
 import { invoke } from '@tauri-apps/api/core';
-import { CURRENT_VERSION, parseData, ymd, type Data, type Note, type Task } from './model';
+import { CURRENT_VERSION, SUBJECT_COLORS, parseData, ymd, type Data, type Note, type Subject, type Task } from './model';
 
 export { ymd };
-export type { Note, Task };
+export type { Note, Subject, Task };
 
 const uid = () => crypto.randomUUID();
 
 class Store {
+  subjects = $state<Subject[]>([]);
   tasks = $state<Task[]>([]);
   notes = $state<Note[]>([]);
   loaded = $state(false);
@@ -19,6 +20,7 @@ class Store {
   async init() {
     try {
       const d = parseData(await invoke<string>('load_data'));
+      this.subjects = d.subjects;
       this.tasks = d.tasks;
       this.notes = d.notes;
     } catch (e) {
@@ -42,7 +44,7 @@ class Store {
     clearTimeout(this.#timer);
     if (!this.#dirty || this.#readOnly) return;
     this.#dirty = false;
-    const data: Data = { version: CURRENT_VERSION, tasks: $state.snapshot(this.tasks), notes: $state.snapshot(this.notes) };
+    const data: Data = { version: CURRENT_VERSION, subjects: $state.snapshot(this.subjects), tasks: $state.snapshot(this.tasks), notes: $state.snapshot(this.notes) };
     try {
       await invoke('save_data', { json: JSON.stringify(data) });
       this.error = '';
@@ -52,8 +54,28 @@ class Store {
     }
   }
 
-  addTask(title: string, due: string | null) {
-    this.tasks.unshift({ id: uid(), title, due, done: false, created: Date.now() });
+  subject(id: string | null): Subject | undefined {
+    return id ? this.subjects.find((s) => s.id === id) : undefined;
+  }
+  addSubject(name: string, color?: string): string {
+    const s: Subject = { id: uid(), name, color: color ?? SUBJECT_COLORS[this.subjects.length % SUBJECT_COLORS.length], created: Date.now() };
+    this.subjects.push(s);
+    this.save();
+    return s.id;
+  }
+  updateSubject(s: Subject, patch: Partial<Pick<Subject, 'name' | 'color'>>) {
+    Object.assign(s, patch);
+    this.save();
+  }
+  /** Deletes a subject; its tasks are kept and become unassigned. */
+  removeSubject(id: string) {
+    for (const t of this.tasks) if (t.subjectId === id) t.subjectId = null;
+    this.subjects = this.subjects.filter((s) => s.id !== id);
+    this.save();
+  }
+
+  addTask(title: string, due: string | null, subjectId: string | null = null) {
+    this.tasks.unshift({ id: uid(), title, due, done: false, created: Date.now(), subjectId });
     this.save();
   }
   toggleTask(t: Task) { t.done = !t.done; this.save(); }
