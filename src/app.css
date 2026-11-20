@@ -1,0 +1,72 @@
+:root {
+  --bg: #07091a; --panel: rgba(20, 24, 56, 0.72); --line: #262b5a; --text: #e6e9ff;
+  --muted: #8b90c0; --accent: #8ab4ff; --accent2: #c79bff; --danger: #ff7a90;
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body {
+  margin: 0; background: var(--bg) radial-gradient(ellipse at top, #151a45 0%, var(--bg) 60%) fixed;
+  color: var(--text); font: 15px/1.4 system-ui, sans-serif; min-height: 100vh;
+}
+.stars {
+  position: fixed; inset: 0; pointer-events: none; opacity: .7;
+  background-image:
+    radial-gradient(1px 1px at 20% 30%, #fff, transparent), radial-gradient(1px 1px at 70% 20%, #cfe0ff, transparent),
+    radial-gradient(1.5px 1.5px at 40% 80%, #fff, transparent), radial-gradient(1px 1px at 85% 65%, #e0d0ff, transparent),
+    radial-gradient(1px 1px at 10% 70%, #fff, transparent), radial-gradient(1px 1px at 55% 50%, #cfe0ff, transparent);
+  background-size: 380px 380px;
+}
+main { position: relative; max-width: 1100px; margin: 0 auto; padding: 20px; }
+h1 { margin: 0 0 16px; font-weight: 600; letter-spacing: .04em;
+  background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.err { color: var(--danger); }
+.layout { display: grid; grid-template-columns: 340px 1fr; gap: 16px; align-items: start; }
+.left { display: grid; gap: 16px; }
+@media (max-width: 800px) { .layout { grid-template-columns: 1fr; } }
+
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; backdrop-filter: blur(8px); }
+h2 { margin: 0 0 12px; font-size: 1rem; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+input, textarea {
+  background: #0d1030; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; min-width: 0;
+}
+input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+input[type='date'] { color-scheme: dark; }
+button { background: transparent; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; cursor: pointer; font: inherit; }
+button:hover { border-color: var(--accent); }
+button.primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #0a0c24; border: 0; font-weight: 600; }
+button.small { padding: 0 8px; margin-left: auto; }
+button.danger { color: var(--danger); }
+.chip { font-size: .75rem; padding: 2px 8px; border-radius: 99px; }
+.row { display: flex; gap: 8px; margin-bottom: 12px; }
+.row input:first-child { flex: 1; }
+.tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+.tabs button { text-transform: capitalize; border-color: transparent; color: var(--muted); }
+.tabs button.on { color: var(--text); border-color: var(--line); background: #151a42; }
+.spacer { flex: 1; }
+.list { list-style: none; margin: 0; padding: 0; }
+.list li { display: flex; align-items: center; gap: 10px; padding: 9px 4px; border-bottom: 1px solid #1a1f49; }
+.list li.done .title { text-decoration: line-through; color: var(--muted); }
+.title { flex: 1; }
+.due { font-size: .8rem; color: var(--accent); }
+.due.overdue { color: var(--danger); }
+.x { border: 0; color: var(--muted); padding: 2px 6px; }
+.empty { color: var(--muted); justify-content: center; }
+input[type='checkbox'] { accent-color: var(--accent2); width: 17px; height: 17px; }
+
+.cal-head { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+.cal-head h2 { flex: 1; margin: 0; justify-content: center; }
+.grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.dow { text-align: center; color: var(--muted); font-size: .75rem; padding-bottom: 4px; }
+.day { position: relative; aspect-ratio: 1; padding: 0; border-color: transparent; }
+.day.other { color: #4b5088; }
+.day.today { border-color: var(--accent2); }
+.day.sel { background: #1c2260; border-color: var(--accent); }
+.dot { position: absolute; right: 3px; bottom: 2px; font-size: .62rem; color: var(--accent); }
+
+.notes-body { display: grid; grid-template-columns: 110px 1fr; gap: 10px; min-height: 240px; }
+.nlist li { padding: 0; border: 0; }
+.nitem { width: 100%; text-align: left; border-color: transparent; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nitem.on { background: #151a42; border-color: var(--line); }
+.editor { display: flex; flex-direction: column; gap: 8px; }
+.editor.empty { color: var(--muted); align-items: center; justify-content: center; }
+.editor textarea { flex: 1; resize: none; min-height: 150px; }
