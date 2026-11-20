@@ -1,10 +1,10 @@
 export type Subject = { id: string; name: string; color: string; created: number };
-export type Task = { id: string; title: string; due: string | null; done: boolean; created: number; subjectId: string | null };
+export type Task = { id: string; title: string; due: string | null; done: boolean; created: number; subjectId: string | null; description: string };
 export type Note = { id: string; title: string; body: string; updated: number };
 export type Data = { version: number; subjects: Subject[]; tasks: Task[]; notes: Note[] };
 
 /** Bump when the stored shape changes, and add a step to `migrations`. */
-export const CURRENT_VERSION = 2;
+export const CURRENT_VERSION = 3;
 
 /** Preset subject colors (picked in the UI). */
 export const SUBJECT_COLORS = ['#8ab4ff', '#c79bff', '#ff8fb1', '#ffb86b', '#f2e46a', '#7be0a6', '#5fd8e6', '#a0a8d8'];
@@ -20,6 +20,8 @@ const migrations: Record<number, (d: any) => any> = {
     subjects: [],
     tasks: (d.tasks ?? []).map((t: any) => ({ ...t, subjectId: null }))
   }),
+  // v3 adds a free-text description to each task.
+  2: (d) => ({ ...d, version: 3, tasks: (d.tasks ?? []).map((t: any) => ({ ...t, description: '' })) }),
 };
 
 export function emptyData(): Data {
@@ -48,3 +50,19 @@ export function parseData(raw: string): Data {
 /** yyyy-mm-dd in local time */
 export const ymd = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/**
+ * Friendly due-date label: "Today, Nov 20", "Tomorrow, Nov 21", "Tuesday, Nov 24" for the next 6 days,
+ * otherwise "Nov 18" (the year is added only when it isn't the current year: "Nov 18, 2027").
+ */
+export function formatDue(due: string, now = new Date(), locale?: string): string {
+  const [y, m, d] = due.split('-').map(Number);
+  const date = new Date(y, m - 1, d);
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const days = Math.round((date.getTime() - start.getTime()) / 86_400_000);
+  const short = date.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
+  if (days === 0) return `Today, ${short}`;
+  if (days === 1) return `Tomorrow, ${short}`;
+  if (days >= 2 && days <= 6) return date.toLocaleDateString(locale, { weekday: 'long', month: 'short', day: 'numeric' });
+  return date.toLocaleDateString(locale, { month: 'short', day: 'numeric', ...(y !== now.getFullYear() && { year: 'numeric' }) });
+}

@@ -74,10 +74,12 @@ class Store {
     this.save();
   }
 
-  addTask(title: string, due: string | null, subjectId: string | null = null) {
-    this.tasks.unshift({ id: uid(), title, due, done: false, created: Date.now(), subjectId });
+  addTask(title: string, due: string | null, subjectId: string | null = null, description = '') {
+    this.tasks.unshift({ id: uid(), title, due, done: false, created: Date.now(), subjectId, description });
     this.save();
   }
+  /** Call after editing a task's fields in place. */
+  touchTask() { this.save(); }
   toggleTask(t: Task) { t.done = !t.done; this.save(); }
   removeTask(id: string) { this.tasks = this.tasks.filter((t) => t.id !== id); this.save(); }
   clearDone() { this.tasks = this.tasks.filter((t) => !t.done); this.save(); }
