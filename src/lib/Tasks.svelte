@@ -1,7 +1,7 @@
 <script lang="ts">
   import { store, ymd, type Task } from './store.svelte';
   import TaskEditor from './TaskEditor.svelte';
-  import { formatDue } from './model';
+  import { formatDue, repeatLabel } from './model';
   import { hasModifier, isTyping } from './keys';
   import { tick } from 'svelte';
   
@@ -224,6 +224,7 @@
           {#if t.description}<span class="subtitle">{t.description}</span>{/if}
         </button>
         {#if s && !subject && effGroup !== 'subject'}<span class="tag" style:--c={s.color}>{s.name}</span>{/if}
+        {#if t.repeat}<span class="rep" title={repeatLabel(t.repeat)} role="img" aria-label={repeatLabel(t.repeat)}>↻</span>{/if}
         {#if t.due && effGroup !== 'due'}<span class="due" class:overdue={overdue(t)}>{label(t)}</span>{/if}
         <button class="x" onclick={() => store.removeTask(t.id)} aria-label="Delete task">✕</button>
       </div>

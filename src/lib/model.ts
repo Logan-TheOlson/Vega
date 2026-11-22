@@ -1,10 +1,25 @@
+export type RepeatUnit = 'day' | 'week' | 'month' | 'year';
+/**
+ * A repeat rule, counted from the task's due date.
+ * - day:   every N days
+ * - week:  every N weeks on `days` (0 = Sunday … 6 = Saturday)
+ * - month: every N months on the `days` of the month (1–31; clamped to short months, so the 31st never drifts)
+ * - year:  every N years on `month` (0–11) and `day`
+ */
+export type Repeat = { unit: RepeatUnit; every: number; days?: number[]; day?: number; month?: number };
+
 export type Subject = { id: string; name: string; color: string; created: number };
-export type Task = { id: string; title: string; due: string | null; done: boolean; created: number; subjectId: string | null; description: string };
+export type Task = { id: string; title: string; due: string | null; done: boolean; created: number; subjectId: string | null; description: string;
+  /** How this task repeats, or null. */
+  repeat: Repeat | null;
+  /** The next occurrence created when this repeating task was completed. */
+  nextId?: string | null;
+};
 export type Note = { id: string; title: string; body: string; updated: number };
 export type Data = { version: number; subjects: Subject[]; tasks: Task[]; notes: Note[] };
 
 /** Bump when the stored shape changes, and add a step to `migrations`. */
-export const CURRENT_VERSION = 3;
+export const CURRENT_VERSION = 4;
 
 /** Preset subject colors (picked in the UI). */
 export const SUBJECT_COLORS = ['#8ab4ff', '#c79bff', '#ff8fb1', '#ffb86b', '#f2e46a', '#7be0a6', '#5fd8e6', '#a0a8d8'];
@@ -22,7 +37,38 @@ const migrations: Record<number, (d: any) => any> = {
   }),
   // v3 adds a free-text description to each task.
   2: (d) => ({ ...d, version: 3, tasks: (d.tasks ?? []).map((t: any) => ({ ...t, description: '' })) }),
+  // v4 adds weekday repeats; existing tasks don't repeat.
+  3: (d) => ({ ...d, version: 4, tasks: (d.tasks ?? []).map((t: any) => ({ ...t, repeat: null })) }),
 };
+
+const cleanDays = (x: unknown, lo = 0, hi = 6): number[] | null => {
+  if (!Array.isArray(x)) return null;
+  const days = [...new Set(x.filter((n): n is number => Number.isInteger(n) && n >= lo && n <= hi))].sort((a, b) => a - b);
+  return days.length ? days : null;
+};
+const intIn = (x: unknown, lo: number, hi: number) => (Number.isInteger(x) && (x as number) >= lo && (x as number) <= hi ? (x as number) : undefined);
+
+/** Cleans a stored repeat rule. Old files stored a plain weekday list, which becomes a weekly rule. */
+export function normRepeat(x: unknown): Repeat | null {
+  if (Array.isArray(x)) {
+    const days = cleanDays(x);
+    return days ? { unit: 'week', every: 1, days } : null;
+  }
+  if (!x || typeof x !== 'object') return null;
+  const r = x as Record<string, unknown>;
+  const every = intIn(r.every, 1, 99) ?? 1;
+  switch (r.unit) {
+    case 'day': return { unit: 'day', every };
+    case 'week': { const days = cleanDays(r.days); return days ? { unit: 'week', every, days } : null; }
+    case 'month': {
+      // Older files stored a single `day`.
+      const legacy = intIn(r.day, 1, 31);
+      return { unit: 'month', every, days: cleanDays(r.days, 1, 31) ?? (legacy ? [legacy] : undefined) };
+    }
+    case 'year': return { unit: 'year', every, month: intIn(r.month, 0, 11), day: intIn(r.day, 1, 31) };
+    default: return null;
+  }
+}
 
 export function emptyData(): Data {
   return { version: CURRENT_VERSION, subjects: [], tasks: [], notes: [] };
@@ -43,7 +89,7 @@ export function parseData(raw: string): Data {
   const subjects: Subject[] = list(d.subjects);
   const known = new Set(subjects.map((s) => s.id));
   // Drop references to subjects that no longer exist.
-  const tasks: Task[] = list(d.tasks).map((t: Task) => ({ ...t, subjectId: t.subjectId && known.has(t.subjectId) ? t.subjectId : null }));
+  const tasks: Task[] = list(d.tasks).map((t: Task) => ({ ...t, subjectId: t.subjectId && known.has(t.subjectId) ? t.subjectId : null, repeat: normRepeat(t.repeat) }));
   return { version: v, subjects, tasks, notes: list(d.notes) };
 }
 
@@ -65,4 +111,113 @@ export function formatDue(due: string, now = new Date(), locale?: string): strin
   if (days === 1) return `Tomorrow, ${short}`;
   if (days >= 2 && days <= 6) return date.toLocaleDateString(locale, { weekday: 'long', month: 'short', day: 'numeric' });
   return date.toLocaleDateString(locale, { month: 'short', day: 'numeric', ...(y !== now.getFullYear() && { year: 'numeric' }) });
+}
+
+const parseYmd = (v: string) => { const [y, m, d] = v.split('-').map(Number); return new Date(y, m - 1, d); };
+const DAY_MS = 86_400_000;
+const daysBetween = (a: Date, b: Date) => Math.round((b.getTime() - a.getTime()) / DAY_MS);
+const daysInMonth = (y: number, m: number) => new Date(y, m + 1, 0).getDate();
+/** The given days of one month as sorted date keys; days past the month's end fall on its last day. */
+const monthDates = (y: number, m: number, days: number[]): string[] =>
+  [...new Set(days.map((d) => Math.min(d, daysInMonth(y, m))))].sort((a, b) => a - b).map((d) => ymd(new Date(y, m, d)));
+
+/**
+ * Due date of the next occurrence: the first date of the rule that is after both the task's due date
+ * and today, so finishing a task early moves it past its due date and finishing late never schedules the past.
+ */
+export function nextOccurrence(rule: Repeat, due: string | null, today: string): string {
+  const base = due && due > today ? due : today; // the result must be strictly after this day
+  const baseDate = parseYmd(base);
+  const anchor = parseYmd(due ?? today);
+
+  switch (rule.unit) {
+    case 'day': {
+      const n = Math.floor(daysBetween(anchor, baseDate) / rule.every) + 1;
+      const d = new Date(anchor);
+      d.setDate(d.getDate() + n * rule.every);
+      return ymd(d);
+    }
+    case 'week': {
+      const days = rule.days ?? [anchor.getDay()];
+      const weekStart = new Date(anchor);
+      weekStart.setDate(weekStart.getDate() - anchor.getDay());
+      const d = new Date(baseDate);
+      for (let i = 0; i < 7 * rule.every + 7; i++) {
+        d.setDate(d.getDate() + 1);
+        const week = Math.floor(daysBetween(weekStart, d) / 7);
+        if (days.includes(d.getDay()) && week % rule.every === 0) return ymd(d);
+      }
+      return ymd(d);
+    }
+    case 'month': {
+      const days = rule.days?.length ? rule.days : [anchor.getDate()];
+      for (let k = 0; k < 1200; k++) {
+        const first = new Date(anchor.getFullYear(), anchor.getMonth() + k * rule.every, 1);
+        for (const key of monthDates(first.getFullYear(), first.getMonth(), days)) if (key > base) return key;
+      }
+      return base;
+    }
+    case 'year': {
+      const month = rule.month ?? anchor.getMonth();
+      const day = rule.day ?? anchor.getDate();
+      for (let k = 0; k < 200; k++) {
+        const y = anchor.getFullYear() + k * rule.every;
+        const cand = new Date(y, month, Math.min(day, daysInMonth(y, month)));
+        if (ymd(cand) > base) return ymd(cand);
+      }
+      return base;
+    }
+  }
+}
+
+/** First date on or after `today` that fits the rule; used when repeat is switched on for a task without a due date. */
+export function firstOccurrence(rule: Repeat, today: string): string {
+  if (rule.unit === 'month' && rule.days?.length) {
+    const t = parseYmd(today);
+    for (let k = 0; k < 2; k++) {
+      const first = new Date(t.getFullYear(), t.getMonth() + k, 1);
+      for (const key of monthDates(first.getFullYear(), first.getMonth(), rule.days)) if (key >= today) return key;
+    }
+  }
+  if (rule.unit !== 'week') return today;
+  const days = rule.days ?? [];
+  const start = parseYmd(today);
+  const weekStart = new Date(start);
+  weekStart.setDate(weekStart.getDate() - start.getDay());
+  const d = new Date(start);
+  for (let i = 0; i < 7 * rule.every + 7; i++) {
+    const week = Math.floor(daysBetween(weekStart, d) / 7);
+    if (days.includes(d.getDay()) && week % rule.every === 0) return ymd(d);
+    d.setDate(d.getDate() + 1);
+  }
+  return today;
+}
+
+const ordinal = (n: number) => {
+  const v = n % 100;
+  return `${n}${['th', 'st', 'nd', 'rd'][(v - 20) % 10] ?? ['th', 'st', 'nd', 'rd'][v] ?? 'th'}`;
+};
+
+/** "Every day", "Every weekday", "Every Fri", "Every 2 weeks on Fri", "Every month on the 1st, 15th", … */
+export function repeatLabel(rule: Repeat, locale?: string): string {
+  const n = rule.every;
+  const dayName = (i: number, style: 'short' | 'long') => new Date(2024, 0, 7 + i).toLocaleDateString(locale, { weekday: style }); // 2024-01-07 was a Sunday
+  switch (rule.unit) {
+    case 'day':
+      return n === 1 ? 'Every day' : `Every ${n} days`;
+    case 'week': {
+      const days = [...(rule.days ?? [])].sort((a, b) => a - b);
+      if (n === 1 && days.length === 7) return 'Every day';
+      if (n === 1 && days.join() === '1,2,3,4,5') return 'Every weekday';
+      if (n === 1) return `Every ${days.map((d) => dayName(d, days.length === 1 ? 'long' : 'short')).join(', ')}`;
+      return `Every ${n} weeks on ${days.map((d) => dayName(d, 'short')).join(', ')}`;
+    }
+    case 'month':
+      return `Every ${n === 1 ? 'month' : `${n} months`}${rule.days?.length ? ` on the ${[...rule.days].sort((a, b) => a - b).map(ordinal).join(', ')}` : ''}`;
+    case 'year': {
+      const when = rule.day !== undefined && rule.month !== undefined
+        ? ` on ${new Date(2024, rule.month, 1).toLocaleDateString(locale, { month: 'short' })} ${rule.day}` : '';
+      return `Every ${n === 1 ? 'year' : `${n} years`}${when}`;
+    }
+  }
 }

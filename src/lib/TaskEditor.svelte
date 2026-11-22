@@ -1,6 +1,8 @@
 <script lang="ts">
   import { store } from './store.svelte';
   import DatePicker from './DatePicker.svelte';
+  import RepeatPicker from './RepeatPicker.svelte';
+  import { firstOccurrence, ymd, type Repeat } from './model';
 
   /** Pass taskId to view/edit an existing task, or draft to create a new one. */
   let {
@@ -21,6 +23,22 @@
   // svelte-ignore state_referenced_locally
   let nDue = $state<string | null>(draft?.due ?? null);
 
+  let nRepeat = $state<Repeat | null>(null);
+
+  const repeat = $derived(task ? task.repeat : nRepeat);
+
+  function setRepeat(next: Repeat | null) {
+    // A repeating task needs a due date to repeat from.
+    if (task) {
+      task.repeat = next;
+      if (next && !task.due) task.due = firstOccurrence(next, ymd(new Date()));
+      store.touchTask();
+    } else {
+      nRepeat = next;
+      if (next && !nDue) nDue = firstOccurrence(next, ymd(new Date()));
+    }
+  }
+
   let confirmDelete = $state(false);
   $effect(() => { taskId; confirmDelete = false; });
 
@@ -34,7 +52,7 @@
   function add() {
     const t = nTitle.trim();
     if (!t) return;
-    store.addTask(t, nDue, nSubject, nDesc.trim());
+    store.addTask(t, nDue, nSubject, nDesc.trim(), nRepeat);
     onclose();
   }
   function remove() {
@@ -86,6 +104,7 @@
         {:else}
           <DatePicker value={nDue} onchange={(v) => (nDue = v)} />
         {/if}
+        <RepeatPicker value={repeat} due={task ? task.due : nDue} onchange={setRepeat} />
       </div>
 
       {#if task}

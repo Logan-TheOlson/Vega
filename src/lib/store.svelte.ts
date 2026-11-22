@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { ask, open, save } from '@tauri-apps/plugin-dialog';
-import { CURRENT_VERSION, SUBJECT_COLORS, parseData, ymd, type Data, type Note, type Subject, type Task } from './model';
+import { CURRENT_VERSION, SUBJECT_COLORS, firstOccurrence, formatDue, nextOccurrence, parseData, ymd, type Data, type Note, type Repeat, type Subject, type Task } from './model';
 
 export { ymd };
 export type { Note, Subject, Task };
@@ -165,13 +165,40 @@ class Store {
     });
   }
 
-  addTask(title: string, due: string | null, subjectId: string | null = null, description = '') {
-    this.tasks.unshift({ id: uid(), title, due, done: false, created: Date.now(), subjectId, description });
+  addTask(title: string, due: string | null, subjectId: string | null = null, description = '', repeat: Repeat | null = null) {
+    // A repeating task needs a due date to repeat from.
+    const first = due ?? (repeat ? firstOccurrence(repeat, ymd(new Date())) : null);
+    this.tasks.unshift({ id: uid(), title, due: first, done: false, created: Date.now(), subjectId, description, repeat: repeat ? { ...repeat } : null });
     this.save();
   }
   /** Call after editing a task's fields in place. */
   touchTask() { this.save(); }
-  toggleTask(t: Task) { t.done = !t.done; this.save(); }
+  /**
+   * Ticks a task on or off. Completing a repeating task creates its next occurrence; un-ticking it
+   * removes that occurrence again (unless it has already been completed itself).
+   */
+  toggleTask(t: Task) {
+    t.done = !t.done;
+    if (t.done && t.repeat) this.#spawnNext(t);
+    else if (!t.done && t.nextId) this.#dropSpawned(t);
+    this.save();
+  }
+  #spawnNext(t: Task) {
+    if (t.nextId && this.tasks.some((x) => x.id === t.nextId && !x.done)) return; // already scheduled
+    const due = nextOccurrence(t.repeat!, t.due, ymd(new Date()));
+    const next: Task = {
+      id: uid(), title: t.title, description: t.description, subjectId: t.subjectId,
+      repeat: $state.snapshot(t.repeat) as Repeat, due, done: false, created: Date.now()
+    };
+    this.tasks.unshift(next);
+    t.nextId = next.id;
+    this.showToast(`Repeats: next one is due ${formatDue(due)}`, { label: 'Undo', run: () => this.toggleTask(t) });
+  }
+  #dropSpawned(t: Task) {
+    const id = t.nextId;
+    t.nextId = null;
+    if (id && this.tasks.some((x) => x.id === id && !x.done)) this.tasks = this.tasks.filter((x) => x.id !== id);
+  }
   removeTask(id: string) {
     const index = this.tasks.findIndex((t) => t.id === id);
     if (index < 0) return;

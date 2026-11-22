@@ -17,7 +17,7 @@ const file =
       ? join(process.env.APPDATA ?? '', 'app.vega.desktop/vega.json')
       : join(process.env.XDG_DATA_HOME ?? join(homedir(), '.local/share'), 'app.vega.desktop/vega.json'));
 
-const VERSION = 3;
+const VERSION = 4;
 const PREFIX = 'sample-';
 const data = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { version: VERSION, subjects: [], tasks: [], notes: [] };
 if (data.version !== VERSION) {
@@ -56,8 +56,23 @@ if (process.argv.includes('--remove')) {
     }
   }
 
-  // [title, subject, due offset in days (null = none), done, description]
+  // The next date (today or later) falling on one of these weekdays (0 = Sunday).
+  const nextWeekday = (days) => {
+    for (let i = 0; i < 7; i++) {
+      const d = new Date();
+      d.setDate(d.getDate() + i);
+      if (days.includes(d.getDay())) return i;
+    }
+    return 0;
+  };
+
+  const dayOfMonth = (offset) => { const d = new Date(); d.setDate(d.getDate() + offset); return d.getDate(); };
+
+  // [title, subject, due offset in days (null = none), done, description, repeat rule (optional)]
   const tasks = [
+    ['Physics lecture notes review', 'Physics', nextWeekday([1, 3]), false, 'Review after each Monday and Wednesday lecture.', { unit: 'week', every: 1, days: [1, 3] }],
+    ['Math study group', 'Math', nextWeekday([4]), false, 'Library, room 2B.', { unit: 'week', every: 1, days: [4] }],
+    ['Pay rent', 'Personal', 5, false, 'Transfer before noon.', { unit: 'month', every: 1, days: [dayOfMonth(5)] }],
     ['Problem set 7: integration by parts', 'Math', -2, false, 'Questions 1–12, show all working. Office hours Thursday if stuck.'],
     ['Review limits and continuity notes', 'Math', 0, false, ''],
     ['Midterm 2 study guide', 'Math', 4, false, 'Chapters 5–8. Make flashcards for the theorems.'],
@@ -87,7 +102,7 @@ if (process.argv.includes('--remove')) {
   ];
 
   data.tasks = data.tasks.filter((t) => !isSample(t)); // re-running replaces the previous sample tasks
-  tasks.forEach(([title, subject, due, done, description], i) => {
+  tasks.forEach(([title, subject, due, done, description, repeat], i) => {
     data.tasks.push({
       id: `${PREFIX}task-${i}`,
       title,
@@ -95,7 +110,8 @@ if (process.argv.includes('--remove')) {
       done,
       created: now - (tasks.length - i) * 3_600_000, // staggered so "Date added" sorting is visible
       subjectId: subject ? subjectIds[subject] : null,
-      description
+      description,
+      repeat: repeat ?? null
     });
   });
 }

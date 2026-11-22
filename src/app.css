@@ -292,3 +292,34 @@ kbd {
 .plus { color: var(--muted); font-size: .75rem; }
 .help-foot { margin: 14px 0 0; font-size: .75rem; color: var(--muted); }
 @media (max-width: 560px) { .help-body { grid-template-columns: 1fr; } .help-body section:first-child { grid-row: auto; } }
+
+/* Repeat */
+.rep { color: var(--muted); font-size: .9rem; }
+
+/* Repeat picker (icon + sliding menu) */
+.m-chips { gap: 2px; }
+.rpwrap { position: relative; }
+.rpbtn { display: inline-flex; align-items: center; padding: 4px 7px; border-color: transparent; color: var(--muted); }
+.rpbtn:hover, .rpbtn[aria-expanded='true'] { color: var(--text); background: #151a42; border-color: var(--line); }
+.rpbtn.set { color: var(--accent2); }
+
+/* Repeat menu: "every N day/week/month" with a weekday or day-of-month pattern */
+.rp {
+  position: absolute; z-index: 30; left: 0; top: calc(100% + 6px); width: 280px; padding: 12px; overflow: hidden;
+  background: #10143a; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(0, 0, 0, .5);
+}
+.rp-row { display: flex; align-items: center; gap: 8px; }
+.rp-title { font-size: .85rem; color: var(--muted); white-space: nowrap; }
+.rp-num { width: 58px; padding: 6px 8px; text-align: center; }
+.rp-unit { flex: 1; min-width: 0; max-width: none; }
+.rp-sub { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.rp-head { margin-bottom: 8px; font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.rp-days { display: flex; justify-content: space-between; }
+.wd { width: 30px; height: 30px; padding: 0; border-radius: 50%; font-size: .8rem; color: var(--muted); }
+.wd.on { color: #0a0c24; border: 0; background: linear-gradient(135deg, var(--accent), var(--accent2)); font-weight: 500; }
+.rp-mdays { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.md { height: 28px; padding: 0; border-color: transparent; border-radius: 8px; font-size: .8rem; }
+.md:hover:not(.on) { border-color: var(--accent); }
+.md.on { color: #0a0c24; border: 0; background: linear-gradient(135deg, var(--accent), var(--accent2)); font-weight: 500; }
+.rp-hint { margin: 8px 0 0; font-size: .72rem; }
+.rp-summary { margin: 12px 0 0; padding-top: 8px; border-top: 1px solid var(--line); font-size: .85rem; color: var(--accent2); text-align: center; }
