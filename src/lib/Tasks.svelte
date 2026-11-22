@@ -2,6 +2,8 @@
   import { store, ymd, type Task } from './store.svelte';
   import TaskEditor from './TaskEditor.svelte';
   import { formatDue } from './model';
+  import { hasModifier, isTyping } from './keys';
+  import { tick } from 'svelte';
   
   /** subjectId: show only this subject's tasks (null = all). filterDate: show only tasks due that day. */
   let {
@@ -152,6 +154,57 @@
   const label = (t: Task) => (t.due ? formatDue(t.due) : '');
   const overdue = (t: Task) => !t.done && !!t.due && t.due < today;
 
+  // ---- Keyboard shortcuts (n new, / search, f filter, j/k move, x complete, e open, Delete remove) ----
+  const rowButtons = () => [...document.querySelectorAll<HTMLElement>('.list li.task:not(.editing) .tmain')];
+  const idOf = (el: Element | null | undefined) => el?.closest('li.task')?.getAttribute('data-id') ?? null;
+  const focusRow = async (id: string | null) => {
+    await tick();
+    if (id) document.querySelector<HTMLElement>(`.list li.task[data-id="${CSS.escape(id)}"] .tmain`)?.focus();
+  };
+
+  function onKey(e: KeyboardEvent) {
+    if (hasModifier(e) || isTyping(e)) return;
+    const target = e.target as Element;
+    if (target.closest('.fmenu, .dp, .backup, .subrow')) return; // popovers handle their own keys
+
+    const rows = rowButtons();
+    const cur = target.closest('.tmain') as HTMLElement | null;
+    const i = cur ? rows.indexOf(cur) : -1;
+    const move = (d: number) => {
+      const next = rows[i < 0 ? (d > 0 ? 0 : rows.length - 1) : Math.min(Math.max(i + d, 0), rows.length - 1)];
+      next?.focus();
+      next?.scrollIntoView({ block: 'nearest' });
+    };
+
+    switch (e.key) {
+      case 'n': startNew(); break;
+      case '/': searching = true; break;
+      case 'f': menuOpen = !menuOpen; break;
+      case 'j': move(1); break;
+      case 'k': move(-1); break;
+      case 'ArrowDown': if (!cur) return; move(1); break;
+      case 'ArrowUp': if (!cur) return; move(-1); break;
+      case 'e': if (!cur) return; cur.click(); break;
+      case 'x':
+      case 'Delete':
+      case 'Backspace':
+      case '#': {
+        if (!cur) return;
+        const id = idOf(cur);
+        const task = store.tasks.find((t) => t.id === id);
+        if (!task) return;
+        const neighbor = idOf(rows[i + 1] ?? rows[i - 1]);
+        if (e.key === 'x') store.toggleTask(task);
+        else store.removeTask(task.id);
+        // Keep focus on the same row if it is still listed, otherwise on its neighbour.
+        tick().then(() => (document.querySelector(`.list li.task[data-id="${CSS.escape(task.id)}"]`) && e.key === 'x' ? focusRow(task.id) : focusRow(neighbor)));
+        break;
+      }
+      default: return;
+    }
+    e.preventDefault();
+  }
+
   function onWindowClick(e: MouseEvent) {
     if (menuOpen && !(e.target as Element).closest('.fwrap')) menuOpen = false;
   }
@@ -160,7 +213,7 @@
 {#snippet row(t: Task)}
   {@const s = store.subject(t.subjectId)}
   {@const isOpen = openId === t.id}
-  <li class="task" class:done={t.done} class:open={isOpen} class:editing={isOpen}>
+  <li class="task" data-id={t.id} class:done={t.done} class:open={isOpen} class:editing={isOpen}>
     {#if isOpen}
       <TaskEditor taskId={t.id} onclose={() => (openId = null)} />
     {:else}
@@ -178,7 +231,7 @@
   </li>
 {/snippet}
 
-<svelte:window onclick={onWindowClick} />
+<svelte:window onclick={onWindowClick} onkeydown={onKey} />
 
 <section class="panel">
   <h2 class="thead">

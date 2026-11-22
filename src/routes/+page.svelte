@@ -5,6 +5,8 @@
   import Tasks from '$lib/Tasks.svelte';
   import Calendar from '$lib/Calendar.svelte';
   import Notes from '$lib/Notes.svelte';
+  import Shortcuts from '$lib/Shortcuts.svelte';
+  import { hasModifier, isTyping } from '$lib/keys';
   import { SUBJECT_COLORS } from '$lib/model';
   import { invoke } from '@tauri-apps/api/core';
 
@@ -63,6 +65,12 @@
   }
   function onWindowKey(e: KeyboardEvent) {
     if (e.key === 'Escape') { menuId = null; backupOpen = false; }
+    // Single-key shortcuts (ignored while typing, or when Ctrl/Cmd/Alt is held).
+    if (!hasModifier(e) && !isTyping(e) && !help && !(e.target as Element).closest('.fmenu, .dp, .backup')) {
+      const dest = ({ '1': 'tasks', '2': 'calendar', '3': 'notes' } as const)[e.key as '1' | '2' | '3'];
+      if (dest) { e.preventDefault(); go(dest); }
+      else if (e.key === '?') { e.preventDefault(); help = true; }
+    }
     // Ctrl/Cmd+Z undoes the last delete, unless you're typing (where it undoes text as usual).
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
       const el = e.target as HTMLElement;
@@ -70,6 +78,8 @@
       if (store.undo()) e.preventDefault();
     }
   }
+
+  let help = $state(false);
 
   // Backup menu at the bottom of the sidebar.
   let backupOpen = $state(false);
@@ -186,6 +196,11 @@
           {/if}
         {/each}
       </div>
+      <button class="navitem helpbtn" onclick={() => (help = true)} aria-label="Keyboard shortcuts">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2" /><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10" /></svg>
+        Shortcuts <kbd class="hint">?</kbd>
+      </button>
       <div class="backup">
         <button class="navitem" aria-haspopup="menu" aria-expanded={backupOpen} onclick={toggleBackup}>
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
@@ -218,6 +233,10 @@
       </div>
     </main>
   </div>
+{/if}
+
+{#if help}
+  <Shortcuts onclose={() => (help = false)} />
 {/if}
 
 {#if store.toast}

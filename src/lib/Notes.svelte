@@ -1,15 +1,29 @@
 <script lang="ts">
   import { store } from './store.svelte';
+  import { hasModifier, isTyping } from './keys';
+  import { tick } from 'svelte';
 
   let activeId = $state<string | null>(null);
   const sorted = $derived(store.notes.toSorted((a, b) => b.updated - a.updated));
   const active = $derived(store.notes.find((n) => n.id === activeId) ?? null);
 
-  const newNote = () => (activeId = store.addNote());
+  async function newNote() {
+    activeId = store.addNote();
+    await tick();
+    document.querySelector<HTMLInputElement>('.ntitle')?.focus();
+  }
+  function onKey(e: KeyboardEvent) {
+    if (e.key === 'n' && !hasModifier(e) && !isTyping(e) && !(e.target as Element).closest('.backup')) {
+      e.preventDefault();
+      newNote();
+    }
+  }
   function remove() {
     if (active) { store.removeNote(active.id); activeId = null; }
   }
 </script>
+
+<svelte:window onkeydown={onKey} />
 
 <section class="panel notes">
   <h2>Notes <button class="primary small" onclick={newNote}>＋</button></h2>
