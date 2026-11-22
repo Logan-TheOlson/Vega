@@ -6,6 +6,7 @@
   import Calendar from '$lib/Calendar.svelte';
   import Notes from '$lib/Notes.svelte';
   import { SUBJECT_COLORS } from '$lib/model';
+  import { invoke } from '@tauri-apps/api/core';
 
   const tabs = [
     { id: 'tasks', label: 'Tasks', icon: 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9' },
@@ -58,9 +59,26 @@
   }
   function onWindowClick(e: MouseEvent) {
     if (menuId && !(e.target as Element).closest('.subrow')) menuId = null;
+    if (backupOpen && !(e.target as Element).closest('.backup')) backupOpen = false;
   }
   function onWindowKey(e: KeyboardEvent) {
-    if (e.key === 'Escape') menuId = null;
+    if (e.key === 'Escape') { menuId = null; backupOpen = false; }
+    // Ctrl/Cmd+Z undoes the last delete, unless you're typing (where it undoes text as usual).
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+      const el = e.target as HTMLElement;
+      if (el.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (store.undo()) e.preventDefault();
+    }
+  }
+
+  // Backup menu at the bottom of the sidebar.
+  let backupOpen = $state(false);
+  let backupPath = $state('');
+  async function toggleBackup() {
+    backupOpen = !backupOpen;
+    if (backupOpen && !backupPath) {
+      try { backupPath = await invoke<string>('backup_dir'); } catch {}
+    }
   }
   const openIn = (id: string) => store.tasks.filter((t) => !t.done && t.subjectId === id).length;
   const openCount = $derived(store.tasks.filter((t) => !t.done).length);
@@ -168,6 +186,21 @@
           {/if}
         {/each}
       </div>
+      <div class="backup">
+        <button class="navitem" aria-haspopup="menu" aria-expanded={backupOpen} onclick={toggleBackup}>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" /></svg>
+          Backup
+        </button>
+        {#if backupOpen}
+          <div class="bmenu" role="menu">
+            <button role="menuitem" class="fopt" onclick={() => { backupOpen = false; store.exportBackup(); }}>Export backup…</button>
+            <button role="menuitem" class="fopt" onclick={() => { backupOpen = false; store.importBackup(); }}>Import backup…</button>
+            <p class="bnote">Vega also saves a backup automatically once a day and keeps the last 7.</p>
+            {#if backupPath}<p class="bpath">{backupPath}</p>{/if}
+          </div>
+        {/if}
+      </div>
     </aside>
     <main>
       {#if store.error}<p class="err">{store.error}</p>{/if}
@@ -186,3 +219,14 @@
     </main>
   </div>
 {/if}
+
+{#if store.toast}
+  {#key store.toast.id}
+    <div class="toast" role="status" aria-live="polite">
+      <span>{store.toast.message}</span>
+      {#if store.toast.action}<button class="toast-act" onclick={() => store.undo()}>{store.toast.action.label}</button>{/if}
+      <button class="x" aria-label="Dismiss" onclick={() => store.dismissToast()}>✕</button>
+    </div>
+  {/key}
+{/if}
+

@@ -1,10 +1,15 @@
 import { invoke } from '@tauri-apps/api/core';
+import { ask, open, save } from '@tauri-apps/plugin-dialog';
 import { CURRENT_VERSION, SUBJECT_COLORS, parseData, ymd, type Data, type Note, type Subject, type Task } from './model';
 
 export { ymd };
 export type { Note, Subject, Task };
 
 const uid = () => crypto.randomUUID();
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** A short message at the bottom of the window, optionally with an action such as Undo. */
+export type Toast = { id: number; message: string; action?: { label: string; run: () => void } };
 
 class Store {
   subjects = $state<Subject[]>([]);
@@ -12,6 +17,9 @@ class Store {
   notes = $state<Note[]>([]);
   loaded = $state(false);
   error = $state('');
+  toast = $state<Toast | null>(null);
+  #toastTimer: ReturnType<typeof setTimeout> | undefined;
+  #toastId = 0;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #dirty = false;
   /** Set when loading failed on a file we must not overwrite. */
@@ -54,6 +62,77 @@ class Store {
     }
   }
 
+  // ---- Toasts and undo ----
+
+  showToast(message: string, action?: Toast['action'], ms = 6000) {
+    clearTimeout(this.#toastTimer);
+    this.toast = { id: ++this.#toastId, message, action };
+    this.#toastTimer = setTimeout(() => (this.toast = null), ms);
+  }
+  dismissToast() {
+    clearTimeout(this.#toastTimer);
+    this.toast = null;
+  }
+  /** Runs the visible toast's action (Undo), if it has one. Returns whether anything ran. */
+  undo(): boolean {
+    const a = this.toast?.action;
+    if (!a) return false;
+    this.dismissToast();
+    a.run();
+    return true;
+  }
+
+  // ---- Backup ----
+
+  /** Replaces everything with `d`; the previous data is kept for undo. */
+  #replaceAll(d: Data) {
+    this.subjects = d.subjects;
+    this.tasks = d.tasks;
+    this.notes = d.notes;
+    this.save();
+  }
+
+  async exportBackup() {
+    try {
+      await this.flush();
+      const path = await save({
+        title: 'Save Vega backup',
+        defaultPath: `vega-backup-${ymd(new Date())}.json`,
+        filters: [{ name: 'Vega backup', extensions: ['json'] }]
+      });
+      if (!path) return;
+      const data: Data = { version: CURRENT_VERSION, subjects: $state.snapshot(this.subjects), tasks: $state.snapshot(this.tasks), notes: $state.snapshot(this.notes) };
+      await invoke('export_backup', { path, json: JSON.stringify(data, null, 2) });
+      this.showToast('Backup saved');
+    } catch (e) {
+      this.showToast(`Could not save backup: ${e}`, undefined, 10000);
+    }
+  }
+
+  async importBackup() {
+    if (this.#readOnly) {
+      this.showToast("Vega couldn't read your data file, so importing is turned off to protect it.", undefined, 10000);
+      return;
+    }
+    try {
+      const path = await open({ title: 'Import Vega backup', multiple: false, directory: false, filters: [{ name: 'Vega backup', extensions: ['json'] }] });
+      if (!path || Array.isArray(path)) return;
+      const incoming = parseData(await invoke<string>('read_backup', { path }));
+      const summary = `${plural(incoming.tasks.length, 'task')}, ${plural(incoming.subjects.length, 'subject')}, ${plural(incoming.notes.length, 'note')}`;
+      const ok = await ask(`Replace your current data with this backup?\n\nThe backup contains ${summary}. A copy of your current data is kept, and you can undo this right after.`, {
+        title: 'Import backup', kind: 'warning', okLabel: 'Replace', cancelLabel: 'Cancel'
+      });
+      if (!ok) return;
+      await this.flush();
+      await invoke('copy_pre_import');
+      const prev: Data = { version: CURRENT_VERSION, subjects: $state.snapshot(this.subjects), tasks: $state.snapshot(this.tasks), notes: $state.snapshot(this.notes) };
+      this.#replaceAll(incoming);
+      this.showToast(`Backup imported (${summary})`, { label: 'Undo', run: () => this.#replaceAll(prev) }, 10000);
+    } catch (e) {
+      this.showToast(`Could not import backup: ${e}`, undefined, 10000);
+    }
+  }
+
   subject(id: string | null): Subject | undefined {
     return id ? this.subjects.find((s) => s.id === id) : undefined;
   }
@@ -69,9 +148,21 @@ class Store {
   }
   /** Deletes a subject; its tasks are kept and become unassigned. */
   removeSubject(id: string) {
+    const index = this.subjects.findIndex((s) => s.id === id);
+    if (index < 0) return;
+    const removed = $state.snapshot(this.subjects[index]) as Subject;
+    const affected = this.tasks.filter((t) => t.subjectId === id).map((t) => t.id);
     for (const t of this.tasks) if (t.subjectId === id) t.subjectId = null;
     this.subjects = this.subjects.filter((s) => s.id !== id);
     this.save();
+    this.showToast(`Subject “${removed.name}” deleted`, {
+      label: 'Undo',
+      run: () => {
+        this.subjects.splice(Math.min(index, this.subjects.length), 0, removed);
+        for (const t of this.tasks) if (affected.includes(t.id) && !t.subjectId) t.subjectId = removed.id;
+        this.save();
+      }
+    });
   }
 
   addTask(title: string, due: string | null, subjectId: string | null = null, description = '') {
@@ -81,8 +172,25 @@ class Store {
   /** Call after editing a task's fields in place. */
   touchTask() { this.save(); }
   toggleTask(t: Task) { t.done = !t.done; this.save(); }
-  removeTask(id: string) { this.tasks = this.tasks.filter((t) => t.id !== id); this.save(); }
-  clearDone() { this.tasks = this.tasks.filter((t) => !t.done); this.save(); }
+  removeTask(id: string) {
+    const index = this.tasks.findIndex((t) => t.id === id);
+    if (index < 0) return;
+    const removed = $state.snapshot(this.tasks[index]) as Task;
+    this.tasks.splice(index, 1);
+    this.save();
+    this.showToast('Task deleted', { label: 'Undo', run: () => { this.tasks.splice(Math.min(index, this.tasks.length), 0, removed); this.save(); } });
+  }
+  clearDone() {
+    const removed = this.tasks.map((t, i) => ({ t: $state.snapshot(t) as Task, i })).filter((x) => x.t.done);
+    if (!removed.length) return;
+    this.tasks = this.tasks.filter((t) => !t.done);
+    this.save();
+    // Re-insert in original order so every task returns to its old position.
+    this.showToast(`${plural(removed.length, 'completed task')} cleared`, {
+      label: 'Undo',
+      run: () => { for (const { t, i } of removed) this.tasks.splice(Math.min(i, this.tasks.length), 0, t); this.save(); }
+    });
+  }
 
   addNote(): string {
     const n: Note = { id: uid(), title: '', body: '', updated: Date.now() };
@@ -91,7 +199,14 @@ class Store {
     return n.id;
   }
   touchNote(n: Note) { n.updated = Date.now(); this.save(); }
-  removeNote(id: string) { this.notes = this.notes.filter((n) => n.id !== id); this.save(); }
+  removeNote(id: string) {
+    const index = this.notes.findIndex((n) => n.id === id);
+    if (index < 0) return;
+    const removed = $state.snapshot(this.notes[index]) as Note;
+    this.notes.splice(index, 1);
+    this.save();
+    this.showToast('Note deleted', { label: 'Undo', run: () => { this.notes.splice(Math.min(index, this.notes.length), 0, removed); this.save(); } });
+  }
 }
 
 export const store = new Store();

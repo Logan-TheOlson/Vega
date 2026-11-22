@@ -34,10 +34,108 @@ fn save_data(app: AppHandle, json: String) -> Result<(), String> {
     write_data(&data_file(&app)?, &json)
 }
 
+fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir)
+}
+
+/// Where the automatic daily backups are kept.
+#[tauri::command]
+fn backup_dir(app: AppHandle) -> Result<String, String> {
+    Ok(data_dir(&app)?.join("backups").to_string_lossy().into_owned())
+}
+
+/// Saves a backup file chosen by the user (the JSON is validated first).
+#[tauri::command]
+fn export_backup(path: String, json: String) -> Result<(), String> {
+    write_data(Path::new(&path), &json)
+}
+
+/// Reads a backup file chosen by the user. The frontend validates and upgrades it.
+#[tauri::command]
+fn read_backup(path: String) -> Result<String, String> {
+    const MAX: u64 = 64 * 1024 * 1024;
+    let p = Path::new(&path);
+    if fs::metadata(p).map_err(|e| e.to_string())?.len() > MAX {
+        return Err("That file is too large to be a Vega backup.".into());
+    }
+    fs::read_to_string(p).map_err(|e| e.to_string())
+}
+
+/// Keeps a copy of the current data next to it before an import replaces it.
+#[tauri::command]
+fn copy_pre_import(app: AppHandle) -> Result<(), String> {
+    let file = data_file(&app)?;
+    if file.exists() {
+        fs::copy(&file, file.with_file_name("vega.pre-import.json")).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+/// Days since 1970-01-01 to a (year, month, day) civil date (Howard Hinnant's algorithm).
+fn civil_from_days(days: i64) -> (i64, u32, u32) {
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+    (yoe + era * 400 + i64::from(m <= 2), m, d)
+}
+
+fn today_utc() -> String {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    let (y, m, d) = civil_from_days(secs.div_euclid(86_400));
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+/// Copies the data file to `backups/vega-<date>.json` once per day and keeps only the newest `keep`.
+fn auto_backup(data: &Path, today: &str, keep: usize) -> io::Result<()> {
+    if fs::metadata(data).map(|m| m.len()).unwrap_or(0) == 0 {
+        return Ok(());
+    }
+    let dir = data.with_file_name("backups");
+    fs::create_dir_all(&dir)?;
+    let target = dir.join(format!("vega-{today}.json"));
+    if !target.exists() {
+        fs::copy(data, &target)?;
+    }
+    let mut files: Vec<_> = fs::read_dir(&dir)?
+        .filter_map(|e| e.ok())
+        .filter(|e| {
+            let n = e.file_name().to_string_lossy().into_owned();
+            n.starts_with("vega-") && n.ends_with(".json")
+        })
+        .collect();
+    files.sort_by_key(|e| e.file_name());
+    for old in files.iter().take(files.len().saturating_sub(keep)) {
+        let _ = fs::remove_file(old.path());
+    }
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![load_data, save_data])
+        .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            // A failed backup must never stop the app from starting.
+            if let Ok(file) = data_file(app.handle()) {
+                if let Err(e) = auto_backup(&file, &today_utc(), 7) {
+                    eprintln!("automatic backup failed: {e}");
+                }
+            }
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            load_data, save_data, backup_dir, export_backup, read_backup, copy_pre_import
+        ])
         .run(tauri::generate_context!())
         .expect("error while running Vega");
 }
@@ -62,6 +160,47 @@ mod tests {
         assert_eq!(read_data(&p).unwrap(), r#"{"version":1}"#);
         assert!(!p.with_extension("json.tmp").exists());
         fs::remove_file(p).unwrap();
+    }
+
+    #[test]
+    fn civil_dates_are_correct() {
+        assert_eq!(civil_from_days(0), (1970, 1, 1));
+        assert_eq!(civil_from_days(19_723), (2024, 1, 1));
+        assert_eq!(civil_from_days(20_413), (2025, 11, 21));
+        assert_eq!(civil_from_days(11_016), (2000, 2, 29));
+    }
+
+    #[test]
+    fn auto_backup_copies_once_and_prunes() {
+        let dir = temp_path("auto");
+        fs::create_dir_all(&dir).unwrap();
+        let data = dir.join("vega.json");
+        fs::write(&data, r#"{"version":3}"#).unwrap();
+
+        auto_backup(&data, "2026-01-01", 3).unwrap();
+        fs::write(&data, r#"{"version":3,"changed":true}"#).unwrap();
+        auto_backup(&data, "2026-01-01", 3).unwrap(); // same day: keeps the first copy
+        let first = fs::read_to_string(dir.join("backups/vega-2026-01-01.json")).unwrap();
+        assert_eq!(first, r#"{"version":3}"#);
+
+        for day in ["2026-01-02", "2026-01-03", "2026-01-04", "2026-01-05"] {
+            auto_backup(&data, day, 3).unwrap();
+        }
+        let mut names: Vec<_> = fs::read_dir(dir.join("backups")).unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        names.sort();
+        assert_eq!(names, ["vega-2026-01-03.json", "vega-2026-01-04.json", "vega-2026-01-05.json"]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn auto_backup_skips_missing_or_empty_data() {
+        let dir = temp_path("auto-empty");
+        fs::create_dir_all(&dir).unwrap();
+        let data = dir.join("vega.json");
+        auto_backup(&data, "2026-01-01", 3).unwrap();
+        assert!(!dir.join("backups").exists());
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
