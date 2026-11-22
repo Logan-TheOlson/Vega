@@ -69,13 +69,18 @@
     tab = id;
     try { localStorage.setItem('vega.tab', id); } catch {}
   }
+  /** The Tasks item shows all tasks, so it clears any selected subject. */
+  function go(id: TabId) {
+    if (id === 'tasks') pickSubject(null);
+    else select(id);
+  }
   function onKey(e: KeyboardEvent) {
     const i = tabs.findIndex((t) => t.id === tab);
     const n = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? i - 1 : -1;
     if (n < 0) return;
     e.preventDefault();
     const next = tabs[(n + tabs.length) % tabs.length].id;
-    select(next);
+    go(next);
     document.getElementById(`tab-${next}`)?.focus();
   }
   onMount(() => {
@@ -107,9 +112,10 @@
       <div class="brand"><span class="logo">✦</span> Vega</div>
       <div class="navlist" role="tablist" aria-orientation="vertical" tabindex="-1" onkeydown={onKey}>
         {#each tabs as t (t.id)}
-          <button role="tab" id="tab-{t.id}" class="navitem" class:active={tab === t.id}
+          <button role="tab" id="tab-{t.id}" class="navitem" class:active={tab === t.id && !(t.id === 'tasks' && subjectId)}
+            class:within={t.id === 'tasks' && tab === 'tasks' && !!subjectId}
             aria-selected={tab === t.id} aria-controls="panel-{t.id}" tabindex={tab === t.id ? 0 : -1}
-            onclick={() => select(t.id)}>
+            onclick={() => go(t.id)}>
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={t.icon} /></svg>
             {t.label}

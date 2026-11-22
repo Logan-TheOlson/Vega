@@ -21,23 +21,38 @@
   const startNew = () => { openId = null; draft = { subjectId: subject?.id ?? null, due: filterDate }; };
 
   type Show = 'active' | 'all' | 'done';
-  type SortBy = 'due' | 'added' | 'name';
+  type SortBy = 'subject' | 'due' | 'added' | 'name';
   const SHOW: [Show, string][] = [['active', 'Active'], ['all', 'All'], ['done', 'Done']];
-  const SORT: [SortBy, string][] = [['due', 'Due date'], ['added', 'Date added'], ['name', 'Name']];
+  type GroupBy = 'none' | 'subject' | 'due';
+  const GROUP: [GroupBy, string][] = [['none', 'None'], ['subject', 'Subject'], ['due', 'Due date']];
+  const SORT: [SortBy, string][] = [['subject', 'Subject'], ['due', 'Due date'], ['added', 'Date added'], ['name', 'Name']];
 
   // View preferences, remembered across launches.
   const prefs = (() => {
-    try { return JSON.parse(localStorage.getItem('vega.view') ?? '{}'); } catch { return {}; }
+    try { return JSON.parse(localStorage.getItem('vega.view.v2') ?? '{}'); } catch { return {}; }
   })();
   let show = $state<Show>(SHOW.some(([v]) => v === prefs.show) ? prefs.show : 'active');
-  let sortBy = $state<SortBy>(SORT.some(([v]) => v === prefs.sortBy) ? prefs.sortBy : 'due');
+  let sortBy = $state<SortBy>(SORT.some(([v]) => v === prefs.sortBy) ? prefs.sortBy : 'subject');
   let desc = $state<boolean>(prefs.desc === true);
+  let groupBy = $state<GroupBy>(GROUP.some(([v]) => v === prefs.groupBy) ? prefs.groupBy : 'none');
   let subjFilter = $state<string>(typeof prefs.subjFilter === 'string' ? prefs.subjFilter : ''); // '' = any, '__none' = unassigned
   let menuOpen = $state(false);
+  let query = $state('');
+  let searching = $state(false);
+  const q = $derived(query.trim().toLowerCase());
+
+  // Which groups are folded away (key: "<groupBy>:<group>"), remembered across launches.
+  let collapsed = $state<Record<string, boolean>>(
+    (() => { try { return JSON.parse(localStorage.getItem('vega.collapsed') ?? '{}'); } catch { return {}; } })()
+  );
 
   $effect(() => {
-    const v = JSON.stringify({ show, sortBy, desc, subjFilter });
-    try { localStorage.setItem('vega.view', v); } catch {}
+    const v = JSON.stringify({ show, sortBy, desc, subjFilter, groupBy });
+    try { localStorage.setItem('vega.view.v2', v); } catch {}
+  });
+  $effect(() => {
+    const v = JSON.stringify(collapsed);
+    try { localStorage.setItem('vega.collapsed', v); } catch {}
   });
 
   const today = ymd(new Date());
@@ -45,19 +60,34 @@
   // A saved subject filter may point at a subject that was deleted.
   const activeSubjFilter = $derived(subjFilter === '__none' || store.subject(subjFilter) ? subjFilter : '');
   const doneCount = $derived(store.tasks.filter((t) => t.done).length);
-  const changed = $derived(show !== 'active' || sortBy !== 'due' || desc || (!subject && activeSubjFilter !== ''));
+  // Sorting by subject means nothing inside a single subject, so that view falls back to due date.
+  const effSort = $derived<SortBy>(subject && sortBy === 'subject' ? 'due' : sortBy);
+  const defaultSort = $derived<SortBy>(subject ? 'due' : 'subject');
+  // Grouping by subject means nothing inside a single subject.
+  const effGroup = $derived<GroupBy>(subject && groupBy === 'subject' ? 'none' : groupBy);
+  const changed = $derived(show !== 'active' || effSort !== defaultSort || desc || effGroup !== 'none' || (!subject && activeSubjFilter !== ''));
 
   function cmp(a: Task, b: Task): number {
     // Completed tasks always sink to the bottom; tasks without a due date go last when sorting by date.
     const base = Number(a.done) - Number(b.done);
     if (base) return base;
     let r = 0;
-    if (sortBy === 'due') {
+    if (effSort === 'subject') {
+      // Subjects in sidebar order, unassigned tasks last; within a subject, soonest due date first.
+      const rank = (t: Task) => { const i = store.subjects.findIndex((x) => x.id === t.subjectId); return i < 0 ? store.subjects.length : i; };
+      const d = rank(a) - rank(b);
+      if (d) return desc ? -d : d;
+      if (!a.due && !b.due) return b.created - a.created;
+      if (!a.due) return 1;
+      if (!b.due) return -1;
+      return a.due.localeCompare(b.due) || b.created - a.created;
+    }
+    if (effSort === 'due') {
       if (!a.due && !b.due) r = b.created - a.created;
       else if (!a.due) return 1;
       else if (!b.due) return -1;
       else r = a.due.localeCompare(b.due) || b.created - a.created;
-    } else if (sortBy === 'added') r = b.created - a.created;
+    } else if (effSort === 'added') r = b.created - a.created;
     else r = a.title.localeCompare(b.title, undefined, { sensitivity: 'base', numeric: true });
     return desc ? -r : r;
   }
@@ -65,14 +95,60 @@
   const visible = $derived(
     store.tasks
       // The task being edited stays visible even if an edit (e.g. completing it) would filter it out.
-      .filter((t) => t.id === openId || (show === 'all' ? true : show === 'done' ? t.done : !t.done))
-      .filter((t) => !subject || t.subjectId === subject.id)
-      .filter((t) => subject || !activeSubjFilter || (activeSubjFilter === '__none' ? !t.subjectId : t.subjectId === activeSubjFilter))
-      .filter((t) => !filterDate || t.due === filterDate)
+      .filter(
+        (t) =>
+          t.id === openId ||
+          ((show === 'all' ? true : show === 'done' ? t.done : !t.done) &&
+            (!subject || t.subjectId === subject.id) &&
+            (subject || !activeSubjFilter || (activeSubjFilter === '__none' ? !t.subjectId : t.subjectId === activeSubjFilter)) &&
+            (!filterDate || t.due === filterDate) &&
+            (!q || `${t.title}\n${t.description}`.toLowerCase().includes(q)))
+      )
       .toSorted(cmp)
   );
 
-  function reset() { show = 'active'; sortBy = 'due'; desc = false; subjFilter = ''; }
+  type Group = { key: string; label: string; color?: string; overdue: boolean; tasks: Task[] };
+  const NONE = '__none';
+  const groups = $derived.by<Group[] | null>(() => {
+    if (effGroup === 'none') return null;
+    const map = new Map<string, Group>();
+    for (const t of visible) {
+      const sub = effGroup === 'subject' ? store.subject(t.subjectId) : undefined;
+      const key = effGroup === 'subject' ? (sub?.id ?? NONE) : (t.due ?? NONE);
+      let g = map.get(key);
+      if (!g) {
+        g = {
+          key,
+          label: effGroup === 'subject' ? (sub?.name ?? 'No subject') : t.due ? formatDue(t.due) : 'No due date',
+          color: sub?.color,
+          overdue: false,
+          tasks: []
+        };
+        map.set(key, g);
+      }
+      g.tasks.push(t);
+    }
+    const all = [...map.values()];
+    for (const g of all) g.overdue = effGroup === 'due' && g.key !== NONE && g.key < today && g.tasks.some((t) => !t.done);
+    // Groups follow the sidebar order (subjects) or the calendar (dates); "none" always goes last.
+    const idx = (g: Group) => store.subjects.findIndex((x) => x.id === g.key);
+    const rest = all.filter((g) => g.key !== NONE).sort(effGroup === 'subject' ? (a, b) => idx(a) - idx(b) : (a, b) => a.key.localeCompare(b.key));
+    if (desc) rest.reverse();
+    return [...rest, ...all.filter((g) => g.key === NONE)];
+  });
+
+  const groupKey = (g: Group) => `${effGroup}:${g.key}`;
+  // A group holding the task you're editing never folds away under you.
+  const isClosed = (g: Group) => !!collapsed[groupKey(g)] && !g.tasks.some((t) => t.id === openId);
+  function toggleGroup(g: Group) {
+    const k = groupKey(g);
+    if (collapsed[k]) delete collapsed[k];
+    else collapsed[k] = true;
+  }
+
+  function closeSearch() { query = ''; searching = false; }
+
+  function reset() { show = 'active'; sortBy = 'subject'; desc = false; subjFilter = ''; groupBy = 'none'; }
   const label = (t: Task) => (t.due ? formatDue(t.due) : '');
   const overdue = (t: Task) => !t.done && !!t.due && t.due < today;
 
@@ -80,6 +156,27 @@
     if (menuOpen && !(e.target as Element).closest('.fwrap')) menuOpen = false;
   }
 </script>
+
+{#snippet row(t: Task)}
+  {@const s = store.subject(t.subjectId)}
+  {@const isOpen = openId === t.id}
+  <li class="task" class:done={t.done} class:open={isOpen} class:editing={isOpen}>
+    {#if isOpen}
+      <TaskEditor taskId={t.id} onclose={() => (openId = null)} />
+    {:else}
+      <div class="trow">
+        <input type="checkbox" checked={t.done} onchange={() => store.toggleTask(t)} aria-label="Done" />
+        <button class="tmain" onclick={() => openTask(t.id)}>
+          <span class="title">{t.title}</span>
+          {#if t.description}<span class="subtitle">{t.description}</span>{/if}
+        </button>
+        {#if s && !subject && effGroup !== 'subject'}<span class="tag" style:--c={s.color}>{s.name}</span>{/if}
+        {#if t.due && effGroup !== 'due'}<span class="due" class:overdue={overdue(t)}>{label(t)}</span>{/if}
+        <button class="x" onclick={() => store.removeTask(t.id)} aria-label="Delete task">✕</button>
+      </div>
+    {/if}
+  </li>
+{/snippet}
 
 <svelte:window onclick={onWindowClick} />
 
@@ -96,7 +193,24 @@
   </h2>
 
   <div class="toolbar">
-    <span class="muted">{visible.length} {visible.length === 1 ? 'task' : 'tasks'}</span>
+    <div class="tleft">
+      <span class="muted">{visible.length} {visible.length === 1 ? 'task' : 'tasks'}</span>
+      {#if searching}
+        <div class="sbox">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3" /></svg>
+          <!-- svelte-ignore a11y_autofocus -->
+          <input autofocus type="text" placeholder="Search tasks" aria-label="Search tasks" bind:value={query}
+            onkeydown={(e) => e.key === 'Escape' && closeSearch()} onblur={() => !query && (searching = false)} />
+          {#if query}<button class="x" aria-label="Clear search" onclick={closeSearch}>✕</button>{/if}
+        </div>
+      {:else}
+        <button class="sbtn" aria-label="Search tasks" title="Search" onclick={() => (searching = true)}>
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3" /></svg>
+        </button>
+      {/if}
+    </div>
     <div class="fwrap">
       <button class="fbtn" class:changed aria-haspopup="menu" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}>
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
@@ -126,10 +240,16 @@
           {/if}
           <div class="fgroup" role="group" aria-label="Sort by">
             <span class="fhead">Sort by</span>
-            {#each SORT as [v, l]}
-              <button role="menuitemradio" aria-checked={sortBy === v} class="fopt" class:on={sortBy === v} onclick={() => (sortBy = v)}>{l}</button>
+            {#each SORT.filter(([v]) => !(subject && v === 'subject')) as [v, l]}
+              <button role="menuitemradio" aria-checked={effSort === v} class="fopt" class:on={effSort === v} onclick={() => (sortBy = v)}>{l}</button>
             {/each}
             <button role="menuitemcheckbox" aria-checked={desc} class="fopt" class:on={desc} onclick={() => (desc = !desc)}>Reverse order</button>
+          </div>
+          <div class="fgroup" role="group" aria-label="Group by">
+            <span class="fhead">Group by</span>
+            {#each GROUP.filter(([v]) => !(subject && v === 'subject')) as [v, l]}
+              <button role="menuitemradio" aria-checked={effGroup === v} class="fopt" class:on={effGroup === v} onclick={() => (groupBy = v)}>{l}</button>
+            {/each}
           </div>
           <div class="fgroup factions">
             <button class="fopt" disabled={!changed} onclick={reset}>Reset view</button>
@@ -143,27 +263,30 @@
     {#if draft}
       <li class="task open editing"><TaskEditor {draft} onclose={() => (draft = null)} /></li>
     {/if}
-    {#each visible as t (t.id)}
-      {@const s = store.subject(t.subjectId)}
-      {@const isOpen = openId === t.id}
-      <li class="task" class:done={t.done} class:open={isOpen} class:editing={isOpen}>
-        {#if isOpen}
-          <TaskEditor taskId={t.id} onclose={() => (openId = null)} />
-        {:else}
-          <div class="trow">
-            <input type="checkbox" checked={t.done} onchange={() => store.toggleTask(t)} aria-label="Done" />
-            <button class="tmain" onclick={() => openTask(t.id)}>
-              <span class="title">{t.title}</span>
-              {#if t.description}<span class="subtitle">{t.description}</span>{/if}
-            </button>
-            {#if s && !subject}<span class="tag" style:--c={s.color}>{s.name}</span>{/if}
-            {#if t.due}<span class="due" class:overdue={overdue(t)}>{label(t)}</span>{/if}
-            <button class="x" onclick={() => store.removeTask(t.id)} aria-label="Delete task">✕</button>
-          </div>
+    {#if groups}
+      {#each groups as g (g.key)}
+        {@const closed = isClosed(g)}
+        <li class="ghead">
+          <button aria-expanded={!closed} onclick={() => toggleGroup(g)}>
+            <svg class="chev" class:closed viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+            {#if g.color}<span class="dot" style:background={g.color}></span>{/if}
+            <span class="gname" class:od={g.overdue}>{g.label}</span>
+            <span class="gcount">{g.tasks.length}</span>
+          </button>
+        </li>
+        {#if !closed}
+          {#each g.tasks as t (t.id)}{@render row(t)}{/each}
         {/if}
-      </li>
+      {:else}
+        <li class="empty">{q ? `No tasks match “${query.trim()}”` : 'Nothing here. Clear skies ✦'}</li>
+      {/each}
     {:else}
-      <li class="empty">Nothing here. Clear skies ✦</li>
-    {/each}
+      {#each visible as t (t.id)}
+        {@render row(t)}
+      {:else}
+        <li class="empty">{q ? `No tasks match “${query.trim()}”` : 'Nothing here. Clear skies ✦'}</li>
+      {/each}
+    {/if}
   </ul>
 </section>

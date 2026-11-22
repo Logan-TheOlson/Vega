@@ -38,6 +38,7 @@ body {
   background: linear-gradient(135deg, rgba(138, 180, 255, .16), rgba(199, 155, 255, .08));
   box-shadow: 0 0 18px rgba(138, 180, 255, .12), inset 0 0 12px rgba(138, 180, 255, .06);
 }
+.navitem.within { color: var(--text); }
 .navitem:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .badge { margin-left: auto; font-size: .72rem; padding: 1px 8px; border-radius: 99px; background: #1c2260; color: var(--text); }
 main { position: relative; padding: 28px 32px; min-width: 0; }
@@ -231,3 +232,21 @@ button:disabled { opacity: .45; cursor: default; }
 .dp-day.sel { background: #1c2260; border-color: var(--accent); }
 .dp-foot { display: flex; justify-content: space-between; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 .dp-foot button { border-color: transparent; font-size: .85rem; color: var(--accent); }
+
+/* Task search */
+.tleft { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.sbtn { display: inline-flex; align-items: center; padding: 3px 6px; border-color: transparent; color: var(--muted); }
+.sbtn:hover { color: var(--text); background: #151a42; border-color: var(--line); }
+.sbox { display: flex; align-items: center; gap: 6px; padding: 0 8px; border: 1px solid var(--line); border-radius: 99px; background: #0d1030; color: var(--muted); }
+.sbox:focus-within { border-color: var(--accent); }
+.sbox input { width: 170px; padding: 2px 0; border: 0; background: transparent; font-size: .8rem; outline: none; }
+.sbox .x { padding: 0 2px; font-size: .75rem; }
+
+/* Grouped list headers */
+.list li.ghead { display: block; padding: 0; border-bottom: 0; margin-top: 6px; }
+.ghead button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 8px 4px 6px; border: 0; background: none; color: var(--text); font-size: .85rem; font-weight: 500; }
+.ghead button:hover .gname { color: var(--accent); }
+.chev { flex: none; color: var(--muted); transition: transform .15s; }
+.chev.closed { transform: rotate(-90deg); }
+.gname.od { color: var(--danger); }
+.gcount { font-size: .72rem; padding: 0 8px; border-radius: 99px; background: #1c2260; color: var(--muted); }
