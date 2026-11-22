@@ -117,6 +117,29 @@ describe('repeating tasks', () => {
     expect(dec.repeat).toEqual({ unit: 'month', every: 1, days: [30] });
   });
 
+  it('stops repeating after the end date', () => {
+    // Wednesdays until Dec 9: Dec 2 -> Dec 9 is still allowed, then the series ends
+    const t = add('2026-12-02', { unit: 'week', every: 1, days: [3], until: '2026-12-09' });
+    store.toggleTask(t);
+    const next = store.tasks.find((x) => x.id === t.nextId)!;
+    expect(next.due).toBe('2026-12-09');
+    expect(next.repeat?.until).toBe('2026-12-09'); // the end date carries over
+    store.toggleTask(next);
+    expect(store.tasks).toHaveLength(2); // no third task
+    expect(store.toast?.message).toContain('last one');
+    store.undo();
+    expect(next.done).toBe(false);
+  });
+
+  it('an end date on the very next date still allows it, and one before it stops at once', () => {
+    const t = add('2026-12-02', { unit: 'day', every: 1, until: '2026-12-03' });
+    store.toggleTask(t);
+    expect(store.tasks).toHaveLength(2); // Dec 3 is on the end date, so it is created
+    const u = add('2026-12-02', { unit: 'day', every: 1, until: '2026-12-02' });
+    store.toggleTask(u);
+    expect(store.tasks).toHaveLength(1); // nothing after Dec 2
+  });
+
   it('does not repeat a task that has no repeat', () => {
     const t = add('2026-11-23', null);
     store.toggleTask(t);

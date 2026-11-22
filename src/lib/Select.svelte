@@ -1,6 +1,7 @@
 <script lang="ts">
   /** A dropdown that matches the app theme (the browser's built-in list can't be styled). */
   export type Option = { value: string | null; label: string; color?: string };
+  import { inside } from './keys';
 
   let {
     value,
@@ -54,13 +55,13 @@
     e.stopPropagation(); // Escape closes only the list, not the card around it
   }
   function onWindowClick(e: MouseEvent) {
-    if (open && !(e.target as Element).closest(`[data-sel="${uid}"]`)) open = false;
+    if (open && !inside(e, `[data-sel="${uid}"]`)) open = false;
   }
 </script>
 
 <svelte:window onclick={onWindowClick} />
 
-<div class="selwrap {variant}" data-sel={uid}>
+<div class="selwrap sel-{variant}" data-sel={uid}>
   <button type="button" class="sel" role="combobox" aria-haspopup="listbox" aria-expanded={open} aria-label={label}
     aria-controls={open ? `${uid}-list` : undefined} aria-activedescendant={open ? `${uid}-${active}` : undefined}
     onclick={() => (open ? (open = false) : show())} onkeydown={onKey}>

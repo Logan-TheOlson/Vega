@@ -2,7 +2,7 @@
   import { store, ymd, type Task } from './store.svelte';
   import TaskEditor from './TaskEditor.svelte';
   import { formatDue, repeatLabel } from './model';
-  import { hasModifier, isTyping } from './keys';
+  import { hasModifier, inside, isTyping } from './keys';
   import { tick } from 'svelte';
   
   /** subjectId: show only this subject's tasks (null = all). filterDate: show only tasks due that day. */
@@ -206,7 +206,7 @@
   }
 
   function onWindowClick(e: MouseEvent) {
-    if (menuOpen && !(e.target as Element).closest('.fwrap')) menuOpen = false;
+    if (menuOpen && !inside(e, '.fwrap')) menuOpen = false;
   }
 </script>
 

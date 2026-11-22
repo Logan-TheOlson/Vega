@@ -6,7 +6,15 @@ export type RepeatUnit = 'day' | 'week' | 'month' | 'year';
  * - month: every N months on the `days` of the month (1–31; clamped to short months, so the 31st never drifts)
  * - year:  every N years on `month` (0–11) and `day`
  */
-export type Repeat = { unit: RepeatUnit; every: number; days?: number[]; day?: number; month?: number };
+export type Repeat = {
+  unit: RepeatUnit;
+  every: number;
+  days?: number[];
+  day?: number;
+  month?: number;
+  /** Last date (yyyy-mm-dd) an occurrence may fall on; no more are created after it. */
+  until?: string;
+};
 
 export type Subject = { id: string; name: string; color: string; created: number };
 export type Task = { id: string; title: string; due: string | null; done: boolean; created: number; subjectId: string | null; description: string;
@@ -57,6 +65,12 @@ export function normRepeat(x: unknown): Repeat | null {
   if (!x || typeof x !== 'object') return null;
   const r = x as Record<string, unknown>;
   const every = intIn(r.every, 1, 99) ?? 1;
+  const until = typeof r.until === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.until) ? r.until : undefined;
+  const rule = normRule(r, every);
+  return rule && until ? { ...rule, until } : rule;
+}
+
+function normRule(r: Record<string, unknown>, every: number): Repeat | null {
   switch (r.unit) {
     case 'day': return { unit: 'day', every };
     case 'week': { const days = cleanDays(r.days); return days ? { unit: 'week', every, days } : null; }
@@ -199,7 +213,15 @@ const ordinal = (n: number) => {
 };
 
 /** "Every day", "Every weekday", "Every Fri", "Every 2 weeks on Fri", "Every month on the 1st, 15th", … */
-export function repeatLabel(rule: Repeat, locale?: string): string {
+export function repeatLabel(rule: Repeat, locale?: string, now = new Date()): string {
+  const base = repeatBase(rule, locale);
+  if (!rule.until) return base;
+  const [y, m, d] = rule.until.split('-').map(Number);
+  const date = new Date(y, m - 1, d).toLocaleDateString(locale, { month: 'short', day: 'numeric', ...(y !== now.getFullYear() && { year: 'numeric' }) });
+  return `${base} until ${date}`;
+}
+
+function repeatBase(rule: Repeat, locale?: string): string {
   const n = rule.every;
   const dayName = (i: number, style: 'short' | 'long') => new Date(2024, 0, 7 + i).toLocaleDateString(locale, { weekday: style }); // 2024-01-07 was a Sunday
   switch (rule.unit) {

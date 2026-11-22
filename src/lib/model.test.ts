@@ -154,6 +154,17 @@ describe('repeat rules', () => {
     expect(L({ unit: 'month', every: 1, days: [13] })).toBe('Every month on the 13th');
     expect(L({ unit: 'year', every: 1, month: 10, day: 21 })).toBe('Every year on Nov 21');
   });
+  it('keeps a valid end date and drops a bad one', () => {
+    expect(normRepeat({ unit: 'week', every: 1, days: [1], until: '2026-12-31' })).toEqual({ unit: 'week', every: 1, days: [1], until: '2026-12-31' });
+    expect(normRepeat({ unit: 'day', every: 2, until: '2026-12-31' })).toEqual({ unit: 'day', every: 2, until: '2026-12-31' });
+    expect(normRepeat({ unit: 'day', every: 2, until: 'soon' })).toEqual({ unit: 'day', every: 2 });
+    expect(normRepeat({ unit: 'week', every: 1, days: [], until: '2026-12-31' })).toBeNull();
+  });
+  it('labels an end date, with the year only when it is not this year', () => {
+    const now = new Date(2026, 10, 20);
+    expect(repeatLabel({ unit: 'week', every: 1, days: [3], until: '2026-12-31' }, 'en-US', now)).toBe('Every Wednesday until Dec 31');
+    expect(repeatLabel({ unit: 'month', every: 1, days: [1], until: '2027-06-01' }, 'en-US', now)).toBe('Every month on the 1st until Jun 1, 2027');
+  });
   it('reads old single-day monthly rules as a day list', () => {
     expect(normRepeat({ unit: 'month', every: 1, day: 21 })).toEqual({ unit: 'month', every: 1, days: [21] });
     expect(normRepeat({ unit: 'month', every: 1, days: [15, 1, 15, 40] })).toEqual({ unit: 'month', every: 1, days: [1, 15] });

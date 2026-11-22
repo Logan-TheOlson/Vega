@@ -6,7 +6,7 @@
   import Calendar from '$lib/Calendar.svelte';
   import Notes from '$lib/Notes.svelte';
   import Shortcuts from '$lib/Shortcuts.svelte';
-  import { hasModifier, isTyping } from '$lib/keys';
+  import { hasModifier, inside, isTyping } from '$lib/keys';
   import { SUBJECT_COLORS } from '$lib/model';
   import { invoke } from '@tauri-apps/api/core';
 
@@ -60,8 +60,8 @@
     if (subjectPick === id) pickSubject(null);
   }
   function onWindowClick(e: MouseEvent) {
-    if (menuId && !(e.target as Element).closest('.subrow')) menuId = null;
-    if (backupOpen && !(e.target as Element).closest('.backup')) backupOpen = false;
+    if (menuId && !inside(e, '.subrow')) menuId = null;
+    if (backupOpen && !inside(e, '.backup')) backupOpen = false;
   }
   function onWindowKey(e: KeyboardEvent) {
     if (e.key === 'Escape') { menuId = null; backupOpen = false; }

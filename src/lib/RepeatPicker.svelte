@@ -2,6 +2,8 @@
   import { slide } from 'svelte/transition';
   import { repeatLabel, ymd, type Repeat } from './model';
   import Select from './Select.svelte';
+  import DatePicker from './DatePicker.svelte';
+  import { inside } from './keys';
 
   /** `due` is the task's due date; new weekly and monthly rules start from its weekday or day of the month. */
   let { value = null, due = null, onchange }: {
@@ -43,9 +45,10 @@
     if (unit === 'none') return onchange(null);
     const n = value?.every ?? 1;
     const d = base();
-    if (unit === 'day') onchange({ unit: 'day', every: n });
-    else if (unit === 'week') onchange({ unit: 'week', every: n, days: [d.getDay()] });
-    else if (unit === 'month') onchange({ unit: 'month', every: n, days: [d.getDate()] });
+    const until = value?.until ? { until: value.until } : {}; // the end date survives a change of pattern
+    if (unit === 'day') onchange({ unit: 'day', every: n, ...until });
+    else if (unit === 'week') onchange({ unit: 'week', every: n, days: [d.getDay()], ...until });
+    else if (unit === 'month') onchange({ unit: 'month', every: n, days: [d.getDate()], ...until });
   }
   function setEvery(raw: string) {
     if (!value) return;
@@ -65,7 +68,7 @@
     if (days.length) onchange({ ...value, days }); // at least one day stays selected
   }
   function onWindowClick(e: MouseEvent) {
-    if (open && !(e.target as Element).closest('.rpwrap')) open = false;
+    if (open && !inside(e, '.rpwrap')) open = false;
   }
 </script>
 
@@ -124,6 +127,14 @@
             {/each}
           </div>
           <p class="muted rp-hint">Pick as many as you like. Shorter months use their last day.</p>
+        </div>
+      {/if}
+
+      {#if value}
+        <div class="rp-end">
+          <span class="rp-title">Ends</span>
+          <DatePicker value={value.until ?? null} placeholder="Never" min={due}
+            onchange={(v) => { const { until: _drop, ...rest } = value; onchange(v ? { ...rest, until: v } : rest); }} />
         </div>
       {/if}
 

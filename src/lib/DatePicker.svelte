@@ -1,7 +1,14 @@
 <script lang="ts">
   import { ymd } from './model';
+  import { inside } from './keys';
 
-  let { value = null, onchange }: { value?: string | null; onchange: (v: string | null) => void } = $props();
+  let { value = null, onchange, placeholder = 'Due date', min = null }: {
+    value?: string | null;
+    onchange: (v: string | null) => void;
+    placeholder?: string;
+    /** Days before this date can't be picked. */
+    min?: string | null;
+  } = $props();
 
   const parse = (v: string) => { const [y, m, d] = v.split('-').map(Number); return new Date(y, m - 1, d); };
   const today = ymd(new Date());
@@ -23,11 +30,11 @@
   });
 
   const label = $derived(
-    value ? parse(value).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : 'Due date'
+    value ? parse(value).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : placeholder
   );
 
   function toggle() {
-    if (!open) cursor = startOfMonth(value ? parse(value) : new Date());
+    if (!open) cursor = startOfMonth(value ? parse(value) : min && min > today ? parse(min) : new Date());
     open = !open;
   }
   function pick(v: string | null) {
@@ -35,7 +42,7 @@
     open = false;
   }
   function onWindowClick(e: MouseEvent) {
-    if (open && !(e.target as Element).closest('.dpwrap')) open = false;
+    if (open && !inside(e, '.dpwrap')) open = false;
   }
 </script>
 
@@ -52,7 +59,7 @@
 
   {#if open}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <div class="dp" role="dialog" aria-label="Choose due date" tabindex="-1"
+    <div class="dp" role="dialog" aria-label="Choose a date" tabindex="-1"
       onkeydown={(e) => e.key === 'Escape' && (e.stopPropagation(), (open = false))}>
       <div class="dp-head">
         <button type="button" onclick={() => shift(-1)} aria-label="Previous month">‹</button>
@@ -63,11 +70,11 @@
         {#each ['S', 'M', 'T', 'W', 'T', 'F', 'S'] as d}<div class="dp-dow">{d}</div>{/each}
         {#each cells as c (c.key)}
           <button type="button" class="dp-day" class:other={c.other} class:today={c.key === today} class:sel={c.key === value}
-            onclick={() => pick(c.key)}>{c.d.getDate()}</button>
+            disabled={!!min && c.key < min} onclick={() => pick(c.key)}>{c.d.getDate()}</button>
         {/each}
       </div>
       <div class="dp-foot">
-        <button type="button" onclick={() => pick(today)}>Today</button>
+        <button type="button" disabled={!!min && today < min} onclick={() => pick(today)}>Today</button>
         <button type="button" disabled={!value} onclick={() => pick(null)}>Clear</button>
       </div>
     </div>

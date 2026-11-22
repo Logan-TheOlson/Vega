@@ -169,12 +169,6 @@ input[type='checkbox']:focus-visible { outline: 2px solid var(--accent); outline
 }
 .m-desc:focus { color: var(--text); }
 .m-chips { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; }
-.pill {
-  position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid var(--line);
-  border-radius: 99px; background: #0d1030; color: var(--muted); font-size: .85rem;
-}
-.pill:focus-within { border-color: var(--accent); }
-.pill-subject { flex: none; }
 .m-foot { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
 .m-foot .muted { margin-right: auto; }
 button:disabled { opacity: .45; cursor: default; }
@@ -313,7 +307,7 @@ kbd {
 
 /* Themed dropdown (replaces the browser's own list) */
 .selwrap { position: relative; display: inline-block; min-width: 0; }
-.selwrap.field { display: block; }
+.selwrap.sel-field { display: block; }
 .sel {
   display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; cursor: pointer;
   background: #0d1030; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit;
@@ -322,8 +316,8 @@ kbd {
 .sel-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sel-chev { flex: none; color: var(--muted); transition: transform .15s; }
 .sel[aria-expanded='true'] .sel-chev { transform: rotate(180deg); }
-.selwrap.pill .sel { width: auto; padding: 5px 12px; border-radius: 99px; font-size: .85rem; color: var(--muted); }
-.selwrap.pill .sel:hover { color: var(--text); }
+.selwrap.sel-pill .sel { width: auto; padding: 5px 12px; border-radius: 99px; font-size: .85rem; color: var(--muted); }
+.selwrap.sel-pill .sel:hover { color: var(--text); }
 .selwrap .dot { width: 9px; height: 9px; }
 .sel-list {
   position: absolute; z-index: 40; top: calc(100% + 6px); min-width: 100%; width: max-content; max-width: 260px; max-height: 260px;
@@ -353,3 +347,9 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 *::-webkit-scrollbar-track, *::-webkit-scrollbar-corner { background: transparent; }
 *::-webkit-scrollbar-thumb { background: #2b3172; border: 3px solid transparent; border-radius: 99px; background-clip: content-box; }
 *::-webkit-scrollbar-thumb:hover { background: #3d46a0; border: 3px solid transparent; background-clip: content-box; }
+
+/* End date row in the repeat menu */
+.rp-end { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.rp-end .dpbtn { padding-left: 6px; }
+.dp-day:disabled { opacity: .3; cursor: default; }
+.dp-day:disabled:hover { border-color: transparent; }

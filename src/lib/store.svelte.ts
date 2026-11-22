@@ -186,6 +186,11 @@ class Store {
   #spawnNext(t: Task) {
     if (t.nextId && this.tasks.some((x) => x.id === t.nextId && !x.done)) return; // already scheduled
     const due = nextOccurrence(t.repeat!, t.due, ymd(new Date()));
+    if (t.repeat!.until && due > t.repeat!.until) {
+      // The series has reached its end date: this was the last occurrence.
+      this.showToast(`That was the last one: the repeat ends ${formatDue(t.repeat!.until)}`, { label: 'Undo', run: () => this.toggleTask(t) });
+      return;
+    }
     const next: Task = {
       id: uid(), title: t.title, description: t.description, subjectId: t.subjectId,
       repeat: $state.snapshot(t.repeat) as Repeat, due, done: false, created: Date.now()
