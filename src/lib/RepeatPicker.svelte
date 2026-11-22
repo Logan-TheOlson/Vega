@@ -1,6 +1,7 @@
 <script lang="ts">
   import { slide } from 'svelte/transition';
   import { repeatLabel, ymd, type Repeat } from './model';
+  import Select from './Select.svelte';
 
   /** `due` is the task's due date; new weekly and monthly rules start from its weekday or day of the month. */
   let { value = null, due = null, onchange }: {
@@ -22,6 +23,15 @@
   const label = $derived(value ? repeatLabel(value) : 'Repeat');
   const every = $derived(value?.every ?? 1);
   const unitValue = $derived(value ? (value.unit === 'year' ? 'year' : value.unit) : 'none');
+
+  const unitOptions = $derived([
+    { value: 'none', label: "Doesn't repeat" },
+    { value: 'day', label: every === 1 ? 'day' : 'days' },
+    { value: 'week', label: every === 1 ? 'week' : 'weeks' },
+    { value: 'month', label: every === 1 ? 'month' : 'months' },
+    ...(value?.unit === 'year' ? [{ value: 'year', label: every === 1 ? 'year' : 'years' }] : [])
+  ]);
+  const bump = (d: number) => setEvery(String(every + d));
 
   const base = () => {
     const [y, m, d] = (due ?? ymd(new Date())).split('-').map(Number);
@@ -77,16 +87,22 @@
       <div class="rp-row">
         <span class="rp-title">Repeat every</span>
         {#if value}
-          <input class="rp-num" type="number" min="1" max="99" value={every} aria-label="Repeat every how many"
-            onchange={(e) => setEvery(e.currentTarget.value)} />
+          <div class="stepper">
+            <input class="rp-num" type="number" min="1" max="99" value={every} aria-label="Repeat every how many"
+              onchange={(e) => setEvery(e.currentTarget.value)} />
+            <div class="stepper-btns">
+              <button type="button" tabindex="-1" aria-label="Increase" onclick={() => bump(1)}>
+                <svg viewBox="0 0 10 6" width="8" height="5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 5l4-4 4 4" /></svg>
+              </button>
+              <button type="button" tabindex="-1" aria-label="Decrease" onclick={() => bump(-1)}>
+                <svg viewBox="0 0 10 6" width="8" height="5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 1l4 4 4-4" /></svg>
+              </button>
+            </div>
+          </div>
         {/if}
-        <select class="rp-unit" value={unitValue} aria-label="Repeat unit" onchange={(e) => setUnit(e.currentTarget.value)}>
-          <option value="none">Doesn't repeat</option>
-          <option value="day">{every === 1 ? 'day' : 'days'}</option>
-          <option value="week">{every === 1 ? 'week' : 'weeks'}</option>
-          <option value="month">{every === 1 ? 'month' : 'months'}</option>
-          {#if value?.unit === 'year'}<option value="year">{every === 1 ? 'year' : 'years'}</option>{/if}
-        </select>
+        <div class="rp-unit">
+          <Select label="Repeat unit" value={unitValue} options={unitOptions} onchange={(v) => setUnit(v ?? 'none')} />
+        </div>
       </div>
 
       {#if value?.unit === 'week'}

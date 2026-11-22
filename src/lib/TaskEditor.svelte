@@ -2,6 +2,7 @@
   import { store } from './store.svelte';
   import DatePicker from './DatePicker.svelte';
   import RepeatPicker from './RepeatPicker.svelte';
+  import Select from './Select.svelte';
   import { firstOccurrence, ymd, type Repeat } from './model';
 
   /** Pass taskId to view/edit an existing task, or draft to create a new one. */
@@ -43,7 +44,10 @@
   $effect(() => { taskId; confirmDelete = false; });
 
   const subjectId = $derived(task ? task.subjectId : nSubject);
-  const dotColor = $derived(store.subject(subjectId)?.color ?? 'var(--line)');
+  const subjectOptions = $derived([
+    { value: null, label: 'No subject' },
+    ...store.subjects.map((x) => ({ value: x.id, label: x.name, color: x.color }))
+  ]);
 
   const created = $derived(
     task ? new Date(task.created).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : ''
@@ -81,20 +85,8 @@
           <input class="m-title" autofocus placeholder="Task name" aria-label="Title" bind:value={nTitle}
             onkeydown={(e) => e.key === 'Enter' && add()} />
         {/if}
-        <label class="pill pill-subject" aria-label="Subject">
-        <span class="dot" style:background={dotColor}></span>
-        {#if task}
-          <select bind:value={task.subjectId} onchange={() => store.touchTask()}>
-            <option value={null}>No subject</option>
-            {#each store.subjects as sub (sub.id)}<option value={sub.id}>{sub.name}</option>{/each}
-          </select>
-        {:else}
-          <select bind:value={nSubject}>
-            <option value={null}>No subject</option>
-            {#each store.subjects as sub (sub.id)}<option value={sub.id}>{sub.name}</option>{/each}
-          </select>
-        {/if}
-      </label>
+        <Select variant="pill" align="right" label="Subject" value={subjectId} options={subjectOptions}
+          onchange={(v) => { if (task) { task.subjectId = v; store.touchTask(); } else nSubject = v; }} />
         <button class="x" onclick={onclose} aria-label="Close">✕</button>
       </div>
 
