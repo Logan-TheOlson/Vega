@@ -26,6 +26,7 @@
         [['Delete'], 'Delete the selected task']
       ]
     },
+    { title: 'Subject page', rows: [[['A'], 'Add anything (task, date, link or note)']] },
     { title: 'Notes', rows: [[['N'], 'New note']] }
   ];
 

@@ -5,7 +5,7 @@
   import Tasks from '$lib/Tasks.svelte';
   import Calendar from '$lib/Calendar.svelte';
   import Notes from '$lib/Notes.svelte';
-  import SubjectHub from '$lib/SubjectHub.svelte';
+  import SubjectPage from '$lib/SubjectPage.svelte';
   import DayEvents from '$lib/DayEvents.svelte';
   import Shortcuts from '$lib/Shortcuts.svelte';
   import { hasModifier, inside, isTyping } from '$lib/keys';
@@ -225,7 +225,7 @@
       {#if shownTab === 'tasks'}
         <Tasks />
       {:else if shownTab === 'subject' && subjectId}
-        {#key subjectId}<SubjectHub {subjectId} />{/key}
+        {#key subjectId}<SubjectPage {subjectId} />{/key}
       {:else if shownTab === 'calendar'}
         <div class="cal-split">
           <Calendar bind:selected />

@@ -5,7 +5,7 @@
   import { tick } from 'svelte';
 
   /** With a subject, only that subject's notes are listed and new notes belong to it (used inside a subject hub). */
-  let { subjectId = null }: { subjectId?: string | null } = $props();
+  let { subjectId = null, keys = true }: { subjectId?: string | null; keys?: boolean } = $props();
 
   let activeId = $state<string | null>(null);
   const sorted = $derived(
@@ -23,7 +23,7 @@
     document.querySelector<HTMLInputElement>('.ntitle')?.focus();
   }
   function onKey(e: KeyboardEvent) {
-    if (e.key === 'n' && !hasModifier(e) && !isTyping(e) && !(e.target as Element).closest('.backup')) {
+    if (keys && e.key === 'n' && !hasModifier(e) && !isTyping(e) && !(e.target as Element).closest('.backup')) {
       e.preventDefault();
       newNote();
     }

@@ -291,10 +291,21 @@ class Store {
     });
   }
 
-  addTask(title: string, due: string | null, subjectId: string | null = null, description = '', repeat: Repeat | null = null) {
+  addTask(title: string, due: string | null, subjectId: string | null = null, description = '', repeat: Repeat | null = null): string {
     // A repeating task needs a due date to repeat from.
     const first = due ?? (repeat ? firstOccurrence(repeat, ymd(new Date())) : null);
-    this.tasks.unshift({ id: uid(), title, due: first, done: false, created: Date.now(), subjectId, description, repeat: repeat ? { ...repeat } : null });
+    const id = uid();
+    this.tasks.unshift({ id, title, due: first, done: false, created: Date.now(), subjectId, description, repeat: repeat ? { ...repeat } : null });
+    this.save();
+    return id;
+  }
+
+  /** Quietly removes something that was just added (the Undo of the add bar), with no message of its own. */
+  discard(kind: 'task' | 'date' | 'link' | 'note', id: string) {
+    if (kind === 'task') this.tasks = this.tasks.filter((t) => t.id !== id);
+    else if (kind === 'date') this.events = this.events.filter((e) => e.id !== id);
+    else if (kind === 'link') this.attachments = this.attachments.filter((a) => a.id !== id);
+    else this.notes = this.notes.filter((n) => n.id !== id);
     this.save();
   }
   /** Call after editing a task's fields in place. */
