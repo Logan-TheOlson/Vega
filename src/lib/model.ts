@@ -23,11 +23,19 @@ export type Task = { id: string; title: string; due: string | null; done: boolea
   /** The next occurrence created when this repeating task was completed. */
   nextId?: string | null;
 };
-export type Note = { id: string; title: string; body: string; updated: number };
-export type Data = { version: number; subjects: Subject[]; tasks: Task[]; notes: Note[] };
+export type Note = { id: string; title: string; body: string; updated: number; subjectId: string | null };
+
+/** Something with a date that belongs to a subject: an exam, a deadline, a class meeting (which can repeat). */
+export type SubjectEvent = { id: string; subjectId: string; title: string; date: string; time: string | null; repeat: Repeat | null };
+
+/** A file copied into Vega, or a web link, attached to a subject. */
+export type Attachment =
+  | { id: string; subjectId: string; kind: 'file'; name: string; size: number; added: number }
+  | { id: string; subjectId: string; kind: 'link'; name: string; url: string; added: number };
+export type Data = { version: number; subjects: Subject[]; tasks: Task[]; notes: Note[]; events: SubjectEvent[]; attachments: Attachment[] };
 
 /** Bump when the stored shape changes, and add a step to `migrations`. */
-export const CURRENT_VERSION = 4;
+export const CURRENT_VERSION = 5;
 
 /** Preset subject colors (picked in the UI). */
 export const SUBJECT_COLORS = ['#8ab4ff', '#c79bff', '#ff8fb1', '#ffb86b', '#f2e46a', '#7be0a6', '#5fd8e6', '#a0a8d8'];
@@ -47,6 +55,8 @@ const migrations: Record<number, (d: any) => any> = {
   2: (d) => ({ ...d, version: 3, tasks: (d.tasks ?? []).map((t: any) => ({ ...t, description: '' })) }),
   // v4 adds weekday repeats; existing tasks don't repeat.
   3: (d) => ({ ...d, version: 4, tasks: (d.tasks ?? []).map((t: any) => ({ ...t, repeat: null })) }),
+  // v5 adds subject hubs: notes can belong to a subject, and subjects can have dates and attachments.
+  4: (d) => ({ ...d, version: 5, notes: (d.notes ?? []).map((n: any) => ({ ...n, subjectId: null })), events: [], attachments: [] }),
 };
 
 const cleanDays = (x: unknown, lo = 0, hi = 6): number[] | null => {
@@ -84,8 +94,11 @@ function normRule(r: Record<string, unknown>, every: number): Repeat | null {
   }
 }
 
+const isYmd = (x: unknown): x is string => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x);
+const isTime = (x: unknown): x is string => typeof x === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(x);
+
 export function emptyData(): Data {
-  return { version: CURRENT_VERSION, subjects: [], tasks: [], notes: [] };
+  return { version: CURRENT_VERSION, subjects: [], tasks: [], notes: [], events: [], attachments: [] };
 }
 
 /** Parses stored JSON, upgrading it to the current version. Throws on unreadable or too-new data. */
@@ -104,7 +117,18 @@ export function parseData(raw: string): Data {
   const known = new Set(subjects.map((s) => s.id));
   // Drop references to subjects that no longer exist.
   const tasks: Task[] = list(d.tasks).map((t: Task) => ({ ...t, subjectId: t.subjectId && known.has(t.subjectId) ? t.subjectId : null, repeat: normRepeat(t.repeat) }));
-  return { version: v, subjects, tasks, notes: list(d.notes) };
+  const ref = (id: unknown) => (typeof id === 'string' && known.has(id) ? id : null);
+  const notes: Note[] = list(d.notes).map((n: Note) => ({ ...n, subjectId: ref(n.subjectId) }));
+  // Dates and attachments only make sense inside a subject, so ones that lost theirs are dropped.
+  const events: SubjectEvent[] = list(d.events)
+    .filter((e: any) => e && typeof e.id === 'string' && typeof e.title === 'string' && isYmd(e.date) && ref(e.subjectId))
+    .map((e: any) => ({ id: e.id, subjectId: e.subjectId, title: e.title, date: e.date, time: isTime(e.time) ? e.time : null, repeat: normRepeat(e.repeat) }));
+  const attachments: Attachment[] = list(d.attachments).filter(
+    (a: any) =>
+      a && typeof a.id === 'string' && typeof a.name === 'string' && ref(a.subjectId) &&
+      ((a.kind === 'file' && typeof a.size === 'number') || (a.kind === 'link' && typeof a.url === 'string'))
+  );
+  return { version: v, subjects, tasks, notes, events, attachments };
 }
 
 /** yyyy-mm-dd in local time */
@@ -242,4 +266,44 @@ function repeatBase(rule: Repeat, locale?: string): string {
       return `Every ${n === 1 ? 'year' : `${n} years`}${when}`;
     }
   }
+}
+
+/** Dates (yyyy-mm-dd) an event falls on between `from` and `to`, oldest first. */
+export function eventOccurrences(ev: SubjectEvent, from: string, to: string): string[] {
+  if (!ev.repeat) return ev.date >= from && ev.date <= to ? [ev.date] : [];
+  const out: string[] = [];
+  let d = ev.date;
+  for (let i = 0; i < 5000 && d <= to; i++) {
+    if (ev.repeat.until && d > ev.repeat.until) break;
+    if (d >= from) out.push(d);
+    d = nextOccurrence(ev.repeat, d, d);
+  }
+  return out;
+}
+
+/** The event's next date on or after `today`, or null when it has none left. */
+export function nextEventDate(ev: SubjectEvent, today: string): string | null {
+  if (!ev.repeat) return ev.date >= today ? ev.date : null;
+  let d = ev.date;
+  for (let i = 0; i < 5000; i++) {
+    if (ev.repeat.until && d > ev.repeat.until) return null;
+    if (d >= today) return d;
+    d = nextOccurrence(ev.repeat, d, d);
+  }
+  return null;
+}
+
+/** "10:30" -> "10:30 AM" (or the 24-hour form, depending on the locale). */
+export function formatTime(t: string, locale?: string): string {
+  const [h, m] = t.split(':').map(Number);
+  return new Date(2000, 0, 1, h, m).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
+}
+
+export function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ['KB', 'MB', 'GB'];
+  let n = bytes / 1024;
+  let i = 0;
+  while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+  return `${n >= 10 || Number.isInteger(n) ? Math.round(n) : n.toFixed(1)} ${units[i]}`;
 }

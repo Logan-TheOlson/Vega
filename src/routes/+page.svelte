@@ -5,6 +5,8 @@
   import Tasks from '$lib/Tasks.svelte';
   import Calendar from '$lib/Calendar.svelte';
   import Notes from '$lib/Notes.svelte';
+  import SubjectHub from '$lib/SubjectHub.svelte';
+  import DayEvents from '$lib/DayEvents.svelte';
   import Shortcuts from '$lib/Shortcuts.svelte';
   import { hasModifier, inside, isTyping } from '$lib/keys';
   import { SUBJECT_COLORS } from '$lib/model';
@@ -15,26 +17,29 @@
     { id: 'calendar', label: 'Calendar', icon: 'M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z' },
     { id: 'notes', label: 'Notes', icon: 'M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4' }
   ] as const;
-  type TabId = (typeof tabs)[number]['id'];
+  /** 'subject' is a subject's hub; it has no item of its own in the list above, the subjects under Tasks open it. */
+  type TabId = (typeof tabs)[number]['id'] | 'subject';
 
   const saved = (() => {
     try { return localStorage.getItem('vega.tab'); } catch { return null; }
   })();
-  let tab = $state<TabId>(tabs.some((t) => t.id === saved) ? (saved as TabId) : 'tasks');
+  let tab = $state<TabId>(tabs.some((t) => t.id === saved) || saved === 'subject' ? (saved as TabId) : 'tasks');
   let selected = $state<string | null>(null);
 
-  // Subject shown on the Tasks page (null = all tasks). Remembered across launches.
+  // The subject whose hub is open. Remembered across launches.
   const savedSubject = (() => {
     try { return localStorage.getItem('vega.subject'); } catch { return null; }
   })();
   let subjectPick = $state<string | null>(savedSubject);
   const subjectId = $derived(store.subject(subjectPick) ? subjectPick : null);
+  // A hub for a subject that no longer exists falls back to the Tasks page.
+  const shownTab = $derived<TabId>(tab === 'subject' && !subjectId ? 'tasks' : tab);
   let adding = $state(false);
   let newName = $state('');
 
   function pickSubject(id: string | null) {
     subjectPick = id;
-    select('tasks');
+    select(id ? 'subject' : 'tasks');
     try { id ? localStorage.setItem('vega.subject', id) : localStorage.removeItem('vega.subject'); } catch {}
   }
   function createSubject(e: SubmitEvent) {
@@ -97,10 +102,8 @@
     tab = id;
     try { localStorage.setItem('vega.tab', id); } catch {}
   }
-  /** The Tasks item shows all tasks, so it clears any selected subject. */
   function go(id: TabId) {
-    if (id === 'tasks') pickSubject(null);
-    else select(id);
+    select(id);
   }
   function onKey(e: KeyboardEvent) {
     const i = tabs.findIndex((t) => t.id === tab);
@@ -140,9 +143,8 @@
       <div class="brand"><span class="logo">✦</span> Vega</div>
       <div class="navlist" role="tablist" aria-orientation="vertical" tabindex="-1" onkeydown={onKey}>
         {#each tabs as t (t.id)}
-          <button role="tab" id="tab-{t.id}" class="navitem" class:active={tab === t.id && !(t.id === 'tasks' && subjectId)}
-            class:within={t.id === 'tasks' && tab === 'tasks' && !!subjectId}
-            aria-selected={tab === t.id} aria-controls="panel-{t.id}" tabindex={tab === t.id ? 0 : -1}
+          <button role="tab" id="tab-{t.id}" class="navitem" class:active={shownTab === t.id}
+            aria-selected={shownTab === t.id} aria-controls="panel-{shownTab}" tabindex={shownTab === t.id || (shownTab === 'subject' && t.id === 'tasks') ? 0 : -1}
             onclick={() => go(t.id)}>
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={t.icon} /></svg>
@@ -153,7 +155,7 @@
             <div class="subnav" role="group" aria-label="Subjects">
               {#each store.subjects as sub (sub.id)}
                 <div class="subrow" oncontextmenu={(e) => { e.preventDefault(); openMenu(sub.id); }} role="presentation">
-                  <button class="subitem" class:active={tab === 'tasks' && subjectId === sub.id}
+                  <button class="subitem" class:active={shownTab === 'subject' && subjectId === sub.id}
                     onclick={() => pickSubject(sub.id)}>
                     <span class="dot" style:background={sub.color}></span>
                     <span class="sname">{sub.name}</span>
@@ -178,7 +180,7 @@
                       <button class="danger menu-del" onclick={() => deleteSubject(sub.id)}>
                         {confirmDelete ? 'Click again to confirm' : 'Delete subject'}
                       </button>
-                      {#if confirmDelete}<span class="menu-note">Its tasks are kept, unassigned.</span>{/if}
+                      {#if confirmDelete}<span class="menu-note">Tasks and notes are kept. Its dates, files and links are deleted (you can undo).</span>{/if}
                     </div>
                   {/if}
                 </div>
@@ -211,7 +213,7 @@
           <div class="bmenu" role="menu">
             <button role="menuitem" class="fopt" onclick={() => { backupOpen = false; store.exportBackup(); }}>Export backup…</button>
             <button role="menuitem" class="fopt" onclick={() => { backupOpen = false; store.importBackup(); }}>Import backup…</button>
-            <p class="bnote">Vega also saves a backup automatically once a day and keeps the last 7.</p>
+            <p class="bnote">Vega also saves a backup automatically once a day and keeps the last 7. Backups cover your data, but not the files you attached to subjects.</p>
             {#if backupPath}<p class="bpath">{backupPath}</p>{/if}
           </div>
         {/if}
@@ -219,13 +221,18 @@
     </aside>
     <main>
       {#if store.error}<p class="err">{store.error}</p>{/if}
-      <div role="tabpanel" id="panel-{tab}" aria-labelledby="tab-{tab}" tabindex="-1">
-      {#if tab === 'tasks'}
-        <Tasks {subjectId} />
-      {:else if tab === 'calendar'}
+      <div role="tabpanel" id="panel-{shownTab}" tabindex="-1">
+      {#if shownTab === 'tasks'}
+        <Tasks />
+      {:else if shownTab === 'subject' && subjectId}
+        {#key subjectId}<SubjectHub {subjectId} />{/key}
+      {:else if shownTab === 'calendar'}
         <div class="cal-split">
           <Calendar bind:selected />
-          <Tasks filterDate={selected} onclearDate={() => (selected = null)} />
+          <div class="cal-day">
+            {#if selected}<DayEvents date={selected} onopen={pickSubject} />{/if}
+            <Tasks filterDate={selected} onclearDate={() => (selected = null)} />
+          </div>
         </div>
       {:else}
         <Notes />

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { CURRENT_VERSION, firstOccurrence, formatDue, nextOccurrence, normRepeat, parseData, repeatLabel, ymd, type Repeat } from './model';
+import { CURRENT_VERSION, eventOccurrences, formatSize, formatTime, nextEventDate, firstOccurrence, formatDue, nextOccurrence, normRepeat, parseData, repeatLabel, ymd, type Repeat, type SubjectEvent } from './model';
 
 describe('parseData', () => {
   it('returns empty data for a first run', () => {
-    expect(parseData('')).toEqual({ version: CURRENT_VERSION, subjects: [], tasks: [], notes: [] });
+    expect(parseData('')).toEqual({ version: CURRENT_VERSION, subjects: [], tasks: [], notes: [], events: [], attachments: [] });
   });
   it('migrates unversioned files', () => {
     const t = { id: 'a', title: 'x', due: null, done: false, created: 1 };
@@ -21,7 +21,7 @@ describe('parseData', () => {
   it('clears task references to missing subjects', () => {
     const subj = { id: 's1', name: 'Physics', color: '#fff', created: 1 };
     const mk = (id: string, subjectId: string) => ({ id, title: id, due: null, done: false, created: 1, subjectId, description: '', repeat: null });
-    const d = parseData(JSON.stringify({ version: 4, subjects: [subj], tasks: [mk('a', 's1'), mk('b', 'gone')], notes: [] }));
+    const d = parseData(JSON.stringify({ version: 5, subjects: [subj], tasks: [mk('a', 's1'), mk('b', 'gone')], notes: [] }));
     expect(d.tasks.map((t) => t.subjectId)).toEqual(['s1', null]);
   });
   it('migrates v2 files by adding task descriptions', () => {
@@ -188,5 +188,86 @@ describe('repeat rules', () => {
     const t = { id: 'a', title: 'x', due: null, done: false, created: 1, subjectId: null, description: '', repeat: [1, 3] };
     const d = parseData(JSON.stringify({ version: 4, subjects: [], tasks: [t], notes: [] }));
     expect(d.tasks[0].repeat).toEqual({ unit: 'week', every: 1, days: [1, 3] });
+  });
+});
+
+describe('subject hubs (data v5)', () => {
+  it('migrates v4 files: notes get no subject, no events or attachments yet', () => {
+    const note = { id: 'n', title: 't', body: 'b', updated: 1 };
+    const d = parseData(JSON.stringify({ version: 4, subjects: [], tasks: [], notes: [note] }));
+    expect(d.version).toBe(CURRENT_VERSION);
+    expect(d.notes).toEqual([{ ...note, subjectId: null }]);
+    expect(d.events).toEqual([]);
+    expect(d.attachments).toEqual([]);
+  });
+
+  const subj = { id: 's1', name: 'Math', color: '#fff', created: 1 };
+  it('keeps valid events and attachments, drops broken ones and ones without a subject', () => {
+    const d = parseData(JSON.stringify({
+      version: 5, subjects: [subj], tasks: [],
+      notes: [{ id: 'n1', title: '', body: '', updated: 1, subjectId: 's1' }, { id: 'n2', title: '', body: '', updated: 1, subjectId: 'gone' }],
+      events: [
+        { id: 'e1', subjectId: 's1', title: 'Midterm', date: '2026-12-10', time: '09:30', repeat: null },
+        { id: 'e2', subjectId: 's1', title: 'Lecture', date: '2026-12-01', time: '25:99', repeat: [1, 3] }, // bad time, old-style repeat list
+        { id: 'e3', subjectId: 'gone', title: 'Orphan', date: '2026-12-10', time: null, repeat: null },
+        { id: 'e4', subjectId: 's1', title: 'No date', date: 'soon', time: null, repeat: null }
+      ],
+      attachments: [
+        { id: 'a1', subjectId: 's1', kind: 'file', name: 'syllabus.pdf', size: 1200, added: 1 },
+        { id: 'a2', subjectId: 's1', kind: 'link', name: 'Canvas', url: 'https://example.com', added: 2 },
+        { id: 'a3', subjectId: 's1', kind: 'file', name: 'no size', added: 3 },
+        { id: 'a4', subjectId: 'gone', kind: 'link', name: 'Orphan', url: 'https://x.test', added: 4 }
+      ]
+    }));
+    expect(d.notes.map((n) => n.subjectId)).toEqual(['s1', null]);
+    expect(d.events.map((e) => e.id)).toEqual(['e1', 'e2']);
+    expect(d.events[0].time).toBe('09:30');
+    expect(d.events[1].time).toBeNull();
+    expect(d.events[1].repeat).toEqual({ unit: 'week', every: 1, days: [1, 3] });
+    expect(d.attachments.map((a) => a.id)).toEqual(['a1', 'a2']);
+  });
+});
+
+describe('event dates', () => {
+  // 2026-11-20 is a Friday
+  const ev = (date: string, repeat: Repeat | null = null): SubjectEvent => ({ id: 'e', subjectId: 's', title: 'x', date, time: null, repeat });
+  const weekly = (...days: number[]): Repeat => ({ unit: 'week', every: 1, days });
+
+  it('a one-off event has one date, until it is past', () => {
+    expect(nextEventDate(ev('2026-12-10'), '2026-11-20')).toBe('2026-12-10');
+    expect(nextEventDate(ev('2026-11-20'), '2026-11-20')).toBe('2026-11-20'); // today still counts
+    expect(nextEventDate(ev('2026-11-19'), '2026-11-20')).toBeNull();
+    expect(eventOccurrences(ev('2026-12-10'), '2026-12-01', '2026-12-31')).toEqual(['2026-12-10']);
+    expect(eventOccurrences(ev('2026-12-10'), '2026-12-11', '2026-12-31')).toEqual([]);
+  });
+  it('a repeating class meeting keeps coming up', () => {
+    const lecture = ev('2026-09-07', weekly(1, 3)); // Mon/Wed since early September
+    expect(nextEventDate(lecture, '2026-11-20')).toBe('2026-11-23');
+    expect(eventOccurrences(lecture, '2026-11-20', '2026-12-02')).toEqual(['2026-11-23', '2026-11-25', '2026-11-30', '2026-12-02']);
+  });
+  it('stops after the end date', () => {
+    const ending = ev('2026-11-23', { ...weekly(1), until: '2026-12-07' });
+    expect(eventOccurrences(ending, '2026-11-01', '2026-12-31')).toEqual(['2026-11-23', '2026-11-30', '2026-12-07']);
+    expect(nextEventDate(ending, '2026-12-08')).toBeNull();
+    expect(nextEventDate(ending, '2026-12-01')).toBe('2026-12-07');
+  });
+  it('starts counting from the first date, not before it', () => {
+    expect(eventOccurrences(ev('2026-12-16', weekly(3)), '2026-12-01', '2026-12-31')).toEqual(['2026-12-16', '2026-12-23', '2026-12-30']);
+  });
+});
+
+describe('formatting', () => {
+  it('formats times', () => {
+    expect(formatTime('09:30', 'en-US')).toBe('9:30 AM');
+    expect(formatTime('13:05', 'en-US')).toBe('1:05 PM');
+    expect(formatTime('00:00', 'en-US')).toBe('12:00 AM');
+  });
+  it('formats file sizes', () => {
+    expect(formatSize(0)).toBe('0 B');
+    expect(formatSize(900)).toBe('900 B');
+    expect(formatSize(1536)).toBe('1.5 KB');
+    expect(formatSize(2 * 1024 * 1024)).toBe('2 MB');
+    expect(formatSize(15 * 1024 * 1024)).toBe('15 MB');
+    expect(formatSize(3.2 * 1024 * 1024 * 1024)).toBe('3.2 GB');
   });
 });

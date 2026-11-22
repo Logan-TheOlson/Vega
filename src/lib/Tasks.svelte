@@ -9,8 +9,11 @@
   let {
     subjectId = null,
     filterDate = null,
-    onclearDate
+    onclearDate,
+    embedded = false
   }: {
+    /** Inside a subject hub the heading just says "Tasks": the hub already shows the subject. */
+    embedded?: boolean;
     subjectId?: string | null;
     filterDate?: string | null;
     onclearDate?: () => void;
@@ -299,7 +302,7 @@
 
 <section class="panel">
   <h2 class="thead">
-    {#if subject}
+    {#if subject && !embedded}
       <span class="dot-lg" style:background={subject.color}></span>
       {subject.name}
     {:else}

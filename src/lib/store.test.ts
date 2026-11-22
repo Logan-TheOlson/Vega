@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(async () => '') }));
+const invokeMock = vi.fn(async (cmd: string, args?: any): Promise<any> => {
+  if (cmd === 'add_file') {
+    if (String(args.source).includes('boom')) throw new Error('disk full');
+    return { name: String(args.source).split('/').pop(), size: 1234 };
+  }
+  return '';
+});
+vi.mock('@tauri-apps/api/core', () => ({ invoke: (cmd: string, args?: any) => invokeMock(cmd, args) }));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ ask: vi.fn(), open: vi.fn(), save: vi.fn() }));
 
 const { store } = await import('./store.svelte');
@@ -14,6 +21,9 @@ beforeEach(() => {
   store.tasks = [];
   store.subjects = [];
   store.notes = [];
+  store.events = [];
+  store.attachments = [];
+  invokeMock.mockClear();
   for (const t of ['a', 'b', 'c', 'd']) store.addTask(t, null);
   store.tasks.reverse(); // addTask puts new tasks first; make the order a, b, c, d
 });
@@ -178,5 +188,117 @@ describe('repeating tasks', () => {
     next.done = true;
     store.toggleTask(t); // un-tick the first
     expect(store.tasks).toHaveLength(2);
+  });
+});
+
+describe('subject hubs', () => {
+  it('notes can belong to a subject', () => {
+    const subject = store.addSubject('Math');
+    const id = store.addNote(subject);
+    expect(store.notes.find((n) => n.id === id)?.subjectId).toBe(subject);
+    const plain = store.addNote();
+    expect(store.notes.find((n) => n.id === plain)?.subjectId).toBeNull();
+  });
+
+  it('adds, edits and deletes a date, with undo', () => {
+    const s = store.addSubject('Math');
+    const id = store.addEvent(s, 'Midterm', '2026-12-10', '09:30');
+    expect(store.events).toHaveLength(1);
+    store.events[0].title = 'Midterm 1';
+    store.touchEvent();
+    store.removeEvent(id);
+    expect(store.events).toHaveLength(0);
+    expect(store.toast?.message).toBe('Date deleted');
+    store.undo();
+    expect(store.events[0]).toMatchObject({ title: 'Midterm 1', date: '2026-12-10', time: '09:30' });
+  });
+
+  it('adds links, fixing up bare addresses and refusing nonsense', () => {
+    const s = store.addSubject('Math');
+    expect(store.addLink(s, 'Canvas', 'https://canvas.example.edu/course/1')).toBe(true);
+    expect(store.addLink(s, '', 'example.com/lectures/')).toBe(true);
+    expect(store.addLink(s, 'Prof', 'prof@school.edu')).toBe(true);
+    expect(store.addLink(s, '', '   ')).toBe(false);
+    expect(store.addLink(s, '', 'not a link at all')).toBe(false);
+    const links = store.attachments.map((a) => (a.kind === 'link' ? [a.name, a.url] : []));
+    expect(links).toEqual([
+      ['Canvas', 'https://canvas.example.edu/course/1'],
+      ['example.com/lectures', 'https://example.com/lectures/'],
+      ['Prof', 'mailto:prof@school.edu']
+    ]);
+  });
+
+  it('copies files in and reports the ones that fail', async () => {
+    const s = store.addSubject('Math');
+    await store.addFiles(s, ['/home/me/syllabus.pdf', '/home/me/boom.pdf', '/home/me/slides.pptx']);
+    expect(store.attachments.map((a) => (a.kind === 'file' ? a.name : ''))).toEqual(['syllabus.pdf', 'slides.pptx']);
+    expect(store.attachments[0]).toMatchObject({ kind: 'file', size: 1234, subjectId: s });
+    expect(store.toast?.message).toContain('Could not add 1 file');
+    expect(store.toast?.message).toContain('disk full');
+  });
+
+  it('removing a file moves it to the trash and Undo brings it back', async () => {
+    const s = store.addSubject('Math');
+    await store.addFiles(s, ['/x/a.pdf']);
+    const id = store.attachments[0].id;
+    invokeMock.mockClear();
+    store.removeAttachment(id);
+    expect(store.attachments).toHaveLength(0);
+    expect(invokeMock).toHaveBeenCalledWith('trash_file', { id });
+    store.undo();
+    expect(store.attachments).toHaveLength(1);
+    expect(invokeMock).toHaveBeenCalledWith('restore_file', { id });
+  });
+
+  it('removing a link needs no file call', () => {
+    const s = store.addSubject('Math');
+    store.addLink(s, 'Canvas', 'https://example.com');
+    invokeMock.mockClear();
+    store.removeAttachment(store.attachments[0].id);
+    expect(invokeMock).not.toHaveBeenCalled();
+    store.undo();
+    expect(store.attachments).toHaveLength(1);
+  });
+
+  it('opens files and links through the right commands, and reports failures', async () => {
+    const s = store.addSubject('Math');
+    store.addLink(s, 'Canvas', 'https://example.com');
+    await store.addFiles(s, ['/x/a.pdf']);
+    const [link, file] = store.attachments;
+    invokeMock.mockClear();
+    await store.openAttachment(link);
+    await store.openAttachment(file);
+    expect(invokeMock).toHaveBeenCalledWith('open_link', { url: 'https://example.com' });
+    expect(invokeMock).toHaveBeenCalledWith('open_file', { id: file.id });
+    invokeMock.mockRejectedValueOnce(new Error('the file is missing'));
+    await store.openAttachment(file);
+    expect(store.toast?.message).toContain('missing');
+  });
+
+  it('deleting a subject keeps tasks and notes but removes its dates and files, and Undo restores all of it', async () => {
+    const s = store.addSubject('Math');
+    store.addTask('hw', null, s);
+    const note = store.addNote(s);
+    store.addEvent(s, 'Exam', '2026-12-10');
+    store.addLink(s, 'Canvas', 'https://example.com');
+    await store.addFiles(s, ['/x/a.pdf']);
+    const fileId = store.attachments.find((a) => a.kind === 'file')!.id;
+    invokeMock.mockClear();
+
+    store.removeSubject(s);
+    expect(store.subjects).toHaveLength(0);
+    expect(store.tasks[0].subjectId).toBeNull();
+    expect(store.notes.find((n) => n.id === note)?.subjectId).toBeNull();
+    expect(store.events).toHaveLength(0);
+    expect(store.attachments).toHaveLength(0);
+    expect(invokeMock).toHaveBeenCalledWith('trash_file', { id: fileId });
+
+    store.undo();
+    expect(store.subjects.map((x) => x.name)).toEqual(['Math']);
+    expect(store.tasks[0].subjectId).toBe(s);
+    expect(store.notes.find((n) => n.id === note)?.subjectId).toBe(s);
+    expect(store.events).toHaveLength(1);
+    expect(store.attachments).toHaveLength(2);
+    expect(invokeMock).toHaveBeenCalledWith('restore_file', { id: fileId });
   });
 });

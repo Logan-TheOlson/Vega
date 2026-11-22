@@ -1,9 +1,9 @@
 import { invoke } from '@tauri-apps/api/core';
 import { ask, open, save } from '@tauri-apps/plugin-dialog';
-import { CURRENT_VERSION, SUBJECT_COLORS, firstOccurrence, formatDue, nextOccurrence, parseData, ymd, type Data, type Note, type Repeat, type Subject, type Task } from './model';
+import { CURRENT_VERSION, SUBJECT_COLORS, firstOccurrence, formatDue, nextOccurrence, parseData, ymd, type Attachment, type Data, type Note, type Repeat, type Subject, type SubjectEvent, type Task } from './model';
 
 export { ymd };
-export type { Note, Subject, Task };
+export type { Attachment, Note, Subject, SubjectEvent, Task };
 
 const uid = () => crypto.randomUUID();
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -15,6 +15,8 @@ class Store {
   subjects = $state<Subject[]>([]);
   tasks = $state<Task[]>([]);
   notes = $state<Note[]>([]);
+  events = $state<SubjectEvent[]>([]);
+  attachments = $state<Attachment[]>([]);
   loaded = $state(false);
   error = $state('');
   toast = $state<Toast | null>(null);
@@ -31,12 +33,26 @@ class Store {
       this.subjects = d.subjects;
       this.tasks = d.tasks;
       this.notes = d.notes;
+      this.events = d.events;
+      this.attachments = d.attachments;
     } catch (e) {
       // Never overwrite a file we couldn't understand.
       this.#readOnly = true;
       this.error = `Could not load data (changes won't be saved): ${e}`;
     }
     this.loaded = true;
+  }
+
+  /** A plain copy of everything, in the saved shape. */
+  #snapshot(): Data {
+    return {
+      version: CURRENT_VERSION,
+      subjects: $state.snapshot(this.subjects),
+      tasks: $state.snapshot(this.tasks),
+      notes: $state.snapshot(this.notes),
+      events: $state.snapshot(this.events),
+      attachments: $state.snapshot(this.attachments)
+    };
   }
 
   /** Queues a save shortly after the last change. */
@@ -52,9 +68,8 @@ class Store {
     clearTimeout(this.#timer);
     if (!this.#dirty || this.#readOnly) return;
     this.#dirty = false;
-    const data: Data = { version: CURRENT_VERSION, subjects: $state.snapshot(this.subjects), tasks: $state.snapshot(this.tasks), notes: $state.snapshot(this.notes) };
     try {
-      await invoke('save_data', { json: JSON.stringify(data) });
+      await invoke('save_data', { json: JSON.stringify(this.#snapshot()) });
       this.error = '';
     } catch (e) {
       this.#dirty = true;
@@ -89,6 +104,8 @@ class Store {
     this.subjects = d.subjects;
     this.tasks = d.tasks;
     this.notes = d.notes;
+    this.events = d.events;
+    this.attachments = d.attachments;
     this.save();
   }
 
@@ -101,8 +118,7 @@ class Store {
         filters: [{ name: 'Vega backup', extensions: ['json'] }]
       });
       if (!path) return;
-      const data: Data = { version: CURRENT_VERSION, subjects: $state.snapshot(this.subjects), tasks: $state.snapshot(this.tasks), notes: $state.snapshot(this.notes) };
-      await invoke('export_backup', { path, json: JSON.stringify(data, null, 2) });
+      await invoke('export_backup', { path, json: JSON.stringify(this.#snapshot(), null, 2) });
       this.showToast('Backup saved');
     } catch (e) {
       this.showToast(`Could not save backup: ${e}`, undefined, 10000);
@@ -118,14 +134,14 @@ class Store {
       const path = await open({ title: 'Import Vega backup', multiple: false, directory: false, filters: [{ name: 'Vega backup', extensions: ['json'] }] });
       if (!path || Array.isArray(path)) return;
       const incoming = parseData(await invoke<string>('read_backup', { path }));
-      const summary = `${plural(incoming.tasks.length, 'task')}, ${plural(incoming.subjects.length, 'subject')}, ${plural(incoming.notes.length, 'note')}`;
+      const summary = `${plural(incoming.tasks.length, 'task')}, ${plural(incoming.subjects.length, 'subject')}, ${plural(incoming.notes.length, 'note')}, ${plural(incoming.attachments.length, 'file or link')}`;
       const ok = await ask(`Replace your current data with this backup?\n\nThe backup contains ${summary}. A copy of your current data is kept, and you can undo this right after.`, {
         title: 'Import backup', kind: 'warning', okLabel: 'Replace', cancelLabel: 'Cancel'
       });
       if (!ok) return;
       await this.flush();
       await invoke('copy_pre_import');
-      const prev: Data = { version: CURRENT_VERSION, subjects: $state.snapshot(this.subjects), tasks: $state.snapshot(this.tasks), notes: $state.snapshot(this.notes) };
+      const prev = this.#snapshot();
       this.#replaceAll(incoming);
       this.showToast(`Backup imported (${summary})`, { label: 'Undo', run: () => this.#replaceAll(prev) }, 10000);
     } catch (e) {
@@ -146,20 +162,130 @@ class Store {
     Object.assign(s, patch);
     this.save();
   }
-  /** Deletes a subject; its tasks are kept and become unassigned. */
+  /**
+   * Deletes a subject. Its tasks and notes are kept and become unassigned; its dates, files and links
+   * go with it (files are moved to the trash, so Undo brings everything back).
+   */
   removeSubject(id: string) {
     const index = this.subjects.findIndex((s) => s.id === id);
     if (index < 0) return;
     const removed = $state.snapshot(this.subjects[index]) as Subject;
-    const affected = this.tasks.filter((t) => t.subjectId === id).map((t) => t.id);
+    const tasks = this.tasks.filter((t) => t.subjectId === id).map((t) => t.id);
+    const notes = this.notes.filter((n) => n.subjectId === id).map((n) => n.id);
+    const events = $state.snapshot(this.events.filter((e) => e.subjectId === id)) as SubjectEvent[];
+    const attachments = $state.snapshot(this.attachments.filter((a) => a.subjectId === id)) as Attachment[];
+
     for (const t of this.tasks) if (t.subjectId === id) t.subjectId = null;
+    for (const n of this.notes) if (n.subjectId === id) n.subjectId = null;
+    this.events = this.events.filter((e) => e.subjectId !== id);
+    this.attachments = this.attachments.filter((a) => a.subjectId !== id);
     this.subjects = this.subjects.filter((s) => s.id !== id);
+    for (const a of attachments) if (a.kind === 'file') this.#fileCall('trash_file', a.id);
     this.save();
+
     this.showToast(`Subject “${removed.name}” deleted`, {
       label: 'Undo',
       run: () => {
         this.subjects.splice(Math.min(index, this.subjects.length), 0, removed);
-        for (const t of this.tasks) if (affected.includes(t.id) && !t.subjectId) t.subjectId = removed.id;
+        for (const t of this.tasks) if (tasks.includes(t.id) && !t.subjectId) t.subjectId = removed.id;
+        for (const n of this.notes) if (notes.includes(n.id) && !n.subjectId) n.subjectId = removed.id;
+        this.events.push(...events);
+        this.attachments.push(...attachments);
+        for (const a of attachments) if (a.kind === 'file') this.#fileCall('restore_file', a.id);
+        this.save();
+      }
+    });
+  }
+
+  // ---- Dates / events ----
+
+  addEvent(subjectId: string, title: string, date: string, time: string | null = null, repeat: Repeat | null = null): string {
+    const e: SubjectEvent = { id: uid(), subjectId, title, date, time, repeat: repeat ? { ...repeat } : null };
+    this.events.push(e);
+    this.save();
+    return e.id;
+  }
+  /** Call after editing an event's fields in place. */
+  touchEvent() { this.save(); }
+  removeEvent(id: string) {
+    const index = this.events.findIndex((e) => e.id === id);
+    if (index < 0) return;
+    const removed = $state.snapshot(this.events[index]) as SubjectEvent;
+    this.events.splice(index, 1);
+    this.save();
+    this.showToast('Date deleted', { label: 'Undo', run: () => { this.events.splice(Math.min(index, this.events.length), 0, removed); this.save(); } });
+  }
+
+  // ---- Files and links ----
+
+  /** Fire-and-forget call to the file commands; failures are reported but never block the UI. */
+  #fileCall(cmd: 'trash_file' | 'restore_file', id: string) {
+    invoke(cmd, { id }).catch((e) => this.showToast(`Could not update a file: ${e}`, undefined, 8000));
+  }
+
+  /** Adds a web or mail link. A bare address like "example.com" gets https:// in front. Returns false if it isn't a usable link. */
+  addLink(subjectId: string, name: string, address: string): boolean {
+    let url = address.trim();
+    if (!url) return false;
+    if (!/^(https?:\/\/|mailto:)/i.test(url)) url = /^[^\s/]+@[^\s/]+\.[^\s/]+$/.test(url) ? `mailto:${url}` : `https://${url}`;
+    try { new URL(url); } catch { return false; }
+    const label = name.trim() || url.replace(/^(https?:\/\/|mailto:)/i, '').replace(/\/$/, '');
+    this.attachments.push({ id: uid(), subjectId, kind: 'link', name: label, url, added: Date.now() });
+    this.save();
+    return true;
+  }
+
+  /** Copies the given files into Vega and attaches them. */
+  async addFiles(subjectId: string, paths: string[]) {
+    let added = 0;
+    const failures: string[] = [];
+    for (const source of paths) {
+      const id = uid();
+      try {
+        const info = await invoke<{ name: string; size: number }>('add_file', { id, source });
+        this.attachments.push({ id, subjectId, kind: 'file', name: info.name, size: info.size, added: Date.now() });
+        added++;
+      } catch (e) {
+        failures.push(`${source.split(/[\\/]/).pop()}: ${e}`);
+      }
+    }
+    if (added) this.save();
+    if (failures.length) this.showToast(`Could not add ${plural(failures.length, 'file')}. ${failures[0]}`, undefined, 10000);
+    else if (added) this.showToast(`${plural(added, 'file')} added`);
+  }
+
+  /** Opens the system file picker and attaches whatever was chosen. */
+  async pickFiles(subjectId: string) {
+    try {
+      const picked = await open({ title: 'Add files', multiple: true, directory: false });
+      if (!picked) return;
+      await this.addFiles(subjectId, Array.isArray(picked) ? picked : [picked]);
+    } catch (e) {
+      this.showToast(`Could not add files: ${e}`, undefined, 10000);
+    }
+  }
+
+  async openAttachment(a: Attachment) {
+    try {
+      if (a.kind === 'file') await invoke('open_file', { id: a.id });
+      else await invoke('open_link', { url: a.url });
+    } catch (e) {
+      this.showToast(String(e), undefined, 8000);
+    }
+  }
+
+  removeAttachment(id: string) {
+    const index = this.attachments.findIndex((a) => a.id === id);
+    if (index < 0) return;
+    const removed = $state.snapshot(this.attachments[index]) as Attachment;
+    this.attachments.splice(index, 1);
+    if (removed.kind === 'file') this.#fileCall('trash_file', removed.id);
+    this.save();
+    this.showToast(removed.kind === 'file' ? 'File removed' : 'Link removed', {
+      label: 'Undo',
+      run: () => {
+        this.attachments.splice(Math.min(index, this.attachments.length), 0, removed);
+        if (removed.kind === 'file') this.#fileCall('restore_file', removed.id);
         this.save();
       }
     });
@@ -224,8 +350,8 @@ class Store {
     });
   }
 
-  addNote(): string {
-    const n: Note = { id: uid(), title: '', body: '', updated: Date.now() };
+  addNote(subjectId: string | null = null): string {
+    const n: Note = { id: uid(), title: '', body: '', updated: Date.now(), subjectId };
     this.notes.unshift(n);
     this.save();
     return n.id;

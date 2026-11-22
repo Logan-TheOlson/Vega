@@ -1,0 +1,73 @@
+<script lang="ts">
+  import { store, ymd } from './store.svelte';
+  import EventEditor from './EventEditor.svelte';
+  import { formatDue, formatTime, nextEventDate, repeatLabel, type SubjectEvent } from './model';
+
+  let { subjectId }: { subjectId: string } = $props();
+
+  let openId = $state<string | null>(null);
+  let creating = $state(false);
+  const today = ymd(new Date());
+
+  const mine = $derived(store.events.filter((e) => e.subjectId === subjectId));
+  // Dates that still have an occurrence coming up, soonest first; finished ones go underneath.
+  const upcoming = $derived(
+    mine
+      .map((e) => ({ e, next: nextEventDate(e, today) }))
+      .filter((x): x is { e: SubjectEvent; next: string } => x.next !== null)
+      .toSorted((a, b) => a.next.localeCompare(b.next) || (a.e.time ?? '').localeCompare(b.e.time ?? ''))
+  );
+  const past = $derived(
+    mine.filter((e) => nextEventDate(e, today) === null).toSorted((a, b) => b.date.localeCompare(a.date))
+  );
+  let showPast = $state(false);
+
+  const open = (id: string) => { creating = false; openId = id; };
+</script>
+
+{#snippet row(e: SubjectEvent, next: string | null)}
+  <li class="task event" class:editing={openId === e.id} class:open={openId === e.id}>
+    {#if openId === e.id}
+      <EventEditor eventId={e.id} onclose={() => (openId = null)} />
+    {:else}
+      <div class="trow">
+        <button class="tmain" onclick={() => open(e.id)}>
+          <span class="title">{e.title}</span>
+          <span class="subtitle">
+            {next ? formatDue(next) : formatDue(e.date)}{e.time ? ` · ${formatTime(e.time)}` : ''}{e.repeat ? ` · ${repeatLabel(e.repeat)}` : ''}
+          </span>
+        </button>
+        {#if e.repeat}<span class="rep" title={repeatLabel(e.repeat)} role="img" aria-label={repeatLabel(e.repeat)}>↻</span>{/if}
+        <button class="x" onclick={() => store.removeEvent(e.id)} aria-label="Delete {e.title}">✕</button>
+      </div>
+    {/if}
+  </li>
+{/snippet}
+
+<section class="panel">
+  <h2 class="thead">
+    Dates
+    <button class="primary addbtn" onclick={() => { openId = null; creating = true; }}>＋ Add date</button>
+  </h2>
+
+  <ul class="list">
+    {#if creating}
+      <li class="task open editing"><EventEditor {subjectId} onclose={() => (creating = false)} /></li>
+    {/if}
+    {#each upcoming as { e, next } (e.id)}{@render row(e, next)}{/each}
+    {#if !upcoming.length && !creating}
+      <li class="empty">Nothing coming up. Add exams, deadlines, or your class times.</li>
+    {/if}
+  </ul>
+
+  {#if past.length}
+    <button class="pasttoggle" onclick={() => (showPast = !showPast)} aria-expanded={showPast}>
+      {showPast ? '▾' : '▸'} Past ({past.length})
+    </button>
+    {#if showPast}
+      <ul class="list pastlist">
+        {#each past as e (e.id)}{@render row(e, null)}{/each}
+      </ul>
+    {/if}
+  {/if}
+</section>

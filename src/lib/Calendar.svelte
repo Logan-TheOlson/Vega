@@ -1,5 +1,6 @@
 <script lang="ts">
   import { store, ymd } from './store.svelte';
+  import { eventOccurrences } from './model';
 
   let { selected = $bindable<string | null>(null) } = $props();
   let cursor = $state(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
@@ -20,6 +21,13 @@
     for (const t of store.tasks) if (t.due && !t.done) m[t.due] = (m[t.due] ?? 0) + 1;
     return m;
   });
+  // Days with a date (exam, class meeting, …) from any subject get a small marker.
+  const eventDays = $derived.by(() => {
+    const days = new Set<string>();
+    const from = cells[0].key, to = cells[cells.length - 1].key;
+    for (const e of store.events) for (const d of eventOccurrences(e, from, to)) days.add(d);
+    return days;
+  });
   const shift = (n: number) => (cursor = new Date(cursor.getFullYear(), cursor.getMonth() + n, 1));
 </script>
 
@@ -36,6 +44,7 @@
       <button class="day" class:other={c.other} class:today={c.key === today} class:sel={c.key === selected}
         onclick={() => (selected = selected === c.key ? null : c.key)}>
         {c.d.getDate()}
+        {#if eventDays.has(c.key)}<span class="day-ev" title="Has a date"></span>{/if}
         {#if counts[c.key]}<span class="day-count">{counts[c.key]}</span>{/if}
       </button>
     {/each}

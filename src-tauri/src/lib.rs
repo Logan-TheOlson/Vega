@@ -1,3 +1,5 @@
+mod files;
+
 use std::{fs, io, path::{Path, PathBuf}};
 use tauri::{AppHandle, Manager};
 
@@ -34,7 +36,7 @@ fn save_data(app: AppHandle, json: String) -> Result<(), String> {
     write_data(&data_file(&app)?, &json)
 }
 
-fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
+pub(crate) fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
     let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     Ok(dir)
@@ -124,17 +126,23 @@ fn auto_backup(data: &Path, today: &str, keep: usize) -> io::Result<()> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
+            // Files deleted last session are gone for good now (their Undo has long expired).
+            if let Ok(dir) = data_dir(app.handle()) {
+                files::purge_trash(&dir);
+            }
             // A failed backup must never stop the app from starting.
-            if let Ok(file) = data_file(app.handle()) {
-                if let Err(e) = auto_backup(&file, &today_utc(), 7) {
-                    eprintln!("automatic backup failed: {e}");
-                }
+            if let Ok(file) = data_file(app.handle())
+                && let Err(e) = auto_backup(&file, &today_utc(), 7)
+            {
+                eprintln!("automatic backup failed: {e}");
             }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            load_data, save_data, backup_dir, export_backup, read_backup, copy_pre_import
+            load_data, save_data, backup_dir, export_backup, read_backup, copy_pre_import,
+            files::add_file, files::trash_file, files::restore_file, files::open_file, files::open_link
         ])
         .run(tauri::generate_context!())
         .expect("error while running Vega");
