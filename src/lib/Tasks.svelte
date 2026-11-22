@@ -154,9 +154,68 @@
   const label = (t: Task) => (t.due ? formatDue(t.due) : '');
   const overdue = (t: Task) => !t.done && !!t.due && t.due < today;
 
+  // ---- Completing a task: the title is struck through, then the row slides away ----
+  // The task is only really completed once the animation ends, so it can be cancelled by ticking again.
+  const STRIKE_MS = 420; // time for the line to draw (and a short pause)
+  const LEAVE_MS = 460; // slide-out and collapse
+  let phase = $state<Record<string, 'strike' | 'leave' | 'arrive'>>({});
+  const animating = (id: string) => phase[id] === 'strike' || phase[id] === 'leave';
+  const timers = new Map<string, ReturnType<typeof setTimeout>[]>();
+  const reduceMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const rowEl = (id: string) => document.querySelector<HTMLElement>(`.list li.task[data-id="${CSS.escape(id)}"]`);
+
+  function cancelCheck(id: string) {
+    timers.get(id)?.forEach(clearTimeout);
+    timers.delete(id);
+    delete phase[id];
+    const el = rowEl(id);
+    if (el) el.style.height = '';
+  }
+
+  /**
+   * `neighbor`: the row to focus afterwards when this one leaves the list.
+   * The row always strikes through and slides away. In views that keep completed tasks (like "All")
+   * it then reappears in its new place with a short fade-in.
+   */
+  function check(t: Task, neighbor: string | null = null) {
+    if (animating(t.id)) return cancelCheck(t.id); // ticked again mid-animation: change of mind
+    // Unticking, or a row being edited: the strike-through simply animates by itself.
+    if (t.done || t.id === openId || reduceMotion()) return store.toggleTask(t);
+
+    const el = rowEl(t.id);
+    const hadFocus = !!el?.contains(document.activeElement);
+    phase[t.id] = 'strike';
+    const first = setTimeout(() => {
+      const row = rowEl(t.id);
+      if (row) { row.style.height = `${row.offsetHeight}px`; void row.offsetHeight; } // fix the height so it can animate to 0
+      phase[t.id] = 'leave';
+      const second = setTimeout(async () => {
+        store.toggleTask(t);
+        timers.delete(t.id);
+        delete phase[t.id];
+        await tick();
+        const back = rowEl(t.id); // still listed (e.g. the "All" view): bring it back in at its new place
+        if (back) {
+          back.style.height = '';
+          phase[t.id] = 'arrive';
+          timers.set(t.id, [setTimeout(() => { delete phase[t.id]; timers.delete(t.id); }, 450)]);
+        }
+        if (hadFocus) focusRow(back ? t.id : neighbor);
+      }, LEAVE_MS);
+      timers.set(t.id, [second]);
+    }, STRIKE_MS);
+    timers.set(t.id, [first]);
+  }
+
   // ---- Keyboard shortcuts (n new, / search, f filter, j/k move, x complete, e open, Delete remove) ----
   const rowButtons = () => [...document.querySelectorAll<HTMLElement>('.list li.task:not(.editing) .tmain')];
   const idOf = (el: Element | null | undefined) => el?.closest('li.task')?.getAttribute('data-id') ?? null;
+  /** The row to focus when this one disappears: the one after it, or the one before. */
+  const neighborOf = (id: string) => {
+    const rows = rowButtons();
+    const i = rows.findIndex((b) => idOf(b) === id);
+    return idOf(rows[i + 1] ?? rows[i - 1]);
+  };
   const focusRow = async (id: string | null) => {
     await tick();
     if (id) document.querySelector<HTMLElement>(`.list li.task[data-id="${CSS.escape(id)}"] .tmain`)?.focus();
@@ -194,10 +253,13 @@
         const task = store.tasks.find((t) => t.id === id);
         if (!task) return;
         const neighbor = idOf(rows[i + 1] ?? rows[i - 1]);
-        if (e.key === 'x') store.toggleTask(task);
-        else store.removeTask(task.id);
-        // Keep focus on the same row if it is still listed, otherwise on its neighbour.
-        tick().then(() => (document.querySelector(`.list li.task[data-id="${CSS.escape(task.id)}"]`) && e.key === 'x' ? focusRow(task.id) : focusRow(neighbor)));
+        if (e.key === 'x') {
+          check(task, neighbor);
+          focusRow(task.id); // stays on this row until it slides away
+        } else {
+          store.removeTask(task.id);
+          focusRow(neighbor);
+        }
         break;
       }
       default: return;
@@ -213,12 +275,13 @@
 {#snippet row(t: Task)}
   {@const s = store.subject(t.subjectId)}
   {@const isOpen = openId === t.id}
-  <li class="task" data-id={t.id} class:done={t.done} class:open={isOpen} class:editing={isOpen}>
+  <li class="task" data-id={t.id} class:done={t.done} class:completing={animating(t.id)} class:leaving={phase[t.id] === 'leave'} class:arriving={phase[t.id] === 'arrive'}
+    class:open={isOpen} class:editing={isOpen}>
     {#if isOpen}
       <TaskEditor taskId={t.id} onclose={() => (openId = null)} />
     {:else}
       <div class="trow">
-        <input type="checkbox" checked={t.done} onchange={() => store.toggleTask(t)} aria-label="Done" />
+        <input type="checkbox" checked={t.done || animating(t.id)} onchange={() => check(t, neighborOf(t.id))} aria-label="Done" />
         <button class="tmain" onclick={() => openTask(t.id)}>
           <span class="title">{t.title}</span>
           {#if t.description}<span class="subtitle">{t.description}</span>{/if}
