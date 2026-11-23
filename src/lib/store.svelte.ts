@@ -1,9 +1,10 @@
 import { invoke } from '@tauri-apps/api/core';
+import { folderContents, moveFolder, moveNote, type Target } from './folders';
 import { ask, open, save } from '@tauri-apps/plugin-dialog';
-import { CURRENT_VERSION, SUBJECT_COLORS, firstOccurrence, formatDue, nextOccurrence, parseData, ymd, type Attachment, type Data, type Note, type Repeat, type Subject, type SubjectEvent, type Task } from './model';
+import { CURRENT_VERSION, SUBJECT_COLORS, firstOccurrence, formatDue, nextOccurrence, parseData, ymd, type Attachment, type Data, type Folder, type Note, type Repeat, type Subject, type SubjectEvent, type Task } from './model';
 
 export { ymd };
-export type { Attachment, Note, Subject, SubjectEvent, Task };
+export type { Attachment, Folder, Note, Subject, SubjectEvent, Task };
 
 const uid = () => crypto.randomUUID();
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -15,6 +16,7 @@ class Store {
   subjects = $state<Subject[]>([]);
   tasks = $state<Task[]>([]);
   notes = $state<Note[]>([]);
+  folders = $state<Folder[]>([]);
   events = $state<SubjectEvent[]>([]);
   attachments = $state<Attachment[]>([]);
   loaded = $state(false);
@@ -33,6 +35,7 @@ class Store {
       this.subjects = d.subjects;
       this.tasks = d.tasks;
       this.notes = d.notes;
+      this.folders = d.folders;
       this.events = d.events;
       this.attachments = d.attachments;
     } catch (e) {
@@ -50,6 +53,7 @@ class Store {
       subjects: $state.snapshot(this.subjects),
       tasks: $state.snapshot(this.tasks),
       notes: $state.snapshot(this.notes),
+      folders: $state.snapshot(this.folders),
       events: $state.snapshot(this.events),
       attachments: $state.snapshot(this.attachments)
     };
@@ -104,6 +108,7 @@ class Store {
     this.subjects = d.subjects;
     this.tasks = d.tasks;
     this.notes = d.notes;
+    this.folders = d.folders;
     this.events = d.events;
     this.attachments = d.attachments;
     this.save();
@@ -172,11 +177,13 @@ class Store {
     const removed = $state.snapshot(this.subjects[index]) as Subject;
     const tasks = this.tasks.filter((t) => t.subjectId === id).map((t) => t.id);
     const notes = this.notes.filter((n) => n.subjectId === id).map((n) => n.id);
+    const folders = this.folders.filter((f) => f.subjectId === id).map((f) => f.id);
     const events = $state.snapshot(this.events.filter((e) => e.subjectId === id)) as SubjectEvent[];
     const attachments = $state.snapshot(this.attachments.filter((a) => a.subjectId === id)) as Attachment[];
 
     for (const t of this.tasks) if (t.subjectId === id) t.subjectId = null;
     for (const n of this.notes) if (n.subjectId === id) n.subjectId = null;
+    for (const f of this.folders) if (f.subjectId === id) f.subjectId = null;
     this.events = this.events.filter((e) => e.subjectId !== id);
     this.attachments = this.attachments.filter((a) => a.subjectId !== id);
     this.subjects = this.subjects.filter((s) => s.id !== id);
@@ -189,6 +196,7 @@ class Store {
         this.subjects.splice(Math.min(index, this.subjects.length), 0, removed);
         for (const t of this.tasks) if (tasks.includes(t.id) && !t.subjectId) t.subjectId = removed.id;
         for (const n of this.notes) if (notes.includes(n.id) && !n.subjectId) n.subjectId = removed.id;
+        for (const f of this.folders) if (folders.includes(f.id) && !f.subjectId) f.subjectId = removed.id;
         this.events.push(...events);
         this.attachments.push(...attachments);
         for (const a of attachments) if (a.kind === 'file') this.#fileCall('restore_file', a.id);
@@ -361,8 +369,10 @@ class Store {
     });
   }
 
-  addNote(subjectId: string | null = null): string {
-    const n: Note = { id: uid(), title: '', body: '', updated: Date.now(), subjectId };
+  /** A new note at the top of a subject (null = Unfiled), or inside a folder (which decides its subject). */
+  addNote(subjectId: string | null = null, folderId: string | null = null): string {
+    const folder = folderId ? this.folders.find((f) => f.id === folderId) : undefined;
+    const n: Note = { id: uid(), title: '', body: '', updated: Date.now(), subjectId: folder ? folder.subjectId : subjectId, folderId: folder ? folder.id : null };
     this.notes.unshift(n);
     this.save();
     return n.id;
@@ -375,6 +385,61 @@ class Store {
     this.notes.splice(index, 1);
     this.save();
     this.showToast('Note deleted', { label: 'Undo', run: () => { this.notes.splice(Math.min(index, this.notes.length), 0, removed); this.save(); } });
+  }
+
+  // ---- Note folders ----
+
+  folder(id: string | null) { return id ? this.folders.find((f) => f.id === id) : undefined; }
+
+  /** A new, empty folder inside a folder or at the top of a subject. */
+  addFolder(name: string, target: Target): string | null {
+    const parent = target.kind === 'folder' ? this.folders.find((f) => f.id === target.id) : undefined;
+    if (target.kind === 'folder' && !parent) return null;
+    const f: Folder = {
+      id: uid(), name: name.trim() || 'New folder', parentId: parent ? parent.id : null,
+      subjectId: parent ? parent.subjectId : target.kind === 'root' ? target.subjectId : null, created: Date.now()
+    };
+    this.folders.push(f);
+    this.save();
+    return f.id;
+  }
+  renameFolder(id: string, name: string) {
+    const f = this.folder(id);
+    const clean = name.trim();
+    if (!f || !clean || f.name === clean) return;
+    f.name = clean;
+    this.save();
+  }
+  moveNoteTo(id: string, target: Target): boolean {
+    const n = this.notes.find((x) => x.id === id);
+    if (!n || !moveNote(n, this.folders, target)) return false;
+    this.save();
+    return true;
+  }
+  moveFolderTo(id: string, target: Target): boolean {
+    const f = this.folder(id);
+    if (!f || !moveFolder(f, this.folders, this.notes, target)) return false;
+    this.save();
+    return true;
+  }
+  /** What deleting a folder would remove (for the confirmation). */
+  folderContents(id: string) { return folderContents(this.folders, this.notes, id); }
+  /** Deletes a folder together with every folder and note inside it. Undo puts it all back. */
+  removeFolder(id: string) {
+    const { folders, notes } = this.folderContents(id);
+    if (!folders.length) return;
+    const gone = $state.snapshot({ folders, notes }) as { folders: Folder[]; notes: Note[] };
+    const folderIds = new Set(folders.map((f) => f.id));
+    const noteIds = new Set(notes.map((n) => n.id));
+    const name = this.folder(id)!.name;
+    this.folders = this.folders.filter((f) => !folderIds.has(f.id));
+    this.notes = this.notes.filter((n) => !noteIds.has(n.id));
+    this.save();
+    const what = notes.length ? ` and ${plural(notes.length, 'note')}` : '';
+    this.showToast(`Folder “${name}”${what} deleted`, {
+      label: 'Undo',
+      run: () => { this.folders.push(...gone.folders); this.notes.push(...gone.notes); this.save(); }
+    });
   }
 }
 

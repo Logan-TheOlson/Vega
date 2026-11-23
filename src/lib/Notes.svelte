@@ -3,26 +3,32 @@
   import { hasModifier, isTyping } from './keys';
   import Select from './Select.svelte';
   import NoteEditor from './NoteEditor.svelte';
+  import NotesTree from './NotesTree.svelte';
   import SnippetsEditor from './SnippetsEditor.svelte';
   import { snippetStore } from './latex/snippetStore.svelte';
   import { tick } from 'svelte';
+  import { toTabBar } from './tabbar';
 
   /** With a subject, only that subject's notes are listed and new notes belong to it (used inside a subject hub). */
   let { subjectId = null, keys = true }: { subjectId?: string | null; keys?: boolean } = $props();
 
   let activeId = $state<string | null>(null);
   let showSnippets = $state(false);
-  const sorted = $derived(
-    store.notes.filter((n) => !subjectId || n.subjectId === subjectId).toSorted((a, b) => b.updated - a.updated)
-  );
-  const active = $derived(sorted.find((n) => n.id === activeId) ?? null);
+  let tree = $state<NotesTree>();
+  const OPEN_KEY = 'vega.notes.listOpen';
+  let listOpen = $state((() => { try { return localStorage.getItem(OPEN_KEY) !== '0'; } catch { return true; } })());
+  function setListOpen(v: boolean) {
+    listOpen = v;
+    try { localStorage.setItem(OPEN_KEY, v ? '1' : '0'); } catch { /* not remembered */ }
+  }
+  const active = $derived(store.notes.find((n) => n.id === activeId && (!subjectId || n.subjectId === subjectId)) ?? null);
   const subjectOptions = $derived([
     { value: null, label: 'No subject' },
     ...store.subjects.map((s) => ({ value: s.id, label: s.name, color: s.color }))
   ]);
 
   async function newNote() {
-    activeId = store.addNote(subjectId);
+    tree?.newNote();
     await tick();
     document.querySelector<HTMLInputElement>('.ntitle')?.focus();
   }
@@ -42,33 +48,34 @@
 <section class="panel notes">
   <h2 class="thead">
     Notes
-    <span class="hbtns">
+    <span class="hbtns" use:toTabBar>
       <button class="snipbtn" onclick={() => (showSnippets = true)} title="Math snippets: shortcuts that expand as you type in math" aria-label="Math snippets">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 7V5H6l6 7-6 7h12v-2" /></svg>
         Snippets
       </button>
+      <button onclick={() => { setListOpen(true); tick().then(() => tree?.newFolder()); }} title="New folder" aria-label="New folder">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M12 10v6 M9 13h6" /></svg>
+        Folder
+      </button>
       <button class="primary addbtn" onclick={newNote}>＋ New note</button>
     </span>
   </h2>
-  <div class="notes-body">
-    <ul class="list nlist">
-      {#each sorted as n (n.id)}
-        {@const s = store.subject(n.subjectId)}
-        <li><button class="nitem" class:on={n.id === activeId} onclick={() => (activeId = n.id)}>
-          {#if s && !subjectId}<span class="dot" style:background={s.color} title={s.name}></span>{/if}
-          <span class="sel-label">{n.title || 'Untitled'}</span>
-        </button></li>
-      {:else}
-        <li class="empty">No notes yet</li>
-      {/each}
-    </ul>
+  <div class="notes-body" class:list-closed={!listOpen}>
+    <div class="nlist-wrap">
+      <button class="listtoggle" onclick={() => setListOpen(!listOpen)} aria-expanded={listOpen} aria-label={listOpen ? 'Hide the file list' : 'Show the file list'} title={listOpen ? 'Hide the file list' : 'Show the file list'}>
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" />{#if listOpen}<path d="M16 10l-2 2 2 2" />{:else}<path d="M14 10l2 2-2 2" />{/if}</svg>
+      </button>
+      <div class="nlist-body" hidden={!listOpen}>
+        <NotesTree bind:this={tree} scope={subjectId} activeId={activeId} onopen={(id) => (activeId = id)} />
+      </div>
+    </div>
     {#if active}
       <div class="editor">
         <input class="ntitle" placeholder="Untitled" aria-label="Title" bind:value={active.title} oninput={() => store.touchNote(active)} />
         <div class="nmeta">
           {#if !subjectId}
             <Select variant="pill" align="left" label="Subject" value={active.subjectId} options={subjectOptions}
-              onchange={(v) => { active.subjectId = v; store.touchNote(active); }} />
+              onchange={(v) => store.moveNoteTo(active.id, { kind: 'root', subjectId: v })} />
           {:else}
             {@const sub = store.subject(subjectId)}
             {#if sub}<span class="chip"><span class="dot" style:background={sub.color}></span>{sub.name}</span>{/if}

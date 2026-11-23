@@ -170,6 +170,7 @@
                 {labels[p]}{#if badges[p]}<span class="badge">{badges[p]}</span>{/if}
               </button>
             {/each}
+            <div class="dock-actions"></div>
           </div>
           <div class="dock-body" role="tabpanel">
             {@render panel(g.active)}

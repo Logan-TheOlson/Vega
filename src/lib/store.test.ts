@@ -21,6 +21,7 @@ beforeEach(() => {
   store.tasks = [];
   store.subjects = [];
   store.notes = [];
+  store.folders = [];
   store.events = [];
   store.attachments = [];
   invokeMock.mockClear();
@@ -300,5 +301,63 @@ describe('subject hubs', () => {
     expect(store.events).toHaveLength(1);
     expect(store.attachments).toHaveLength(2);
     expect(invokeMock).toHaveBeenCalledWith('restore_file', { id: fileId });
+  });
+});
+
+describe('note folders', () => {
+  it('makes folders at the top of a subject and inside other folders', () => {
+    const s = store.addSubject('Physics');
+    const a = store.addFolder('Week 1', { kind: 'root', subjectId: s })!;
+    const b = store.addFolder('Labs', { kind: 'folder', id: a })!;
+    expect(store.folder(b)).toMatchObject({ parentId: a, subjectId: s });
+    expect(store.addFolder('x', { kind: 'folder', id: 'missing' })).toBeNull();
+  });
+  it('a new note in a folder takes the folder\'s subject', () => {
+    const s = store.addSubject('Physics');
+    const f = store.addFolder('F', { kind: 'root', subjectId: s })!;
+    const id = store.addNote(null, f);
+    const n = store.notes.find((x) => x.id === id)!;
+    expect(n).toMatchObject({ folderId: f, subjectId: s });
+  });
+  it('moving a folder moves its notes, and refuses loops', () => {
+    const s1 = store.addSubject('A');
+    const s2 = store.addSubject('B');
+    const f = store.addFolder('F', { kind: 'root', subjectId: s1 })!;
+    const g = store.addFolder('G', { kind: 'folder', id: f })!;
+    const n = store.addNote(null, g);
+    expect(store.moveFolderTo(f, { kind: 'folder', id: g })).toBe(false);
+    expect(store.moveFolderTo(f, { kind: 'root', subjectId: s2 })).toBe(true);
+    expect(store.notes.find((x) => x.id === n)!.subjectId).toBe(s2);
+    expect(store.folder(g)!.subjectId).toBe(s2);
+  });
+  it('deleting a folder removes everything in it, and Undo brings it back', () => {
+    const f = store.addFolder('F', { kind: 'root', subjectId: null })!;
+    const g = store.addFolder('G', { kind: 'folder', id: f })!;
+    store.addNote(null, g);
+    store.addNote(null, null);
+    store.removeFolder(f);
+    expect(store.folders).toEqual([]);
+    expect(store.notes.length).toBe(1);
+    expect(store.toast?.message).toContain('1 note');
+    store.undo();
+    expect(store.folders.length).toBe(2);
+    expect(store.notes.length).toBe(2);
+  });
+  it('deleting a subject leaves its folders in Unfiled, and Undo puts them back', () => {
+    const s = store.addSubject('Physics');
+    const f = store.addFolder('F', { kind: 'root', subjectId: s })!;
+    const n = store.addNote(null, f);
+    store.removeSubject(s);
+    expect(store.folder(f)!.subjectId).toBeNull();
+    expect(store.notes.find((x) => x.id === n)).toMatchObject({ subjectId: null, folderId: f });
+    store.undo();
+    expect(store.folder(f)!.subjectId).toBe(s);
+    expect(store.notes.find((x) => x.id === n)!.subjectId).toBe(s);
+  });
+  it('renames a folder, ignoring an empty name', () => {
+    const f = store.addFolder('F', { kind: 'root', subjectId: null })!;
+    store.renameFolder(f, '  Week 2 ');
+    store.renameFolder(f, '   ');
+    expect(store.folder(f)!.name).toBe('Week 2');
   });
 });

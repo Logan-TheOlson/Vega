@@ -3,7 +3,7 @@ import { CURRENT_VERSION, eventOccurrences, formatSize, formatTime, nextEventDat
 
 describe('parseData', () => {
   it('returns empty data for a first run', () => {
-    expect(parseData('')).toEqual({ version: CURRENT_VERSION, subjects: [], tasks: [], notes: [], events: [], attachments: [] });
+    expect(parseData('')).toEqual({ version: CURRENT_VERSION, subjects: [], tasks: [], notes: [], folders: [], events: [], attachments: [] });
   });
   it('migrates unversioned files', () => {
     const t = { id: 'a', title: 'x', due: null, done: false, created: 1 };
@@ -196,9 +196,28 @@ describe('subject hubs (data v5)', () => {
     const note = { id: 'n', title: 't', body: 'b', updated: 1 };
     const d = parseData(JSON.stringify({ version: 4, subjects: [], tasks: [], notes: [note] }));
     expect(d.version).toBe(CURRENT_VERSION);
-    expect(d.notes).toEqual([{ ...note, subjectId: null }]);
+    expect(d.notes).toEqual([{ ...note, subjectId: null, folderId: null }]);
+    expect(d.folders).toEqual([]);
     expect(d.events).toEqual([]);
     expect(d.attachments).toEqual([]);
+  });
+
+  it('migrates v5 files: folders start empty and notes are not in one', () => {
+    const note = { id: 'n', title: 't', body: 'b', updated: 1, subjectId: null };
+    const d = parseData(JSON.stringify({ version: 5, subjects: [], tasks: [], notes: [note], events: [], attachments: [] }));
+    expect(d.folders).toEqual([]);
+    expect(d.notes[0].folderId).toBeNull();
+  });
+  it('repairs folders: unknown parents, a note in a folder of another subject', () => {
+    const s = { id: 's1', name: 'Math', color: '#fff', created: 1 };
+    const d = parseData(JSON.stringify({
+      version: 6, subjects: [s], tasks: [], events: [], attachments: [],
+      folders: [{ id: 'f', name: 'F', parentId: 'ghost', subjectId: 's1', created: 1 }],
+      notes: [{ id: 'n', title: '', body: '', updated: 1, subjectId: null, folderId: 'f' }, { id: 'm', title: '', body: '', updated: 1, subjectId: 's1', folderId: 'nope' }]
+    }));
+    expect(d.folders[0].parentId).toBeNull();
+    expect(d.notes.find((n) => n.id === 'n')).toMatchObject({ folderId: 'f', subjectId: 's1' });
+    expect(d.notes.find((n) => n.id === 'm')!.folderId).toBeNull();
   });
 
   const subj = { id: 's1', name: 'Math', color: '#fff', created: 1 };
