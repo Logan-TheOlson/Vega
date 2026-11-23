@@ -515,3 +515,49 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .lrow:has(input:disabled) { opacity: .5; cursor: default; }
 .lmenu .lockhint { margin: 0 0 6px; font-size: .78rem; color: var(--accent2); }
 .lreset:disabled { opacity: .4; }
+
+/* Note editor (CodeMirror) and typeset math */
+.note-editor { flex: 1; min-height: 220px; overflow: hidden; background: #0d1030; border: 1px solid var(--line); border-radius: 8px; }
+.note-editor:focus-within { border-color: var(--accent); }
+.note-editor .cm-editor { height: 100%; }
+.cm-math-rendered { border-radius: 4px; padding: 0 2px; cursor: text; }
+.cm-math-rendered:hover { background: rgba(138, 180, 255, .1); }
+.cm-math-rendered.cm-math-display { display: block; text-align: center; padding: 6px 0; }
+.cm-math-rendered .katex { color: var(--text); font-size: 1.12em; }
+.cm-math-rendered .katex-display { margin: .3em 0; }
+.cm-math-empty { color: var(--muted); }
+.cm-math-src { color: var(--accent2); font-family: ui-monospace, monospace; font-size: .93em; }
+.cm-math-src * { font-style: normal !important; font-weight: normal !important; text-decoration: none !important; font-size: inherit !important; font-family: inherit !important; background: none !important; }
+.cm-math-src-display { background: rgba(199, 155, 255, .06); }
+.cm-tooltip { border: 0 !important; background: transparent !important; z-index: 120 !important; }
+.cm-math-popup { max-width: min(70vw, 640px); max-height: 40vh; overflow: auto; padding: 8px 14px; background: #10143a; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); color: var(--text); }
+.cm-math-popup .katex-display { margin: .2em 0; }
+.snipbtn { display: flex; align-items: center; gap: 6px; font-size: .85rem; padding: 4px 10px; color: var(--muted); border-color: transparent; }
+.snipbtn:hover { color: var(--text); background: #151a42; border-color: var(--line); }
+
+/* Snippets editor */
+.snippets-dlg { width: min(980px, 94vw); max-height: 90vh; display: flex; flex-direction: column; padding: 16px 20px 14px; background: #0f1336; border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 24px 60px rgba(0, 0, 0, .6); }
+.snippets-dlg header { display: flex; align-items: center; justify-content: space-between; }
+.snippets-dlg h2 { margin: 0; }
+.snip-help { margin: 8px 0 12px; font-size: .85rem; line-height: 1.5; color: var(--muted); }
+.snip-help code, .snip-help kbd { font-size: .8rem; }
+.snip-help code { padding: 0 5px; background: #0d1030; border: 1px solid var(--line); border-radius: 5px; font-family: ui-monospace, monospace; color: var(--text); }
+.snip-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.snip-bar input[type='search'] { flex: 1; min-width: 160px; }
+.snip-head, .snip { display: grid; grid-template-columns: 22px minmax(90px, 1fr) minmax(140px, 2fr) 128px minmax(190px, auto) 26px; gap: 8px; align-items: center; }
+.snip-head { padding: 0 4px 4px; font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.snip-list { list-style: none; margin: 0; padding: 0 4px 0 0; overflow-y: auto; min-height: 0; }
+.snip { padding: 5px 0; border-bottom: 1px solid #1a1f49; }
+.snip.off input:not([type='checkbox']), .snip.off .snip-mode { opacity: .45; }
+.snip input:not([type='checkbox']) { padding: 5px 8px; font-size: .88rem; font-family: ui-monospace, monospace; }
+.snip-trigger.bad { border-color: var(--danger); }
+.snip-mode .sel { padding: 4px 8px; font-size: .82rem; }
+.snip-flags { display: flex; gap: 8px; flex-wrap: wrap; font-size: .76rem; color: var(--muted); }
+.snip-flags label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.snip-flags input { width: 14px; height: 14px; }
+.snip-problem { grid-column: 2 / -1; font-size: .78rem; color: var(--danger); }
+.snip-desc { grid-column: 2 / -1; font-size: .74rem; color: var(--muted); }
+.snip-credit { margin-top: -6px; font-size: .78rem; }
+.snip-credit a { color: var(--accent); }
+.snip-flags .snip-prio input { width: 44px; height: auto; padding: 1px 4px; font-size: .76rem; }
+@media (max-width: 760px) { .snip-head { display: none; } .snip { grid-template-columns: 22px 1fr 26px; } .snip-repl, .snip-mode, .snip-flags { grid-column: 2 / -1; } }

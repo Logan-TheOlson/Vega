@@ -22,4 +22,11 @@ Linux needs WebKitGTK 4.1 (`webkit2gtk-4.1`). See the [Tauri prerequisites](http
 - `src/lib/model.ts`: data types, versioning and migrations. Bump `CURRENT_VERSION` and add a migration when the shape changes.
 - `src/lib/store.svelte.ts`: reactive app state; every mutation queues a debounced save.
 - `src/lib/*.svelte`: Calendar, Tasks and Notes panels.
+- `src/lib/latex/`: math in notes (live KaTeX, snippets, auto-fractions, Tab, matrices). Pure, tested modules plus the CodeMirror glue in `extensions.ts`.
 - `src/app.css`: global theme and styles.
+
+## Third-party code
+
+The math editing in notes (snippets, auto-fraction, bracket sizing, Tab and matrix keys, and the default snippet set) is adapted from
+[Obsidian Latex Suite](https://github.com/artisticat1/obsidian-latex-suite) by artisticat1, used under the MIT license.
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the license text and the other libraries.

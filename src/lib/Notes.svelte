@@ -2,12 +2,16 @@
   import { store } from './store.svelte';
   import { hasModifier, isTyping } from './keys';
   import Select from './Select.svelte';
+  import NoteEditor from './NoteEditor.svelte';
+  import SnippetsEditor from './SnippetsEditor.svelte';
+  import { snippetStore } from './latex/snippetStore.svelte';
   import { tick } from 'svelte';
 
   /** With a subject, only that subject's notes are listed and new notes belong to it (used inside a subject hub). */
   let { subjectId = null, keys = true }: { subjectId?: string | null; keys?: boolean } = $props();
 
   let activeId = $state<string | null>(null);
+  let showSnippets = $state(false);
   const sorted = $derived(
     store.notes.filter((n) => !subjectId || n.subjectId === subjectId).toSorted((a, b) => b.updated - a.updated)
   );
@@ -38,7 +42,13 @@
 <section class="panel notes">
   <h2 class="thead">
     Notes
-    <button class="primary addbtn" onclick={newNote}>＋ New note</button>
+    <span class="hbtns">
+      <button class="snipbtn" onclick={() => (showSnippets = true)} title="Math snippets: shortcuts that expand as you type in math" aria-label="Math snippets">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 7V5H6l6 7-6 7h12v-2" /></svg>
+        Snippets
+      </button>
+      <button class="primary addbtn" onclick={newNote}>＋ New note</button>
+    </span>
   </h2>
   <div class="notes-body">
     <ul class="list nlist">
@@ -61,7 +71,10 @@
               onchange={(v) => { active.subjectId = v; store.touchNote(active); }} />
           {/if}
         </div>
-        <textarea placeholder="Write something…" bind:value={active.body} oninput={() => store.touchNote(active)}></textarea>
+        {#key active.id}
+          <NoteEditor value={active.body} snippets={() => snippetStore.compiled}
+            onchange={(doc) => { active.body = doc; store.touchNote(active); }} />
+        {/key}
         <button class="danger" onclick={remove}>Delete note</button>
       </div>
     {:else}
@@ -69,3 +82,7 @@
     {/if}
   </div>
 </section>
+
+{#if showSnippets}
+  <SnippetsEditor onclose={() => (showSnippets = false)} />
+{/if}

@@ -1,0 +1,245 @@
+// Adapted from Obsidian Latex Suite (MIT, Copyright (c) 2022 artisticat1). See THIRD_PARTY_NOTICES.md.
+import { closeBrackets, hasNextSnippetField, snippet } from '@codemirror/autocomplete';
+import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
+import { markdown } from '@codemirror/lang-markdown';
+import { HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/language';
+import { EditorState, Prec, StateField, type Extension, type Range } from '@codemirror/state';
+import { Decoration, EditorView, ViewPlugin, WidgetType, keymap, placeholder, showTooltip, tooltips, type DecorationSet, type Tooltip, type ViewUpdate } from '@codemirror/view';
+import { tags } from '@lezer/highlight';
+import katex from 'katex';
+import 'katex/contrib/mhchem';
+import { enlargeChanges, handleExitMatrix, handleNewRow, handleTab, handleTabBack, handleTyped, type Action, type Compiled } from './input';
+import { findMath, mathContextAt, type MathRange } from './mathmode';
+
+// ---------- typesetting ----------
+
+const cache = new Map<string, string>();
+
+/** KaTeX output for one formula, remembered so redrawing the note does not re-typeset everything. */
+export function renderMath(src: string, display: boolean): string {
+  const key = (display ? 'D' : 'I') + src;
+  let html = cache.get(key);
+  if (html === undefined) {
+    html = katex.renderToString(src, { displayMode: display, throwOnError: false, strict: false, trust: false });
+    cache.set(key, html);
+    if (cache.size > 400) cache.delete(cache.keys().next().value!);
+  }
+  return html;
+}
+
+// ---------- where the math is ----------
+
+/** The math ranges of the note, recomputed when the text changes. */
+const mathRanges = StateField.define<MathRange[]>({
+  create: (state) => findMath(state.doc.toString()),
+  update: (ranges, tr) => (tr.docChanged ? findMath(tr.state.doc.toString()) : ranges)
+});
+
+const touchesSelection = (state: EditorState, from: number, to: number) => state.selection.ranges.some((r) => r.from <= to && r.to >= from);
+
+// ---------- live rendering ----------
+
+class MathWidget extends WidgetType {
+  constructor(readonly src: string, readonly display: boolean, readonly block: boolean) { super(); }
+  eq(o: MathWidget) { return o.src === this.src && o.display === this.display && o.block === this.block; }
+  toDOM(view: EditorView) {
+    const el = document.createElement(this.block ? 'div' : 'span');
+    el.className = `cm-math-rendered${this.display ? ' cm-math-display' : ''}`;
+    el.innerHTML = this.src.trim() ? renderMath(this.src, this.display) : '<span class="cm-math-empty">∅</span>';
+    // Clicking a rendered formula puts the cursor inside it, which shows its source again.
+    el.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      const at = view.posAtDOM(el);
+      view.dispatch({ selection: { anchor: at + (this.display ? 2 : 1) } });
+      view.focus();
+    });
+    return el;
+  }
+  ignoreEvent() { return true; }
+}
+
+/** Formulas the cursor is not in turn into typeset math; the one being edited shows its source. */
+const liveMath = StateField.define<DecorationSet>({
+  create: (state) => buildMath(state),
+  update: (deco, tr) => (tr.docChanged || tr.selection || tr.startState.field(mathRanges) !== tr.state.field(mathRanges) ? buildMath(tr.state) : deco),
+  provide: (f) => EditorView.decorations.from(f)
+});
+
+function buildMath(state: EditorState): DecorationSet {
+  const out: Range<Decoration>[] = [];
+  for (const r of state.field(mathRanges)) {
+    const src = state.doc.sliceString(r.innerFrom, r.innerTo);
+    if (touchesSelection(state, r.from, r.to)) {
+      out.push(Decoration.mark({ class: r.display ? 'cm-math-src cm-math-src-display' : 'cm-math-src' }).range(r.from, r.to));
+      continue;
+    }
+    // A display formula that fills its lines becomes a block; otherwise it is drawn inline in its line.
+    const whole = state.doc.lineAt(r.from).from === r.from && state.doc.lineAt(r.to).to === r.to;
+    const block = r.display && whole;
+    out.push(Decoration.replace({ widget: new MathWidget(src, r.display, block), block }).range(r.from, r.to));
+  }
+  return Decoration.set(out, true);
+}
+
+// ---------- the preview popup while typing math ----------
+
+const mathPopup = StateField.define<Tooltip | null>({
+  create: () => null,
+  update(_, tr) {
+    const state = tr.state;
+    const pos = state.selection.main.head;
+    const ctx = mathContextAt(state.doc.toString(), pos, state.field(mathRanges));
+    if (!ctx) return null;
+    const src = state.doc.sliceString(ctx.range.innerFrom, ctx.range.innerTo);
+    if (!src.trim()) return null;
+    return {
+      pos,
+      above: false,
+      strictSide: true,
+      arrow: false,
+      create: () => {
+        const dom = document.createElement('div');
+        dom.className = 'cm-math-popup';
+        dom.innerHTML = renderMath(src, true);
+        return { dom };
+      }
+    };
+  },
+  provide: (f) => showTooltip.from(f)
+});
+
+// ---------- markdown that renders as you type ----------
+
+const markdownStyle = HighlightStyle.define([
+  { tag: tags.heading1, fontSize: '1.7em', fontWeight: '600' },
+  { tag: tags.heading2, fontSize: '1.4em', fontWeight: '600' },
+  { tag: tags.heading3, fontSize: '1.2em', fontWeight: '600' },
+  { tag: [tags.heading4, tags.heading5, tags.heading6], fontWeight: '600' },
+  { tag: tags.strong, fontWeight: '700' },
+  { tag: tags.emphasis, fontStyle: 'italic' },
+  { tag: tags.strikethrough, textDecoration: 'line-through' },
+  { tag: tags.monospace, fontFamily: 'ui-monospace, monospace', background: 'rgba(138, 180, 255, .12)', borderRadius: '4px' },
+  { tag: tags.link, color: 'var(--accent)', textDecoration: 'underline' },
+  { tag: tags.url, color: 'var(--muted)' },
+  { tag: tags.quote, color: 'var(--muted)', fontStyle: 'italic' },
+  { tag: [tags.processingInstruction, tags.contentSeparator], color: 'var(--muted)' }
+]);
+
+const HIDDEN_MARKS = new Set(['HeaderMark', 'EmphasisMark', 'StrikethroughMark']);
+
+/** Hides the # and * markers of headings and emphasis, except on the line you are editing. */
+const hideMarks = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet;
+    constructor(view: EditorView) { this.decorations = this.build(view); }
+    update(u: ViewUpdate) {
+      if (u.docChanged || u.selectionSet || u.viewportChanged) this.decorations = this.build(u.view);
+    }
+    build(view: EditorView): DecorationSet {
+      const { state } = view;
+      const math = state.field(mathRanges);
+      const out: Range<Decoration>[] = [];
+      for (const { from, to } of view.visibleRanges) {
+        syntaxTree(state).iterate({
+          from, to,
+          enter: (node) => {
+            if (!HIDDEN_MARKS.has(node.name) && !(node.name === 'CodeMark' && node.node.parent?.name === 'InlineCode')) return;
+            if (math.some((m) => node.from >= m.from && node.to <= m.to)) return; // an underscore inside math is not emphasis
+            const line = state.doc.lineAt(node.from);
+            if (touchesSelection(state, line.from, line.to)) return;
+            const end = node.name === 'HeaderMark' && state.doc.sliceString(node.to, node.to + 1) === ' ' ? node.to + 1 : node.to;
+            out.push(Decoration.replace({}).range(node.from, end));
+          }
+        });
+      }
+      return Decoration.set(out, true);
+    }
+  },
+  { decorations: (v) => v.decorations }
+);
+
+// ---------- looks ----------
+
+const theme = EditorView.theme(
+  {
+    '&': { color: 'var(--text)', backgroundColor: 'transparent', height: '100%', fontSize: '.98rem' },
+    '&.cm-focused': { outline: 'none' },
+    '.cm-scroller': { fontFamily: 'inherit', lineHeight: '1.65', overflow: 'auto' },
+    '.cm-content': { caretColor: 'var(--accent)', padding: '10px 6px' },
+    '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--accent)' },
+    '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground': { background: 'rgba(138, 180, 255, .28)' },
+    '.cm-placeholder': { color: 'var(--muted)' },
+    '.cm-activeLine': { background: 'transparent' }
+  },
+  { dark: true }
+);
+
+// ---------- typing behaviour ----------
+
+function run(view: EditorView, a: Action) {
+  if (a.kind === 'edit') {
+    view.dispatch({ changes: a.changes, selection: { anchor: a.cursor }, scrollIntoView: true, userEvent: 'input.type' });
+  } else {
+    snippet(a.template)({ state: view.state, dispatch: view.dispatch.bind(view) }, null, a.from, a.to);
+  }
+  // Brackets around tall contents grow once a snippet or fraction has been put in.
+  if (a.enlarge) {
+    const changes = enlargeChanges(view.state);
+    if (changes.length) view.dispatch({ changes, userEvent: 'input.complete' });
+  }
+}
+
+const press = (handler: (state: EditorState) => Action | null) => (view: EditorView) => {
+  const a = handler(view.state);
+  if (!a) return false;
+  run(view, a);
+  return true;
+};
+
+/** The Latex Suite behaviours: snippets, auto-fractions, growing brackets, Tab, and matrix rows. */
+function latexSuite(snippets: () => Compiled[]): Extension {
+  return Prec.highest([
+    EditorView.inputHandler.of((view, from, to, text) => {
+      const a = handleTyped(view.state, from, to, text, snippets());
+      if (!a) return false;
+      run(view, a);
+      return true;
+    }),
+    // Above the editor's own snippet keys, so a matrix can claim Tab even while an outer snippet still has blanks left.
+    keymap.of([
+      { key: 'Tab', run: (view) => press((s) => handleTab(s, snippets(), hasNextSnippetField(s)))(view) },
+      { key: 'Shift-Tab', run: press(handleTabBack) },
+      { key: 'Enter', run: press(handleNewRow) },
+      { key: 'Shift-Enter', run: press(handleExitMatrix) }
+    ])
+  ]);
+}
+
+export type EditorOptions = {
+  doc: string;
+  snippets: () => Compiled[];
+  onChange: (doc: string) => void;
+  placeholderText?: string;
+};
+
+/** Everything that makes the note editor: markdown, live math, and the Latex Suite behaviours. */
+export function noteExtensions(o: EditorOptions): Extension[] {
+  return [
+    latexSuite(o.snippets),
+    mathRanges,
+    liveMath,
+    mathPopup,
+    tooltips({ parent: document.body }), // so the popup is not clipped by the panel
+    history(),
+    closeBrackets(),
+    EditorState.languageData.of(() => [{ closeBrackets: { brackets: ['(', '[', '{', '$'] } }]),
+    markdown(),
+    syntaxHighlighting(markdownStyle),
+    hideMarks,
+    keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap]),
+    EditorView.lineWrapping,
+    placeholder(o.placeholderText ?? ''),
+    theme,
+    EditorView.updateListener.of((u) => { if (u.docChanged) o.onChange(u.state.doc.toString()); })
+  ];
+}
