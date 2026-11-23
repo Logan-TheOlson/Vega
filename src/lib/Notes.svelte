@@ -47,6 +47,9 @@
 
 <section class="panel notes">
   <h2 class="thead">
+    <button class="listtoggle" use:toTabBar={'start'} onclick={() => setListOpen(!listOpen)} aria-expanded={listOpen} aria-label={listOpen ? 'Hide the file list' : 'Show the file list'} title={listOpen ? 'Hide the file list' : 'Show the file list'}>
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" />{#if listOpen}<path d="M16 10l-2 2 2 2" />{:else}<path d="M14 10l2 2-2 2" />{/if}</svg>
+    </button>
     Notes
     <span class="hbtns" use:toTabBar>
       <button class="snipbtn" onclick={() => (showSnippets = true)} title="Math snippets: shortcuts that expand as you type in math" aria-label="Math snippets">
@@ -61,11 +64,8 @@
     </span>
   </h2>
   <div class="notes-body" class:list-closed={!listOpen}>
-    <div class="nlist-wrap">
-      <button class="listtoggle" onclick={() => setListOpen(!listOpen)} aria-expanded={listOpen} aria-label={listOpen ? 'Hide the file list' : 'Show the file list'} title={listOpen ? 'Hide the file list' : 'Show the file list'}>
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" />{#if listOpen}<path d="M16 10l-2 2 2 2" />{:else}<path d="M14 10l2 2-2 2" />{/if}</svg>
-      </button>
-      <div class="nlist-body" hidden={!listOpen}>
+    <div class="nlist-wrap" hidden={!listOpen}>
+      <div class="nlist-body">
         <NotesTree bind:this={tree} scope={subjectId} activeId={activeId} onopen={(id) => (activeId = id)} />
       </div>
     </div>

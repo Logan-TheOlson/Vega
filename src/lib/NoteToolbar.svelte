@@ -1,6 +1,7 @@
 <script lang="ts">
   import Select from './Select.svelte';
   import { inside } from './keys';
+  import { floatBelow } from './float';
   import { FONT_SIZES, type Active, type Block } from './format/commands';
   import type { Align } from './format/inline';
 
@@ -52,7 +53,18 @@
     clear: 'M7 4h10 M12 4v6 M5 20h14 M8 20l6-10'
   };
 
-  let pop = $state<'text' | 'highlight' | 'link' | 'table' | null>(null);
+  type Menu = 'align' | 'format' | 'list' | 'insert' | 'text' | 'highlight';
+  let bar = $state<HTMLDivElement>();
+  let narrow = $state(false);
+  $effect(() => {
+    if (!bar) return;
+    const ro = new ResizeObserver(() => (narrow = bar!.clientWidth < 640));
+    ro.observe(bar);
+    return () => ro.disconnect();
+  });
+
+  let pop = $state<Menu | null>(null);
+  let insertMode = $state<'menu' | 'link' | 'table'>('menu');
   let url = $state('');
   let rows = $state(3);
   let cols = $state(3);
@@ -60,16 +72,50 @@
   let fileInput = $state<HTMLInputElement>();
   let urlInput = $state<HTMLInputElement>();
 
+  function openMenu(m: Menu) {
+    pop = pop === m ? null : m;
+    if (m === 'insert') insertMode = 'menu';
+  }
   // Ctrl+K from the editor opens the link box.
   $effect(() => {
-    if (linkOpen) { pop = 'link'; linkOpen = false; }
+    if (linkOpen) { pop = 'insert'; insertMode = 'link'; linkOpen = false; }
   });
-  $effect(() => { if (pop === 'link') urlInput?.focus(); });
+  $effect(() => { if (pop === 'insert' && insertMode === 'link') urlInput?.focus(); });
 
   function onWindowDown(e: MouseEvent) {
     if (pop && !inside(e, '.tb-pop-host')) pop = null;
   }
+  function onHostKey(e: KeyboardEvent) {
+    if (e.key === 'Escape' && pop) { e.stopPropagation(); pop = null; focus(); }
+  }
   const keep = (e: Event) => e.preventDefault(); // pressing a button must not take the selection away from the note
+
+  /** A menu entry: runs its action, then closes the menu and returns to the note. */
+  type Item = { label: string; icon?: keyof typeof ICON; glyph?: 'B' | 'I' | 'U' | 'S'; hint?: string; on?: boolean; run: () => void };
+  const formatItems = $derived<Item[]>([
+    { label: 'Bold', glyph: 'B', hint: 'Ctrl+B', on: active.bold, run: () => run('bold') },
+    { label: 'Italic', glyph: 'I', hint: 'Ctrl+I', on: active.italic, run: () => run('italic') },
+    { label: 'Underline', glyph: 'U', hint: 'Ctrl+U', on: active.underline, run: () => run('underline') },
+    { label: 'Strikethrough', glyph: 'S', hint: 'Ctrl+Shift+X', on: active.strike, run: () => run('strike') },
+    { label: 'Clear formatting', icon: 'clear', hint: 'Ctrl+\\', run: () => run('clear') }
+  ]);
+  const listItems = $derived<Item[]>([
+    { label: 'Bulleted list', icon: 'bullet', hint: 'Ctrl+Shift+8', on: active.block === 'bullet', run: () => run('block', 'bullet') },
+    { label: 'Numbered list', icon: 'number', hint: 'Ctrl+Shift+7', on: active.block === 'number', run: () => run('block', 'number') },
+    { label: 'Checklist', icon: 'check', hint: 'Ctrl+Shift+9', on: active.block === 'check', run: () => run('block', 'check') },
+    { label: 'Increase indent', icon: 'indent', hint: 'Tab', run: () => run('indent') },
+    { label: 'Decrease indent', icon: 'outdent', hint: 'Shift+Tab', run: () => run('outdent') }
+  ]);
+  const alignItems = $derived<Item[]>([
+    { label: 'Align left', icon: 'left', hint: 'Ctrl+L', on: active.align === 'left', run: () => run('align', 'left') },
+    { label: 'Center', icon: 'center', hint: 'Ctrl+E', on: active.align === 'center', run: () => run('align', 'center') },
+    { label: 'Align right', icon: 'right', hint: 'Ctrl+R', on: active.align === 'right', run: () => run('align', 'right') },
+    { label: 'Justify', icon: 'justify', hint: 'Ctrl+J', on: active.align === 'justify', run: () => run('align', 'justify') }
+  ]);
+  const pick = (item: Item) => { item.run(); pop = null; focus(); };
+
+  const anyFormat = $derived(active.bold || active.italic || active.underline || active.strike);
+  const listIcon = $derived((active.block === 'number' ? 'number' : active.block === 'check' ? 'check' : 'bullet') as keyof typeof ICON);
 
   function setColor(prop: 'color' | 'background-color', value: string | null) {
     run(prop === 'color' ? 'color' : 'background', value);
@@ -99,90 +145,120 @@
   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={ICON[name]} /></svg>
 {/snippet}
 
-{#snippet btn(label: string, name: keyof typeof ICON, on: boolean, action: () => void)}
-  <button type="button" class="tb" class:on title={label} aria-label={label} aria-pressed={on} onmousedown={keep} onclick={() => { action(); focus(); }}>{@render icon(name)}</button>
+{#snippet chev()}
+  <svg class="tb-chev" viewBox="0 0 12 8" width="9" height="6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 1.5l5 5 5-5" /></svg>
 {/snippet}
 
-<div class="note-toolbar" role="toolbar" aria-label="Text formatting">
+{#snippet btn(label: string, name: keyof typeof ICON, action: () => void)}
+  <button type="button" class="tb" title={label} aria-label={label} onmousedown={keep} onclick={() => { action(); focus(); }}>{@render icon(name)}</button>
+{/snippet}
+
+{#snippet menu(items: Item[])}
+  <div class="tb-pop menu" role="menu" use:floatBelow>
+    {#each items as it (it.label)}
+      <button type="button" role="menuitemcheckbox" aria-checked={!!it.on} class="tb-item" class:on={it.on} onmousedown={keep} onclick={() => pick(it)}>
+        <span class="tb-item-icon">{#if it.icon}{@render icon(it.icon)}{:else}<span class="g g-{it.glyph}">{it.glyph}</span>{/if}</span>
+        <span class="tb-item-label">{it.label}</span>
+        {#if it.hint}<kbd>{it.hint}</kbd>{/if}
+      </button>
+    {/each}
+  </div>
+{/snippet}
+
+<!-- svelte-ignore a11y_interactive_supports_focus, a11y_no_noninteractive_element_interactions -->
+<div class="note-toolbar" class:narrow bind:this={bar} role="toolbar" aria-label="Text formatting" onkeydown={onHostKey}>
   <div class="tb-group">
-    {@render btn('Undo (Ctrl+Z)', 'undo', false, onundo)}
-    {@render btn('Redo (Ctrl+Shift+Z)', 'redo', false, onredo)}
+    {@render btn('Undo (Ctrl+Z)', 'undo', onundo)}
+    {@render btn('Redo (Ctrl+Shift+Z)', 'redo', onredo)}
   </div>
 
   <div class="tb-group">
-    <div class="tb-sel w-style"><Select label="Paragraph style" value={STYLES.some((s) => s.value === active.block) ? active.block : 'p'} options={STYLES}
+    <div class="tb-sel w-style"><Select float label="Paragraph style" value={STYLES.some((s) => s.value === active.block) ? active.block : 'p'} options={STYLES}
       onchange={(v) => run('block', v)} /></div>
-    <div class="tb-sel w-font"><Select label="Font" value={active.font} options={FONTS} onchange={(v) => run('font', v)} /></div>
-    <div class="tb-sel w-size"><Select label="Font size" value={active.size} options={SIZES} onchange={(v) => run('size', v)} /></div>
+    <div class="tb-sel w-font"><Select float label="Font" value={active.font} options={FONTS} onchange={(v) => run('font', v)} /></div>
+    <div class="tb-sel w-size"><Select float label="Font size" value={active.size} options={SIZES} onchange={(v) => run('size', v)} /></div>
   </div>
 
   <div class="tb-group">
-    <button type="button" class="tb tb-text" class:on={active.bold} title="Bold (Ctrl+B)" aria-label="Bold" aria-pressed={active.bold} onmousedown={keep} onclick={() => { run('bold'); focus(); }}><b>B</b></button>
-    <button type="button" class="tb tb-text" class:on={active.italic} title="Italic (Ctrl+I)" aria-label="Italic" aria-pressed={active.italic} onmousedown={keep} onclick={() => { run('italic'); focus(); }}><i>I</i></button>
-    <button type="button" class="tb tb-text" class:on={active.underline} title="Underline (Ctrl+U)" aria-label="Underline" aria-pressed={active.underline} onmousedown={keep} onclick={() => { run('underline'); focus(); }}><u>U</u></button>
-    <button type="button" class="tb tb-text" class:on={active.strike} title="Strikethrough (Ctrl+Shift+X)" aria-label="Strikethrough" aria-pressed={active.strike} onmousedown={keep} onclick={() => { run('strike'); focus(); }}><s>S</s></button>
+    <span class="tb-pop-host">
+      <button type="button" class="tb tb-drop" class:on={anyFormat} title="Text formatting: bold, italic, underline, strikethrough" aria-label="Text formatting" aria-haspopup="menu" aria-expanded={pop === 'format'} onmousedown={keep} onclick={() => openMenu('format')}>
+        <span class="g g-B">B</span><span class="g g-I">I</span>{@render chev()}
+      </button>
+      {#if pop === 'format'}{@render menu(formatItems)}{/if}
+    </span>
 
     <span class="tb-pop-host">
-      <button type="button" class="tb tb-text tb-color" title="Text colour" aria-label="Text colour" aria-expanded={pop === 'text'} onmousedown={keep} onclick={() => (pop = pop === 'text' ? null : 'text')}>
-        A<span class="bar" style:background={active.color ?? 'var(--text)'}></span>
+      <button type="button" class="tb tb-drop tb-color" title="Text colour" aria-label="Text colour" aria-haspopup="dialog" aria-expanded={pop === 'text'} onmousedown={keep} onclick={() => openMenu('text')}>
+        <span class="tb-color-a">A<span class="bar" style:background={active.color ?? 'var(--text)'}></span></span>{@render chev()}
       </button>
       {#if pop === 'text'}
-        <div class="tb-pop colors" role="dialog" aria-label="Text colour">
+        <div class="tb-pop colors" use:floatBelow role="dialog" aria-label="Text colour">
           {#each TEXT_COLORS as c}<button type="button" class="swatch" style:background={c} aria-label="Colour {c}" onmousedown={keep} onclick={() => setColor('color', c)}></button>{/each}
           <label class="swatch custom" title="Pick any colour"><input type="color" bind:value={customColor} onchange={() => setColor('color', customColor)} />＋</label>
           <button type="button" class="tb-none" onmousedown={keep} onclick={() => setColor('color', null)}>Default colour</button>
         </div>
       {/if}
     </span>
+
     <span class="tb-pop-host">
-      <button type="button" class="tb tb-text tb-color" title="Highlight" aria-label="Highlight" aria-expanded={pop === 'highlight'} onmousedown={keep} onclick={() => (pop = pop === 'highlight' ? null : 'highlight')}>
-        <span class="hl">ab</span><span class="bar" style:background={active.background ?? 'rgba(255,224,102,.8)'}></span>
+      <button type="button" class="tb tb-drop tb-color" title="Highlight colour" aria-label="Highlight colour" aria-haspopup="dialog" aria-expanded={pop === 'highlight'} onmousedown={keep} onclick={() => openMenu('highlight')}>
+        <span class="tb-color-a"><span class="hl">ab</span><span class="bar" style:background={active.background ?? 'rgba(255,224,102,.8)'}></span></span>{@render chev()}
       </button>
       {#if pop === 'highlight'}
-        <div class="tb-pop colors" role="dialog" aria-label="Highlight colour">
+        <div class="tb-pop colors" use:floatBelow role="dialog" aria-label="Highlight colour">
           {#each HIGHLIGHTS as c}<button type="button" class="swatch" style:background={c} aria-label="Highlight {c}" onmousedown={keep} onclick={() => setColor('background-color', c)}></button>{/each}
           <button type="button" class="tb-none" onmousedown={keep} onclick={() => setColor('background-color', null)}>No highlight</button>
         </div>
       {/if}
     </span>
-    {@render btn('Clear formatting (Ctrl+\\)', 'clear', false, () => run('clear'))}
-  </div>
-
-  <div class="tb-group">
-    {@render btn('Bulleted list (Ctrl+Shift+8)', 'bullet', active.block === 'bullet', () => run('block', 'bullet'))}
-    {@render btn('Numbered list (Ctrl+Shift+7)', 'number', active.block === 'number', () => run('block', 'number'))}
-    {@render btn('Checklist (Ctrl+Shift+9)', 'check', active.block === 'check', () => run('block', 'check'))}
-    {@render btn('Decrease indent (Shift+Tab)', 'outdent', false, () => run('outdent'))}
-    {@render btn('Increase indent (Tab)', 'indent', false, () => run('indent'))}
-  </div>
-
-  <div class="tb-group">
-    {#each [['left', 'Align left (Ctrl+L)'], ['center', 'Center (Ctrl+E)'], ['right', 'Align right (Ctrl+R)'], ['justify', 'Justify (Ctrl+J)']] as [a, label] (a)}
-      {@render btn(label, a as Align, active.align === a, () => run('align', a))}
-    {/each}
   </div>
 
   <div class="tb-group">
     <span class="tb-pop-host">
-      <button type="button" class="tb" title="Link (Ctrl+K)" aria-label="Link" aria-expanded={pop === 'link'} onmousedown={keep} onclick={() => (pop = pop === 'link' ? null : 'link')}>{@render icon('link')}</button>
-      {#if pop === 'link'}
-        <form class="tb-pop link" onsubmit={submitLink}>
-          <input bind:this={urlInput} bind:value={url} placeholder="https://…" aria-label="Link address" spellcheck="false" />
-          <button class="primary" type="submit">Add</button>
-        </form>
+      <button type="button" class="tb tb-drop" class:on={active.block === 'bullet' || active.block === 'number' || active.block === 'check'} title="Lists and indent" aria-label="Lists and indent" aria-haspopup="menu" aria-expanded={pop === 'list'} onmousedown={keep} onclick={() => openMenu('list')}>
+        {@render icon(listIcon)}{@render chev()}
+      </button>
+      {#if pop === 'list'}{@render menu(listItems)}{/if}
+    </span>
+
+    <span class="tb-pop-host">
+      <button type="button" class="tb tb-drop" title="Paragraph alignment" aria-label="Paragraph alignment" aria-haspopup="menu" aria-expanded={pop === 'align'} onmousedown={keep} onclick={() => openMenu('align')}>
+        {@render icon(active.align as keyof typeof ICON)}{@render chev()}
+      </button>
+      {#if pop === 'align'}{@render menu(alignItems)}{/if}
+    </span>
+
+    <span class="tb-pop-host">
+      <button type="button" class="tb tb-drop" title="Insert: link, picture, table" aria-label="Insert" aria-haspopup="menu" aria-expanded={pop === 'insert'} onmousedown={keep} onclick={() => openMenu('insert')}>
+        <span class="tb-insert">＋</span><span class="tb-label">Insert</span>{@render chev()}
+      </button>
+      {#if pop === 'insert'}
+        {#if insertMode === 'menu'}
+          <div class="tb-pop menu" role="menu" use:floatBelow>
+            <button type="button" role="menuitem" class="tb-item" onmousedown={keep} onclick={() => (insertMode = 'link')}>
+              <span class="tb-item-icon">{@render icon('link')}</span><span class="tb-item-label">Link…</span><kbd>Ctrl+K</kbd>
+            </button>
+            <button type="button" role="menuitem" class="tb-item" onmousedown={keep} onclick={() => { pop = null; fileInput?.click(); }}>
+              <span class="tb-item-icon">{@render icon('image')}</span><span class="tb-item-label">Picture…</span>
+            </button>
+            <button type="button" role="menuitem" class="tb-item" onmousedown={keep} onclick={() => (insertMode = 'table')}>
+              <span class="tb-item-icon">{@render icon('table')}</span><span class="tb-item-label">Table…</span>
+            </button>
+          </div>
+        {:else if insertMode === 'link'}
+          <form class="tb-pop link" use:floatBelow onsubmit={submitLink}>
+            <input bind:this={urlInput} bind:value={url} placeholder="https://…" aria-label="Link address" spellcheck="false" />
+            <button class="primary" type="submit">Add</button>
+          </form>
+        {:else}
+          <form class="tb-pop table" use:floatBelow onsubmit={(e) => { e.preventDefault(); ontable(clamp(rows), clamp(cols)); pop = null; focus(); }}>
+            <label>Rows <input type="number" min="1" max="12" bind:value={rows} /></label>
+            <label>Columns <input type="number" min="1" max="12" bind:value={cols} /></label>
+            <button class="primary" type="submit">Insert</button>
+          </form>
+        {/if}
       {/if}
     </span>
-    <button type="button" class="tb" title="Picture" aria-label="Picture" onmousedown={keep} onclick={() => fileInput?.click()}>{@render icon('image')}</button>
     <input bind:this={fileInput} type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden onchange={pickImage} />
-    <span class="tb-pop-host">
-      <button type="button" class="tb" title="Table" aria-label="Table" aria-expanded={pop === 'table'} onmousedown={keep} onclick={() => (pop = pop === 'table' ? null : 'table')}>{@render icon('table')}</button>
-      {#if pop === 'table'}
-        <form class="tb-pop table" onsubmit={(e) => { e.preventDefault(); ontable(clamp(rows), clamp(cols)); pop = null; focus(); }}>
-          <label>Rows <input type="number" min="1" max="12" bind:value={rows} /></label>
-          <label>Columns <input type="number" min="1" max="12" bind:value={cols} /></label>
-          <button class="primary" type="submit">Insert</button>
-        </form>
-      {/if}
-    </span>
   </div>
 </div>

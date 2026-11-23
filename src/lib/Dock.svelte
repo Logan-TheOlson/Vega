@@ -160,6 +160,7 @@
         {/if}
         <section class="dock-group" data-group={g.id} style:flex="{g.size} 1 0">
           <div class="dock-tabs" role="tablist">
+            <div class="dock-lead"></div>
             {#each g.panels as p, i (p)}
               <button role="tab" class="dock-tab" class:active={g.active === p} class:dragged={drag?.moving && drag.panel === p}
                 data-panel={p} aria-selected={g.active === p} tabindex={g.active === p ? 0 : -1}

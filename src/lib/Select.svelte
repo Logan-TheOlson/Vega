@@ -2,6 +2,7 @@
   /** A dropdown that matches the app theme (the browser's built-in list can't be styled). */
   export type Option = { value: string | null; label: string; color?: string };
   import { inside } from './keys';
+  import { floatBelow } from './float';
 
   let {
     value,
@@ -9,7 +10,8 @@
     onchange,
     label,
     variant = 'field',
-    align = 'left'
+    align = 'left',
+    float = false
   }: {
     value: string | null;
     options: Option[];
@@ -18,6 +20,8 @@
     /** "pill" is the small rounded one with an optional colour dot; "field" fills its container like an input. */
     variant?: 'field' | 'pill';
     align?: 'left' | 'right';
+    /** Place the list with fixed positioning so a scrolling or clipping parent cannot cut it off. */
+    float?: boolean;
   } = $props();
 
   let open = $state(false);
@@ -72,7 +76,7 @@
   </button>
 
   {#if open}
-    <ul class="sel-list {align}" role="listbox" id="{uid}-list" aria-label={label}>
+    <ul class="sel-list {align}" use:floatBelow={float} role="listbox" id="{uid}-list" aria-label={label}>
       {#each options as o, i (o.value ?? '__none')}
         <li id="{uid}-{i}" role="option" aria-selected={i === selectedIndex} class:active={i === active} class:on={i === selectedIndex}
           onmouseenter={() => (active = i)} onclick={() => choose(i)} onkeydown={() => {}}>
