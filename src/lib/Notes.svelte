@@ -64,12 +64,16 @@
     </ul>
     {#if active}
       <div class="editor">
-        <div class="nhead">
-          <input class="ntitle" placeholder="Title" bind:value={active.title} oninput={() => store.touchNote(active)} />
+        <input class="ntitle" placeholder="Untitled" aria-label="Title" bind:value={active.title} oninput={() => store.touchNote(active)} />
+        <div class="nmeta">
           {#if !subjectId}
-            <Select variant="pill" align="right" label="Subject" value={active.subjectId} options={subjectOptions}
+            <Select variant="pill" align="left" label="Subject" value={active.subjectId} options={subjectOptions}
               onchange={(v) => { active.subjectId = v; store.touchNote(active); }} />
+          {:else}
+            {@const sub = store.subject(subjectId)}
+            {#if sub}<span class="chip"><span class="dot" style:background={sub.color}></span>{sub.name}</span>{/if}
           {/if}
+          <span class="chip muted" title={new Date(active.updated).toLocaleString()}>Edited {new Date(active.updated).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span>
         </div>
         {#key active.id}
           <NoteEditor value={active.body} snippets={() => snippetStore.compiled}

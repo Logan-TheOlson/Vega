@@ -598,3 +598,15 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .cm-table-head { font-weight: 600; background: rgba(138, 180, 255, .1); border-radius: 6px 6px 0 0; }
 .cm-table-rule { color: var(--muted); }
 .cm-table-pipe { color: var(--accent); opacity: .7; }
+
+/* ---------- note page header ---------- */
+.editor .ntitle { width: 100%; padding: 6px 0 2px; font-size: 2rem; font-weight: 700; line-height: 1.2; background: transparent; border: 0; border-radius: 0; box-shadow: none; color: var(--text); }
+.editor .ntitle:focus { outline: none; border: 0; box-shadow: none; }
+.editor .ntitle::placeholder { color: var(--muted); opacity: .6; }
+.nmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid #1a1f49; margin-bottom: 4px; }
+.nmeta .selwrap { width: auto; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; font-size: .82rem; background: #151a42; border: 1px solid var(--line); border-radius: 999px; color: var(--text); }
+.chip.muted { background: transparent; color: var(--muted); border-color: transparent; }
+.note-editor-wrap .note-editor { background: transparent; border: 0; border-radius: 0; }
+.note-editor-wrap .note-editor:focus-within { border: 0; }
+.note-editor .cm-content { padding: 10px 2px; }
