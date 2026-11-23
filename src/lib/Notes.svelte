@@ -73,7 +73,8 @@
         </div>
         {#key active.id}
           <NoteEditor value={active.body} snippets={() => snippetStore.compiled}
-            onchange={(doc) => { active.body = doc; store.touchNote(active); }} />
+            onchange={(doc) => { active.body = doc; store.touchNote(active); }}
+            onerror={(m) => store.showToast(m)} />
         {/key}
         <button class="danger" onclick={remove}>Delete note</button>
       </div>

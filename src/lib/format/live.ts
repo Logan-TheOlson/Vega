@@ -1,0 +1,269 @@
+/**
+ * Draws the formatting of a note as you type: underline, colours, fonts and sizes, alignment, checkboxes,
+ * tables, images and links, and the Word keyboard shortcuts. Like the Markdown marks, the tags are hidden
+ * except on the line you are editing.
+ */
+import { indentWithTab } from '@codemirror/commands';
+import { syntaxTree } from '@codemirror/language';
+import { Prec, type EditorState, type Extension, type Range } from '@codemirror/state';
+import { Decoration, EditorView, ViewPlugin, WidgetType, keymap, type DecorationSet, type ViewUpdate } from '@codemirror/view';
+import { invoke } from '@tauri-apps/api/core';
+import type { MathRange } from '../latex/mathmode';
+import {
+  blockOf, clearFormatting, indentList, insertImage, moveInTable, setAlign, setBlock, stepSize, toggleBold, toggleItalic, toggleStrike,
+  toggleUnderline, type Block, type Spec
+} from './commands';
+import { imageFiles, imageToDataUri } from './image';
+import { lineAlign, scanInline, styleString } from './inline';
+
+export type RichTextOptions = {
+  math: (state: EditorState) => MathRange[];
+  /** Ctrl+K: the toolbar asks for the address. */
+  onRequestLink: () => void;
+  onError: (message: string) => void;
+};
+
+const touches = (state: EditorState, from: number, to: number) => state.selection.ranges.some((r) => r.from <= to && r.to >= from);
+const inMath = (math: MathRange[], from: number, to: number) => math.some((m) => from >= m.from && to <= m.to);
+const SAFE_IMAGE = /^(?:data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+|https?:\/\/\S+)$/;
+
+class CheckboxWidget extends WidgetType {
+  constructor(readonly checked: boolean) { super(); }
+  eq(o: CheckboxWidget) { return o.checked === this.checked; }
+  toDOM(view: EditorView) {
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.checked = this.checked;
+    box.className = 'cm-task-box';
+    box.addEventListener('mousedown', (e) => e.preventDefault());
+    box.addEventListener('click', (e) => {
+      e.preventDefault();
+      const at = view.posAtDOM(box);
+      view.dispatch({ changes: { from: at + 1, to: at + 2, insert: this.checked ? ' ' : 'x' } });
+    });
+    return box;
+  }
+  ignoreEvent() { return true; }
+}
+
+class ImageWidget extends WidgetType {
+  constructor(readonly src: string, readonly alt: string) { super(); }
+  eq(o: ImageWidget) { return o.src === this.src && o.alt === this.alt; }
+  toDOM(view: EditorView) {
+    const img = document.createElement('img');
+    img.src = this.src;
+    img.alt = this.alt;
+    img.className = 'cm-note-image';
+    img.draggable = false;
+    // Clicking selects the whole picture, so Backspace removes it.
+    img.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      const from = view.posAtDOM(img);
+      const line = view.state.doc.lineAt(from);
+      const m = /!\[[^\]]*\]\([^)]*\)/.exec(line.text.slice(from - line.from));
+      if (m) view.dispatch({ selection: { anchor: from, head: from + m[0].length } });
+      view.focus();
+    });
+    return img;
+  }
+  ignoreEvent() { return true; }
+}
+
+function build(view: EditorView, opts: RichTextOptions): DecorationSet {
+  const { state } = view;
+  const math = opts.math(state);
+  const tree = syntaxTree(state);
+  const out: Range<Decoration>[] = [];
+  const seen = new Set<number>();
+
+  for (const { from, to } of view.visibleRanges) {
+    for (let pos = from; pos <= to; ) {
+      const line = state.doc.lineAt(pos);
+      pos = line.to + 1;
+      if (seen.has(line.number)) continue;
+      seen.add(line.number);
+      const active = touches(state, line.from, line.to);
+
+      // alignment
+      const { align, from: cFrom } = lineAlign(line.text);
+      if (align !== 'left') {
+        out.push(Decoration.line({ attributes: { style: `text-align:${align}` } }).range(line.from));
+        if (!active) out.push(Decoration.replace({}).range(line.from + cFrom, line.to));
+      }
+
+      // underline, colour, highlight, font, size
+      if (line.text.includes('<')) {
+        for (const t of scanInline(line.text)) {
+          const o0 = line.from + t.openFrom, o1 = line.from + t.openTo, c0 = line.from + t.closeFrom, c1 = line.from + t.closeTo;
+          if (inMath(math, o0, c1)) continue;
+          const node = tree.resolveInner(o0, 1).name;
+          if (node === 'InlineCode' || node === 'CodeText' || node === 'FencedCode' || node === 'CodeBlock') continue;
+          const css = t.tag === 'u' ? 'text-decoration:underline' : styleString(t.style);
+          if (css && o1 < c0) out.push(Decoration.mark({ attributes: { style: css } }).range(o1, c0));
+          if (!active) out.push(Decoration.replace({}).range(o0, o1), Decoration.replace({}).range(c0, c1));
+        }
+      }
+
+      // pictures
+      if (line.text.includes('![')) {
+        for (const m of line.text.matchAll(/!\[([^\]]*)\]\(([^)\s]+)\)/g)) {
+          const a = line.from + m.index!;
+          if (!SAFE_IMAGE.test(m[2]) || inMath(math, a, a + m[0].length)) continue;
+          out.push(Decoration.replace({ widget: new ImageWidget(m[2], m[1]) }).range(a, a + m[0].length));
+        }
+      }
+    }
+  }
+
+  // checkboxes, tables and links come from the Markdown syntax tree
+  for (const { from, to } of view.visibleRanges) {
+    tree.iterate({
+      from, to,
+      enter: (n) => {
+        if (n.name === 'TaskMarker') {
+          const checked = /x/i.test(state.doc.sliceString(n.from, n.to));
+          out.push(Decoration.replace({ widget: new CheckboxWidget(checked) }).range(n.from, n.to));
+          if (checked) out.push(Decoration.line({ class: 'cm-task-done' }).range(state.doc.lineAt(n.from).from));
+        } else if (n.name === 'Table') {
+          const first = state.doc.lineAt(n.from).number;
+          const last = state.doc.lineAt(n.to).number;
+          for (let k = first; k <= last; k++) {
+            const l = state.doc.line(k);
+            const kind = k === first ? 'cm-table-head' : k === first + 1 ? 'cm-table-rule' : '';
+            out.push(Decoration.line({ class: `cm-table-line ${kind}` }).range(l.from));
+          }
+        } else if (n.name === 'TableDelimiter' || (n.name === 'TableCell' && false)) {
+          out.push(Decoration.mark({ class: 'cm-table-pipe' }).range(n.from, n.to));
+        } else if (n.name === 'LinkMark' || n.name === 'URL') {
+          const parent = n.node.parent;
+          if (!parent || parent.name !== 'Link') return;
+          const line = state.doc.lineAt(n.from);
+          if (touches(state, line.from, line.to) || inMath(math, n.from, n.to)) return;
+          out.push(Decoration.replace({}).range(n.from, n.to));
+        }
+      }
+    });
+  }
+  return Decoration.set(out, true);
+}
+
+function plugin(opts: RichTextOptions) {
+  return ViewPlugin.fromClass(
+    class {
+      decorations: DecorationSet;
+      constructor(view: EditorView) { this.decorations = build(view, opts); }
+      update(u: ViewUpdate) {
+        if (u.docChanged || u.selectionSet || u.viewportChanged) this.decorations = build(u.view, opts);
+      }
+    },
+    { decorations: (v) => v.decorations, provide: (p) => EditorView.atomicRanges.of((view) => view.plugin(p)?.decorations ?? Decoration.none) }
+  );
+}
+
+/** Ctrl/Cmd+click on a link opens it in the browser. */
+const openLinks = EditorView.domEventHandlers({
+  click(e, view) {
+    if (!(e.ctrlKey || e.metaKey)) return false;
+    const pos = view.posAtCoords({ x: e.clientX, y: e.clientY });
+    if (pos === null) return false;
+    for (let n: ReturnType<typeof syntaxTree>['topNode'] | null = syntaxTree(view.state).resolveInner(pos, 1); n; n = n.parent) {
+      if (n.name === 'Link') {
+        const url = n.getChild('URL');
+        if (url) {
+          const href = view.state.doc.sliceString(url.from, url.to);
+          if (/^https?:\/\//i.test(href)) invoke('open_link', { url: href }).catch(() => {});
+          e.preventDefault();
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+});
+
+function apply(view: EditorView, spec: Spec) {
+  if (!spec) return false;
+  view.dispatch(spec);
+  return true;
+}
+const cmd = (f: (s: EditorState) => Spec) => (view: EditorView) => apply(view, f(view.state)) || true;
+const block = (b: Block) => cmd((s) => setBlock(s, b));
+
+function formatKeymap(opts: RichTextOptions) {
+  return keymap.of([
+    { key: 'Mod-b', run: cmd(toggleBold), preventDefault: true },
+    { key: 'Mod-i', run: cmd(toggleItalic), preventDefault: true },
+    { key: 'Mod-u', run: cmd(toggleUnderline), preventDefault: true },
+    { key: 'Mod-Shift-x', run: cmd(toggleStrike), preventDefault: true },
+    { key: 'Mod-k', run: () => (opts.onRequestLink(), true), preventDefault: true },
+    { key: 'Mod-e', run: cmd((s) => setAlign(s, 'center')), preventDefault: true },
+    { key: 'Mod-l', run: cmd((s) => setAlign(s, 'left')), preventDefault: true },
+    { key: 'Mod-r', run: cmd((s) => setAlign(s, 'right')), preventDefault: true },
+    { key: 'Mod-j', run: cmd((s) => setAlign(s, 'justify')), preventDefault: true },
+    { key: 'Mod-Alt-0', run: block('p'), preventDefault: true },
+    { key: 'Mod-Alt-1', run: block('h1'), preventDefault: true },
+    { key: 'Mod-Alt-2', run: block('h2'), preventDefault: true },
+    { key: 'Mod-Alt-3', run: block('h3'), preventDefault: true },
+    { key: 'Mod-Shift-7', run: block('number'), preventDefault: true },
+    { key: 'Mod-Shift-8', run: block('bullet'), preventDefault: true },
+    { key: 'Mod-Shift-9', run: block('check'), preventDefault: true },
+    { key: 'Mod-Shift-.', run: cmd((s) => stepSize(s, 1)), preventDefault: true },
+    { key: 'Mod-Shift-,', run: cmd((s) => stepSize(s, -1)), preventDefault: true },
+    { key: 'Mod-\\', run: cmd(clearFormatting), preventDefault: true }
+  ]);
+}
+
+/** Tab moves between table cells and indents list items; otherwise it indents as usual. */
+const tabKeys = keymap.of([
+  {
+    key: 'Tab',
+    run: (view) => {
+      const t = moveInTable(view.state, 1);
+      if (t) return apply(view, t);
+      const kind = blockOf(view.state.doc.lineAt(view.state.selection.main.head).text).kind;
+      if (kind === 'bullet' || kind === 'check' || kind === 'number') return apply(view, indentList(view.state, 1)) || true;
+      return indentWithTab.run!(view);
+    }
+  },
+  {
+    key: 'Shift-Tab',
+    run: (view) => {
+      const t = moveInTable(view.state, -1);
+      if (t) return apply(view, t);
+      const kind = blockOf(view.state.doc.lineAt(view.state.selection.main.head).text).kind;
+      if (kind === 'bullet' || kind === 'check' || kind === 'number') return apply(view, indentList(view.state, -1)) || true;
+      return indentWithTab.shift!(view);
+    }
+  }
+]);
+
+/** Pasting or dropping a picture puts it in the note. */
+function pictures(opts: RichTextOptions) {
+  const take = (view: EditorView, files: File[]) => {
+    Promise.all(files.map(imageToDataUri))
+      .then((urls) => urls.forEach((u) => apply(view, insertImage(view.state, u))))
+      .catch((e) => opts.onError(e instanceof Error ? e.message : String(e)));
+  };
+  return EditorView.domEventHandlers({
+    paste(e, view) {
+      const files = imageFiles(e.clipboardData);
+      if (!files.length) return false;
+      e.preventDefault();
+      take(view, files);
+      return true;
+    },
+    drop(e, view) {
+      const files = imageFiles(e.dataTransfer);
+      if (!files.length) return false;
+      e.preventDefault();
+      const at = view.posAtCoords({ x: e.clientX, y: e.clientY });
+      if (at !== null) view.dispatch({ selection: { anchor: at } });
+      take(view, files);
+      return true;
+    }
+  });
+}
+
+export function richText(opts: RichTextOptions): Extension[] {
+  return [plugin(opts), openLinks, pictures(opts), Prec.high(formatKeymap(opts)), tabKeys];
+}

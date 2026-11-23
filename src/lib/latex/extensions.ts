@@ -1,7 +1,9 @@
 // Adapted from Obsidian Latex Suite (MIT, Copyright (c) 2022 artisticat1). See THIRD_PARTY_NOTICES.md.
 import { closeBrackets, hasNextSnippetField, snippet } from '@codemirror/autocomplete';
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
+import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { markdown } from '@codemirror/lang-markdown';
+import { GFM } from '@lezer/markdown';
+import { richText } from '../format/live';
 import { HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/language';
 import { EditorState, Prec, StateField, type Extension, type Range } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, WidgetType, keymap, placeholder, showTooltip, tooltips, type DecorationSet, type Tooltip, type ViewUpdate } from '@codemirror/view';
@@ -220,6 +222,9 @@ export type EditorOptions = {
   snippets: () => Compiled[];
   onChange: (doc: string) => void;
   placeholderText?: string;
+  onRequestLink?: () => void;
+  onError?: (message: string) => void;
+  onUpdate?: (view: EditorView) => void;
 };
 
 /** Everything that makes the note editor: markdown, live math, and the Latex Suite behaviours. */
@@ -233,13 +238,17 @@ export function noteExtensions(o: EditorOptions): Extension[] {
     history(),
     closeBrackets(),
     EditorState.languageData.of(() => [{ closeBrackets: { brackets: ['(', '[', '{', '$'] } }]),
-    markdown(),
+    markdown({ extensions: GFM }),
+    richText({ math: (state) => state.field(mathRanges), onRequestLink: o.onRequestLink ?? (() => {}), onError: o.onError ?? (() => {}) }),
     syntaxHighlighting(markdownStyle),
     hideMarks,
-    keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap]),
+    keymap.of([...defaultKeymap, ...historyKeymap]),
     EditorView.lineWrapping,
     placeholder(o.placeholderText ?? ''),
     theme,
-    EditorView.updateListener.of((u) => { if (u.docChanged) o.onChange(u.state.doc.toString()); })
+    EditorView.updateListener.of((u) => {
+      if (u.docChanged) o.onChange(u.state.doc.toString());
+      if (u.docChanged || u.selectionSet) o.onUpdate?.(u.view);
+    })
   ];
 }
