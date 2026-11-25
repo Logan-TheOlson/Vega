@@ -40,6 +40,7 @@
     <header class="hub-head">
       <span class="dot-lg" style:background={subject.color}></span>
       <h1>{subject.name}</h1>
+      <QuickAdd {subjectId} />
       <div class="hub-stats">
         <span><b>{openTasks.length}</b> open {openTasks.length === 1 ? 'task' : 'tasks'}</span>
         {#if overdue}<span class="bad"><b>{overdue}</b> overdue</span>{/if}
@@ -47,8 +48,6 @@
         <LayoutMenu labels={LABELS} />
       </div>
     </header>
-
-    <QuickAdd {subjectId} />
 
     <Dock labels={LABELS} {badges}>
       {#snippet panel(id)}

@@ -13,6 +13,7 @@ import {
   blockOf, clearFormatting, indentList, insertImage, moveInTable, setAlign, setBlock, stepSize, toggleBold, toggleItalic, toggleStrike,
   toggleUnderline, type Block, type Spec
 } from './commands';
+import { touchesSelection } from './focus';
 import { imageFiles, imageToDataUri } from './image';
 import { lineAlign, scanInline, styleString } from './inline';
 
@@ -23,7 +24,7 @@ export type RichTextOptions = {
   onError: (message: string) => void;
 };
 
-const touches = (state: EditorState, from: number, to: number) => state.selection.ranges.some((r) => r.from <= to && r.to >= from);
+const touches = touchesSelection;
 const inMath = (math: MathRange[], from: number, to: number) => math.some((m) => from >= m.from && to <= m.to);
 const SAFE_IMAGE = /^(?:data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+)$/;
 
@@ -153,7 +154,7 @@ function plugin(opts: RichTextOptions) {
       decorations: DecorationSet;
       constructor(view: EditorView) { this.decorations = build(view, opts); }
       update(u: ViewUpdate) {
-        if (u.docChanged || u.selectionSet || u.viewportChanged) this.decorations = build(u.view, opts);
+        if (u.docChanged || u.selectionSet || u.viewportChanged || u.focusChanged) this.decorations = build(u.view, opts);
       }
     },
     { decorations: (v) => v.decorations, provide: (p) => EditorView.atomicRanges.of((view) => view.plugin(p)?.decorations ?? Decoration.none) }

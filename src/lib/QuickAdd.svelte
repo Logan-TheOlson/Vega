@@ -62,9 +62,6 @@
     <input bind:this={input} bind:value={text} oninput={() => { error = ''; }} placeholder="Add anything"
       aria-label="Add a task, date, link or note to this subject" autocomplete="off"
       onkeydown={(e) => e.key === 'Escape' && (text = '', override = null, (e.currentTarget as HTMLInputElement).blur())} />
-    <button class="primary" disabled={!parsed}>Add</button>
-  </div>
-  <div class="qa-preview">
     <span class="qa-kinds" role="radiogroup" aria-label="Add as">
       {#each KINDS as [k, label]}
         <button type="button" role="radio" aria-checked={active === k} class="qa-kind" class:on={active === k}
@@ -72,6 +69,9 @@
           onclick={() => (override = override === k ? null : k)}>{label}</button>
       {/each}
     </span>
+    <button class="primary" disabled={!parsed}>Add</button>
+  </div>
+  <div class="qa-preview">
     {#if parsed}<span class="muted" role="status">{error || summary}</span>{/if}
   </div>
 </form>

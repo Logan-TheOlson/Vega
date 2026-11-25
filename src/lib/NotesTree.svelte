@@ -269,7 +269,7 @@
 <div class="ntree" role="tree" tabindex="0" aria-label="Notes" bind:this={treeEl} onkeydown={onKey} onfocus={() => { if (!selected && rows.length) selected = activeId ?? rows[0].key; }}>
   {#each rows as r (r.key)}
     <!-- svelte-ignore a11y_click_events_have_key_events -->
-    <div class="trow {r.kind}" class:sel={selected === r.key} class:active={r.kind === 'note' && r.id === activeId}
+    <div class="nrow {r.kind}" class:sel={selected === r.key} class:active={r.kind === 'note' && r.id === activeId}
       class:drop={dropKey === r.key && drag?.moving} class:dragged={drag?.moving && drag.row.key === r.key}
       role="treeitem" tabindex="-1" aria-selected={selected === r.key} aria-expanded={r.kind === 'note' ? undefined : r.expanded} aria-level={r.depth + 1}
       data-row={r.key} style:padding-left="{6 + r.depth * 14}px"

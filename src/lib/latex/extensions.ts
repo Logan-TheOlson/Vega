@@ -4,6 +4,7 @@ import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { markdown } from '@codemirror/lang-markdown';
 import { GFM } from '@lezer/markdown';
 import { richText } from '../format/live';
+import { focusState, touchesSelection, trackFocus } from '../format/focus';
 import { HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/language';
 import { EditorState, Prec, StateField, type Extension, type Range } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, WidgetType, keymap, placeholder, showTooltip, tooltips, type DecorationSet, type Tooltip, type ViewUpdate } from '@codemirror/view';
@@ -37,7 +38,6 @@ const mathRanges = StateField.define<MathRange[]>({
   update: (ranges, tr) => (tr.docChanged ? findMath(tr.state.doc.toString()) : ranges)
 });
 
-const touchesSelection = (state: EditorState, from: number, to: number) => state.selection.ranges.some((r) => r.from <= to && r.to >= from);
 
 // ---------- live rendering ----------
 
@@ -63,7 +63,7 @@ class MathWidget extends WidgetType {
 /** Formulas the cursor is not in turn into typeset math; the one being edited shows its source. */
 const liveMath = StateField.define<DecorationSet>({
   create: (state) => buildMath(state),
-  update: (deco, tr) => (tr.docChanged || tr.selection || tr.startState.field(mathRanges) !== tr.state.field(mathRanges) ? buildMath(tr.state) : deco),
+  update: (deco, tr) => (tr.docChanged || tr.selection || tr.startState.field(focusState) !== tr.state.field(focusState) || tr.startState.field(mathRanges) !== tr.state.field(mathRanges) ? buildMath(tr.state) : deco),
   provide: (f) => EditorView.decorations.from(f)
 });
 
@@ -135,7 +135,7 @@ const hideMarks = ViewPlugin.fromClass(
     decorations: DecorationSet;
     constructor(view: EditorView) { this.decorations = this.build(view); }
     update(u: ViewUpdate) {
-      if (u.docChanged || u.selectionSet || u.viewportChanged) this.decorations = this.build(u.view);
+      if (u.docChanged || u.selectionSet || u.viewportChanged || u.focusChanged) this.decorations = this.build(u.view);
     }
     build(view: EditorView): DecorationSet {
       const { state } = view;
@@ -232,6 +232,7 @@ export function noteExtensions(o: EditorOptions): Extension[] {
   return [
     latexSuite(o.snippets),
     mathRanges,
+    trackFocus,
     liveMath,
     mathPopup,
     tooltips({ parent: document.body }), // so the popup is not clipped by the panel
