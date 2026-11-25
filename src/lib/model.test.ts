@@ -290,3 +290,16 @@ describe('formatting', () => {
     expect(formatSize(3.2 * 1024 * 1024 * 1024)).toBe('3.2 GB');
   });
 });
+
+describe('review fixes', () => {
+  it('starts a yearly rule on its own date', () => {
+    expect(firstOccurrence({ unit: 'year', every: 1, month: 2, day: 5 }, '2026-11-25')).toBe('2027-03-05');
+    expect(firstOccurrence({ unit: 'year', every: 1, month: 11, day: 30 }, '2026-11-25')).toBe('2026-12-30');
+  });
+  it('drops malformed tasks and notes instead of crashing', () => {
+    const d = parseData(JSON.stringify({ version: 6, tasks: [null, { title: 'no id' }, { id: 't', title: 'ok' }], notes: [7, { id: 'n' }], subjects: [], folders: [], events: [], attachments: [] }));
+    expect(d.tasks.map((t) => t.id)).toEqual(['t']);
+    expect(d.notes.map((n) => n.id)).toEqual(['n']);
+    expect(d.notes[0].body).toBe('');
+  });
+});

@@ -1,6 +1,6 @@
 mod files;
 
-use std::{fs, io, path::{Path, PathBuf}};
+use std::{fs, io, path::{Path, PathBuf}, sync::Mutex};
 use tauri::{AppHandle, Manager};
 
 fn data_file(app: &AppHandle) -> Result<PathBuf, String> {
@@ -20,9 +20,14 @@ fn read_data(path: &Path) -> io::Result<String> {
 /// Validates the JSON, then writes atomically (temp file + rename) so a crash can't corrupt data.
 fn write_data(path: &Path, json: &str) -> Result<(), String> {
     serde_json::from_str::<serde_json::Value>(json).map_err(|e| e.to_string())?;
-    let tmp = path.with_extension("json.tmp");
+    // One write at a time, each with its own temp file, so overlapping saves can't trample each other.
+    static WRITE_LOCK: Mutex<()> = Mutex::new(());
+    let _guard = WRITE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut name = path.file_name().map(|n| n.to_os_string()).unwrap_or_default();
+    name.push(format!(".{}.tmp", std::process::id()));
+    let tmp = path.with_file_name(name);
     fs::write(&tmp, json).map_err(|e| e.to_string())?;
-    fs::rename(&tmp, path).map_err(|e| e.to_string())
+    fs::rename(&tmp, path).map_err(|e| { let _ = fs::remove_file(&tmp); e.to_string() })
 }
 
 /// Returns the saved workspace JSON, or an empty string on first run.
@@ -65,14 +70,26 @@ fn read_backup(path: String) -> Result<String, String> {
     fs::read_to_string(p).map_err(|e| e.to_string())
 }
 
-/// Keeps a copy of the current data next to it before an import replaces it.
+/// Keeps a copy of the current data next to it before an import replaces it. Each import gets its own
+/// copy (the newest few are kept), so a second import can't destroy the safety copy of the first.
 #[tauri::command]
 fn copy_pre_import(app: AppHandle) -> Result<(), String> {
     let file = data_file(&app)?;
-    if file.exists() {
-        fs::copy(&file, file.with_file_name("vega.pre-import.json")).map_err(|e| e.to_string())?;
-    }
+    if !file.exists() { return Ok(()); }
+    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    fs::copy(&file, file.with_file_name(format!("vega.pre-import-{secs:012}.json"))).map_err(|e| e.to_string())?;
+    prune_pre_import(&file, 5);
     Ok(())
+}
+
+fn prune_pre_import(data: &Path, keep: usize) {
+    let Some(dir) = data.parent() else { return };
+    let Ok(rd) = fs::read_dir(dir) else { return };
+    let mut copies: Vec<_> = rd.filter_map(|e| e.ok())
+        .filter(|e| { let n = e.file_name().to_string_lossy().into_owned(); n.starts_with("vega.pre-import-") && n.ends_with(".json") })
+        .collect();
+    copies.sort_by_key(|e| e.file_name());
+    for old in copies.iter().take(copies.len().saturating_sub(keep)) { let _ = fs::remove_file(old.path()); }
 }
 
 /// Days since 1970-01-01 to a (year, month, day) civil date (Howard Hinnant's algorithm).
@@ -142,7 +159,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             load_data, save_data, backup_dir, export_backup, read_backup, copy_pre_import,
-            files::add_file, files::trash_file, files::restore_file, files::open_file, files::open_link
+            files::add_file, files::export_backup_files, files::import_backup_files, files::trash_file, files::restore_file, files::open_file, files::open_link
         ])
         .run(tauri::generate_context!())
         .expect("error while running Vega");
@@ -166,7 +183,7 @@ mod tests {
         let p = temp_path("ok.json");
         write_data(&p, r#"{"version":1}"#).unwrap();
         assert_eq!(read_data(&p).unwrap(), r#"{"version":1}"#);
-        assert!(!p.with_extension("json.tmp").exists());
+        assert!(!p.with_file_name(format!("{}.{}.tmp", p.file_name().unwrap().to_string_lossy(), std::process::id())).exists());
         fs::remove_file(p).unwrap();
     }
 

@@ -67,17 +67,19 @@ class Store {
     this.#timer = setTimeout(() => this.flush(), 300);
   }
 
-  /** Writes any pending changes now. Safe to call anytime (e.g. on window close). */
-  async flush() {
+  /** Writes any pending changes now. Safe to call anytime (e.g. on window close). Returns false if the save failed. */
+  async flush(): Promise<boolean> {
     clearTimeout(this.#timer);
-    if (!this.#dirty || this.#readOnly) return;
+    if (!this.#dirty || this.#readOnly) return true;
     this.#dirty = false;
     try {
       await invoke('save_data', { json: JSON.stringify(this.#snapshot()) });
       this.error = '';
+      return true;
     } catch (e) {
       this.#dirty = true;
       this.error = `Could not save: ${e}`;
+      return false;
     }
   }
 
@@ -123,8 +125,12 @@ class Store {
         filters: [{ name: 'Vega backup', extensions: ['json'] }]
       });
       if (!path) return;
-      await invoke('export_backup', { path, json: JSON.stringify(this.#snapshot(), null, 2) });
-      this.showToast('Backup saved');
+      const snap = this.#snapshot();
+      await invoke('export_backup', { path, json: JSON.stringify(snap, null, 2) });
+      // Attached files go in a folder beside the backup (name.json → name-files), which must be kept with it.
+      const ids = snap.attachments.filter((a) => a.kind === 'file').map((a) => a.id);
+      if (ids.length) await invoke('export_backup_files', { path, ids });
+      this.showToast(ids.length ? `Backup saved, with ${plural(ids.length, 'file')} in a folder beside it` : 'Backup saved', undefined, ids.length ? 10000 : 6000);
     } catch (e) {
       this.showToast(`Could not save backup: ${e}`, undefined, 10000);
     }
@@ -147,8 +153,14 @@ class Store {
       await this.flush();
       await invoke('copy_pre_import');
       const prev = this.#snapshot();
+      const fileIds = incoming.attachments.filter((a) => a.kind === 'file').map((a) => a.id);
+      let missing: string[] = [];
+      if (fileIds.length) missing = await invoke<string[]>('import_backup_files', { path, ids: fileIds });
+      // Files that came with neither the backup nor this computer can't be opened, so their entries are dropped.
+      if (missing.length) incoming.attachments = incoming.attachments.filter((a) => !missing.includes(a.id));
       this.#replaceAll(incoming);
-      this.showToast(`Backup imported (${summary})`, { label: 'Undo', run: () => this.#replaceAll(prev) }, 10000);
+      const lost = missing.length ? `; ${plural(missing.length, 'file')} not found beside the backup, so left out` : '';
+      this.showToast(`Backup imported (${summary})${lost}`, { label: 'Undo', run: () => this.#replaceAll(prev) }, 10000);
     } catch (e) {
       this.showToast(`Could not import backup: ${e}`, undefined, 10000);
     }

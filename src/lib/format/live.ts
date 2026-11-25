@@ -25,7 +25,7 @@ export type RichTextOptions = {
 
 const touches = (state: EditorState, from: number, to: number) => state.selection.ranges.some((r) => r.from <= to && r.to >= from);
 const inMath = (math: MathRange[], from: number, to: number) => math.some((m) => from >= m.from && to <= m.to);
-const SAFE_IMAGE = /^(?:data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+|https?:\/\/\S+)$/;
+const SAFE_IMAGE = /^(?:data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+)$/;
 
 class CheckboxWidget extends WidgetType {
   constructor(readonly checked: boolean) { super(); }
@@ -132,7 +132,7 @@ function build(view: EditorView, opts: RichTextOptions): DecorationSet {
             const kind = k === first ? 'cm-table-head' : k === first + 1 ? 'cm-table-rule' : '';
             out.push(Decoration.line({ class: `cm-table-line ${kind}` }).range(l.from));
           }
-        } else if (n.name === 'TableDelimiter' || (n.name === 'TableCell' && false)) {
+        } else if (n.name === 'TableDelimiter') {
           out.push(Decoration.mark({ class: 'cm-table-pipe' }).range(n.from, n.to));
         } else if (n.name === 'LinkMark' || n.name === 'URL') {
           const parent = n.node.parent;

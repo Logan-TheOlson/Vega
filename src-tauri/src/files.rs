@@ -25,8 +25,19 @@ fn check_id(id: &str) -> io::Result<()> {
 /// A file name that cannot point outside its folder or be hidden.
 fn safe_name(name: &str) -> String {
     let cleaned: String = name.chars().map(|c| if matches!(c, '/' | '\\' | ':' | '\0') { '_' } else { c }).collect();
-    let cleaned = cleaned.trim().trim_start_matches('.').trim().to_string();
-    if cleaned.is_empty() { "file".into() } else { cleaned }
+    let cleaned = cleaned.trim().trim_start_matches('.').trim_end_matches(['.', ' ']).trim().to_string();
+    if cleaned.is_empty() { return "file".into(); }
+    // Windows device names (CON, NUL, COM1 …) cannot be file names, with or without an extension.
+    let stem = cleaned.split('.').next().unwrap_or("").to_ascii_uppercase();
+    let reserved = matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || ((stem.starts_with("COM") || stem.starts_with("LPT")) && stem.len() == 4 && stem.as_bytes()[3].is_ascii_digit());
+    let cleaned = if reserved { format!("_{cleaned}") } else { cleaned };
+    // Keep within common 255-byte limits, trimming the middle of the name and keeping the extension.
+    if cleaned.len() <= 200 { return cleaned; }
+    let (stem, ext) = match cleaned.rfind('.') { Some(i) if cleaned.len() - i <= 20 => cleaned.split_at(i), _ => (cleaned.as_str(), "") };
+    let mut end = 200usize.saturating_sub(ext.len());
+    while !stem.is_char_boundary(end) { end -= 1; }
+    format!("{}{ext}", &stem[..end])
 }
 
 /// Copies `source` into the attachment folder for `id`; returns the stored name and size.
@@ -74,6 +85,40 @@ fn restore(base: &Path, id: &str) -> io::Result<()> {
     fs::rename(from, file_dir(base, id))
 }
 
+/// Copies the stored files for `ids` into `dest/<id>/<name>`. Ids with no stored file are skipped.
+fn export_files(base: &Path, ids: &[String], dest: &Path) -> io::Result<()> {
+    for id in ids {
+        check_id(id)?;
+        let Ok(src) = find_file(base, id) else { continue };
+        let dir = dest.join(id);
+        fs::create_dir_all(&dir)?;
+        fs::copy(&src, dir.join(src.file_name().unwrap_or_default()))?;
+    }
+    Ok(())
+}
+
+/// Copies files for `ids` from a backup's `src/<id>/` folders into the app's folder; returns the ids that had none.
+fn import_files(base: &Path, ids: &[String], src: &Path) -> io::Result<Vec<String>> {
+    let mut missing = Vec::new();
+    for id in ids {
+        check_id(id)?;
+        let from = src.join(id);
+        let found = fs::read_dir(&from).ok().and_then(|rd| rd.filter_map(|e| e.ok()).map(|e| e.path()).find(|p| p.is_file()));
+        match found {
+            Some(p) => { copy_in(base, id, &p)?; }
+            None if find_file(base, id).is_ok() => {}
+            None => missing.push(id.clone()),
+        }
+    }
+    Ok(missing)
+}
+
+/// The folder that sits beside a backup file and holds its attached files: `name.json` → `name-files`.
+fn files_folder_for(backup: &Path) -> PathBuf {
+    let stem = backup.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "backup".into());
+    backup.with_file_name(format!("{stem}-files"))
+}
+
 pub fn purge_trash(base: &Path) {
     let _ = fs::remove_dir_all(files_root(base).join(".trash"));
 }
@@ -95,6 +140,19 @@ pub fn trash_file(app: AppHandle, id: String) -> Result<(), String> {
 #[tauri::command]
 pub fn restore_file(app: AppHandle, id: String) -> Result<(), String> {
     restore(&crate::data_dir(&app)?, &id).map_err(|e| e.to_string())
+}
+
+/// Copies the stored files for `ids` next to a backup file (see `files_folder_for`).
+#[tauri::command]
+pub fn export_backup_files(app: AppHandle, path: String, ids: Vec<String>) -> Result<(), String> {
+    if ids.is_empty() { return Ok(()); }
+    export_files(&crate::data_dir(&app)?, &ids, &files_folder_for(Path::new(&path))).map_err(|e| e.to_string())
+}
+
+/// Brings in the files that sit beside a backup; returns the ids whose file was not in the backup.
+#[tauri::command]
+pub fn import_backup_files(app: AppHandle, path: String, ids: Vec<String>) -> Result<Vec<String>, String> {
+    import_files(&crate::data_dir(&app)?, &ids, &files_folder_for(Path::new(&path))).map_err(|e| e.to_string())
 }
 
 /// Opens a stored file with the system's default app.
@@ -144,6 +202,28 @@ mod tests {
         assert_eq!(safe_name("a/b\\c:d"), "a_b_c_d");
         assert_eq!(safe_name("   "), "file");
         assert_eq!(safe_name(".."), "file");
+        assert_eq!(safe_name("report."), "report");
+        assert_eq!(safe_name("NUL.txt"), "_NUL.txt");
+        assert_eq!(safe_name("com1"), "_com1");
+        assert_eq!(safe_name("console.txt"), "console.txt");
+        assert!(safe_name(&format!("{}.pdf", "a".repeat(300))).len() <= 200);
+    }
+
+    #[test]
+    fn backup_files_round_trip() {
+        let base = temp("bk");
+        let src = base.join("a.txt");
+        fs::write(&src, b"data").unwrap();
+        copy_in(&base, "id-1", &src).unwrap();
+        let dest = base.join("out-files");
+        export_files(&base, &["id-1".into(), "ghost".into()], &dest).unwrap();
+        let other = temp("bk2");
+        let missing = import_files(&other, &["id-1".into(), "ghost".into()], &dest).unwrap();
+        assert_eq!(missing, ["ghost"]);
+        assert_eq!(fs::read(find_file(&other, "id-1").unwrap()).unwrap(), b"data");
+        assert!(export_files(&base, &["../x".into()], &dest).is_err());
+        fs::remove_dir_all(base).unwrap();
+        fs::remove_dir_all(other).unwrap();
     }
 
     #[test]

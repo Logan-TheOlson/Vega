@@ -11,6 +11,7 @@
   import { hasModifier, inside, isTyping } from '$lib/keys';
   import { SUBJECT_COLORS } from '$lib/model';
   import { invoke } from '@tauri-apps/api/core';
+  import { ask } from '@tauri-apps/plugin-dialog';
 
   const tabs = [
     { id: 'tasks', label: 'Tasks', icon: 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9' },
@@ -122,7 +123,12 @@
     getCurrentWindow()
       .onCloseRequested(async (e) => {
         e.preventDefault();
-        await store.flush();
+        if (!(await store.flush())) {
+          const quit = await ask(`Vega couldn't save your latest changes (${store.error}).\n\nClose anyway and lose them?`, {
+            title: 'Unsaved changes', kind: 'warning', okLabel: 'Close anyway', cancelLabel: 'Keep open'
+          });
+          if (!quit) return;
+        }
         await getCurrentWindow().destroy();
       })
       .then((u) => (unlisten = u));

@@ -122,18 +122,30 @@ export function parseData(raw: string): Data {
   const subjects: Subject[] = list(d.subjects);
   const known = new Set(subjects.map((s) => s.id));
   // Drop references to subjects that no longer exist.
-  const tasks: Task[] = list(d.tasks).map((t: Task) => ({ ...t, subjectId: t.subjectId && known.has(t.subjectId) ? t.subjectId : null, repeat: normRepeat(t.repeat) }));
+  const str = (x: unknown, fallback = '') => (typeof x === 'string' ? x : fallback);
+  const num = (x: unknown, fallback = 0) => (typeof x === 'number' && Number.isFinite(x) ? x : fallback);
+  const tasks: Task[] = list(d.tasks)
+    .filter((t: any) => t && typeof t === 'object' && typeof t.id === 'string')
+    .map((t: any) => ({
+      ...t, title: str(t.title), description: str(t.description), done: t.done === true, created: num(t.created),
+      due: isYmd(t.due) ? t.due : null, ...(typeof t.nextId === 'string' && { nextId: t.nextId }),
+      subjectId: t.subjectId && known.has(t.subjectId) ? t.subjectId : null, repeat: normRepeat(t.repeat)
+    }));
   const ref = (id: unknown) => (typeof id === 'string' && known.has(id) ? id : null);
-  const { folders, notes } = normalizeFolders(list(d.folders), list(d.notes).map((n: Note) => ({ ...n, subjectId: ref(n.subjectId), folderId: typeof n.folderId === 'string' ? n.folderId : null })), known);
+  const { folders, notes } = normalizeFolders(list(d.folders), list(d.notes)
+    .filter((n: any) => n && typeof n === 'object' && typeof n.id === 'string')
+    .map((n: any) => ({ id: n.id, title: str(n.title), body: str(n.body), updated: num(n.updated), subjectId: ref(n.subjectId), folderId: typeof n.folderId === 'string' ? n.folderId : null })), known);
   // Dates and attachments only make sense inside a subject, so ones that lost theirs are dropped.
   const events: SubjectEvent[] = list(d.events)
     .filter((e: any) => e && typeof e.id === 'string' && typeof e.title === 'string' && isYmd(e.date) && ref(e.subjectId))
     .map((e: any) => ({ id: e.id, subjectId: e.subjectId, title: e.title, date: e.date, time: isTime(e.time) ? e.time : null, repeat: normRepeat(e.repeat) }));
   const attachments: Attachment[] = list(d.attachments).filter(
     (a: any) =>
-      a && typeof a.id === 'string' && typeof a.name === 'string' && ref(a.subjectId) &&
+      a && typeof a.id === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(a.id) && typeof a.name === 'string' && ref(a.subjectId) &&
       ((a.kind === 'file' && typeof a.size === 'number') || (a.kind === 'link' && typeof a.url === 'string'))
-  );
+  ).map((a: any) => (a.kind === 'file'
+    ? { id: a.id, subjectId: a.subjectId, kind: 'file', name: a.name, size: a.size, added: num(a.added) }
+    : { id: a.id, subjectId: a.subjectId, kind: 'link', name: a.name, url: a.url, added: num(a.added) }));
   return { version: v, subjects, tasks, notes, folders, events, attachments };
 }
 
@@ -221,6 +233,16 @@ export function firstOccurrence(rule: Repeat, today: string): string {
     for (let k = 0; k < 2; k++) {
       const first = new Date(t.getFullYear(), t.getMonth() + k, 1);
       for (const key of monthDates(first.getFullYear(), first.getMonth(), rule.days)) if (key >= today) return key;
+    }
+  }
+  if (rule.unit === 'year') {
+    const t = parseYmd(today);
+    const month = rule.month ?? t.getMonth();
+    const day = rule.day ?? t.getDate();
+    for (let k = 0; k < 2; k++) {
+      const y = t.getFullYear() + k;
+      const key = ymd(new Date(y, month, Math.min(day, daysInMonth(y, month))));
+      if (key >= today) return key;
     }
   }
   if (rule.unit !== 'week') return today;
