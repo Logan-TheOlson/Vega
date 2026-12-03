@@ -114,18 +114,20 @@ fn today_utc() -> String {
     format!("{y:04}-{m:02}-{d:02}")
 }
 
-/// Copies the data file to `backups/vega-<date>.json` once per day and keeps only the newest `keep`.
-fn auto_backup(data: &Path, today: &str, keep: usize) -> io::Result<()> {
+/// Copies the data file to `dir/vega-<date>.json` once per day and keeps only the newest `keep`.
+fn backup_into(data: &Path, dir: &Path, today: &str, keep: usize) -> io::Result<()> {
     if fs::metadata(data).map(|m| m.len()).unwrap_or(0) == 0 {
         return Ok(());
     }
-    let dir = data.with_file_name("backups");
-    fs::create_dir_all(&dir)?;
+    fs::create_dir_all(dir)?;
     let target = dir.join(format!("vega-{today}.json"));
     if !target.exists() {
-        fs::copy(data, &target)?;
+        // Copy under a temporary name first, so a half-written file is never mistaken for a backup.
+        let tmp = dir.join(format!("vega-{today}.json.tmp"));
+        fs::copy(data, &tmp)?;
+        fs::rename(&tmp, &target)?;
     }
-    let mut files: Vec<_> = fs::read_dir(&dir)?
+    let mut files: Vec<_> = fs::read_dir(dir)?
         .filter_map(|e| e.ok())
         .filter(|e| {
             let n = e.file_name().to_string_lossy().into_owned();
@@ -135,6 +137,57 @@ fn auto_backup(data: &Path, today: &str, keep: usize) -> io::Result<()> {
     files.sort_by_key(|e| e.file_name());
     for old in files.iter().take(files.len().saturating_sub(keep)) {
         let _ = fs::remove_file(old.path());
+    }
+    Ok(())
+}
+
+/// The built-in backups, kept next to the data file.
+fn auto_backup(data: &Path, today: &str, keep: usize) -> io::Result<()> {
+    backup_into(data, &data.with_file_name("backups"), today, keep)
+}
+
+const EXTERNAL_KEEP: usize = 30;
+
+fn settings_file(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(data_dir(app)?.join("settings.json"))
+}
+
+/// The folder chosen for extra daily backups, if any.
+fn read_backup_folder(settings: &Path) -> Option<String> {
+    let v: serde_json::Value = serde_json::from_str(&fs::read_to_string(settings).ok()?).ok()?;
+    v.get("backup_folder")?.as_str().filter(|s| !s.is_empty()).map(str::to_owned)
+}
+
+fn write_backup_folder(settings: &Path, folder: Option<&str>) -> Result<(), String> {
+    let json = serde_json::json!({ "backup_folder": folder });
+    write_data(settings, &json.to_string())
+}
+
+/// The folder where extra daily backups go (for example a synced folder), or none.
+#[tauri::command]
+fn get_backup_folder(app: AppHandle) -> Result<Option<String>, String> {
+    Ok(read_backup_folder(&settings_file(&app)?))
+}
+
+/// Chooses (or with `None` stops using) the extra backup folder. A chosen folder gets today's backup right away.
+#[tauri::command]
+fn set_backup_folder(app: AppHandle, folder: Option<String>) -> Result<(), String> {
+    if let Some(f) = &folder {
+        fs::create_dir_all(f).map_err(|e| format!("Could not use that folder: {e}"))?;
+    }
+    write_backup_folder(&settings_file(&app)?, folder.as_deref())?;
+    run_daily_backup(app)
+}
+
+/// Makes today's backups (the built-in ones and the chosen folder) if they are not there yet. Safe to call often.
+#[tauri::command]
+fn run_daily_backup(app: AppHandle) -> Result<(), String> {
+    let file = data_file(&app)?;
+    let today = today_utc();
+    auto_backup(&file, &today, 7).map_err(|e| format!("Automatic backup failed: {e}"))?;
+    if let Some(folder) = read_backup_folder(&settings_file(&app)?) {
+        backup_into(&file, Path::new(&folder), &today, EXTERNAL_KEEP)
+            .map_err(|e| format!("Could not back up to {folder}: {e}"))?;
     }
     Ok(())
 }
@@ -150,15 +203,13 @@ pub fn run() {
                 files::purge_trash(&dir);
             }
             // A failed backup must never stop the app from starting.
-            if let Ok(file) = data_file(app.handle())
-                && let Err(e) = auto_backup(&file, &today_utc(), 7)
-            {
-                eprintln!("automatic backup failed: {e}");
+            if let Err(e) = run_daily_backup(app.handle().clone()) {
+                eprintln!("{e}");
             }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            load_data, save_data, backup_dir, export_backup, read_backup, copy_pre_import,
+            load_data, save_data, backup_dir, get_backup_folder, set_backup_folder, run_daily_backup, export_backup, read_backup, copy_pre_import,
             files::add_file, files::export_backup_files, files::import_backup_files, files::trash_file, files::restore_file, files::open_file, files::open_link
         ])
         .run(tauri::generate_context!())
@@ -215,6 +266,37 @@ mod tests {
             .map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
         names.sort();
         assert_eq!(names, ["vega-2026-01-03.json", "vega-2026-01-04.json", "vega-2026-01-05.json"]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn backs_up_into_a_chosen_folder_and_prunes_only_backups() {
+        let dir = temp_path("ext");
+        let out = dir.join("sync");
+        fs::create_dir_all(&out).unwrap();
+        fs::write(out.join("notes.txt"), "mine").unwrap();
+        let data = dir.join("vega.json");
+        fs::write(&data, r#"{"version":6}"#).unwrap();
+        for day in ["2026-01-01", "2026-01-02", "2026-01-03"] {
+            backup_into(&data, &out, day, 2).unwrap();
+        }
+        let mut names: Vec<_> = fs::read_dir(&out).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        names.sort();
+        assert_eq!(names, ["notes.txt", "vega-2026-01-02.json", "vega-2026-01-03.json"]);
+        assert!(!out.join("vega-2026-01-03.json.tmp").exists());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn backup_folder_setting_round_trips() {
+        let dir = temp_path("settings");
+        fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("settings.json");
+        assert_eq!(read_backup_folder(&f), None);
+        write_backup_folder(&f, Some("/tmp/x")).unwrap();
+        assert_eq!(read_backup_folder(&f).as_deref(), Some("/tmp/x"));
+        write_backup_folder(&f, None).unwrap();
+        assert_eq!(read_backup_folder(&f), None);
         fs::remove_dir_all(dir).unwrap();
     }
 

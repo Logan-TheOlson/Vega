@@ -11,7 +11,7 @@
   import { hasModifier, inside, isTyping } from '$lib/keys';
   import { SUBJECT_COLORS } from '$lib/model';
   import { invoke } from '@tauri-apps/api/core';
-  import { ask } from '@tauri-apps/plugin-dialog';
+  import { ask, open } from '@tauri-apps/plugin-dialog';
 
   const tabs = [
     { id: 'tasks', label: 'Tasks', icon: 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9' },
@@ -92,9 +92,26 @@
   let backupPath = $state('');
   async function toggleBackup() {
     backupOpen = !backupOpen;
-    if (backupOpen && !backupPath) {
-      try { backupPath = await invoke<string>('backup_dir'); } catch {}
-    }
+    if (!backupOpen) return;
+    try { backupPath = await invoke<string>('backup_dir'); } catch {}
+    try { backupFolder = await invoke<string | null>('get_backup_folder'); } catch {}
+  }
+  async function chooseBackupFolder() {
+    try {
+      const picked = await open({ title: 'Choose a folder for daily backups', directory: true, multiple: false });
+      if (!picked || Array.isArray(picked)) return;
+      await store.flush();
+      await invoke('set_backup_folder', { folder: picked });
+      backupFolder = picked;
+      store.showToast('Daily backups will also go to that folder');
+    } catch (e) { store.showToast(`${e}`, undefined, 10000); }
+  }
+  async function stopBackupFolder() {
+    try { await invoke('set_backup_folder', { folder: null }); backupFolder = null; } catch (e) { store.showToast(`${e}`, undefined, 10000); }
+  }
+  /** Daily backups are made at startup; this covers a window left open past midnight. */
+  async function dailyBackup() {
+    try { await store.flush(); await invoke('run_daily_backup'); } catch (e) { store.showToast(`${e}`, undefined, 10000); }
   }
   const openIn = (id: string) => store.tasks.filter((t) => !t.done && t.subjectId === id).length;
   const openCount = $derived(store.tasks.filter((t) => !t.done).length);
@@ -152,10 +169,12 @@
           <button role="tab" id="tab-{t.id}" class="navitem" class:active={shownTab === t.id}
             aria-selected={shownTab === t.id} aria-controls="panel-{shownTab}" tabindex={shownTab === t.id || (shownTab === 'subject' && t.id === 'tasks') ? 0 : -1}
             onclick={() => go(t.id)}>
+    const backupTimer = setInterval(dailyBackup, 60 * 60 * 1000);
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={t.icon} /></svg>
             {t.label}
             {#if t.id === 'tasks' && openCount}<span class="badge">{openCount}</span>{/if}
+      clearInterval(backupTimer);
           </button>
           {#if t.id === 'tasks'}
             <div class="subnav" role="group" aria-label="Subjects">
@@ -219,7 +238,12 @@
           <div class="bmenu" role="menu">
             <button role="menuitem" class="fopt" onclick={() => { backupOpen = false; store.exportBackup(); }}>Export backup…</button>
             <button role="menuitem" class="fopt" onclick={() => { backupOpen = false; store.importBackup(); }}>Import backup…</button>
-            <p class="bnote">Vega also saves a backup automatically once a day and keeps the last 7. Backups cover your data, but not the files you attached to subjects.</p>
+            <button role="menuitem" class="fopt" onclick={() => { backupOpen = false; chooseBackupFolder(); }}>{backupFolder ? 'Change daily backup folder…' : 'Also back up daily to a folder…'}</button>
+            {#if backupFolder}
+              <p class="bpath">{backupFolder}</p>
+              <button role="menuitem" class="fopt" onclick={() => { backupOpen = false; stopBackupFolder(); }}>Stop backing up to that folder</button>
+            {/if}
+            <p class="bnote">Vega saves a backup automatically once a day and keeps the last 7{backupFolder ? ', and a copy in your folder (the last 30)' : ''}. Automatic backups cover your data, not attached files; a manual export includes them.</p>
             {#if backupPath}<p class="bpath">{backupPath}</p>{/if}
           </div>
         {/if}
