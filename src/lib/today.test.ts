@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import type { SubjectEvent, Task } from './model';
+import { addDays, todayView } from './today';
+
+const task = (id: string, due: string | null, done = false, created = 0): Task =>
+  ({ id, title: id, due, done, created, subjectId: null, description: '', repeat: null });
+const event = (id: string, date: string, time: string | null = null, repeat: SubjectEvent['repeat'] = null): SubjectEvent =>
+  ({ id, subjectId: 's', title: id, date, time, repeat });
+
+describe('addDays', () => {
+  it('crosses month, year and leap-day boundaries', () => {
+    expect(addDays('2026-11-30', 1)).toBe('2026-12-01');
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+    expect(addDays('2028-02-28', 1)).toBe('2028-02-29');
+    expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
+  });
+});
+
+describe('todayView', () => {
+  const today = '2026-11-25';
+  it('splits tasks into overdue, today and upcoming, skipping done and undated ones', () => {
+    const v = todayView(
+      [task('late', '2026-11-20'), task('late-done', '2026-11-20', true), task('now', today), task('soon', '2026-11-27'), task('far', '2026-12-30'), task('none', null)],
+      [], today
+    );
+    expect(v.overdue.map((t) => t.id)).toEqual(['late']);
+    expect(v.today.tasks.map((t) => t.id)).toEqual(['now']);
+    expect(v.upcoming.map((d) => d.date)).toEqual(['2026-11-27']);
+    expect(v.upcoming[0].tasks.map((t) => t.id)).toEqual(['soon']);
+  });
+  it('sorts overdue tasks oldest first', () => {
+    const v = todayView([task('b', '2026-11-22'), task('a', '2026-11-10')], [], today);
+    expect(v.overdue.map((t) => t.id)).toEqual(['a', 'b']);
+  });
+  it('lists today\'s dates by time, including repeating ones', () => {
+    const v = todayView([], [event('late', today, '15:00'), event('early', today, '08:00'), event('weekly', '2026-11-18', null, { unit: 'week', every: 1, days: [3] }), event('other', '2026-11-26')], today);
+    expect(v.today.events.map((e) => e.id)).toEqual(['weekly', 'early', 'late']);
+    expect(v.upcoming.map((d) => d.date)).toEqual(['2026-11-26', '2026-12-02']); // the weekly one comes round again
+  });
+  it('shows only days that have something, within the window', () => {
+    const v = todayView([task('edge', '2026-12-02')], [event('out', '2026-12-03')], today, 7);
+    expect(v.upcoming.map((d) => d.date)).toEqual(['2026-12-02']);
+  });
+  it('is empty when there is nothing', () => {
+    const v = todayView([], [], today);
+    expect(v.overdue).toEqual([]);
+    expect(v.today.tasks).toEqual([]);
+    expect(v.upcoming).toEqual([]);
+  });
+});

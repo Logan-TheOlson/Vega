@@ -8,12 +8,17 @@
   import SubjectPage from '$lib/SubjectPage.svelte';
   import DayEvents from '$lib/DayEvents.svelte';
   import Shortcuts from '$lib/Shortcuts.svelte';
+  import Today from '$lib/Today.svelte';
+  import Search from '$lib/Search.svelte';
+  import { nav } from '$lib/nav.svelte';
+  import type { Hit } from '$lib/search';
   import { hasModifier, inside, isTyping } from '$lib/keys';
   import { SUBJECT_COLORS } from '$lib/model';
   import { invoke } from '@tauri-apps/api/core';
   import { ask, open } from '@tauri-apps/plugin-dialog';
 
   const tabs = [
+    { id: 'today', label: 'Today', icon: 'M12 3v2M12 19v2M5 12H3M21 12h-2M6.3 6.3 4.9 4.9M19.1 19.1l-1.4-1.4M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z' },
     { id: 'tasks', label: 'Tasks', icon: 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9' },
     { id: 'calendar', label: 'Calendar', icon: 'M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z' },
     { id: 'notes', label: 'Notes', icon: 'M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4' }
@@ -24,7 +29,7 @@
   const saved = (() => {
     try { return localStorage.getItem('vega.tab'); } catch { return null; }
   })();
-  let tab = $state<TabId>(tabs.some((t) => t.id === saved) || saved === 'subject' ? (saved as TabId) : 'tasks');
+  let tab = $state<TabId>(tabs.some((t) => t.id === saved) || saved === 'subject' ? (saved as TabId) : 'today');
   let selected = $state<string | null>(null);
 
   // The subject whose hub is open. Remembered across launches.
@@ -73,10 +78,12 @@
     if (e.key === 'Escape') { menuId = null; backupOpen = false; }
     // Single-key shortcuts (ignored while typing, or when Ctrl/Cmd/Alt is held).
     if (!hasModifier(e) && !isTyping(e) && !help && !(e.target as Element).closest('.fmenu, .dp, .backup')) {
-      const dest = ({ '1': 'tasks', '2': 'calendar', '3': 'notes' } as const)[e.key as '1' | '2' | '3'];
+      const dest = ({ '1': 'today', '2': 'tasks', '3': 'calendar', '4': 'notes' } as const)[e.key as '1' | '2' | '3' | '4'];
       if (dest) { e.preventDefault(); go(dest); }
       else if (e.key === '?') { e.preventDefault(); help = true; }
     }
+    // Ctrl/Cmd+Shift+F searches everything.
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'f') { e.preventDefault(); searching = !searching; }
     // Ctrl/Cmd+Z undoes the last delete, unless you're typing (where it undoes text as usual).
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
       const el = e.target as HTMLElement;
@@ -86,10 +93,23 @@
   }
 
   let help = $state(false);
+  let searching = $state(false);
+
+  /** Jumps to what a search result (or a Today row) points at. */
+  function reveal(kind: 'task' | 'note', id: string) {
+    go(kind === 'task' ? 'tasks' : 'notes');
+    nav.reveal = { kind, id };
+  }
+  function openHit(h: Hit) {
+    searching = false;
+    if (h.kind === 'task' || h.kind === 'note') reveal(h.kind, h.id);
+    else if (h.subjectId) pickSubject(h.subjectId);
+  }
 
   // Backup menu at the bottom of the sidebar.
   let backupOpen = $state(false);
   let backupPath = $state('');
+  let backupFolder = $state<string | null>(null);
   async function toggleBackup() {
     backupOpen = !backupOpen;
     if (!backupOpen) return;
@@ -149,10 +169,12 @@
         await getCurrentWindow().destroy();
       })
       .then((u) => (unlisten = u));
+    const backupTimer = setInterval(dailyBackup, 60 * 60 * 1000);
     const onHide = () => document.visibilityState === 'hidden' && store.flush();
     document.addEventListener('visibilitychange', onHide);
     return () => {
       unlisten?.();
+      clearInterval(backupTimer);
       document.removeEventListener('visibilitychange', onHide);
     };
   });
@@ -169,12 +191,10 @@
           <button role="tab" id="tab-{t.id}" class="navitem" class:active={shownTab === t.id}
             aria-selected={shownTab === t.id} aria-controls="panel-{shownTab}" tabindex={shownTab === t.id || (shownTab === 'subject' && t.id === 'tasks') ? 0 : -1}
             onclick={() => go(t.id)}>
-    const backupTimer = setInterval(dailyBackup, 60 * 60 * 1000);
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={t.icon} /></svg>
             {t.label}
             {#if t.id === 'tasks' && openCount}<span class="badge">{openCount}</span>{/if}
-      clearInterval(backupTimer);
           </button>
           {#if t.id === 'tasks'}
             <div class="subnav" role="group" aria-label="Subjects">
@@ -223,6 +243,11 @@
           {/if}
         {/each}
       </div>
+      <button class="navitem helpbtn" onclick={() => (searching = true)} aria-label="Search everything">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
+        Search <kbd class="hint">Ctrl+Shift+F</kbd>
+      </button>
       <button class="navitem helpbtn" onclick={() => (help = true)} aria-label="Keyboard shortcuts">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2" /><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10" /></svg>
@@ -252,7 +277,9 @@
     <main>
       {#if store.error}<p class="err">{store.error}</p>{/if}
       <div role="tabpanel" id="panel-{shownTab}" tabindex="-1">
-      {#if shownTab === 'tasks'}
+      {#if shownTab === 'today'}
+        <Today onopen={(_subject, taskId) => taskId ? reveal('task', taskId) : _subject && pickSubject(_subject)} />
+      {:else if shownTab === 'tasks'}
         <Tasks />
       {:else if shownTab === 'subject' && subjectId}
         {#key subjectId}<SubjectPage {subjectId} />{/key}
@@ -270,6 +297,10 @@
       </div>
     </main>
   </div>
+{/if}
+
+{#if searching}
+  <Search onpick={openHit} onclose={() => (searching = false)} />
 {/if}
 
 {#if help}

@@ -16,6 +16,8 @@
 
   let query = $state('');
   let confirmReset = $state(false);
+  let showSyntax = $state(false);
+  let showOptions = $state(false);
   let closeBtn = $state<HTMLButtonElement>();
   $effect(() => closeBtn?.focus());
 
@@ -49,36 +51,39 @@
 
     <p class="snip-help">
       Type a <b>trigger</b> inside math and it turns into the <b>replacement</b>: <code>sq</code> becomes <code>\sqrt&#123;&#125;</code>.
-      In a replacement, <code>$0</code> <code>$1</code> … are blanks that <kbd>Tab</kbd> jumps between,
-      <code>$&#123;0:text&#125;</code> is a blank with text already in it, <code>[[0]]</code> is the first group captured by a regex trigger,
-      and <code>$&#123;VISUAL&#125;</code> is the selected text. In a regex trigger, <code>$&#123;GREEK&#125;</code>, <code>$&#123;SYMBOL&#125;</code> and
-      <code>$&#123;ACCENT&#125;</code> stand for lists of names. When several snippets match, the higher <b>priority</b> wins.
+      <button class="link" onclick={() => (showSyntax = !showSyntax)}>{showSyntax ? 'Hide syntax' : 'Syntax help'}</button>
     </p>
-    <p class="snip-help snip-credit">
-      The built-in snippets and the way they behave are adapted from
-      <a href="https://github.com/artisticat1/obsidian-latex-suite" target="_blank" rel="noreferrer">Obsidian Latex Suite</a>
-      by artisticat1 (MIT license).
-    </p>
+    {#if showSyntax}
+      <p class="snip-help">
+        <code>$0</code> <code>$1</code> … are blanks that <kbd>Tab</kbd> jumps between; <code>$&#123;0:text&#125;</code> is a blank with text in it;
+        <code>[[0]]</code> is the first group of a regex trigger; <code>$&#123;VISUAL&#125;</code> is the selected text.
+        <code>$&#123;GREEK&#125;</code>, <code>$&#123;SYMBOL&#125;</code> and <code>$&#123;ACCENT&#125;</code> stand for lists of names in a regex trigger.
+        Higher <b>priority</b> wins when several snippets match.
+        Built-ins adapted from <a href="https://github.com/artisticat1/obsidian-latex-suite" target="_blank" rel="noreferrer">Obsidian Latex Suite</a> by artisticat1 (MIT).
+      </p>
+    {/if}
 
     <div class="snip-bar">
       <input type="search" placeholder="Search snippets" aria-label="Search snippets" bind:value={query} />
       <span class="muted">{enabledCount} of {snippetStore.snippets.length} on</span>
+      <label class="opt-toggle"><input type="checkbox" bind:checked={showOptions} />Options</label>
       <button onclick={add}>＋ Add snippet</button>
       <button class="danger" onclick={reset} onblur={() => (confirmReset = false)}>{confirmReset ? 'Click again to reset all' : 'Reset to defaults'}</button>
     </div>
 
-    <div class="snip-head" aria-hidden="true">
-      <span></span><span>Trigger</span><span>Replacement</span><span>Works</span><span>Options</span><span></span>
+    <div class="snip-head" class:simple={!showOptions} aria-hidden="true">
+      <span></span><span>Trigger</span><span>Replacement</span>{#if showOptions}<span>Works</span><span>Options</span>{/if}<span></span>
     </div>
     <ul class="snip-list">
       {#each shown as s (s.id)}
         {@const problem = snippetProblem(s)}
-        <li class="snip" class:off={!s.enabled} data-snip={s.id}>
+        <li class="snip" class:simple={!showOptions} class:off={!s.enabled} data-snip={s.id}>
           <input type="checkbox" bind:checked={s.enabled} onchange={() => snippetStore.touch()} aria-label="Use this snippet" />
           <input class="snip-trigger" class:bad={!!problem && !!s.trigger} placeholder="trigger" bind:value={s.trigger}
             oninput={() => snippetStore.touch()} aria-label="Trigger" spellcheck="false" title={s.description} />
           <input class="snip-repl" placeholder="replacement" bind:value={s.replacement} oninput={() => snippetStore.touch()}
             aria-label="Replacement" spellcheck="false" />
+          {#if showOptions}
           <div class="snip-mode">
             <Select label="Where it works" value={s.mode} options={MODES} onchange={(v) => { s.mode = (v ?? 'math') as SnippetMode; snippetStore.touch(); }} />
           </div>
@@ -90,6 +95,7 @@
             <label class="snip-prio" title="When several snippets match, the higher number wins. Normally 0."><input type="number" step="1" value={s.priority ?? 0}
               oninput={(e) => { const n = Math.trunc(Number(e.currentTarget.value)); if (Number.isFinite(n) && n !== 0) s.priority = n; else delete s.priority; snippetStore.touch(); }} />Priority</label>
           </span>
+          {/if}
           <button class="x" onclick={() => snippetStore.remove(s.id)} aria-label="Delete this snippet">✕</button>
           {#if problem && s.trigger}<span class="snip-problem" role="alert">{problem}</span>{:else if s.description}<span class="snip-desc">{s.description}</span>{/if}
         </li>

@@ -5,6 +5,7 @@
   import { Completion } from './completion.svelte';
   import { hasModifier, inside, isTyping } from './keys';
   import { tick } from 'svelte';
+  import { nav } from './nav.svelte';
   
   /** subjectId: show only this subject's tasks (null = all). filterDate: show only tasks due that day. */
   let {
@@ -62,6 +63,15 @@
   });
 
   const today = ymd(new Date());
+
+  // Search and Today can ask for one task to be shown open.
+  $effect(() => {
+    const r = nav.reveal;
+    if (r?.kind !== 'task' || embedded || subjectId || filterDate) return;
+    nav.reveal = null;
+    openTask(r.id);
+    tick().then(() => document.querySelector(`li.task[data-id="${r.id}"]`)?.scrollIntoView({ block: 'center' }));
+  });
   const subject = $derived(store.subject(subjectId));
   // A saved subject filter may point at a subject that was deleted.
   const activeSubjFilter = $derived(subjFilter === '__none' || store.subject(subjFilter) ? subjFilter : '');

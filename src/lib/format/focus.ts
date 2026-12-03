@@ -5,7 +5,7 @@
 import { StateEffect, StateField, type EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 
-const setFocus = StateEffect.define<boolean>();
+export const setFocus = StateEffect.define<boolean>();
 
 export const focusState = StateField.define<boolean>({
   create: () => false,

@@ -5,9 +5,11 @@
     {
       title: 'Anywhere',
       rows: [
-        [['1'], 'Go to Tasks'],
-        [['2'], 'Go to Calendar'],
-        [['3'], 'Go to Notes'],
+        [['1'], 'Go to Today'],
+        [['2'], 'Go to Tasks'],
+        [['3'], 'Go to Calendar'],
+        [['4'], 'Go to Notes'],
+        [['Ctrl', 'Shift', 'F'], 'Search everything'],
         [['Ctrl', 'Z'], 'Undo the last delete'],
         [['?'], 'Show this list'],
         [['Esc'], 'Close a menu, card or this list']

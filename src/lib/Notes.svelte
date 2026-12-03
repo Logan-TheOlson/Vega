@@ -8,6 +8,7 @@
   import { snippetStore } from './latex/snippetStore.svelte';
   import { tick } from 'svelte';
   import { toTabBar } from './tabbar';
+  import { nav } from './nav.svelte';
 
   /** With a subject, only that subject's notes are listed and new notes belong to it (used inside a subject hub). */
   let { subjectId = null, keys = true }: { subjectId?: string | null; keys?: boolean } = $props();
@@ -38,6 +39,14 @@
       newNote();
     }
   }
+  // Search can ask for one note to be opened.
+  $effect(() => {
+    const r = nav.reveal;
+    if (r?.kind !== 'note' || !keys || subjectId) return;
+    nav.reveal = null;
+    setListOpen(true);
+    activeId = r.id;
+  });
   function remove() {
     if (active) { store.removeNote(active.id); activeId = null; }
   }
