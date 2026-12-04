@@ -45,7 +45,6 @@
 
   const subjectId = $derived(task ? task.subjectId : nSubject);
   const subjectOptions = $derived([
-    { value: null, label: 'No subject' },
     ...store.subjects.map((x) => ({ value: x.id, label: x.name, color: x.color }))
   ]);
 

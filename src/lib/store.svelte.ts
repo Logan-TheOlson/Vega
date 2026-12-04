@@ -9,6 +9,9 @@ export type { Attachment, Folder, Note, Subject, SubjectEvent, Task };
 const uid = () => crypto.randomUUID();
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
+/** The subject that holds everything not filed under another one. It can't be deleted. */
+export const MISC_ID = 'misc';
+
 /** A short message at the bottom of the window, optionally with an action such as Undo. */
 export type Toast = { id: number; message: string; action?: { label: string; run: () => void } };
 
@@ -30,6 +33,7 @@ class Store {
   #readOnly = false;
 
   async init() {
+    let adopted = false;
     try {
       const d = parseData(await invoke<string>('load_data'));
       this.subjects = d.subjects;
@@ -38,12 +42,14 @@ class Store {
       this.folders = d.folders;
       this.events = d.events;
       this.attachments = d.attachments;
+      adopted = this.adoptStrays(true);
     } catch (e) {
       // Never overwrite a file we couldn't understand.
       this.#readOnly = true;
       this.error = `Could not load data (changes won't be saved): ${e}`;
     }
     this.loaded = true;
+    if (adopted) this.save();
   }
 
   /** A plain copy of everything, in the saved shape. */
@@ -61,6 +67,7 @@ class Store {
 
   /** Queues a save shortly after the last change. */
   save() {
+    this.adoptStrays();
     if (!this.loaded || this.#readOnly) return;
     this.#dirty = true;
     clearTimeout(this.#timer);
@@ -166,6 +173,23 @@ class Store {
     }
   }
 
+  /**
+   * Files tasks, notes and folders that belong to no subject under Miscellaneous, creating it when needed
+   * (`always` creates it even if nothing needs it).
+   */
+  adoptStrays(always = false): boolean {
+    const stray = this.tasks.some((t) => !t.subjectId) || this.notes.some((n) => !n.subjectId) || this.folders.some((f) => !f.subjectId);
+    let changed = stray;
+    if ((stray || always) && !this.subjects.some((s) => s.id === MISC_ID)) {
+      this.subjects.push({ id: MISC_ID, name: 'Miscellaneous', color: '#a0a8d8', created: Date.now() });
+      changed = true;
+    }
+    if (!stray) return changed;
+    for (const t of this.tasks) if (!t.subjectId) t.subjectId = MISC_ID;
+    for (const n of this.notes) if (!n.subjectId) n.subjectId = MISC_ID;
+    for (const f of this.folders) if (!f.subjectId) f.subjectId = MISC_ID;
+    return true;
+  }
   subject(id: string | null): Subject | undefined {
     return id ? this.subjects.find((s) => s.id === id) : undefined;
   }
@@ -180,12 +204,12 @@ class Store {
     this.save();
   }
   /**
-   * Deletes a subject. Its tasks and notes are kept and become unassigned; its dates, files and links
+   * Deletes a subject. Its tasks and notes are kept and move to Miscellaneous; its dates, files and links
    * go with it (files are moved to the trash, so Undo brings everything back).
    */
   removeSubject(id: string) {
     const index = this.subjects.findIndex((s) => s.id === id);
-    if (index < 0) return;
+    if (index < 0 || id === MISC_ID) return;
     const removed = $state.snapshot(this.subjects[index]) as Subject;
     const tasks = this.tasks.filter((t) => t.subjectId === id).map((t) => t.id);
     const notes = this.notes.filter((n) => n.subjectId === id).map((n) => n.id);
@@ -206,9 +230,9 @@ class Store {
       label: 'Undo',
       run: () => {
         this.subjects.splice(Math.min(index, this.subjects.length), 0, removed);
-        for (const t of this.tasks) if (tasks.includes(t.id) && !t.subjectId) t.subjectId = removed.id;
-        for (const n of this.notes) if (notes.includes(n.id) && !n.subjectId) n.subjectId = removed.id;
-        for (const f of this.folders) if (folders.includes(f.id) && !f.subjectId) f.subjectId = removed.id;
+        for (const t of this.tasks) if (tasks.includes(t.id) && t.subjectId === MISC_ID) t.subjectId = removed.id;
+        for (const n of this.notes) if (notes.includes(n.id) && n.subjectId === MISC_ID) n.subjectId = removed.id;
+        for (const f of this.folders) if (folders.includes(f.id) && f.subjectId === MISC_ID) f.subjectId = removed.id;
         this.events.push(...events);
         this.attachments.push(...attachments);
         for (const a of attachments) if (a.kind === 'file') this.#fileCall('restore_file', a.id);

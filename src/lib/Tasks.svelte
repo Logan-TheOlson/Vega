@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { store, ymd, type Task } from './store.svelte';
+  import { MISC_ID, store, ymd, type Task } from './store.svelte';
   import TaskEditor from './TaskEditor.svelte';
   import { formatDue, repeatLabel } from './model';
   import { Completion } from './completion.svelte';
@@ -25,7 +25,7 @@
   let openId = $state<string | null>(null);
   let draft = $state<{ subjectId: string | null; due: string | null } | null>(null);
   const openTask = (id: string) => { draft = null; openId = id; };
-  const startNew = () => { openId = null; draft = { subjectId: subject?.id ?? null, due: filterDate }; };
+  const startNew = () => { openId = null; draft = { subjectId: subject?.id ?? MISC_ID, due: filterDate }; };
 
   type Show = 'active' | 'all' | 'done';
   type SortBy = 'subject' | 'due' | 'added' | 'name';
@@ -64,10 +64,10 @@
 
   const today = ymd(new Date());
 
-  // Search and Today can ask for one task to be shown open.
+  // Search and Today can ask for one of this subject's tasks to be shown open.
   $effect(() => {
     const r = nav.reveal;
-    if (r?.kind !== 'task' || embedded || subjectId || filterDate) return;
+    if (r?.kind !== 'task' || !subjectId || filterDate || store.tasks.find((t) => t.id === r.id)?.subjectId !== subjectId) return;
     nav.reveal = null;
     openTask(r.id);
     tick().then(() => document.querySelector(`li.task[data-id="${r.id}"]`)?.scrollIntoView({ block: 'center' }));

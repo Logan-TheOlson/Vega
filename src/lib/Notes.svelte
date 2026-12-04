@@ -24,7 +24,6 @@
   }
   const active = $derived(store.notes.find((n) => n.id === activeId && (!subjectId || n.subjectId === subjectId)) ?? null);
   const subjectOptions = $derived([
-    { value: null, label: 'No subject' },
     ...store.subjects.map((s) => ({ value: s.id, label: s.name, color: s.color }))
   ]);
 
@@ -39,10 +38,10 @@
       newNote();
     }
   }
-  // Search can ask for one note to be opened.
+  // Search and Today can ask for one of this subject's notes to be opened.
   $effect(() => {
     const r = nav.reveal;
-    if (r?.kind !== 'note' || !keys || subjectId) return;
+    if (r?.kind !== 'note' || !subjectId || store.notes.find((n) => n.id === r.id)?.subjectId !== subjectId) return;
     nav.reveal = null;
     setListOpen(true);
     activeId = r.id;

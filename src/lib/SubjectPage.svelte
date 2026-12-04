@@ -1,5 +1,7 @@
 <script lang="ts">
   import { store, ymd } from './store.svelte';
+  import { layoutStore } from './layout.svelte';
+  import { nav } from './nav.svelte';
   import QuickAdd from './QuickAdd.svelte';
   import Dock from './Dock.svelte';
   import LayoutMenu from './LayoutMenu.svelte';
@@ -26,6 +28,18 @@
       .flatMap((e) => { const d = nextEventDate(e, today); return d ? [{ e, d }] : []; })
       .toSorted((a, b) => a.d.localeCompare(b.d))[0]
   );
+
+  // Search and Today can ask for one task or note of this subject: bring its panel to the front.
+  $effect(() => {
+    const r = nav.reveal;
+    if (!r) return;
+    const owner = r.kind === 'task' ? store.tasks.find((t) => t.id === r.id) : store.notes.find((n) => n.id === r.id);
+    if (owner?.subjectId !== subjectId) return;
+    const panel: PanelId = r.kind === 'task' ? 'tasks' : 'notes';
+    if (layoutStore.isHidden(panel)) layoutStore.toggle(panel);
+    const group = layoutStore.layout.columns.flatMap((c) => c.groups).find((g) => g.panels.includes(panel));
+    if (group) layoutStore.activate(group.id, panel);
+  });
 
   const badges = $derived<Partial<Record<PanelId, number>>>({
     notes: store.notes.filter((n) => n.subjectId === subjectId).length,

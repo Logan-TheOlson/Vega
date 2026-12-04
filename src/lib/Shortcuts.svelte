@@ -6,9 +6,7 @@
       title: 'Anywhere',
       rows: [
         [['1'], 'Go to Today'],
-        [['2'], 'Go to Tasks'],
-        [['3'], 'Go to Calendar'],
-        [['4'], 'Go to Notes'],
+        [['2'], 'Go to Calendar'],
         [['Ctrl', 'Shift', 'F'], 'Search everything'],
         [['Ctrl', 'Z'], 'Undo the last delete'],
         [['?'], 'Show this list'],
@@ -28,8 +26,7 @@
         [['Delete'], 'Delete the selected task']
       ]
     },
-    { title: 'Subject page', rows: [[['A'], 'Add anything (task, date, link or note)']] },
-    { title: 'Notes', rows: [[['N'], 'New note']] }
+    { title: 'Subject page', rows: [[['A'], 'Add anything (task, date, link or note)']] }
   ];
 
   let closeBtn: HTMLButtonElement | undefined = $state();

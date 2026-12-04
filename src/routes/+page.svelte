@@ -1,10 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { getCurrentWindow } from '@tauri-apps/api/window';
-  import { store } from '$lib/store.svelte';
+  import { MISC_ID, store } from '$lib/store.svelte';
   import Tasks from '$lib/Tasks.svelte';
   import Calendar from '$lib/Calendar.svelte';
-  import Notes from '$lib/Notes.svelte';
   import SubjectPage from '$lib/SubjectPage.svelte';
   import DayEvents from '$lib/DayEvents.svelte';
   import Shortcuts from '$lib/Shortcuts.svelte';
@@ -19,11 +18,9 @@
 
   const tabs = [
     { id: 'today', label: 'Today', icon: 'M12 3v2M12 19v2M5 12H3M21 12h-2M6.3 6.3 4.9 4.9M19.1 19.1l-1.4-1.4M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z' },
-    { id: 'tasks', label: 'Tasks', icon: 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9' },
-    { id: 'calendar', label: 'Calendar', icon: 'M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z' },
-    { id: 'notes', label: 'Notes', icon: 'M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4' }
+    { id: 'calendar', label: 'Calendar', icon: 'M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z' }
   ] as const;
-  /** 'subject' is a subject's hub; it has no item of its own in the list above, the subjects under Tasks open it. */
+  /** 'subject' is a subject's hub; it has no item of its own in the list above, the subjects listed under Subjects open it. */
   type TabId = (typeof tabs)[number]['id'] | 'subject';
 
   const saved = (() => {
@@ -38,14 +35,16 @@
   })();
   let subjectPick = $state<string | null>(savedSubject);
   const subjectId = $derived(store.subject(subjectPick) ? subjectPick : null);
-  // A hub for a subject that no longer exists falls back to the Tasks page.
-  const shownTab = $derived<TabId>(tab === 'subject' && !subjectId ? 'tasks' : tab);
+  // A hub for a subject that no longer exists falls back to Today.
+  const shownTab = $derived<TabId>(tab === 'subject' && !subjectId ? 'today' : tab);
+  /** The subjects in the sidebar, with Miscellaneous last. */
+  const subjectList = $derived([...store.subjects.filter((x) => x.id !== MISC_ID), ...store.subjects.filter((x) => x.id === MISC_ID)]);
   let adding = $state(false);
   let newName = $state('');
 
   function pickSubject(id: string | null) {
     subjectPick = id;
-    select(id ? 'subject' : 'tasks');
+    select(id ? 'subject' : 'today');
     try { id ? localStorage.setItem('vega.subject', id) : localStorage.removeItem('vega.subject'); } catch {}
   }
   function createSubject(e: SubmitEvent) {
@@ -78,7 +77,7 @@
     if (e.key === 'Escape') { menuId = null; backupOpen = false; }
     // Single-key shortcuts (ignored while typing, or when Ctrl/Cmd/Alt is held).
     if (!hasModifier(e) && !isTyping(e) && !help && !(e.target as Element).closest('.fmenu, .dp, .backup')) {
-      const dest = ({ '1': 'today', '2': 'tasks', '3': 'calendar', '4': 'notes' } as const)[e.key as '1' | '2' | '3' | '4'];
+      const dest = ({ '1': 'today', '2': 'calendar' } as const)[e.key as '1' | '2'];
       if (dest) { e.preventDefault(); go(dest); }
       else if (e.key === '?') { e.preventDefault(); help = true; }
     }
@@ -97,7 +96,9 @@
 
   /** Jumps to what a search result (or a Today row) points at. */
   function reveal(kind: 'task' | 'note', id: string) {
-    go(kind === 'task' ? 'tasks' : 'notes');
+    const owner = kind === 'task' ? store.tasks.find((t) => t.id === id) : store.notes.find((n) => n.id === id);
+    if (!owner) return;
+    pickSubject(owner.subjectId ?? MISC_ID);
     nav.reveal = { kind, id };
   }
   function openHit(h: Hit) {
@@ -134,7 +135,6 @@
     try { await store.flush(); await invoke('run_daily_backup'); } catch (e) { store.showToast(`${e}`, undefined, 10000); }
   }
   const openIn = (id: string) => store.tasks.filter((t) => !t.done && t.subjectId === id).length;
-  const openCount = $derived(store.tasks.filter((t) => !t.done).length);
 
   function select(id: TabId) {
     tab = id;
@@ -189,59 +189,59 @@
       <div class="navlist" role="tablist" aria-orientation="vertical" tabindex="-1" onkeydown={onKey}>
         {#each tabs as t (t.id)}
           <button role="tab" id="tab-{t.id}" class="navitem" class:active={shownTab === t.id}
-            aria-selected={shownTab === t.id} aria-controls="panel-{shownTab}" tabindex={shownTab === t.id || (shownTab === 'subject' && t.id === 'tasks') ? 0 : -1}
+            aria-selected={shownTab === t.id} aria-controls="panel-{shownTab}" tabindex={shownTab === t.id ? 0 : -1}
             onclick={() => go(t.id)}>
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={t.icon} /></svg>
             {t.label}
-            {#if t.id === 'tasks' && openCount}<span class="badge">{openCount}</span>{/if}
           </button>
-          {#if t.id === 'tasks'}
-            <div class="subnav" role="group" aria-label="Subjects">
-              {#each store.subjects as sub (sub.id)}
-                <div class="subrow" oncontextmenu={(e) => { e.preventDefault(); openMenu(sub.id); }} role="presentation">
-                  <button class="subitem" class:active={shownTab === 'subject' && subjectId === sub.id}
-                    onclick={() => pickSubject(sub.id)}>
-                    <span class="dot" style:background={sub.color}></span>
-                    <span class="sname">{sub.name}</span>
-                    {#if openIn(sub.id)}<span class="badge">{openIn(sub.id)}</span>{/if}
-                  </button>
-                  <button class="more" class:open={menuId === sub.id} aria-label="Edit {sub.name}"
-                    aria-haspopup="menu" aria-expanded={menuId === sub.id} onclick={() => openMenu(sub.id)}>⋯</button>
-                  {#if menuSubject && menuId === sub.id}
-                    <div class="menu" role="menu">
-                      <label class="menu-label" for="rename-{sub.id}">Name</label>
-                      <!-- svelte-ignore a11y_autofocus -->
-                      <input id="rename-{sub.id}" autofocus value={sub.name}
-                        onchange={(e) => store.updateSubject(sub, { name: e.currentTarget.value.trim() || sub.name })}
-                        onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
-                      <span class="menu-label">Color</span>
-                      <div class="swatches" role="radiogroup" aria-label="Subject color">
-                        {#each SUBJECT_COLORS as c}
-                          <button class="swatch" class:on={sub.color === c} style:background={c} role="radio"
-                            aria-checked={sub.color === c} aria-label={c} onclick={() => store.updateSubject(sub, { color: c })}></button>
-                        {/each}
-                      </div>
-                      <button class="danger menu-del" onclick={() => deleteSubject(sub.id)}>
-                        {confirmDelete ? 'Click again to confirm' : 'Delete subject'}
-                      </button>
-                      {#if confirmDelete}<span class="menu-note">Tasks and notes are kept. Its dates, files and links are deleted (you can undo).</span>{/if}
-                    </div>
+        {/each}
+        <div class="navhead">Subjects</div>
+        <div class="subnav top" role="group" aria-label="Subjects">
+          {#each subjectList as sub (sub.id)}
+            <div class="subrow" oncontextmenu={(e) => { e.preventDefault(); openMenu(sub.id); }} role="presentation">
+              <button class="subitem" class:active={shownTab === 'subject' && subjectId === sub.id}
+                onclick={() => pickSubject(sub.id)}>
+                <span class="dot" style:background={sub.color}></span>
+                <span class="sname">{sub.name}</span>
+                {#if openIn(sub.id)}<span class="badge">{openIn(sub.id)}</span>{/if}
+              </button>
+              <button class="more" class:open={menuId === sub.id} aria-label="Edit {sub.name}"
+                aria-haspopup="menu" aria-expanded={menuId === sub.id} onclick={() => openMenu(sub.id)}>⋯</button>
+              {#if menuSubject && menuId === sub.id}
+                <div class="menu" role="menu">
+                  <label class="menu-label" for="rename-{sub.id}">Name</label>
+                  <!-- svelte-ignore a11y_autofocus -->
+                  <input id="rename-{sub.id}" autofocus value={sub.name}
+                    onchange={(e) => store.updateSubject(sub, { name: e.currentTarget.value.trim() || sub.name })}
+                    onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+                  <span class="menu-label">Color</span>
+                  <div class="swatches" role="radiogroup" aria-label="Subject color">
+                    {#each SUBJECT_COLORS as c}
+                      <button class="swatch" class:on={sub.color === c} style:background={c} role="radio"
+                        aria-checked={sub.color === c} aria-label={c} onclick={() => store.updateSubject(sub, { color: c })}></button>
+                    {/each}
+                  </div>
+                  {#if sub.id !== MISC_ID}
+                    <button class="danger menu-del" onclick={() => deleteSubject(sub.id)}>
+                      {confirmDelete ? 'Click again to confirm' : 'Delete subject'}
+                    </button>
+                    {#if confirmDelete}<span class="menu-note">Tasks and notes move to Miscellaneous. Its dates, files and links are deleted (you can undo).</span>{/if}
                   {/if}
                 </div>
-              {/each}
-              {#if adding}
-                <form onsubmit={createSubject} class="subadd">
-                  <!-- svelte-ignore a11y_autofocus -->
-                  <input autofocus placeholder="Subject name" bind:value={newName} onblur={() => (adding = false)}
-                    onkeydown={(e) => e.key === 'Escape' && (adding = false)} />
-                </form>
-              {:else}
-                <button class="subitem add" onclick={() => (adding = true)}>＋ Add subject</button>
               {/if}
             </div>
+          {/each}
+          {#if adding}
+            <form onsubmit={createSubject} class="subadd">
+              <!-- svelte-ignore a11y_autofocus -->
+              <input autofocus placeholder="Subject name" bind:value={newName} onblur={() => (adding = false)}
+                onkeydown={(e) => e.key === 'Escape' && (adding = false)} />
+            </form>
+          {:else}
+            <button class="subitem add" onclick={() => (adding = true)}>＋ Add subject</button>
           {/if}
-        {/each}
+        </div>
       </div>
       <button class="navitem helpbtn" onclick={() => (searching = true)} aria-label="Search everything">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
@@ -279,8 +279,6 @@
       <div role="tabpanel" id="panel-{shownTab}" tabindex="-1">
       {#if shownTab === 'today'}
         <Today onopen={(_subject, taskId) => taskId ? reveal('task', taskId) : _subject && pickSubject(_subject)} />
-      {:else if shownTab === 'tasks'}
-        <Tasks />
       {:else if shownTab === 'subject' && subjectId}
         {#key subjectId}<SubjectPage {subjectId} />{/key}
       {:else if shownTab === 'calendar'}
@@ -291,8 +289,6 @@
             <Tasks filterDate={selected} onclearDate={() => (selected = null)} />
           </div>
         </div>
-      {:else}
-        <Notes />
       {/if}
       </div>
     </main>

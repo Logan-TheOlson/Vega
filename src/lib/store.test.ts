@@ -10,7 +10,7 @@ const invokeMock = vi.fn(async (cmd: string, args?: any): Promise<any> => {
 vi.mock('@tauri-apps/api/core', () => ({ invoke: (cmd: string, args?: any) => invokeMock(cmd, args) }));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ ask: vi.fn(), open: vi.fn(), save: vi.fn() }));
 
-const { store } = await import('./store.svelte');
+const { store, MISC_ID } = await import('./store.svelte');
 import type { Repeat } from './model';
 
 const titles = () => store.tasks.map((t) => t.title);
@@ -61,11 +61,11 @@ describe('undo', () => {
     store.tasks[0].subjectId = id;
     store.tasks[2].subjectId = id;
     store.removeSubject(id);
-    expect(store.subjects).toHaveLength(0);
-    expect(store.tasks.every((t) => t.subjectId === null)).toBe(true);
+    expect(store.subjects.map((s) => s.id)).toEqual([MISC_ID]);
+    expect(store.tasks.every((t) => t.subjectId === MISC_ID)).toBe(true);
     store.undo();
-    expect(store.subjects.map((s) => s.name)).toEqual(['Math']);
-    expect(store.tasks.map((t) => t.subjectId)).toEqual([id, null, id, null]);
+    expect(store.subjects.map((s) => s.name)).toEqual(['Miscellaneous', 'Math']);
+    expect(store.tasks.map((t) => t.subjectId)).toEqual([id, MISC_ID, id, MISC_ID]);
   });
 
   it('restores a deleted note', () => {
@@ -198,7 +198,7 @@ describe('subject hubs', () => {
     const id = store.addNote(subject);
     expect(store.notes.find((n) => n.id === id)?.subjectId).toBe(subject);
     const plain = store.addNote();
-    expect(store.notes.find((n) => n.id === plain)?.subjectId).toBeNull();
+    expect(store.notes.find((n) => n.id === plain)?.subjectId).toBe(MISC_ID);
   });
 
   it('adds, edits and deletes a date, with undo', () => {
@@ -287,15 +287,15 @@ describe('subject hubs', () => {
     invokeMock.mockClear();
 
     store.removeSubject(s);
-    expect(store.subjects).toHaveLength(0);
-    expect(store.tasks[0].subjectId).toBeNull();
-    expect(store.notes.find((n) => n.id === note)?.subjectId).toBeNull();
+    expect(store.subjects.map((x) => x.id)).toEqual([MISC_ID]);
+    expect(store.tasks[0].subjectId).toBe(MISC_ID);
+    expect(store.notes.find((n) => n.id === note)?.subjectId).toBe(MISC_ID);
     expect(store.events).toHaveLength(0);
     expect(store.attachments).toHaveLength(0);
     expect(invokeMock).toHaveBeenCalledWith('trash_file', { id: fileId });
 
     store.undo();
-    expect(store.subjects.map((x) => x.name)).toEqual(['Math']);
+    expect(store.subjects.map((x) => x.name)).toEqual(['Miscellaneous', 'Math']);
     expect(store.tasks[0].subjectId).toBe(s);
     expect(store.notes.find((n) => n.id === note)?.subjectId).toBe(s);
     expect(store.events).toHaveLength(1);
@@ -343,13 +343,13 @@ describe('note folders', () => {
     expect(store.folders.length).toBe(2);
     expect(store.notes.length).toBe(2);
   });
-  it('deleting a subject leaves its folders in Unfiled, and Undo puts them back', () => {
+  it('deleting a subject moves its folders to Miscellaneous, and Undo puts them back', () => {
     const s = store.addSubject('Physics');
     const f = store.addFolder('F', { kind: 'root', subjectId: s })!;
     const n = store.addNote(null, f);
     store.removeSubject(s);
-    expect(store.folder(f)!.subjectId).toBeNull();
-    expect(store.notes.find((x) => x.id === n)).toMatchObject({ subjectId: null, folderId: f });
+    expect(store.folder(f)!.subjectId).toBe(MISC_ID);
+    expect(store.notes.find((x) => x.id === n)).toMatchObject({ subjectId: MISC_ID, folderId: f });
     store.undo();
     expect(store.folder(f)!.subjectId).toBe(s);
     expect(store.notes.find((x) => x.id === n)!.subjectId).toBe(s);
@@ -359,5 +359,39 @@ describe('note folders', () => {
     store.renameFolder(f, '  Week 2 ');
     store.renameFolder(f, '   ');
     expect(store.folder(f)!.name).toBe('Week 2');
+  });
+});
+
+describe('Miscellaneous', () => {
+  it('collects tasks, notes and folders that have no subject, and creates itself for them', () => {
+    store.subjects = [];
+    store.tasks = [];
+    store.notes = [];
+    store.folders = [];
+    store.addTask('loose', null);
+    const n = store.addNote();
+    expect(store.subjects.map((s) => s.id)).toEqual([MISC_ID]);
+    expect(store.subjects[0].name).toBe('Miscellaneous');
+    expect(store.tasks[0].subjectId).toBe(MISC_ID);
+    expect(store.notes.find((x) => x.id === n)!.subjectId).toBe(MISC_ID);
+  });
+  it('is made on startup even when nothing needs it, and only once', () => {
+    store.subjects = [];
+    store.adoptStrays(true);
+    store.adoptStrays(true);
+    expect(store.subjects.filter((s) => s.id === MISC_ID)).toHaveLength(1);
+  });
+  it('is not created when nothing needs it', () => {
+    store.subjects = [];
+    store.tasks = [];
+    store.notes = [];
+    store.folders = [];
+    store.save();
+    expect(store.subjects).toHaveLength(0);
+  });
+  it("can't be deleted", () => {
+    store.adoptStrays(true);
+    store.removeSubject(MISC_ID);
+    expect(store.subjects.some((s) => s.id === MISC_ID)).toBe(true);
   });
 });
