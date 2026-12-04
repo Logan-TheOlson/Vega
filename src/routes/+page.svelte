@@ -6,24 +6,22 @@
   import Calendar from '$lib/Calendar.svelte';
   import SubjectPage from '$lib/SubjectPage.svelte';
   import DayEvents from '$lib/DayEvents.svelte';
-  import Shortcuts from '$lib/Shortcuts.svelte';
+  import Settings from '$lib/Settings.svelte';
   import Today from '$lib/Today.svelte';
   import Search from '$lib/Search.svelte';
-  import LayoutMenu from '$lib/LayoutMenu.svelte';
-  import { PANEL_LABELS } from '$lib/layout';
   import { nav } from '$lib/nav.svelte';
   import type { Hit } from '$lib/search';
   import { hasModifier, inside, isTyping } from '$lib/keys';
   import { SUBJECT_COLORS } from '$lib/model';
   import { invoke } from '@tauri-apps/api/core';
-  import { ask, open } from '@tauri-apps/plugin-dialog';
+  import { ask } from '@tauri-apps/plugin-dialog';
 
   const tabs = [
     { id: 'today', label: 'Today', icon: 'M12 3v2M12 19v2M5 12H3M21 12h-2M6.3 6.3 4.9 4.9M19.1 19.1l-1.4-1.4M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z' },
     { id: 'calendar', label: 'Calendar', icon: 'M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z' }
   ] as const;
   /** 'subject' is a subject's hub; it has no item of its own in the list above, the subjects listed under Subjects open it. */
-  type TabId = (typeof tabs)[number]['id'] | 'subject';
+  type TabId = (typeof tabs)[number]['id'] | 'subject' | 'settings';
 
   const saved = (() => {
     try { return localStorage.getItem('vega.tab'); } catch { return null; }
@@ -73,15 +71,14 @@
   }
   function onWindowClick(e: MouseEvent) {
     if (menuId && !inside(e, '.subrow')) menuId = null;
-    if (backupOpen && !inside(e, '.backup')) backupOpen = false;
   }
   function onWindowKey(e: KeyboardEvent) {
-    if (e.key === 'Escape') { menuId = null; backupOpen = false; }
+    if (e.key === 'Escape') menuId = null;
     // Single-key shortcuts (ignored while typing, or when Ctrl/Cmd/Alt is held).
-    if (!hasModifier(e) && !isTyping(e) && !help && !(e.target as Element).closest('.fmenu, .dp, .backup')) {
+    if (!hasModifier(e) && !isTyping(e) && !(e.target as Element).closest('.fmenu, .dp')) {
       const dest = ({ '1': 'today', '2': 'calendar' } as const)[e.key as '1' | '2'];
       if (dest) { e.preventDefault(); go(dest); }
-      else if (e.key === '?') { e.preventDefault(); help = true; }
+      else if (e.key === '?') { e.preventDefault(); go('settings'); }
     }
     // Ctrl/Cmd+Shift+F searches everything.
     if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'f') { e.preventDefault(); searching = !searching; }
@@ -93,7 +90,6 @@
     }
   }
 
-  let help = $state(false);
   let searching = $state(false);
 
   /** Jumps to what a search result (or a Today row) points at. */
@@ -109,29 +105,6 @@
     else if (h.subjectId) pickSubject(h.subjectId);
   }
 
-  // Backup menu at the bottom of the sidebar.
-  let backupOpen = $state(false);
-  let backupPath = $state('');
-  let backupFolder = $state<string | null>(null);
-  async function toggleBackup() {
-    backupOpen = !backupOpen;
-    if (!backupOpen) return;
-    try { backupPath = await invoke<string>('backup_dir'); } catch {}
-    try { backupFolder = await invoke<string | null>('get_backup_folder'); } catch {}
-  }
-  async function chooseBackupFolder() {
-    try {
-      const picked = await open({ title: 'Choose a folder for daily backups', directory: true, multiple: false });
-      if (!picked || Array.isArray(picked)) return;
-      await store.flush();
-      await invoke('set_backup_folder', { folder: picked });
-      backupFolder = picked;
-      store.showToast('Daily backups will also go to that folder');
-    } catch (e) { store.showToast(`${e}`, undefined, 10000); }
-  }
-  async function stopBackupFolder() {
-    try { await invoke('set_backup_folder', { folder: null }); backupFolder = null; } catch (e) { store.showToast(`${e}`, undefined, 10000); }
-  }
   /** Daily backups are made at startup; this covers a window left open past midnight. */
   async function dailyBackup() {
     try { await store.flush(); await invoke('run_daily_backup'); } catch (e) { store.showToast(`${e}`, undefined, 10000); }
@@ -251,32 +224,11 @@
           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
         Search <kbd class="hint">Ctrl+Shift+F</kbd>
       </button>
-      <button class="navitem helpbtn" onclick={() => (help = true)} aria-label="Keyboard shortcuts">
+      <button class="navitem" class:active={shownTab === 'settings'} onclick={() => go('settings')} aria-label="Settings">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
-          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2" /><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10" /></svg>
-        Shortcuts <kbd class="hint">?</kbd>
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
+        Settings <kbd class="hint">?</kbd>
       </button>
-      <LayoutMenu labels={PANEL_LABELS} disabled={shownTab !== 'subject'} />
-      <div class="backup">
-        <button class="navitem" aria-haspopup="menu" aria-expanded={backupOpen} onclick={toggleBackup}>
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
-            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" /></svg>
-          Backup
-        </button>
-        {#if backupOpen}
-          <div class="bmenu" role="menu">
-            <button role="menuitem" class="fopt" onclick={() => { backupOpen = false; store.exportBackup(); }}>Export backup…</button>
-            <button role="menuitem" class="fopt" onclick={() => { backupOpen = false; store.importBackup(); }}>Import backup…</button>
-            <button role="menuitem" class="fopt" onclick={() => { backupOpen = false; chooseBackupFolder(); }}>{backupFolder ? 'Change daily backup folder…' : 'Also back up daily to a folder…'}</button>
-            {#if backupFolder}
-              <p class="bpath">{backupFolder}</p>
-              <button role="menuitem" class="fopt" onclick={() => { backupOpen = false; stopBackupFolder(); }}>Stop backing up to that folder</button>
-            {/if}
-            <p class="bnote">Vega saves a backup automatically once a day and keeps the last 7{backupFolder ? ', and a copy in your folder (the last 30)' : ''}. Automatic backups cover your data, not attached files; a manual export includes them.</p>
-            {#if backupPath}<p class="bpath">{backupPath}</p>{/if}
-          </div>
-        {/if}
-      </div>
     </aside>
     <main>
       {#if store.error}<p class="err">{store.error}</p>{/if}
@@ -285,6 +237,8 @@
         <Today onopen={(_subject, taskId) => taskId ? reveal('task', taskId) : _subject && pickSubject(_subject)} />
       {:else if shownTab === 'subject' && subjectId}
         {#key subjectId}<SubjectPage {subjectId} />{/key}
+      {:else if shownTab === 'settings'}
+        <Settings />
       {:else if shownTab === 'calendar'}
         <div class="cal-split">
           <Calendar bind:selected />
@@ -303,9 +257,6 @@
   <Search onpick={openHit} onclose={() => (searching = false)} />
 {/if}
 
-{#if help}
-  <Shortcuts onclose={() => (help = false)} />
-{/if}
 
 {#if store.toast}
   {#key store.toast.id}
