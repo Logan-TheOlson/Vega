@@ -9,10 +9,10 @@ const pic = (l: Layout) =>
   l.columns.map((c) => c.groups.map((g) => g.panels.map((p) => (p === g.active ? p.toUpperCase() : p)).join(',')).join(' / ')).join(' | ');
 
 describe('default layout', () => {
-  it('has notes in the middle and one tabbed panel on the right', () => {
+  it('has notes taking three quarters and one tabbed panel on the right', () => {
     const l = defaultLayout();
     expect(pic(l)).toBe('NOTES | TASKS,dates,files');
-    expect(l.columns[0].size / (l.columns[0].size + l.columns[1].size)).toBeCloseTo(2 / 3);
+    expect(l.columns[0].size / (l.columns[0].size + l.columns[1].size)).toBeCloseTo(3 / 4);
   });
   it('shows every panel exactly once', () => {
     expect([...visiblePanels(defaultLayout())].sort()).toEqual(['dates', 'files', 'notes', 'tasks']);
@@ -54,7 +54,7 @@ describe('movePanel: splits', () => {
     const l = movePanel(defaultLayout(), 'files', { kind: 'split', groupId: 'g2', edge: 'bottom' });
     expect(l.columns[1].groups.map((g) => g.size)).toEqual([0.5, 0.5]);
     const w = movePanel(defaultLayout(), 'files', { kind: 'split', groupId: 'g2', edge: 'right' });
-    expect(w.columns.map((c) => c.size)).toEqual([2, 0.5, 0.5]);
+    expect(w.columns.map((c) => c.size)).toEqual([3, 0.5, 0.5]);
   });
   it('can split a panel out of its own group when the group has other tabs', () => {
     expect(pic(movePanel(defaultLayout(), 'dates', { kind: 'split', groupId: 'g2', edge: 'bottom' }))).toBe('NOTES | TASKS,files / DATES');

@@ -16,11 +16,11 @@ export type DropTarget =
   | { kind: 'tab'; groupId: string; index: number }
   | { kind: 'split'; groupId: string; edge: 'top' | 'bottom' | 'left' | 'right' };
 
-/** Notes in the middle taking two thirds, and one tabbed panel on the right with everything else. */
+/** Notes taking three quarters, and one narrower tabbed panel on the right with everything else. */
 export function defaultLayout(): Layout {
   return {
     columns: [
-      { id: 'c1', size: 2, groups: [{ id: 'g1', panels: ['notes'], active: 'notes', size: 1 }] },
+      { id: 'c1', size: 3, groups: [{ id: 'g1', panels: ['notes'], active: 'notes', size: 1 }] },
       { id: 'c2', size: 1, groups: [{ id: 'g2', panels: ['tasks', 'dates', 'files'], active: 'tasks', size: 1 }] }
     ],
     hidden: []
