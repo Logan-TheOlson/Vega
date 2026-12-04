@@ -3,7 +3,7 @@
   import { inside } from './keys';
   import { PANELS, type PanelId } from './layout';
 
-  let { labels }: { labels: Record<PanelId, string> } = $props();
+  let { labels, disabled = false }: { labels: Record<PanelId, string>; disabled?: boolean } = $props();
   let open = $state(false);
 </script>
 
@@ -11,23 +11,16 @@
   onkeydown={(e) => { if (open && e.key === 'Escape') { e.stopPropagation(); open = false; } }} />
 
 <div class="layoutmenu">
-  <button class="lockbtn" aria-pressed={layoutStore.locked} title={layoutStore.locked ? 'Layout locked. Click to unlock' : 'Lock the layout'}
-    aria-label={layoutStore.locked ? 'Unlock the layout' : 'Lock the layout'} onclick={() => layoutStore.toggleLock()}>
-    {#if layoutStore.locked}
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
-    {:else}
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 7.5-2" /></svg>
-    {/if}
-  </button>
-  <button class="lbtn" aria-haspopup="menu" aria-expanded={open} onclick={() => (open = !open)}>
+  <button class="lbtn navitem" aria-haspopup="menu" aria-expanded={open && !disabled} {disabled} title={disabled ? 'Layout applies to subject pages' : ''} onclick={() => (open = !open)}>
     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <rect x="3" y="4" width="18" height="16" rx="2" /><path d="M14 4v16M14 12h7" />
     </svg>
     Layout
+    {#if layoutStore.locked}<svg class="lockmark" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Locked"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>{/if}
   </button>
-  {#if open}
+  {#if open && !disabled}
     <div class="lmenu" role="menu">
-      {#if layoutStore.locked}<p class="lockhint">Layout is locked. Unlock it to change panels.</p>{/if}
+      <label class="lrow"><input type="checkbox" checked={layoutStore.locked} onchange={() => layoutStore.toggleLock()} />Lock layout</label>
       <p class="lhead">Show panels</p>
       {#each PANELS as p (p)}
         <label class="lrow">

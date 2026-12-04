@@ -6,6 +6,7 @@
 
 export type PanelId = 'notes' | 'tasks' | 'dates' | 'files';
 export const PANELS: PanelId[] = ['notes', 'tasks', 'dates', 'files'];
+export const PANEL_LABELS: Record<PanelId, string> = { notes: 'Notes', tasks: 'Tasks', dates: 'Dates', files: 'Files & links' };
 
 export type Group = { id: string; panels: PanelId[]; active: PanelId; size: number };
 export type Column = { id: string; size: number; groups: Group[] };

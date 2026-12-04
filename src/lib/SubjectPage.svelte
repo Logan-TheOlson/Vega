@@ -4,18 +4,15 @@
   import { nav } from './nav.svelte';
   import QuickAdd from './QuickAdd.svelte';
   import Dock from './Dock.svelte';
-  import LayoutMenu from './LayoutMenu.svelte';
   import DatesPanel from './DatesPanel.svelte';
   import Tasks from './Tasks.svelte';
   import Notes from './Notes.svelte';
   import Files from './Files.svelte';
   import { formatDue, nextEventDate } from './model';
-  import type { PanelId } from './layout';
+  import { PANEL_LABELS as LABELS, type PanelId } from './layout';
 
   /** A subject's page: the header and add bar on top, and below them the panels in the user's own layout. */
   let { subjectId }: { subjectId: string } = $props();
-
-  const LABELS: Record<PanelId, string> = { notes: 'Notes', tasks: 'Tasks', dates: 'Dates', files: 'Files & links' };
 
   const subject = $derived(store.subject(subjectId));
   const today = ymd(new Date());
@@ -56,10 +53,8 @@
       <h1>{subject.name}</h1>
       <QuickAdd {subjectId} />
       <div class="hub-stats">
-        <span><b>{openTasks.length}</b> open {openTasks.length === 1 ? 'task' : 'tasks'}</span>
         {#if overdue}<span class="bad"><b>{overdue}</b> overdue</span>{/if}
         {#if nextUp}<span>Next: <b>{nextUp.e.title}</b>, {formatDue(nextUp.d)}</span>{/if}
-        <LayoutMenu labels={LABELS} />
       </div>
     </header>
 

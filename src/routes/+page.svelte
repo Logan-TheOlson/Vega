@@ -9,6 +9,8 @@
   import Shortcuts from '$lib/Shortcuts.svelte';
   import Today from '$lib/Today.svelte';
   import Search from '$lib/Search.svelte';
+  import LayoutMenu from '$lib/LayoutMenu.svelte';
+  import { PANEL_LABELS } from '$lib/layout';
   import { nav } from '$lib/nav.svelte';
   import type { Hit } from '$lib/search';
   import { hasModifier, inside, isTyping } from '$lib/keys';
@@ -134,6 +136,7 @@
   async function dailyBackup() {
     try { await store.flush(); await invoke('run_daily_backup'); } catch (e) { store.showToast(`${e}`, undefined, 10000); }
   }
+  const openTotal = $derived(store.tasks.filter((t) => !t.done).length);
   const openIn = (id: string) => store.tasks.filter((t) => !t.done && t.subjectId === id).length;
 
   function select(id: TabId) {
@@ -196,7 +199,7 @@
             {t.label}
           </button>
         {/each}
-        <div class="navhead">Subjects</div>
+        <div class="navhead"><span>Subjects</span>{#if openTotal}<span title="{openTotal} open {openTotal === 1 ? 'task' : 'tasks'}">{openTotal}</span>{/if}</div>
         <div class="subnav top" role="group" aria-label="Subjects">
           {#each subjectList as sub (sub.id)}
             <div class="subrow" oncontextmenu={(e) => { e.preventDefault(); openMenu(sub.id); }} role="presentation">
@@ -253,6 +256,7 @@
           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2" /><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10" /></svg>
         Shortcuts <kbd class="hint">?</kbd>
       </button>
+      <LayoutMenu labels={PANEL_LABELS} disabled={shownTab !== 'subject'} />
       <div class="backup">
         <button class="navitem" aria-haspopup="menu" aria-expanded={backupOpen} onclick={toggleBackup}>
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
