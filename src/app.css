@@ -163,7 +163,7 @@ input[type='checkbox']:focus-visible { outline: 2px solid var(--accent); outline
 .addbtn { margin-left: auto; font-size: .85rem; padding: 4px 12px; }
 .ecard { background: #0f1336; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px 12px; }
 .ecard:focus-within { border-color: rgba(138, 180, 255, .45); }
-.e-inner { display: grid; gap: 6px; }
+.e-inner { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .list li.task.editing { padding: 6px 0; background: none; border-radius: 0; border-bottom-color: transparent; }
 .m-top { display: flex; align-items: center; gap: 10px; }
 .m-title {
@@ -718,11 +718,11 @@ h2.thead .listtoggle { vertical-align: middle; margin-right: 6px; }
 .subnav.top { margin-left: 0; padding-left: 0; border-left: 0; }
 
 /* Projects: steps, progress and status */
-.steps { display: grid; gap: 8px; margin-top: 10px; }
+.steps { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 10px; }
 .steps-head { display: flex; justify-content: space-between; align-items: center; font-size: .85rem; }
 .steps .link { background: none; border: 0; padding: 0; color: var(--muted); font-size: .8rem; cursor: pointer; }
 .steps .link:hover { color: var(--text); }
-.steplist { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.steplist { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .step { display: flex; align-items: center; gap: 8px; padding: 0; border: 0; }
 .step .step-title { flex: 1; min-width: 0; }
 .step.done .step-title { text-decoration: line-through; color: var(--muted); }
