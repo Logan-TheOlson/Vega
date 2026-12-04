@@ -1,6 +1,7 @@
 import { firstOccurrence, formatDue, formatTime, ymd, type Repeat } from './model';
 
-export type QuickKind = 'task' | 'date' | 'link' | 'note';
+/** `project` is only ever picked by hand, never guessed from the text. */
+export type QuickKind = 'task' | 'project' | 'date' | 'link' | 'note';
 
 export type QuickParse = {
   /** What the text looks like. The user can still pick another kind before adding. */
@@ -153,6 +154,7 @@ export function describeQuick(p: QuickParse, kind: QuickKind, today: string): st
   const when = [day, p.time ? formatTime(p.time) : null].filter(Boolean).join(', ');
   switch (kind) {
     case 'task': return p.date ? `Task, due ${day}` : 'Task, no due date';
+    case 'project': return p.date ? `Project, due ${day}` : 'Project, no deadline yet';
     case 'date': return `Date, ${when || 'today'}`;
     case 'link': return p.url ? `Link to ${p.url.replace(/^(https?:\/\/|mailto:)/i, '').replace(/\/$/, '')}` : 'Link';
     case 'note': return 'Note';

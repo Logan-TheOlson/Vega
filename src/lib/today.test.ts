@@ -48,3 +48,15 @@ describe('todayView', () => {
     expect(v.upcoming).toEqual([]);
   });
 });
+
+describe('project steps', () => {
+  const proj = (steps: { id: string; due: string | null; done?: boolean }[]) =>
+    ({ id: 'p', title: 'Paper', due: '2026-12-30', done: false, created: 0, subjectId: null, description: '', repeat: null,
+      steps: steps.map((s) => ({ id: s.id, title: s.id, done: s.done ?? false, due: s.due })) }) as never;
+  it('lists dated steps on their day, overdue ones apart, and skips finished steps', () => {
+    const v = todayView([proj([{ id: 'late', due: '2026-12-08' }, { id: 'now', due: '2026-12-10' }, { id: 'soon', due: '2026-12-12' }, { id: 'ticked', due: '2026-12-10', done: true }, { id: 'undated', due: null }])], [], '2026-12-10');
+    expect(v.overdueSteps.map((r) => r.step.id)).toEqual(['late']);
+    expect(v.today.steps.map((r) => r.step.id)).toEqual(['now']);
+    expect(v.upcoming.map((d) => d.steps.map((r) => r.step.id))).toEqual([['soon']]);
+  });
+});

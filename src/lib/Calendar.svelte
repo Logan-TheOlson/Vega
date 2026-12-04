@@ -18,7 +18,10 @@
   });
   const counts = $derived.by(() => {
     const m: Record<string, number> = {};
-    for (const t of store.tasks) if (t.due && !t.done) m[t.due] = (m[t.due] ?? 0) + 1;
+    for (const t of store.tasks) {
+      if (t.due && !t.done) m[t.due] = (m[t.due] ?? 0) + 1;
+      if (!t.done) for (const st of t.steps ?? []) if (st.due && !st.done) m[st.due] = (m[st.due] ?? 0) + 1;
+    }
     return m;
   });
   // Days with a date (exam, class meeting, …) from any subject get a small marker.

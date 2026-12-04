@@ -6,7 +6,7 @@
   /** One box for everything: Vega works out whether you typed a task, a date, a link or a note. */
   let { subjectId }: { subjectId: string } = $props();
 
-  const KINDS: [QuickKind, string][] = [['task', 'Task'], ['date', 'Date'], ['link', 'Link'], ['note', 'Note']];
+  const KINDS: [QuickKind, string][] = [['task', 'Task'], ['project', 'Project'], ['date', 'Date'], ['link', 'Link'], ['note', 'Note']];
   const today = ymd(new Date());
 
   let text = $state('');
@@ -28,6 +28,9 @@
     if (kind === 'task') {
       const id = store.addTask(title, p.date, subjectId, '', p.repeat);
       done('task', id, title);
+    } else if (kind === 'project') {
+      const id = store.addTask(title, p.date, subjectId, '', null, []);
+      done('project', id, title);
     } else if (kind === 'date') {
       const id = store.addEvent(subjectId, title, p.date ?? today, p.time, p.repeat);
       done('date', id, title);

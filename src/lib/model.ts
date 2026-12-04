@@ -18,12 +18,17 @@ export type Repeat = {
   until?: string;
 };
 
+/** One step of a project. */
+export type Step = { id: string; title: string; done: boolean; due: string | null };
+
 export type Subject = { id: string; name: string; color: string; created: number };
 export type Task = { id: string; title: string; due: string | null; done: boolean; created: number; subjectId: string | null; description: string;
   /** How this task repeats, or null. */
   repeat: Repeat | null;
   /** The next occurrence created when this repeating task was completed. */
   nextId?: string | null;
+  /** Present (even if empty) when this task is a project: a big job with a deadline, done in steps. */
+  steps?: Step[];
 };
 /** A folder of notes. Folders nest; the top ones live in a subject (or in Unfiled when subjectId is null). */
 export type Folder = { id: string; name: string; parentId: string | null; subjectId: string | null; created: number };
@@ -100,6 +105,14 @@ function normRule(r: Record<string, unknown>, every: number): Repeat | null {
   }
 }
 
+/** Cleans stored project steps; anything that is not a list means the task is not a project. */
+export function normSteps(x: unknown): Step[] | undefined {
+  if (!Array.isArray(x)) return undefined;
+  return x
+    .filter((s: any) => s && typeof s === 'object' && typeof s.id === 'string')
+    .map((s: any) => ({ id: s.id, title: typeof s.title === 'string' ? s.title : '', done: s.done === true, due: isYmd(s.due) ? s.due : null }));
+}
+
 const isYmd = (x: unknown): x is string => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x);
 const isTime = (x: unknown): x is string => typeof x === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(x);
 
@@ -129,8 +142,10 @@ export function parseData(raw: string): Data {
     .map((t: any) => ({
       ...t, title: str(t.title), description: str(t.description), done: t.done === true, created: num(t.created),
       due: isYmd(t.due) ? t.due : null, ...(typeof t.nextId === 'string' && { nextId: t.nextId }),
-      subjectId: t.subjectId && known.has(t.subjectId) ? t.subjectId : null, repeat: normRepeat(t.repeat)
-    }));
+      subjectId: t.subjectId && known.has(t.subjectId) ? t.subjectId : null, repeat: normRepeat(t.repeat),
+      steps: normSteps(t.steps)
+    }))
+    .map((t: any) => { if (t.steps === undefined) delete t.steps; else t.repeat = null; return t as Task; });
   const ref = (id: unknown) => (typeof id === 'string' && known.has(id) ? id : null);
   const { folders, notes } = normalizeFolders(list(d.folders), list(d.notes)
     .filter((n: any) => n && typeof n === 'object' && typeof n.id === 'string')

@@ -1,10 +1,10 @@
 import { invoke } from '@tauri-apps/api/core';
 import { folderContents, moveFolder, moveNote, type Target } from './folders';
 import { ask, open, save } from '@tauri-apps/plugin-dialog';
-import { CURRENT_VERSION, SUBJECT_COLORS, firstOccurrence, formatDue, nextOccurrence, parseData, ymd, type Attachment, type Data, type Folder, type Note, type Repeat, type Subject, type SubjectEvent, type Task } from './model';
+import { CURRENT_VERSION, SUBJECT_COLORS, firstOccurrence, formatDue, nextOccurrence, parseData, ymd, type Attachment, type Data, type Folder, type Note, type Repeat, type Step, type Subject, type SubjectEvent, type Task } from './model';
 
 export { ymd };
-export type { Attachment, Folder, Note, Subject, SubjectEvent, Task };
+export type { Attachment, Folder, Note, Step, Subject, SubjectEvent, Task };
 
 const uid = () => crypto.randomUUID();
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -335,21 +335,48 @@ class Store {
     });
   }
 
-  addTask(title: string, due: string | null, subjectId: string | null = null, description = '', repeat: Repeat | null = null): string {
+  addTask(title: string, due: string | null, subjectId: string | null = null, description = '', repeat: Repeat | null = null, steps?: Step[]): string {
     // A repeating task needs a due date to repeat from.
+    if (steps) repeat = null; // a project is done once, in steps
     const first = due ?? (repeat ? firstOccurrence(repeat, ymd(new Date())) : null);
     const id = uid();
-    this.tasks.unshift({ id, title, due: first, done: false, created: Date.now(), subjectId, description, repeat: repeat ? { ...repeat } : null });
+    this.tasks.unshift({ id, title, due: first, done: false, created: Date.now(), subjectId, description, repeat: repeat ? { ...repeat } : null, ...(steps && { steps: steps.map((x) => ({ ...x })) }) });
     this.save();
     return id;
   }
 
   /** Quietly removes something that was just added (the Undo of the add bar), with no message of its own. */
-  discard(kind: 'task' | 'date' | 'link' | 'note', id: string) {
-    if (kind === 'task') this.tasks = this.tasks.filter((t) => t.id !== id);
+  discard(kind: 'task' | 'project' | 'date' | 'link' | 'note', id: string) {
+    if (kind === 'task' || kind === 'project') this.tasks = this.tasks.filter((t) => t.id !== id);
     else if (kind === 'date') this.events = this.events.filter((e) => e.id !== id);
     else if (kind === 'link') this.attachments = this.attachments.filter((a) => a.id !== id);
     else this.notes = this.notes.filter((n) => n.id !== id);
+    this.save();
+  }
+  // ---- Project steps ----
+
+  /** Ticks a step. Finishing the last one finishes the project; un-ticking one reopens a finished project. */
+  toggleStep(t: Task, s: Step) {
+    s.done = !s.done;
+    if (s.done && t.steps!.every((x) => x.done)) t.done = true;
+    else if (!s.done) t.done = false;
+    this.save();
+  }
+  addStep(t: Task, title: string, due: string | null = null) {
+    const text = title.trim();
+    if (!text) return;
+    (t.steps ??= []).push({ id: uid(), title: text, done: false, due });
+    t.done = false; // there is something left to do again
+    this.save();
+  }
+  removeStep(t: Task, id: string) {
+    t.steps = (t.steps ?? []).filter((x) => x.id !== id);
+    if (t.steps.length && t.steps.every((x) => x.done)) t.done = true;
+    this.save();
+  }
+  /** Turns a task into a project (no steps yet), or a project back into a plain task. */
+  setProject(t: Task, on: boolean) {
+    if (on) { t.steps ??= []; t.repeat = null; } else delete t.steps;
     this.save();
   }
   /** Call after editing a task's fields in place. */

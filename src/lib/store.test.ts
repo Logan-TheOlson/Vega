@@ -395,3 +395,48 @@ describe('Miscellaneous', () => {
     expect(store.subjects.some((s) => s.id === MISC_ID)).toBe(true);
   });
 });
+
+describe('projects', () => {
+  const project = () => {
+    const id = store.addTask('Paper', '2026-12-20', null, '', null, [{ id: 'a', title: 'Outline', done: false, due: null }]);
+    return store.tasks.find((t) => t.id === id)!;
+  };
+  it('is a task with steps, and never repeats', () => {
+    const id = store.addTask('Paper', '2026-12-20', null, '', { unit: 'day', every: 1 }, []);
+    const t = store.tasks.find((x) => x.id === id)!;
+    expect(t.steps).toEqual([]);
+    expect(t.repeat).toBeNull();
+  });
+  it('finishes with the last step and reopens when one is un-ticked', () => {
+    const t = project();
+    store.addStep(t, 'Draft');
+    store.toggleStep(t, t.steps![0]);
+    expect(t.done).toBe(false);
+    store.toggleStep(t, t.steps![1]);
+    expect(t.done).toBe(true);
+    store.toggleStep(t, t.steps![0]);
+    expect(t.done).toBe(false);
+  });
+  it('reopens a finished project when a step is added, and finishes it when the last open step is removed', () => {
+    const t = project();
+    store.toggleStep(t, t.steps![0]);
+    expect(t.done).toBe(true);
+    store.addStep(t, '  Edit  ');
+    expect(t.done).toBe(false);
+    expect(t.steps!.map((s) => s.title)).toEqual(['Outline', 'Edit']);
+    store.removeStep(t, t.steps![1].id);
+    expect(t.done).toBe(true);
+    store.addStep(t, '   ');
+    expect(t.steps).toHaveLength(1);
+  });
+  it('can be finished by hand with steps left, and turned back into a plain task', () => {
+    const t = project();
+    store.toggleTask(t);
+    expect(t.done).toBe(true);
+    expect(t.steps![0].done).toBe(false);
+    store.setProject(t, false);
+    expect('steps' in t).toBe(false);
+    store.setProject(t, true);
+    expect(t.steps).toEqual([]);
+  });
+});

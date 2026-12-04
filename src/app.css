@@ -716,3 +716,23 @@ h2.thead .listtoggle { vertical-align: middle; margin-right: 6px; }
 /* Sidebar: the subjects list under its own heading */
 .navhead { margin: 14px 0 4px 12px; font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .subnav.top { margin-left: 0; padding-left: 0; border-left: 0; }
+
+/* Projects: steps, progress and status */
+.steps { display: grid; gap: 8px; margin-top: 10px; }
+.steps-head { display: flex; justify-content: space-between; align-items: center; font-size: .85rem; }
+.steps .link { background: none; border: 0; padding: 0; color: var(--muted); font-size: .8rem; cursor: pointer; }
+.steps .link:hover { color: var(--text); }
+.steplist { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.step { display: flex; align-items: center; gap: 8px; padding: 0; border: 0; }
+.step .step-title { flex: 1; min-width: 0; }
+.step.done .step-title { text-decoration: line-through; color: var(--muted); }
+.step-add { width: 100%; }
+.pbar { display: block; height: 6px; border-radius: 99px; background: rgba(138, 180, 255, .15); overflow: hidden; }
+.pbar > span { display: block; height: 100%; border-radius: 99px; background: var(--accent); transition: width .25s ease; }
+.pbar.sm { display: inline-block; width: 70px; height: 5px; vertical-align: middle; }
+.pline { display: flex; align-items: center; gap: 10px; margin-top: 3px; font-size: .78rem; color: var(--muted); flex-wrap: wrap; }
+.pnext { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 28ch; }
+.pstat { padding: 0 8px; border-radius: 99px; font-size: .72rem; border: 1px solid currentColor; }
+.pstat.ok { color: #7be0a6; }
+.pstat.tight { color: #ffb86b; }
+.pstat.behind, .pstat.overdue { color: var(--danger); }

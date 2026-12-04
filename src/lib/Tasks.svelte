@@ -4,6 +4,7 @@
   import { formatDue, repeatLabel } from './model';
   import { Completion } from './completion.svelte';
   import { hasModifier, inside, isTyping } from './keys';
+  import { isProject, nextStep, progress, status, STATUS_LABEL } from './project';
   import { tick } from 'svelte';
   import { nav } from './nav.svelte';
   
@@ -117,7 +118,7 @@
           ((show === 'all' ? true : show === 'done' ? t.done : !t.done) &&
             (!subject || t.subjectId === subject.id) &&
             (subject || !activeSubjFilter || (activeSubjFilter === '__none' ? !t.subjectId : t.subjectId === activeSubjFilter)) &&
-            (!filterDate || t.due === filterDate) &&
+            (!filterDate || t.due === filterDate || !!t.steps?.some((x) => !x.done && x.due === filterDate)) &&
             (!q || `${t.title}\n${t.description}`.toLowerCase().includes(q)))
       )
       .toSorted(cmp)
@@ -249,6 +250,16 @@
         <button class="tmain" onclick={() => openTask(t.id)}>
           <span class="title">{t.title}</span>
           {#if t.description}<span class="subtitle">{t.description}</span>{/if}
+          {#if isProject(t)}
+            {@const p = progress(t)}
+            {@const st = status(t, today)}
+            {@const nx = nextStep(t)}
+            <span class="pline">
+              {#if p.total}<span class="pbar sm"><span style:width="{p.pct}%"></span></span><span>{p.done}/{p.total}</span>{:else}<span>No steps yet</span>{/if}
+              {#if nx && !t.done}<span class="pnext">Next: {nx.title}{nx.due ? ` · ${formatDue(nx.due)}` : ''}</span>{/if}
+              {#if st}<span class="pstat {st}">{STATUS_LABEL[st]}</span>{/if}
+            </span>
+          {/if}
         </button>
         {#if s && !subject && effGroup !== 'subject'}<span class="tag" style:--c={s.color}>{s.name}</span>{/if}
         {#if t.repeat}<span class="rep" title={repeatLabel(t.repeat)} role="img" aria-label={repeatLabel(t.repeat)}>↻</span>{/if}
