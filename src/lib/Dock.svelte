@@ -155,18 +155,16 @@
       <div class="vdiv" class:inert={isRail(col) || isRail(layout.columns[ci - 1])} role="separator" aria-orientation="vertical" aria-label="Resize columns" tabindex={layoutStore.locked ? -1 : 0}
         onpointerdown={(e) => startResize(e, 'x', ci - 1)} onkeydown={(e) => dividerKey(e, 'x', ci - 1)}></div>
     {/if}
-    {#if isRail(col)}
-      <div class="dock-col rail" style:flex="0 0 40px">
-        {#each col.groups as g (g.id)}
-          <button class="rail-btn" data-group={g.id} onclick={() => layoutStore.toggleCollapse(g.id)}
-            aria-label="Expand {labels[g.active]}" aria-expanded="false" title="Expand">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
-            <span class="rail-label">{col.groups.length > 1 ? g.panels.map((p) => labels[p]).join(' · ') : labels[g.active]}</span>
-          </button>
-        {/each}
-      </div>
-    {:else}
-    <div class="dock-col" style:flex="{col.size} 1 0">
+    {@const rail = isRail(col)}
+    <div class="dock-col" class:rail style:flex={rail ? '0 0 40px' : `${col.size} 1 0`}>
+      {#if rail}
+        {@const g = col.groups[0]}
+        <button class="rail-btn" onclick={() => layoutStore.toggleCollapse(g.id)}
+          aria-label="Expand {labels[g.active]}" aria-expanded="false" title="Expand">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+          <span class="rail-label">{col.groups.map((x) => x.panels.map((p) => labels[p]).join(' · ')).join(' · ')}</span>
+        </button>
+      {/if}
       {#each col.groups as g, gi (g.id)}
         {#if gi > 0}
           <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
@@ -174,7 +172,7 @@
             onpointerdown={(e) => startResize(e, 'y', gi - 1, col.id)} onkeydown={(e) => dividerKey(e, 'y', gi - 1, col.id)}></div>
         {/if}
         {@const folded = canFold(g) && layoutStore.isCollapsed(g.id)}
-        <section class="dock-group" class:folded data-group={g.id} style:flex={folded ? '0 0 auto' : `${g.size} 1 0`}>
+        <section class="dock-group" class:folded data-group={g.id} style:flex={folded ? '0 0 41px' : `${g.size} 1 0`}>
           <div class="dock-tabs" role="tablist">
             <div class="dock-lead"></div>
             {#each g.panels as p, i (p)}
@@ -198,11 +196,9 @@
               {/if}
             </div>
           </div>
-          {#if !folded}
-            <div class="dock-body" role="tabpanel">
-              {@render panel(g.active)}
-            </div>
-          {/if}
+          <div class="dock-body" role="tabpanel" inert={folded}>
+            {@render panel(g.active)}
+          </div>
 
           {#if drop && drop.groupId === g.id}
             <div class="dropzone dz-{drop.kind === 'tab' ? 'tab' : drop.edge}" aria-hidden="true">
@@ -212,7 +208,6 @@
         </section>
       {/each}
     </div>
-    {/if}
   {/each}
 
   {#if !layout.columns.length}

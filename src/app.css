@@ -755,8 +755,6 @@ li.task:hover .trow > .x, .trow > .x:focus-visible { opacity: 1; }
 .sb-collapsed .sidebar { padding-left: 8px; padding-right: 8px; overflow: hidden; }
 .sb-collapsed .brand { flex-direction: column; gap: 10px; padding: 4px 0 18px; }
 .sb-collapsed .sbtoggle { margin-left: 0; }
-.sb-collapsed .brandname, .sb-collapsed .lbl, .sb-collapsed .navhead, .sb-collapsed .hint, .sb-collapsed .sname,
-.sb-collapsed .badge, .sb-collapsed .subitem.add, .sb-collapsed .more, .sb-collapsed .subadd { display: none; }
 .sb-collapsed .navitem, .sb-collapsed .subitem { justify-content: center; padding-left: 0; padding-right: 0; }
 .sb-collapsed .subnav.top { margin-top: 14px; }
 .sb-collapsed .subrow .subitem { padding-right: 0; }
@@ -767,10 +765,6 @@ li.task:hover .trow > .x, .trow > .x:focus-visible { opacity: 1; }
 .collapse-btn { display: grid; place-items: center; padding: 3px 5px; border-color: transparent; color: var(--muted); background: none; }
 .collapse-btn:hover { color: var(--text); background: #151a42; border-color: var(--line); }
 .dock-group.folded .dock-tabs { border-bottom-color: transparent; }
-.dock-col.rail { align-items: stretch; }
-.rail-btn { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 12px 0; color: var(--muted); border-radius: 14px; border-color: transparent; background: rgba(20, 24, 56, .4); }
-.rail-btn:hover { color: var(--text); background: #151a42; }
-.rail-label { writing-mode: vertical-rl; white-space: nowrap; font-size: .85rem; }
 .vdiv.inert, .hdiv.inert { pointer-events: none; }
 .vdiv.inert::after, .hdiv.inert::after { display: none; }
 @media (max-width: 760px) { .dock-col.rail { flex: none !important; } .rail-btn { flex-direction: row; padding: 8px 12px; } .rail-label { writing-mode: horizontal-tb; } }
@@ -784,7 +778,6 @@ button:active:not(:disabled) { transform: scale(.97); }
 .view { animation: view-in .22s var(--ease); }
 @keyframes view-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .dock-body { animation: fade-in .2s var(--ease); }
-.dock-col.rail { animation: fade-in .2s var(--ease); }
 .dock-col, .dock-group { transition: flex .22s var(--ease); }
 body.dock-resizing-x .dock-col, body.dock-resizing-y .dock-group { transition: none; }
 .sbtoggle svg, .collapse-btn svg { transition: transform .2s var(--ease); }
@@ -796,3 +789,32 @@ body.dock-resizing-x .dock-col, body.dock-resizing-y .dock-group { transition: n
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* Collapse animations */
+.dock-col { position: relative; overflow: hidden; }
+.dock-col .dock-group { transition: flex .26s var(--ease), opacity .2s var(--ease); }
+.dock-col:not(.rail) { overflow: visible; }
+.dock-col.rail { overflow: hidden; }
+.dock-col.rail > .dock-group { opacity: 0; pointer-events: none; min-width: 200px; }
+.dock-col.rail > .dock-group * { pointer-events: none; }
+.dock-col { transition: flex .26s var(--ease); }
+.dock-body { transition: opacity .18s var(--ease); }
+.dock-group.folded .dock-body { opacity: 0; }
+.rail-btn { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 12px 0; color: var(--muted); border-radius: 14px; border-color: transparent; background: rgba(20, 24, 56, .4); animation: fade-in .25s var(--ease) .1s backwards; }
+.rail-btn:hover { color: var(--text); background: #151a42; }
+.rail-label { writing-mode: vertical-rl; white-space: nowrap; font-size: .85rem; }
+.collapse-btn svg { transition: transform .26s var(--ease); }
+.dock-group.folded .collapse-btn svg { transform: rotate(90deg); }
+.dock-group:not(.folded) .collapse-btn svg { transform: none; }
+
+/* Sidebar: labels glide away instead of vanishing */
+.sidebar .lbl, .sidebar .sname, .sidebar .brandname, .sidebar .hint { display: inline-block; max-width: 180px; overflow: hidden; white-space: nowrap; vertical-align: middle; transition: max-width .22s var(--ease), opacity .15s var(--ease), margin .22s var(--ease); }
+.sidebar .navhead, .sidebar .subitem.add, .sidebar .badge, .sidebar .more { transition: opacity .15s var(--ease), max-height .22s var(--ease), max-width .22s var(--ease), margin .22s var(--ease), padding .22s var(--ease); }
+.sidebar .navhead, .sidebar .subitem.add { max-height: 3em; overflow: hidden; }
+.sb-collapsed .lbl, .sb-collapsed .sname, .sb-collapsed .brandname, .sb-collapsed .hint { max-width: 0; opacity: 0; margin: 0; }
+.sb-collapsed .navhead, .sb-collapsed .subitem.add { max-height: 0; opacity: 0; margin: 0; padding-top: 0; padding-bottom: 0; border-width: 0; pointer-events: none; }
+.sb-collapsed .badge, .sb-collapsed .more { max-width: 0; opacity: 0; margin: 0; padding-left: 0; padding-right: 0; overflow: hidden; pointer-events: none; }
+@media (max-width: 760px) { .dock-col.rail { overflow: visible; } .dock-col.rail > .dock-group { opacity: 1; pointer-events: auto; } .rail-btn { position: static; } }
+
+/* The page container is only focusable for screen readers; no ring when the window regains focus */
+.view:focus, .view:focus-visible, .navlist:focus, .navlist:focus-visible { outline: none; }
