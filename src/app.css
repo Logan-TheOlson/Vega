@@ -736,3 +736,28 @@ h2.thead .listtoggle { vertical-align: middle; margin-right: 6px; }
 .pstat.ok { color: #7be0a6; }
 .pstat.tight { color: #ffb86b; }
 .pstat.behind, .pstat.overdue { color: var(--danger); }
+
+/* ---- Calmer look: fewer outlines, quieter controls, controls that appear when needed ---- */
+.dock-group { border-color: transparent; background: rgba(20, 24, 56, .4); }
+.dock-tabs { border-bottom-color: rgba(38, 43, 90, .5); }
+/* the "add" buttons are text until hovered, not bright gradient blocks */
+button.primary.addbtn { background: transparent; color: var(--accent); border: 1px solid var(--line); font-weight: 400; }
+button.primary.addbtn:hover { background: rgba(138, 180, 255, .12); border-color: var(--accent); }
+.hbtns button:not(.primary) { border-color: transparent; color: var(--muted); }
+.hbtns button:not(.primary):hover { color: var(--text); }
+/* counts are plain numbers, not chips */
+.badge { background: transparent; padding: 0; color: var(--muted); }
+.navitem .hint { opacity: .5; }
+/* header: the stats fade back until you look at them */
+.hub-head .hub-stats { opacity: .5; transition: opacity .15s; }
+.hub-head:hover .hub-stats, .hub-head:focus-within .hub-stats { opacity: 1; }
+/* the add bar shows its kinds and Add button only while in use */
+.qa-bar { border-color: rgba(38, 43, 90, .6); }
+.qa-kinds, .qa-bar > .primary { transition: opacity .15s; }
+.qa:not(:focus-within):has(input:placeholder-shown) .qa-kinds,
+.qa:not(:focus-within):has(input:placeholder-shown) .qa-bar > .primary { opacity: 0; pointer-events: none; }
+/* delete crosses on task rows appear on hover */
+.trow > .x { opacity: 0; transition: opacity .12s; }
+li.task:hover .trow > .x, .trow > .x:focus-visible { opacity: 1; }
+/* Search sits at the bottom with Shortcuts and Backup */
+.helpbtn + .helpbtn { margin-top: 0; }
