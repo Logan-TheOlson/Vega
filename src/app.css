@@ -582,7 +582,6 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .tb-text { font-size: .92rem; font-family: Georgia, serif; }
 .tb-color { position: relative; flex-direction: column; gap: 0; padding-top: 2px; }
 .tb-color .bar { display: block; width: 16px; height: 3px; border-radius: 2px; margin-top: -2px; }
-.tb-color .hl { font-size: .8rem; padding: 0 3px; background: rgba(255, 224, 102, .25); border-radius: 3px; }
 .tb-sel .sel { padding: 3px 8px; font-size: .8rem; height: 28px; }
 
 .tb-pop-host { position: relative; display: inline-flex; }
@@ -663,7 +662,7 @@ body.tree-dragging, body.tree-dragging * { cursor: grabbing !important; user-sel
 .tb-insert { font-size: 1rem; line-height: 1; }
 .tb-color-a { position: relative; display: inline-flex; flex-direction: column; align-items: center; font-family: Georgia, serif; font-size: .92rem; line-height: 1.1; }
 .tb-color-a .bar { display: block; width: 14px; height: 3px; border-radius: 2px; }
-.tb-color-a .hl { font-size: .8rem; padding: 0 3px; background: rgba(255, 224, 102, .25); border-radius: 3px; }
+
 .tb-drop.tb-color { flex-direction: row; padding-top: 0; }
 .g { font-family: Georgia, serif; }
 .g-B { font-weight: 700; } .g-I { font-style: italic; } .g-U { text-decoration: underline; } .g-S { text-decoration: line-through; }
@@ -686,9 +685,9 @@ h2.thead .listtoggle { vertical-align: middle; margin-right: 6px; }
 .note-toolbar { flex-wrap: nowrap; gap: 4px 6px; overflow-x: auto; scrollbar-width: thin; }
 .tb-group { flex: none; }
 .tb-group + .tb-group { padding-left: 6px; }
-.tb-sel.w-style { width: 98px; } .tb-sel.w-font { width: 112px; } .tb-sel.w-size { width: 58px; }
+.tb-sel.w-style { width: 98px; }
 .note-toolbar.narrow .tb-label { display: none; }
-.note-toolbar.narrow .tb-sel.w-style { width: 84px; } .note-toolbar.narrow .tb-sel.w-font { width: 94px; } .note-toolbar.narrow .tb-sel.w-size { width: 52px; }
+.note-toolbar.narrow .tb-sel.w-style { width: 84px; }
 .note-toolbar.narrow .tb { min-width: 26px; padding: 0 4px; }
 .note-toolbar.narrow .tb-drop { gap: 3px; padding: 0 5px; }
 .note-toolbar.narrow .tb-group + .tb-group { padding-left: 4px; }
@@ -712,3 +711,4 @@ h2.thead .listtoggle { vertical-align: middle; margin-right: 6px; }
 .stext > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sempty { padding: 14px; }
 .shint { margin: 0; padding: 8px 14px; font-size: .75rem; border-top: 1px solid var(--line); }
+.tb-color-a .hl { font-size: .8rem; padding: 0 3px; background: rgba(255, 224, 102, .25); border-radius: 3px; }

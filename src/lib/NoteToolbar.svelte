@@ -2,8 +2,7 @@
   import Select from './Select.svelte';
   import { inside } from './keys';
   import { floatBelow } from './float';
-  import { FONT_SIZES, type Active, type Block } from './format/commands';
-  import type { Align } from './format/inline';
+  import type { Active, Block } from './format/commands';
 
   let { active, run, focus, onlink, onimage, ontable, onundo, onredo, linkOpen = $bindable(false) }: {
     active: Active;
@@ -18,16 +17,6 @@
     linkOpen?: boolean;
   } = $props();
 
-  const FONTS = [
-    { value: null, label: 'Default font' },
-    { value: 'Georgia, serif', label: 'Serif' },
-    { value: 'Arial, sans-serif', label: 'Sans-serif' },
-    { value: "'Times New Roman', serif", label: 'Times New Roman' },
-    { value: 'Verdana, sans-serif', label: 'Verdana' },
-    { value: "'Courier New', monospace", label: 'Monospace' },
-    { value: "'Comic Sans MS', cursive", label: 'Handwriting' }
-  ];
-  const SIZES = [{ value: null, label: '16' }, ...FONT_SIZES.filter((s) => s !== 16).map((s) => ({ value: `${s}px`, label: String(s) }))];
   const STYLES: { value: Block; label: string }[] = [
     { value: 'p', label: 'Normal' }, { value: 'h1', label: 'Heading 1' }, { value: 'h2', label: 'Heading 2' },
     { value: 'h3', label: 'Heading 3' }, { value: 'h4', label: 'Heading 4' }, { value: 'quote', label: 'Quote' }
@@ -53,7 +42,7 @@
     clear: 'M7 4h10 M12 4v6 M5 20h14 M8 20l6-10'
   };
 
-  type Menu = 'align' | 'format' | 'list' | 'insert' | 'text' | 'highlight';
+  type Menu = 'align' | 'list' | 'insert' | 'text' | 'highlight';
   let bar = $state<HTMLDivElement>();
   let narrow = $state(false);
   $effect(() => {
@@ -92,19 +81,10 @@
 
   /** A menu entry: runs its action, then closes the menu and returns to the note. */
   type Item = { label: string; icon?: keyof typeof ICON; glyph?: 'B' | 'I' | 'U' | 'S'; hint?: string; on?: boolean; run: () => void };
-  const formatItems = $derived<Item[]>([
-    { label: 'Bold', glyph: 'B', hint: 'Ctrl+B', on: active.bold, run: () => run('bold') },
-    { label: 'Italic', glyph: 'I', hint: 'Ctrl+I', on: active.italic, run: () => run('italic') },
-    { label: 'Underline', glyph: 'U', hint: 'Ctrl+U', on: active.underline, run: () => run('underline') },
-    { label: 'Strikethrough', glyph: 'S', hint: 'Ctrl+Shift+X', on: active.strike, run: () => run('strike') },
-    { label: 'Clear formatting', icon: 'clear', hint: 'Ctrl+\\', run: () => run('clear') }
-  ]);
   const listItems = $derived<Item[]>([
     { label: 'Bulleted list', icon: 'bullet', hint: 'Ctrl+Shift+8', on: active.block === 'bullet', run: () => run('block', 'bullet') },
     { label: 'Numbered list', icon: 'number', hint: 'Ctrl+Shift+7', on: active.block === 'number', run: () => run('block', 'number') },
-    { label: 'Checklist', icon: 'check', hint: 'Ctrl+Shift+9', on: active.block === 'check', run: () => run('block', 'check') },
-    { label: 'Increase indent', icon: 'indent', hint: 'Tab', run: () => run('indent') },
-    { label: 'Decrease indent', icon: 'outdent', hint: 'Shift+Tab', run: () => run('outdent') }
+    { label: 'Checklist', icon: 'check', hint: 'Ctrl+Shift+9', on: active.block === 'check', run: () => run('block', 'check') }
   ]);
   const alignItems = $derived<Item[]>([
     { label: 'Align left', icon: 'left', hint: 'Ctrl+L', on: active.align === 'left', run: () => run('align', 'left') },
@@ -114,7 +94,6 @@
   ]);
   const pick = (item: Item) => { item.run(); pop = null; focus(); };
 
-  const anyFormat = $derived(active.bold || active.italic || active.underline || active.strike);
   const listIcon = $derived((active.block === 'number' ? 'number' : active.block === 'check' ? 'check' : 'bullet') as keyof typeof ICON);
 
   function setColor(prop: 'color' | 'background-color', value: string | null) {
@@ -175,17 +154,11 @@
   <div class="tb-group">
     <div class="tb-sel w-style"><Select float label="Paragraph style" value={STYLES.some((s) => s.value === active.block) ? active.block : 'p'} options={STYLES}
       onchange={(v) => run('block', v)} /></div>
-    <div class="tb-sel w-font"><Select float label="Font" value={active.font} options={FONTS} onchange={(v) => run('font', v)} /></div>
-    <div class="tb-sel w-size"><Select float label="Font size" value={active.size} options={SIZES} onchange={(v) => run('size', v)} /></div>
   </div>
 
   <div class="tb-group">
-    <span class="tb-pop-host">
-      <button type="button" class="tb tb-drop" class:on={anyFormat} title="Text formatting: bold, italic, underline, strikethrough" aria-label="Text formatting" aria-haspopup="menu" aria-expanded={pop === 'format'} onmousedown={keep} onclick={() => openMenu('format')}>
-        <span class="g g-B">B</span><span class="g g-I">I</span>{@render chev()}
-      </button>
-      {#if pop === 'format'}{@render menu(formatItems)}{/if}
-    </span>
+    <button type="button" class="tb" class:on={active.bold} title="Bold (Ctrl+B)" aria-label="Bold" aria-pressed={active.bold} onmousedown={keep} onclick={() => { run('bold'); focus(); }}><span class="g g-B">B</span></button>
+    <button type="button" class="tb" class:on={active.italic} title="Italic (Ctrl+I)" aria-label="Italic" aria-pressed={active.italic} onmousedown={keep} onclick={() => { run('italic'); focus(); }}><span class="g g-I">I</span></button>
 
     <span class="tb-pop-host">
       <button type="button" class="tb tb-drop tb-color" title="Text colour" aria-label="Text colour" aria-haspopup="dialog" aria-expanded={pop === 'text'} onmousedown={keep} onclick={() => openMenu('text')}>
@@ -215,7 +188,7 @@
 
   <div class="tb-group">
     <span class="tb-pop-host">
-      <button type="button" class="tb tb-drop" class:on={active.block === 'bullet' || active.block === 'number' || active.block === 'check'} title="Lists and indent" aria-label="Lists and indent" aria-haspopup="menu" aria-expanded={pop === 'list'} onmousedown={keep} onclick={() => openMenu('list')}>
+      <button type="button" class="tb tb-drop" class:on={active.block === 'bullet' || active.block === 'number' || active.block === 'check'} title="Lists" aria-label="Lists" aria-haspopup="menu" aria-expanded={pop === 'list'} onmousedown={keep} onclick={() => openMenu('list')}>
         {@render icon(listIcon)}{@render chev()}
       </button>
       {#if pop === 'list'}{@render menu(listItems)}{/if}
