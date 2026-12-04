@@ -6,6 +6,10 @@
   import { layoutStore } from './layout.svelte';
   import { PANELS, PANEL_LABELS } from './layout';
   import Shortcuts from './Shortcuts.svelte';
+  import SnippetsEditor from './SnippetsEditor.svelte';
+  import { snippetStore } from './latex/snippetStore.svelte';
+
+  let showSnippets = $state(false);
 
   /** Everything you set up rather than use: how subject pages are laid out, backups, and the keyboard shortcuts. */
   let backupPath = $state('');
@@ -48,6 +52,12 @@
   </div>
 
   <div class="set-block">
+    <h3>Math snippets</h3>
+    <p class="muted set-note">Shortcuts that expand as you type math in notes: type a trigger and it becomes the replacement. {snippetStore.snippets.length} snippets.</p>
+    <div class="set-actions"><button onclick={() => (showSnippets = true)}>Edit snippets…</button></div>
+  </div>
+
+  <div class="set-block">
     <h3>Backup</h3>
     <p class="muted set-note">Vega saves a backup automatically once a day and keeps the last 7{backupFolder ? ', plus a copy in your folder (the last 30)' : ''}. Automatic backups cover your data, not attached files; a manual export includes them.</p>
     <div class="set-actions">
@@ -65,3 +75,7 @@
     <Shortcuts />
   </div>
 </section>
+
+{#if showSnippets}
+  <SnippetsEditor onclose={() => (showSnippets = false)} />
+{/if}

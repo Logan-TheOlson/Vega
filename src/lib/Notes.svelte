@@ -4,7 +4,6 @@
   import Select from './Select.svelte';
   import NoteEditor from './NoteEditor.svelte';
   import NotesTree from './NotesTree.svelte';
-  import SnippetsEditor from './SnippetsEditor.svelte';
   import { snippetStore } from './latex/snippetStore.svelte';
   import { tick } from 'svelte';
   import { toTabBar } from './tabbar';
@@ -14,7 +13,6 @@
   let { subjectId = null, keys = true }: { subjectId?: string | null; keys?: boolean } = $props();
 
   let activeId = $state<string | null>(null);
-  let showSnippets = $state(false);
   let tree = $state<NotesTree>();
   const OPEN_KEY = 'vega.notes.listOpen';
   let listOpen = $state((() => { try { return localStorage.getItem(OPEN_KEY) !== '0'; } catch { return true; } })());
@@ -60,10 +58,6 @@
     </button>
     Notes
     <span class="hbtns" use:toTabBar>
-      <button class="snipbtn" onclick={() => (showSnippets = true)} title="Math snippets: shortcuts that expand as you type in math" aria-label="Math snippets">
-        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 7V5H6l6 7-6 7h12v-2" /></svg>
-        Snippets
-      </button>
       <button onclick={() => { setListOpen(true); tick().then(() => tree?.newFolder()); }} title="New folder" aria-label="New folder">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M12 10v6 M9 13h6" /></svg>
         Folder
@@ -102,7 +96,3 @@
     {/if}
   </div>
 </section>
-
-{#if showSnippets}
-  <SnippetsEditor onclose={() => (showSnippets = false)} />
-{/if}

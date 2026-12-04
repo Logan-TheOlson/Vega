@@ -39,6 +39,12 @@
   const shownTab = $derived<TabId>(tab === 'subject' && !subjectId ? 'today' : tab);
   /** The subjects in the sidebar, with Miscellaneous last. */
   const subjectList = $derived([...store.subjects.filter((x) => x.id !== MISC_ID), ...store.subjects.filter((x) => x.id === MISC_ID)]);
+  // The sidebar can shrink to icons. Remembered across launches.
+  let sbCollapsed = $state((() => { try { return localStorage.getItem('vega.sidebar') === 'collapsed'; } catch { return false; } })());
+  function toggleSidebar() {
+    sbCollapsed = !sbCollapsed;
+    try { localStorage.setItem('vega.sidebar', sbCollapsed ? 'collapsed' : 'open'); } catch {}
+  }
   let adding = $state(false);
   let newName = $state('');
 
@@ -159,9 +165,15 @@
 <svelte:window onclick={onWindowClick} onkeydown={onWindowKey} />
 <div class="stars" aria-hidden="true"></div>
 {#if store.loaded}
-  <div class="shell">
+  <div class="shell" class:sb-collapsed={sbCollapsed}>
     <aside class="sidebar">
-      <div class="brand"><span class="logo">✦</span> Vega</div>
+      <div class="brand">
+        <span class="logo">✦</span><span class="brandname">Vega</span>
+        <button class="sbtoggle" onclick={toggleSidebar} aria-label={sbCollapsed ? 'Expand the sidebar' : 'Collapse the sidebar'} aria-expanded={!sbCollapsed}
+          title={sbCollapsed ? 'Expand the sidebar' : 'Collapse the sidebar'}>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" />{#if sbCollapsed}<path d="M14 10l2 2-2 2" />{:else}<path d="M16 10l-2 2 2 2" />{/if}</svg>
+        </button>
+      </div>
       <div class="navlist" role="tablist" aria-orientation="vertical" tabindex="-1" onkeydown={onKey}>
         {#each tabs as t (t.id)}
           <button role="tab" id="tab-{t.id}" class="navitem" class:active={shownTab === t.id}
@@ -169,14 +181,14 @@
             onclick={() => go(t.id)}>
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={t.icon} /></svg>
-            {t.label}
+            <span class="lbl">{t.label}</span>
           </button>
         {/each}
         <div class="navhead"><span>Subjects</span>{#if openTotal}<span title="{openTotal} open {openTotal === 1 ? 'task' : 'tasks'}">{openTotal}</span>{/if}</div>
         <div class="subnav top" role="group" aria-label="Subjects">
           {#each subjectList as sub (sub.id)}
             <div class="subrow" oncontextmenu={(e) => { e.preventDefault(); openMenu(sub.id); }} role="presentation">
-              <button class="subitem" class:active={shownTab === 'subject' && subjectId === sub.id}
+              <button class="subitem" title={sub.name} class:active={shownTab === 'subject' && subjectId === sub.id}
                 onclick={() => pickSubject(sub.id)}>
                 <span class="dot" style:background={sub.color}></span>
                 <span class="sname">{sub.name}</span>
@@ -219,15 +231,15 @@
           {/if}
         </div>
       </div>
-      <button class="navitem helpbtn" onclick={() => (searching = true)} aria-label="Search everything">
+      <button class="navitem helpbtn" title="Search" onclick={() => (searching = true)} aria-label="Search everything">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
-        Search <kbd class="hint">Ctrl+Shift+F</kbd>
+        <span class="lbl">Search</span> <kbd class="hint">Ctrl+Shift+F</kbd>
       </button>
-      <button class="navitem" class:active={shownTab === 'settings'} onclick={() => go('settings')} aria-label="Settings">
+      <button class="navitem" title="Settings" class:active={shownTab === 'settings'} onclick={() => go('settings')} aria-label="Settings">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
-        Settings <kbd class="hint">?</kbd>
+        <span class="lbl">Settings</span> <kbd class="hint">?</kbd>
       </button>
     </aside>
     <main>

@@ -141,6 +141,8 @@
     layoutStore.commit();
   }
 
+  const isRail = (col: { groups: { id: string }[] }) => col.groups.length > 0 && col.groups.every((g) => layoutStore.isCollapsed(g.id));
+
   const ghostLabel = $derived(drag?.moving ? labels[drag.panel] : '');
 </script>
 
@@ -148,17 +150,29 @@
   {#each layout.columns as col, ci (col.id)}
     {#if ci > 0}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-      <div class="vdiv" role="separator" aria-orientation="vertical" aria-label="Resize columns" tabindex={layoutStore.locked ? -1 : 0}
+      <div class="vdiv" class:inert={isRail(col) || isRail(layout.columns[ci - 1])} role="separator" aria-orientation="vertical" aria-label="Resize columns" tabindex={layoutStore.locked ? -1 : 0}
         onpointerdown={(e) => startResize(e, 'x', ci - 1)} onkeydown={(e) => dividerKey(e, 'x', ci - 1)}></div>
     {/if}
+    {#if isRail(col)}
+      <div class="dock-col rail" style:flex="0 0 40px">
+        {#each col.groups as g (g.id)}
+          <button class="rail-btn" data-group={g.id} onclick={() => layoutStore.toggleCollapse(g.id)}
+            aria-label="Expand {labels[g.active]}" aria-expanded="false" title="Expand">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+            <span class="rail-label">{col.groups.length > 1 ? g.panels.map((p) => labels[p]).join(' · ') : labels[g.active]}</span>
+          </button>
+        {/each}
+      </div>
+    {:else}
     <div class="dock-col" style:flex="{col.size} 1 0">
       {#each col.groups as g, gi (g.id)}
         {#if gi > 0}
           <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-          <div class="hdiv" role="separator" aria-orientation="horizontal" aria-label="Resize panels" tabindex={layoutStore.locked ? -1 : 0}
+          <div class="hdiv" class:inert={layoutStore.isCollapsed(g.id) || layoutStore.isCollapsed(col.groups[gi - 1].id)} role="separator" aria-orientation="horizontal" aria-label="Resize panels" tabindex={layoutStore.locked ? -1 : 0}
             onpointerdown={(e) => startResize(e, 'y', gi - 1, col.id)} onkeydown={(e) => dividerKey(e, 'y', gi - 1, col.id)}></div>
         {/if}
-        <section class="dock-group" data-group={g.id} style:flex="{g.size} 1 0">
+        {@const folded = layoutStore.isCollapsed(g.id)}
+        <section class="dock-group" class:folded data-group={g.id} style:flex={folded ? '0 0 auto' : `${g.size} 1 0`}>
           <div class="dock-tabs" role="tablist">
             <div class="dock-lead"></div>
             {#each g.panels as p, i (p)}
@@ -171,11 +185,20 @@
                 {labels[p]}{#if badges[p]}<span class="badge">{badges[p]}</span>{/if}
               </button>
             {/each}
-            <div class="dock-actions"></div>
+            <div class="dock-actions">
+              <button class="collapse-btn" onclick={() => layoutStore.toggleCollapse(g.id)} aria-expanded={!folded}
+                aria-label={folded ? 'Expand' : 'Collapse'} title={folded ? 'Expand' : 'Collapse'}>
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  {#if folded}<path d="M6 9l6 6 6-6" />{:else}<path d="M9 6l6 6-6 6" />{/if}
+                </svg>
+              </button>
+            </div>
           </div>
-          <div class="dock-body" role="tabpanel">
-            {@render panel(g.active)}
-          </div>
+          {#if !folded}
+            <div class="dock-body" role="tabpanel">
+              {@render panel(g.active)}
+            </div>
+          {/if}
 
           {#if drop && drop.groupId === g.id}
             <div class="dropzone dz-{drop.kind === 'tab' ? 'tab' : drop.edge}" aria-hidden="true">
@@ -185,6 +208,7 @@
         </section>
       {/each}
     </div>
+    {/if}
   {/each}
 
   {#if !layout.columns.length}
