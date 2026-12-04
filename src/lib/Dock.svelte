@@ -141,7 +141,9 @@
     layoutStore.commit();
   }
 
-  const isRail = (col: { groups: { id: string }[] }) => col.groups.length > 0 && col.groups.every((g) => layoutStore.isCollapsed(g.id));
+  /** Notes is always open: it can't be collapsed. */
+  const canFold = (g: { panels: PanelId[] }) => !g.panels.includes('notes');
+  const isRail = (col: { groups: { id: string; panels: PanelId[] }[] }) => col.groups.length > 0 && col.groups.every((g) => canFold(g) && layoutStore.isCollapsed(g.id));
 
   const ghostLabel = $derived(drag?.moving ? labels[drag.panel] : '');
 </script>
@@ -168,10 +170,10 @@
       {#each col.groups as g, gi (g.id)}
         {#if gi > 0}
           <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-          <div class="hdiv" class:inert={layoutStore.isCollapsed(g.id) || layoutStore.isCollapsed(col.groups[gi - 1].id)} role="separator" aria-orientation="horizontal" aria-label="Resize panels" tabindex={layoutStore.locked ? -1 : 0}
+          <div class="hdiv" class:inert={(canFold(g) && layoutStore.isCollapsed(g.id)) || (canFold(col.groups[gi - 1]) && layoutStore.isCollapsed(col.groups[gi - 1].id))} role="separator" aria-orientation="horizontal" aria-label="Resize panels" tabindex={layoutStore.locked ? -1 : 0}
             onpointerdown={(e) => startResize(e, 'y', gi - 1, col.id)} onkeydown={(e) => dividerKey(e, 'y', gi - 1, col.id)}></div>
         {/if}
-        {@const folded = layoutStore.isCollapsed(g.id)}
+        {@const folded = canFold(g) && layoutStore.isCollapsed(g.id)}
         <section class="dock-group" class:folded data-group={g.id} style:flex={folded ? '0 0 auto' : `${g.size} 1 0`}>
           <div class="dock-tabs" role="tablist">
             <div class="dock-lead"></div>
@@ -186,12 +188,14 @@
               </button>
             {/each}
             <div class="dock-actions">
+              {#if canFold(g)}
               <button class="collapse-btn" onclick={() => layoutStore.toggleCollapse(g.id)} aria-expanded={!folded}
                 aria-label={folded ? 'Expand' : 'Collapse'} title={folded ? 'Expand' : 'Collapse'}>
                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   {#if folded}<path d="M6 9l6 6 6-6" />{:else}<path d="M9 6l6 6-6 6" />{/if}
                 </svg>
               </button>
+              {/if}
             </div>
           </div>
           {#if !folded}

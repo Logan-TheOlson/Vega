@@ -774,3 +774,25 @@ li.task:hover .trow > .x, .trow > .x:focus-visible { opacity: 1; }
 .vdiv.inert, .hdiv.inert { pointer-events: none; }
 .vdiv.inert::after, .hdiv.inert::after { display: none; }
 @media (max-width: 760px) { .dock-col.rail { flex: none !important; } .rail-btn { flex-direction: row; padding: 8px 12px; } .rail-label { writing-mode: horizontal-tb; } }
+
+/* Smooth motion everywhere */
+:root { --ease: cubic-bezier(.2, .7, .2, 1); }
+button, .navitem, .subitem, .dock-tab, .rail-btn, input, select, textarea, .list li, .trow, .card {
+  transition: color .15s var(--ease), background-color .15s var(--ease), border-color .15s var(--ease), opacity .15s var(--ease), box-shadow .15s var(--ease), transform .15s var(--ease);
+}
+button:active:not(:disabled) { transform: scale(.97); }
+.view { animation: view-in .22s var(--ease); }
+@keyframes view-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.dock-body { animation: fade-in .2s var(--ease); }
+.dock-col.rail { animation: fade-in .2s var(--ease); }
+.dock-col, .dock-group { transition: flex .22s var(--ease); }
+body.dock-resizing-x .dock-col, body.dock-resizing-y .dock-group { transition: none; }
+.sbtoggle svg, .collapse-btn svg { transition: transform .2s var(--ease); }
+.modal, .overlay, .qa-card, .search-box, .snip-card { animation: pop-in .18s var(--ease); }
+.backdrop, .qa-overlay, .overlay { animation: fade-in .15s ease-out; }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pop-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+.sidebar .lbl, .sidebar .sname, .sidebar .brandname { transition: opacity .15s; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}

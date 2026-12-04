@@ -244,7 +244,8 @@
     </aside>
     <main>
       {#if store.error}<p class="err">{store.error}</p>{/if}
-      <div role="tabpanel" id="panel-{shownTab}" tabindex="-1">
+      {#key shownTab === 'subject' ? subjectId : shownTab}
+      <div role="tabpanel" id="panel-{shownTab}" tabindex="-1" class="view">
       {#if shownTab === 'today'}
         <Today onopen={(_subject, taskId) => taskId ? reveal('task', taskId) : _subject && pickSubject(_subject)} />
       {:else if shownTab === 'subject' && subjectId}
@@ -261,6 +262,7 @@
         </div>
       {/if}
       </div>
+      {/key}
     </main>
   </div>
 {/if}
