@@ -42,6 +42,50 @@
     sbCollapsed = !sbCollapsed;
     try { localStorage.setItem('vega.sidebar', sbCollapsed ? 'collapsed' : 'open'); } catch {}
   }
+  // ---- drag a subject to reorder (Miscellaneous always stays last) ----
+  let subDrag = $state<{ id: string; x: number; y: number; x0: number; y0: number; moved: boolean; before: string | null } | null>(null);
+  let subJustDragged = false;
+  function subDown(e: PointerEvent, id: string) {
+    if (e.button !== 0 || id === MISC_ID) return;
+    subDrag = { id, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, moved: false, before: null };
+    window.addEventListener('pointermove', subMove);
+    window.addEventListener('pointerup', subUp);
+    window.addEventListener('pointercancel', subEnd);
+    window.addEventListener('keydown', subEsc);
+  }
+  function subMove(e: PointerEvent) {
+    const d = subDrag;
+    if (!d) return;
+    if (e.buttons === 0) return subUp();
+    d.x = e.clientX; d.y = e.clientY;
+    if (!d.moved && Math.hypot(d.x - d.x0, d.y - d.y0) < 5) return;
+    d.moved = true;
+    document.body.classList.add('sub-dragging');
+    // the row whose middle the pointer is above is the one we'd land before
+    const rows = [...document.querySelectorAll<HTMLElement>('.subrow[data-sub]')].filter((r) => r.dataset.sub !== MISC_ID && r.dataset.sub !== d.id);
+    d.before = rows.find((r) => e.clientY < r.getBoundingClientRect().top + r.getBoundingClientRect().height / 2)?.dataset.sub ?? null;
+  }
+  function subUp() {
+    const d = subDrag;
+    if (d?.moved) {
+      subJustDragged = true;
+      setTimeout(() => (subJustDragged = false), 0);
+      store.moveSubject(d.id, d.before);
+    }
+    subEnd();
+  }
+  const subEsc = (e: KeyboardEvent) => { if (e.key === 'Escape') subEnd(); };
+  function subEnd() {
+    subDrag = null;
+    document.body.classList.remove('sub-dragging');
+    window.removeEventListener('pointermove', subMove);
+    window.removeEventListener('pointerup', subUp);
+    window.removeEventListener('pointercancel', subEnd);
+    window.removeEventListener('keydown', subEsc);
+  }
+  /** The last row that isn't Miscellaneous, where a drop "at the end" shows its line. */
+  const lastMovable = $derived([...subjectList].reverse().find((x) => x.id !== MISC_ID)?.id);
+
   let adding = $state(false);
   let newName = $state('');
 
@@ -184,9 +228,12 @@
         <div class="navhead"><span>Subjects</span>{#if openTotal}<span title="{openTotal} open {openTotal === 1 ? 'task' : 'tasks'}">{openTotal}</span>{/if}</div>
         <div class="subnav top" role="group" aria-label="Subjects">
           {#each subjectList as sub (sub.id)}
-            <div class="subrow" oncontextmenu={(e) => { e.preventDefault(); openMenu(sub.id); }} role="presentation">
+            <div class="subrow" data-sub={sub.id} class:dragging={subDrag?.moved && subDrag.id === sub.id}
+              class:drop-before={subDrag?.moved && subDrag.before === sub.id}
+              class:drop-after={subDrag?.moved && subDrag.before === null && lastMovable === sub.id && subDrag.id !== sub.id}
+              oncontextmenu={(e) => { e.preventDefault(); openMenu(sub.id); }} role="presentation">
               <button class="subitem" title={sub.name} class:active={shownTab === 'subject' && subjectId === sub.id}
-                onclick={() => pickSubject(sub.id)}>
+                onpointerdown={(e) => subDown(e, sub.id)} onclick={() => !subJustDragged && pickSubject(sub.id)}>
                 <span class="dot" style:background={sub.color}></span>
                 <span class="sname">{sub.name}</span>
                 {#if openIn(sub.id)}<span class="badge">{openIn(sub.id)}</span>{/if}

@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { folderContents, moveFolder, moveNote, type Target } from './folders';
 import { ask, open, save } from '@tauri-apps/plugin-dialog';
+import { moveBefore } from './reorder';
 import { CURRENT_VERSION, SUBJECT_COLORS, firstOccurrence, formatDue, nextOccurrence, parseData, ymd, type Attachment, type Data, type Folder, type Note, type Repeat, type Step, type Subject, type SubjectEvent, type Task } from './model';
 
 export { ymd };
@@ -198,6 +199,13 @@ class Store {
     this.subjects.push(s);
     this.save();
     return s.id;
+  }
+  /** Puts a subject just before another (or last, with null): the order shown in the sidebar. */
+  moveSubject(id: string, beforeId: string | null) {
+    const next = moveBefore(this.subjects, id, beforeId);
+    if (next === this.subjects) return;
+    this.subjects = next;
+    this.save();
   }
   updateSubject(s: Subject, patch: Partial<Pick<Subject, 'name' | 'color'>>) {
     Object.assign(s, patch);

@@ -890,3 +890,11 @@ body.cal-dragging, body.cal-dragging * { cursor: grabbing !important; user-selec
 .mcell, .wk-ad, .wk-col, .wk-dh, .seg button { transition: background-color .15s var(--ease), color .15s var(--ease); }
 .mday, .wk-dn { transition: background-color .15s var(--ease), color .15s var(--ease), transform .15s var(--ease); }
 .mday:hover, .wk-dh:not(:disabled):hover .wk-dn { transform: scale(1.08); }
+
+/* Reordering subjects */
+.subrow.dragging { opacity: .4; }
+.subrow.drop-before::before, .subrow.drop-after::after { content: ''; position: absolute; left: 6px; right: 6px; height: 2px; border-radius: 2px; background: var(--accent); z-index: 2; }
+.subrow.drop-before::before { top: -2px; }
+.subrow.drop-after::after { bottom: -2px; }
+.subrow:not([data-sub='misc']) .subitem { touch-action: none; }
+body.sub-dragging, body.sub-dragging * { cursor: grabbing !important; user-select: none; }
