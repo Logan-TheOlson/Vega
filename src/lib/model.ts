@@ -35,7 +35,9 @@ export type Folder = { id: string; name: string; parentId: string | null; subjec
 export type Note = { id: string; title: string; body: string; updated: number; subjectId: string | null; folderId: string | null };
 
 /** Something with a date that belongs to a subject: an exam, a deadline, a class meeting (which can repeat). */
-export type SubjectEvent = { id: string; subjectId: string; title: string; date: string; time: string | null; repeat: Repeat | null };
+export type SubjectEvent = { id: string; subjectId: string; title: string; date: string; time: string | null;
+  /** When a timed date ends (same day, after `time`); without it the date is shown as an hour long. */
+  endTime?: string | null; repeat: Repeat | null };
 
 /** A file copied into Vega, or a web link, attached to a subject. */
 export type Attachment =
@@ -153,7 +155,8 @@ export function parseData(raw: string): Data {
   // Dates and attachments only make sense inside a subject, so ones that lost theirs are dropped.
   const events: SubjectEvent[] = list(d.events)
     .filter((e: any) => e && typeof e.id === 'string' && typeof e.title === 'string' && isYmd(e.date) && ref(e.subjectId))
-    .map((e: any) => ({ id: e.id, subjectId: e.subjectId, title: e.title, date: e.date, time: isTime(e.time) ? e.time : null, repeat: normRepeat(e.repeat) }));
+    .map((e: any) => ({ id: e.id, subjectId: e.subjectId, title: e.title, date: e.date, time: isTime(e.time) ? e.time : null,
+      ...(isTime(e.time) && isTime(e.endTime) && e.endTime > e.time && { endTime: e.endTime }), repeat: normRepeat(e.repeat) }));
   const attachments: Attachment[] = list(d.attachments).filter(
     (a: any) =>
       a && typeof a.id === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(a.id) && typeof a.name === 'string' && ref(a.subjectId) &&

@@ -243,8 +243,8 @@ class Store {
 
   // ---- Dates / events ----
 
-  addEvent(subjectId: string, title: string, date: string, time: string | null = null, repeat: Repeat | null = null): string {
-    const e: SubjectEvent = { id: uid(), subjectId, title, date, time, repeat: repeat ? { ...repeat } : null };
+  addEvent(subjectId: string, title: string, date: string, time: string | null = null, repeat: Repeat | null = null, endTime: string | null = null): string {
+    const e: SubjectEvent = { id: uid(), subjectId, title, date, time, ...(time && endTime && endTime > time && { endTime }), repeat: repeat ? { ...repeat } : null };
     this.events.push(e);
     this.save();
     return e.id;

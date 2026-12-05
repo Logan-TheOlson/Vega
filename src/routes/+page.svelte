@@ -2,10 +2,8 @@
   import { onMount } from 'svelte';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import { MISC_ID, store } from '$lib/store.svelte';
-  import Tasks from '$lib/Tasks.svelte';
-  import Calendar from '$lib/Calendar.svelte';
+  import FullCalendar from '$lib/FullCalendar.svelte';
   import SubjectPage from '$lib/SubjectPage.svelte';
-  import DayEvents from '$lib/DayEvents.svelte';
   import Settings from '$lib/Settings.svelte';
   import Today from '$lib/Today.svelte';
   import Search from '$lib/Search.svelte';
@@ -27,7 +25,6 @@
     try { return localStorage.getItem('vega.tab'); } catch { return null; }
   })();
   let tab = $state<TabId>(tabs.some((t) => t.id === saved) || saved === 'subject' ? (saved as TabId) : 'today');
-  let selected = $state<string | null>(null);
 
   // The subject whose hub is open. Remembered across launches.
   const savedSubject = (() => {
@@ -253,13 +250,7 @@
       {:else if shownTab === 'settings'}
         <Settings />
       {:else if shownTab === 'calendar'}
-        <div class="cal-split">
-          <Calendar bind:selected />
-          <div class="cal-day">
-            {#if selected}<DayEvents date={selected} onopen={pickSubject} />{/if}
-            <Tasks filterDate={selected} onclearDate={() => (selected = null)} />
-          </div>
-        </div>
+        <FullCalendar onopen={(id) => reveal('task', id)} />
       {/if}
       </div>
       {/key}

@@ -1,14 +1,19 @@
 <script lang="ts">
-  import { store, ymd } from './store.svelte';
+  import { store, ymd, MISC_ID } from './store.svelte';
+  import Select from './Select.svelte';
   import DatePicker from './DatePicker.svelte';
   import RepeatPicker from './RepeatPicker.svelte';
   import type { Repeat } from './model';
 
   /** Pass eventId to edit an existing date, or subjectId (and optional date) to create one. */
-  let { eventId = null, subjectId = null, date = null, onclose }: {
+  let { eventId = null, subjectId = null, date = null, time: startTime = null, endTime: startEnd = null, chooseSubject = false, onclose }: {
     eventId?: string | null;
     subjectId?: string | null;
     date?: string | null;
+    time?: string | null;
+    endTime?: string | null;
+    /** Show a subject picker (used when adding from the calendar, where no subject is open). */
+    chooseSubject?: boolean;
     onclose: () => void;
   } = $props();
 
@@ -19,12 +24,18 @@
   let nTitle = $state('');
   // svelte-ignore state_referenced_locally
   let nDate = $state<string>(date ?? ymd(new Date()));
-  let nTime = $state<string | null>(null);
+  // svelte-ignore state_referenced_locally
+  let nTime = $state<string | null>(startTime);
+  // svelte-ignore state_referenced_locally
+  let nEnd = $state<string | null>(startEnd);
+  // svelte-ignore state_referenced_locally
+  let nSubject = $state<string | null>(subjectId ?? MISC_ID);
   let nRepeat = $state<Repeat | null>(null);
 
   const title = $derived(ev ? ev.title : nTitle);
   const when = $derived(ev ? ev.date : nDate);
   const time = $derived(ev ? ev.time : nTime);
+  const endT = $derived(ev ? (ev.endTime ?? null) : nEnd);
   const repeat = $derived(ev ? ev.repeat : nRepeat);
 
   let confirmDelete = $state(false);
@@ -35,15 +46,20 @@
   }
   function setTime(v: string) {
     const t = v || null;
-    if (ev) { ev.time = t; store.touchEvent(); } else nTime = t;
+    if (ev) { ev.time = t; if (!t || (ev.endTime && ev.endTime <= t)) delete ev.endTime; store.touchEvent(); } else { nTime = t; if (!t || (nEnd && nEnd <= t)) nEnd = null; }
+  }
+  function setEnd(v: string) {
+    const t = v && time && v > time ? v : null; // the end has to come after the start
+    if (ev) { if (t) ev.endTime = t; else delete ev.endTime; store.touchEvent(); } else nEnd = t;
   }
   function setRepeat(r: Repeat | null) {
     if (ev) { ev.repeat = r; store.touchEvent(); } else nRepeat = r;
   }
   function add() {
     const t = nTitle.trim();
-    if (!t || !subjectId) return;
-    store.addEvent(subjectId, t, nDate, nTime, nRepeat);
+    const sid = subjectId ?? nSubject;
+    if (!t || !sid) return;
+    store.addEvent(sid, t, nDate, nTime, nRepeat, nEnd);
     onclose();
   }
   function remove() {
@@ -75,8 +91,20 @@
           <input type="time" value={time ?? ''} aria-label="Time" onchange={(e) => setTime(e.currentTarget.value)} />
           {#if time}<button type="button" class="x" aria-label="Clear time" onclick={() => setTime('')}>✕</button>{/if}
         </label>
+        {#if time}
+          <label class="timefield" title="Ends (optional)">
+            <span class="to">to</span>
+            <input type="time" value={endT ?? ''} min={time} aria-label="End time" onchange={(e) => setEnd(e.currentTarget.value)} />
+            {#if endT}<button type="button" class="x" aria-label="Clear end time" onclick={() => setEnd('')}>✕</button>{/if}
+          </label>
+        {/if}
         <RepeatPicker value={repeat} due={when} onchange={setRepeat} />
       </div>
+
+      {#if isNew && chooseSubject && !subjectId}
+        <Select label="Subject" value={nSubject} onchange={(v) => (nSubject = v)}
+          options={store.subjects.map((x) => ({ value: x.id, label: x.name, color: x.color }))} />
+      {/if}
 
       <footer class="m-foot">
         {#if ev}

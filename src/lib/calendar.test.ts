@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest';
+import { addDays, addMonths, eventSpan, fromMinutes, itemsByDay, layoutColumns, monthGrid, snap, startOfWeek, toMinutes, weekDays } from './calendar';
+import type { SubjectEvent, Task } from './model';
+
+const ev = (o: Partial<SubjectEvent>): SubjectEvent => ({ id: 'e', subjectId: 's', title: 'E', date: '2026-12-07', time: null, repeat: null, ...o });
+const task = (o: Partial<Task>): Task => ({ id: 't', title: 'T', due: null, done: false, created: 0, subjectId: null, description: '', repeat: null, ...o });
+
+describe('dates', () => {
+  it('adds days and months across boundaries', () => {
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+    expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
+    expect(addMonths('2026-01-31', 1)).toBe('2026-02-01');
+    expect(addMonths('2026-12-15', 1)).toBe('2027-01-01');
+  });
+  it('finds the start of the week for either first day', () => {
+    expect(startOfWeek('2026-12-04', 0)).toBe('2026-11-29'); // a Friday
+    expect(startOfWeek('2026-12-04', 1)).toBe('2026-11-30');
+    expect(startOfWeek('2026-11-29', 0)).toBe('2026-11-29');
+    expect(weekDays('2026-12-04')).toHaveLength(7);
+  });
+  it('builds six full weeks around the month', () => {
+    const g = monthGrid('2026-12-04');
+    expect(g).toHaveLength(42);
+    expect(g[0]).toBe('2026-11-29');
+    expect(g).toContain('2026-12-31');
+  });
+});
+
+describe('times', () => {
+  it('converts and snaps', () => {
+    expect(toMinutes('09:30')).toBe(570);
+    expect(fromMinutes(570)).toBe('09:30');
+    expect(fromMinutes(5000)).toBe('23:59');
+    expect(fromMinutes(-5)).toBe('00:00');
+    expect(snap(52)).toBe(45);
+    expect(snap(53)).toBe(60);
+  });
+  it('gives a timed date an hour unless it has an end', () => {
+    expect(eventSpan({ time: null })).toBeNull();
+    expect(eventSpan({ time: '10:00' })).toEqual({ start: 600, end: 660 });
+    expect(eventSpan({ time: '10:00', endTime: '10:30' })).toEqual({ start: 600, end: 630 });
+    expect(eventSpan({ time: '23:30' })).toEqual({ start: 1410, end: 1440 });
+  });
+});
+
+describe('layoutColumns', () => {
+  it('puts overlapping blocks side by side and leaves others full width', () => {
+    const m = layoutColumns([
+      { id: 'a', start: 600, end: 700 }, { id: 'b', start: 630, end: 690 }, { id: 'c', start: 700, end: 760 }, { id: 'd', start: 900, end: 960 }
+    ]);
+    expect(m.get('a')).toEqual({ col: 0, cols: 2 });
+    expect(m.get('b')).toEqual({ col: 1, cols: 2 });
+    expect(m.get('c')).toEqual({ col: 0, cols: 1 });
+    expect(m.get('d')).toEqual({ col: 0, cols: 1 });
+  });
+  it('reuses a free column inside a cluster', () => {
+    const m = layoutColumns([{ id: 'a', start: 0, end: 100 }, { id: 'b', start: 50, end: 150 }, { id: 'c', start: 100, end: 200 }]);
+    expect(m.get('c')?.col).toBe(0);
+    expect(m.get('a')?.cols).toBe(2);
+  });
+});
+
+describe('itemsByDay', () => {
+  it('splits timed from all-day and adds tasks and steps', () => {
+    const m = itemsByDay(
+      [task({ id: 'a', due: '2026-12-07' }), task({ id: 'done', due: '2026-12-07', done: true }), task({ id: 'p', due: '2026-12-20', steps: [{ id: 's', title: 'S', done: false, due: '2026-12-08' }, { id: 'x', title: 'X', done: true, due: '2026-12-08' }] })],
+      [ev({ id: 'allday' }), ev({ id: 'timed', time: '09:00' })],
+      '2026-12-01', '2026-12-31'
+    );
+    const d = m.get('2026-12-07')!;
+    expect(d.timed.map((i) => i.event.id)).toEqual(['timed']);
+    expect(d.allDay.map((i) => i.kind)).toEqual(['event', 'task']);
+    expect(m.get('2026-12-08')!.allDay.map((i) => i.kind)).toEqual(['step']);
+    expect(m.get('2026-12-20')!.allDay).toHaveLength(1);
+  });
+  it('expands repeating dates and ignores things outside the range', () => {
+    const m = itemsByDay([task({ due: '2027-01-01' })], [ev({ date: '2026-12-01', repeat: { unit: 'week', every: 1, days: [2] } })], '2026-12-01', '2026-12-31');
+    expect([...m.keys()].filter((k) => m.get(k)!.allDay.length)).toHaveLength(5);
+    expect(m.has('2027-01-01')).toBe(false);
+  });
+});

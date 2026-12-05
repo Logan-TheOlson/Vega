@@ -1,0 +1,357 @@
+<script lang="ts">
+  import { onMount, tick } from 'svelte';
+  import { store, ymd } from './store.svelte';
+  import { formatTime, type SubjectEvent } from './model';
+  import EventEditor from './EventEditor.svelte';
+  import {
+    HOUR_PX, STEP_MIN, addDays, addMonths, fromMinutes, itemsByDay, layoutColumns, monthGrid, parseKey, rangeTitle, snap, toMinutes, weekDays,
+    type CalItem
+  } from './calendar';
+
+  /** Month, week and day views of everything dated: dates (timed and all-day), tasks and project steps. */
+  let { onopen }: { onopen?: (taskId: string) => void } = $props();
+
+  type View = 'month' | 'week' | 'day';
+  const VIEW_KEY = 'vega.calendar.view';
+  const today = ymd(new Date());
+  let view = $state<View>((() => { try { const v = localStorage.getItem(VIEW_KEY); return v === 'week' || v === 'day' ? v : 'month'; } catch { return 'month'; } })());
+  let cursor = $state(today);
+  let now = $state(new Date());
+  let dialog = $state<{ eventId: string } | { date: string; time: string | null; endTime: string | null } | null>(null);
+
+  function setView(v: View) {
+    view = v;
+    try { localStorage.setItem(VIEW_KEY, v); } catch { /* not remembered */ }
+  }
+  const step = $derived(view === 'month' ? (n: number) => addMonths(cursor, n) : (n: number) => addDays(cursor, n * (view === 'week' ? 7 : 1)));
+  const days = $derived(view === 'month' ? monthGrid(cursor) : view === 'week' ? weekDays(cursor) : [cursor]);
+  const title = $derived(rangeTitle(view, cursor));
+  const items = $derived(itemsByDay(store.tasks, store.events, days[0], days[days.length - 1]));
+  const cursorMonth = $derived(cursor.slice(0, 7));
+
+  const colorOf = (it: CalItem) => store.subject(it.kind === 'event' ? it.event.subjectId : it.task.subjectId)?.color ?? 'var(--accent)';
+  const labelOf = (it: CalItem) => (it.kind === 'event' ? it.event.title : it.kind === 'task' ? it.task.title : it.step.title);
+  const dow = (key: string) => parseKey(key).toLocaleDateString(undefined, { weekday: 'short' });
+  const dayNum = (key: string) => parseKey(key).getDate();
+
+  // ---------- dragging ----------
+  type Drag =
+    | { kind: 'create'; date: string; anchor: number; from: number; to: number; moved: boolean }
+    | { kind: 'move'; ev: SubjectEvent; date: string; start: number; len: number; offY: number; x0: number; y0: number; moved: boolean }
+    | { kind: 'resize'; ev: SubjectEvent; date: string; start: number; end: number; moved: boolean }
+    | { kind: 'chip'; item: CalItem; x: number; y: number; x0: number; y0: number; moved: boolean; over: string | null };
+  let drag = $state<Drag | null>(null);
+  let gridEl = $state<HTMLElement>();
+  let scrollEl = $state<HTMLElement>();
+  let justDragged = false;
+
+  const minutesAt = (rect: DOMRect, y: number) => ((y - rect.top) / HOUR_PX) * 60;
+  function colAt(x: number): { date: string; rect: DOMRect } | null {
+    for (const el of gridEl?.querySelectorAll<HTMLElement>('.wk-col') ?? []) {
+      const r = el.getBoundingClientRect();
+      if (x >= r.left && x < r.right) return { date: el.dataset.date!, rect: r };
+    }
+    return null;
+  }
+  function dateAt(x: number, y: number): string | null {
+    for (const el of document.elementsFromPoint(x, y)) {
+      const d = el.closest<HTMLElement>('[data-date]')?.dataset.date;
+      if (d) return d;
+    }
+    return null;
+  }
+  const endOf = (m: number) => (m >= 24 * 60 ? '23:59' : fromMinutes(m));
+
+  function listen() {
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', endDrag);
+    window.addEventListener('keydown', onEsc);
+  }
+  function endDrag() {
+    drag = null;
+    document.body.classList.remove('cal-dragging');
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', endDrag);
+    window.removeEventListener('keydown', onEsc);
+  }
+  const onEsc = (e: KeyboardEvent) => { if (e.key === 'Escape') endDrag(); };
+
+  function onMove(e: PointerEvent) {
+    const d = drag;
+    if (!d) return;
+    if (e.buttons === 0) return onUp(e);
+    if (d.kind === 'create') {
+      const c = colAt(e.clientX);
+      if (!c || c.date !== d.date) return;
+      const m = snap(minutesAt(c.rect, e.clientY));
+      d.to = Math.max(0, Math.min(24 * 60, m));
+      d.moved = d.moved || Math.abs(d.to - d.anchor) >= STEP_MIN;
+    } else if (d.kind === 'move') {
+      if (!d.moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 5) return;
+      d.moved = true;
+      document.body.classList.add('cal-dragging');
+      const c = colAt(e.clientX);
+      if (!c) return;
+      if (!d.ev.repeat) d.date = c.date; // a repeating date keeps its day; only its time moves
+      const top = snap(minutesAt(c.rect, e.clientY - d.offY));
+      d.start = Math.max(0, Math.min(24 * 60 - d.len, top));
+    } else if (d.kind === 'resize') {
+      d.moved = true;
+      document.body.classList.add('cal-dragging');
+      const col = gridEl?.querySelector<HTMLElement>(`.wk-col[data-date="${d.date}"]`);
+      if (!col) return;
+      d.end = Math.max(d.start + STEP_MIN, Math.min(24 * 60, snap(minutesAt(col.getBoundingClientRect(), e.clientY))));
+    } else {
+      d.x = e.clientX; d.y = e.clientY;
+      if (!d.moved && Math.hypot(d.x - d.x0, d.y - d.y0) < 5) return;
+      d.moved = true;
+      document.body.classList.add('cal-dragging');
+      d.over = dateAt(e.clientX, e.clientY);
+    }
+  }
+
+  function onUp(_e?: PointerEvent) {
+    const d = drag;
+    if (!d) return endDrag();
+    try {
+      if (d.moved) { justDragged = true; setTimeout(() => (justDragged = false), 0); }
+      if (d.kind === 'create') {
+        let a = Math.min(d.anchor, d.to), b = Math.max(d.anchor, d.to);
+        if (b - a < STEP_MIN) { a = Math.min(d.anchor, 24 * 60 - 60); b = a + 60; }
+        dialog = { date: d.date, time: fromMinutes(a), endTime: endOf(b) };
+      } else if (d.kind === 'move') {
+        if (!d.moved) dialog = { eventId: d.ev.id };
+        else {
+          if (!d.ev.repeat) d.ev.date = d.date;
+          d.ev.time = fromMinutes(d.start);
+          if (d.ev.endTime) d.ev.endTime = endOf(d.start + d.len);
+          store.touchEvent();
+        }
+      } else if (d.kind === 'resize') {
+        if (d.moved) { d.ev.endTime = endOf(d.end); store.touchEvent(); }
+      } else if (d.moved) {
+        if (d.over && d.over !== d.item.date) reschedule(d.item, d.over);
+      }
+    } finally {
+      endDrag();
+    }
+  }
+
+  function reschedule(it: CalItem, date: string) {
+    if (it.kind === 'event') {
+      if (it.event.repeat) { store.showToast('A repeating date moves from its editor'); return; }
+      it.event.date = date;
+      store.touchEvent();
+    } else if (it.kind === 'task') {
+      it.task.due = date;
+      store.touchTask();
+    } else {
+      it.step.due = date;
+      store.touchTask();
+    }
+  }
+
+  function chipDown(e: PointerEvent, item: CalItem) {
+    if (e.button !== 0) return;
+    drag = { kind: 'chip', item, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, moved: false, over: null };
+    listen();
+  }
+  function activate(item: CalItem) {
+    if (item.kind === 'event') dialog = { eventId: item.event.id };
+    else onopen?.(item.task.id);
+  }
+  function chipClick(e: MouseEvent, item: CalItem) {
+    e.stopPropagation();
+    if (!justDragged) activate(item); // the click that ends a drag must not also open the item
+  }
+
+  function blockDown(e: PointerEvent, ev: SubjectEvent, date: string, start: number, len: number) {
+    if (e.button !== 0) return;
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    drag = { kind: 'move', ev, date, start, len, offY: e.clientY - r.top, x0: e.clientX, y0: e.clientY, moved: false };
+    listen();
+  }
+  function resizeDown(e: PointerEvent, ev: SubjectEvent, date: string, start: number, end: number) {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    e.preventDefault();
+    drag = { kind: 'resize', ev, date, start, end, moved: false };
+    listen();
+  }
+  function colDown(e: PointerEvent, date: string) {
+    if (e.button !== 0 || e.target !== e.currentTarget) return;
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const m = Math.max(0, Math.min(24 * 60 - STEP_MIN, Math.floor(minutesAt(r, e.clientY) / STEP_MIN) * STEP_MIN));
+    drag = { kind: 'create', date, anchor: m, from: m, to: m + STEP_MIN, moved: false };
+    e.preventDefault();
+    listen();
+  }
+
+  // ---------- the time grid ----------
+  type Block = { item: Extract<CalItem, { kind: 'event' }>; start: number; end: number; col: number; cols: number; active: boolean };
+  const blocks = $derived.by(() => {
+    const byDay = new Map<string, Block[]>();
+    const moving = drag?.kind === 'move' ? drag : null;
+    const resizing = drag?.kind === 'resize' ? drag : null;
+    const raw: { item: Extract<CalItem, { kind: 'event' }>; date: string; start: number; end: number; active: boolean }[] = [];
+    for (const day of items.values()) {
+      for (const item of day.timed) {
+        let { start, end } = item.span!;
+        let date = item.date;
+        let active = false;
+        if (moving?.ev.id === item.event.id && !item.event.repeat) { date = moving.date; start = moving.start; end = moving.start + moving.len; active = true; }
+        else if (moving?.ev.id === item.event.id && item.date === moving.ev.date) { start = moving.start; end = moving.start + moving.len; active = true; }
+        if (resizing?.ev.id === item.event.id && item.date === resizing.date) { end = resizing.end; active = true; }
+        raw.push({ item, date, start, end, active });
+      }
+    }
+    // A moved date may land in a day that isn't in the range's items yet; it is still drawn there.
+    for (const date of days) {
+      const list = raw.filter((r) => r.date === date);
+      const lay = layoutColumns(list.filter((r) => !r.active).map((r) => ({ id: r.item.key, start: r.start, end: r.end })));
+      byDay.set(date, list.map((r) => ({ item: r.item, start: r.start, end: r.end, active: r.active, ...(r.active ? { col: 0, cols: 1 } : (lay.get(r.item.key) ?? { col: 0, cols: 1 })) })));
+    }
+    return byDay;
+  });
+  const createGhost = $derived(drag?.kind === 'create' && drag.moved ? { date: drag.date, a: Math.min(drag.anchor, drag.to), b: Math.max(drag.anchor, drag.to) } : null);
+
+  const nowMin = $derived(now.getHours() * 60 + now.getMinutes());
+  const hours = Array.from({ length: 24 }, (_, h) => h);
+
+  onMount(() => {
+    const id = setInterval(() => (now = new Date()), 30_000);
+    return () => { clearInterval(id); endDrag(); };
+  });
+  $effect(() => {
+    view; // scroll the time grid to the working day (or to now) whenever it appears
+    void tick().then(() => {
+      if (!scrollEl) return;
+      const target = days.includes(today) ? Math.max(0, nowMin - 90) : 7 * 60;
+      scrollEl.scrollTop = (target / 60) * HOUR_PX;
+    });
+  });
+
+  function newDate() { dialog = { date: view === 'month' ? (cursorMonth === today.slice(0, 7) ? today : cursor) : cursor, time: null, endTime: null }; }
+  function cellClick(e: MouseEvent, date: string) {
+    if ((e.target as HTMLElement).closest('.chip, .mday, .more')) return;
+    dialog = { date, time: null, endTime: null };
+  }
+  const goDay = (date: string) => { cursor = date; setView('day'); };
+  const MAX_CHIPS = 3;
+  const tip = (it: CalItem) => `${labelOf(it)}${it.kind === 'event' && it.event.time ? ` · ${formatTime(it.event.time)}` : ''}`;
+</script>
+
+{#snippet chip(it: CalItem)}
+  <button class="chip {it.kind}" class:ghosted={drag?.kind === 'chip' && drag.moved && drag.item.key === it.key} style:--c={colorOf(it)} title={tip(it)}
+    onpointerdown={(e) => chipDown(e, it)} onclick={(e) => chipClick(e, it)}>
+    {#if it.kind === 'event'}<span class="cdot"></span>{#if it.event.time}<span class="ctime">{formatTime(it.event.time).replace(/\s?(AM|PM)$/i, (m) => m.trim().toLowerCase()[0])}</span>{/if}
+    {:else if it.kind === 'task'}<span class="cbox"></span>
+    {:else}<span class="cstep">↳</span>{/if}
+    <span class="ctext">{labelOf(it)}</span>
+  </button>
+{/snippet}
+
+<section class="fc" aria-label="Calendar">
+  <header class="fc-head">
+    <div class="fc-nav">
+      <button onclick={() => (cursor = step(-1))} aria-label="Previous">‹</button>
+      <button onclick={() => (cursor = today)}>Today</button>
+      <button onclick={() => (cursor = step(1))} aria-label="Next">›</button>
+    </div>
+    <h2 class="fc-title">{title}</h2>
+    <div class="seg" role="tablist" aria-label="View">
+      {#each ['month', 'week', 'day'] as v (v)}
+        <button role="tab" class:on={view === v} aria-selected={view === v} onclick={() => setView(v as View)}>{v[0].toUpperCase() + v.slice(1)}</button>
+      {/each}
+    </div>
+    <button class="primary addbtn" onclick={newDate}>＋ Date</button>
+  </header>
+
+  {#if view === 'month'}
+    <div class="mo" bind:this={gridEl}>
+      <div class="mo-dow">{#each days.slice(0, 7) as d (d)}<span>{dow(d)}</span>{/each}</div>
+      <div class="mo-grid">
+        {#each days as d (d)}
+          {@const day = items.get(d)}
+          {@const merged = day ? [...day.allDay.filter((i) => i.kind === 'event'), ...day.timed, ...day.allDay.filter((i) => i.kind !== 'event')] : []}
+          <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+          <div class="mcell" class:other={d.slice(0, 7) !== cursorMonth} class:today={d === today} class:over={drag?.kind === 'chip' && drag.moved && drag.over === d}
+            data-date={d} onclick={(e) => cellClick(e, d)}>
+            <button class="mday" onclick={() => goDay(d)} title="Open this day">{dayNum(d)}</button>
+            {#each merged.slice(0, MAX_CHIPS) as it (it.key)}{@render chip(it)}{/each}
+            {#if merged.length > MAX_CHIPS}<button class="more" onclick={() => goDay(d)}>+{merged.length - MAX_CHIPS} more</button>{/if}
+          </div>
+        {/each}
+      </div>
+    </div>
+  {:else}
+    <div class="wk" bind:this={gridEl} style:--n={days.length} style:--hp="{HOUR_PX}px">
+      <div class="wk-top">
+        <div class="wk-gutter"></div>
+        {#each days as d (d)}
+          <button class="wk-dh" class:today={d === today} onclick={() => view === 'week' && goDay(d)} disabled={view === 'day'}>
+            <span class="wk-dow">{dow(d)}</span><span class="wk-dn">{dayNum(d)}</span>
+          </button>
+        {/each}
+      </div>
+      <div class="wk-allday">
+        <div class="wk-gutter"><span>all-day</span></div>
+        {#each days as d (d)}
+          <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+          <div class="wk-ad" class:over={drag?.kind === 'chip' && drag.moved && drag.over === d} data-date={d} onclick={(e) => cellClick(e, d)}>
+            {#each items.get(d)?.allDay ?? [] as it (it.key)}{@render chip(it)}{/each}
+          </div>
+        {/each}
+      </div>
+      <div class="wk-scroll" bind:this={scrollEl}>
+        <div class="wk-body" style:height="{24 * HOUR_PX}px">
+          <div class="wk-gutter">
+            {#each hours as h (h)}<span class="wk-hour" style:top="{h * HOUR_PX}px">{h ? formatTime(`${h}:00`) : ''}</span>{/each}
+          </div>
+          {#each days as d (d)}
+            <!-- svelte-ignore a11y_no_static_element_interactions -->
+            <div class="wk-col" class:today={d === today} data-date={d} onpointerdown={(e) => colDown(e, d)}>
+              {#each blocks.get(d) ?? [] as b (b.item.key)}
+                {@const ev = b.item.event}
+                <div class="wk-ev" class:active={b.active} class:short={b.end - b.start <= 30} role="button" tabindex="0" style:--c={colorOf(b.item)}
+                  style:top="{(b.start / 60) * HOUR_PX}px" style:height="{Math.max(((b.end - b.start) / 60) * HOUR_PX - 2, 16)}px"
+                  style:left="calc({(b.col / b.cols) * 100}% + 2px)" style:width="calc({100 / b.cols}% - 4px)"
+                  title={tip(b.item)} onpointerdown={(e) => blockDown(e, ev, d, b.start, b.end - b.start)}
+                  onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), (dialog = { eventId: ev.id }))}>
+                  <span class="wk-et">{ev.title}</span>
+                  <span class="wk-etime">{formatTime(fromMinutes(b.start))} – {formatTime(fromMinutes(Math.min(b.end, 24 * 60 - 1)))}</span>
+                  <!-- svelte-ignore a11y_no_static_element_interactions -->
+                  <span class="wk-grip" onpointerdown={(e) => resizeDown(e, ev, d, b.start, b.end)}></span>
+                </div>
+              {/each}
+              {#if createGhost && createGhost.date === d}
+                <div class="wk-ev ghost" style:top="{(createGhost.a / 60) * HOUR_PX}px" style:height="{((createGhost.b - createGhost.a) / 60) * HOUR_PX}px" style:left="2px" style:right="2px">
+                  <span class="wk-etime">{formatTime(fromMinutes(createGhost.a))} – {formatTime(fromMinutes(Math.min(createGhost.b, 24 * 60 - 1)))}</span>
+                </div>
+              {/if}
+              {#if d === today}<div class="wk-now" style:top="{(nowMin / 60) * HOUR_PX}px"></div>{/if}
+            </div>
+          {/each}
+        </div>
+      </div>
+    </div>
+  {/if}
+</section>
+
+{#if drag?.kind === 'chip' && drag.moved}
+  <div class="drag-ghost" style:left="{drag.x + 12}px" style:top="{drag.y + 12}px" aria-hidden="true">{labelOf(drag.item)}</div>
+{/if}
+
+{#if dialog}
+  <div class="overlay" role="presentation" onmousedown={(e) => e.target === e.currentTarget && (dialog = null)}>
+    <div class="cal-dialog">
+      {#if 'eventId' in dialog}
+        <EventEditor eventId={dialog.eventId} onclose={() => (dialog = null)} />
+      {:else}
+        <EventEditor chooseSubject date={dialog.date} time={dialog.time} endTime={dialog.endTime} onclose={() => (dialog = null)} />
+      {/if}
+    </div>
+  </div>
+{/if}
