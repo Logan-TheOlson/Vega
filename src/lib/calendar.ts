@@ -89,10 +89,9 @@ export function itemsByDay(tasks: Task[], events: SubjectEvent[], from: string, 
 }
 
 /** Title shown above the grid for a view. */
-export function rangeTitle(view: 'month' | 'week' | '3day' | 'day', key: string, first = 0, locale?: string): string {
+export function rangeTitle(view: 'month' | 'week' | '3day', key: string, first = 0, locale?: string): string {
   const d = parseKey(key);
   if (view === 'month') return d.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
-  if (view === 'day') return d.toLocaleDateString(locale, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
   const from = view === 'week' ? startOfWeek(key, first) : key;
   const a = parseKey(from), b = parseKey(addDays(from, view === 'week' ? 6 : 2));
   const md = (x: Date) => x.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
