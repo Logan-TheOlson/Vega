@@ -37,7 +37,9 @@ export type Note = { id: string; title: string; body: string; updated: number; s
 /** Something with a date that belongs to a subject: an exam, a deadline, a class meeting (which can repeat). */
 export type SubjectEvent = { id: string; subjectId: string; title: string; date: string; time: string | null;
   /** When a timed date ends (same day, after `time`); without it the date is shown as an hour long. */
-  endTime?: string | null; repeat: Repeat | null };
+  endTime?: string | null; repeat: Repeat | null;
+  /** Occurrences of a repeating date that were removed or edited on their own (yyyy-mm-dd). */
+  exdates?: string[] };
 
 /** A file copied into Vega, or a web link, attached to a subject. */
 export type Attachment =
@@ -156,7 +158,8 @@ export function parseData(raw: string): Data {
   const events: SubjectEvent[] = list(d.events)
     .filter((e: any) => e && typeof e.id === 'string' && typeof e.title === 'string' && isYmd(e.date) && ref(e.subjectId))
     .map((e: any) => ({ id: e.id, subjectId: e.subjectId, title: e.title, date: e.date, time: isTime(e.time) ? e.time : null,
-      ...(isTime(e.time) && isTime(e.endTime) && e.endTime > e.time && { endTime: e.endTime }), repeat: normRepeat(e.repeat) }));
+      ...(isTime(e.time) && isTime(e.endTime) && e.endTime > e.time && { endTime: e.endTime }), repeat: normRepeat(e.repeat),
+      ...(Array.isArray(e.exdates) && e.exdates.some(isYmd) && { exdates: e.exdates.filter(isYmd) }) }));
   const attachments: Attachment[] = list(d.attachments).filter(
     (a: any) =>
       a && typeof a.id === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(a.id) && typeof a.name === 'string' && ref(a.subjectId) &&
@@ -321,7 +324,7 @@ export function eventOccurrences(ev: SubjectEvent, from: string, to: string): st
   let d = ev.date;
   for (let i = 0; i < 5000 && d <= to; i++) {
     if (ev.repeat.until && d > ev.repeat.until) break;
-    if (d >= from) out.push(d);
+    if (d >= from && !ev.exdates?.includes(d)) out.push(d);
     d = nextOccurrence(ev.repeat, d, d);
   }
   return out;
@@ -333,7 +336,7 @@ export function nextEventDate(ev: SubjectEvent, today: string): string | null {
   let d = ev.date;
   for (let i = 0; i < 5000; i++) {
     if (ev.repeat.until && d > ev.repeat.until) return null;
-    if (d >= today) return d;
+    if (d >= today && !ev.exdates?.includes(d)) return d;
     d = nextOccurrence(ev.repeat, d, d);
   }
   return null;

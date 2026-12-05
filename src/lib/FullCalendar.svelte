@@ -20,7 +20,7 @@
   let now = $state(new Date());
   /** Which way the last move went (1 = later), so the grid slides the right way; 0 = just fade. */
   let dir = $state(0);
-  let dialog = $state<{ eventId: string } | { date: string; time: string | null; endTime: string | null } | null>(null);
+  let dialog = $state<{ eventId: string; occurrence: string; proposed?: { date: string; time: string | null; endTime: string | null } } | { date: string; time: string | null; endTime: string | null } | null>(null);
 
   function setView(v: View) {
     dir = 0;
@@ -41,7 +41,7 @@
   // ---------- dragging ----------
   type Drag =
     | { kind: 'create'; date: string; anchor: number; from: number; to: number; moved: boolean }
-    | { kind: 'move'; ev: SubjectEvent; date: string; start: number; len: number; offY: number; x0: number; y0: number; moved: boolean }
+    | { kind: 'move'; ev: SubjectEvent; date: string; occ: string; start: number; len: number; offY: number; x0: number; y0: number; moved: boolean }
     | { kind: 'resize'; ev: SubjectEvent; date: string; start: number; end: number; moved: boolean }
     | { kind: 'chip'; item: CalItem; x: number; y: number; x0: number; y0: number; moved: boolean; over: string | null };
   let drag = $state<Drag | null>(null);
@@ -98,7 +98,7 @@
       document.body.classList.add('cal-dragging');
       const c = colAt(e.clientX);
       if (!c) return;
-      if (!d.ev.repeat) d.date = c.date; // a repeating date keeps its day; only its time moves
+      d.date = c.date;
       const top = snap(minutesAt(c.rect, e.clientY - d.offY));
       d.start = Math.max(0, Math.min(24 * 60 - d.len, top));
     } else if (d.kind === 'resize') {
@@ -126,15 +126,18 @@
         if (b - a < STEP_MIN) { a = Math.min(d.anchor, 24 * 60 - 60); b = a + 60; }
         dialog = { date: d.date, time: fromMinutes(a), endTime: endOf(b) };
       } else if (d.kind === 'move') {
-        if (!d.moved) dialog = { eventId: d.ev.id };
+        if (!d.moved) dialog = { eventId: d.ev.id, occurrence: d.occ };
         else {
-          if (!d.ev.repeat) d.ev.date = d.date;
-          d.ev.time = fromMinutes(d.start);
-          if (d.ev.endTime) d.ev.endTime = endOf(d.start + d.len);
-          store.touchEvent();
+          const time = fromMinutes(d.start), endTime = d.ev.endTime ? endOf(d.start + d.len) : null;
+          if (d.ev.repeat) dialog = { eventId: d.ev.id, occurrence: d.occ, proposed: { date: d.date, time, endTime } }; // asks which dates
+          else patchEvent(d.ev.id, { date: d.date, time, endTime });
         }
       } else if (d.kind === 'resize') {
-        if (d.moved) { d.ev.endTime = endOf(d.end); store.touchEvent(); }
+        if (d.moved) {
+          const endTime = endOf(d.end);
+          if (d.ev.repeat) dialog = { eventId: d.ev.id, occurrence: d.date, proposed: { date: d.date, time: d.ev.time, endTime } };
+          else patchEvent(d.ev.id, { endTime });
+        }
       } else if (d.moved) {
         if (d.over && d.over !== d.item.date) reschedule(d.item, d.over);
       }
@@ -143,17 +146,38 @@
     }
   }
 
+  /** Changes a one-off date's day and/or time, and registers Ctrl+Z to put it back. */
+  function patchEvent(id: string, to: { date?: string; time?: string | null; endTime?: string | null }) {
+    const ev = store.events.find((e) => e.id === id);
+    if (!ev) return;
+    const old = { date: ev.date, time: ev.time, endTime: ev.endTime };
+    const put = (v: typeof old) => {
+      const cur = store.events.find((e) => e.id === id);
+      if (!cur) return;
+      cur.date = v.date; cur.time = v.time;
+      if (v.endTime) cur.endTime = v.endTime; else delete cur.endTime;
+      store.touchEvent();
+    };
+    put({ ...old, ...to, endTime: to.endTime === undefined ? old.endTime : to.endTime });
+    store.pushUndo(() => put(old));
+  }
+
   function reschedule(it: CalItem, date: string) {
     if (it.kind === 'event') {
-      if (it.event.repeat) { store.showToast('A repeating date moves from its editor'); return; }
-      it.event.date = date;
-      store.touchEvent();
-    } else if (it.kind === 'task') {
-      it.task.due = date;
-      store.touchTask();
+      if (it.event.repeat) dialog = { eventId: it.event.id, occurrence: it.date, proposed: { date, time: it.event.time, endTime: it.event.endTime ?? null } };
+      else patchEvent(it.event.id, { date });
     } else {
-      it.step.due = date;
-      store.touchTask();
+      const task = store.tasks.find((t) => t.id === it.task.id);
+      if (!task) return;
+      const step = it.kind === 'step' ? task.steps?.find((x) => x.id === it.step.id) : undefined;
+      const old = step ? step.due : task.due;
+      const set = (v: string | null) => {
+        const t = store.tasks.find((x) => x.id === task.id);
+        const target = step ? t?.steps?.find((x) => x.id === step.id) : t;
+        if (target) { target.due = v; store.touchTask(); }
+      };
+      set(date);
+      store.pushUndo(() => set(old));
     }
   }
 
@@ -163,7 +187,7 @@
     listen();
   }
   function activate(item: CalItem) {
-    if (item.kind === 'event') dialog = { eventId: item.event.id };
+    if (item.kind === 'event') dialog = { eventId: item.event.id, occurrence: item.date };
     else onopen?.(item.task.id);
   }
   function chipClick(e: MouseEvent, item: CalItem) {
@@ -174,7 +198,7 @@
   function blockDown(e: PointerEvent, ev: SubjectEvent, date: string, start: number, len: number) {
     if (e.button !== 0) return;
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    drag = { kind: 'move', ev, date, start, len, offY: e.clientY - r.top, x0: e.clientX, y0: e.clientY, moved: false };
+    drag = { kind: 'move', ev, date, occ: date, start, len, offY: e.clientY - r.top, x0: e.clientX, y0: e.clientY, moved: false };
     listen();
   }
   function resizeDown(e: PointerEvent, ev: SubjectEvent, date: string, start: number, end: number) {
@@ -205,8 +229,7 @@
         let { start, end } = item.span!;
         let date = item.date;
         let active = false;
-        if (moving?.ev.id === item.event.id && !item.event.repeat) { date = moving.date; start = moving.start; end = moving.start + moving.len; active = true; }
-        else if (moving?.ev.id === item.event.id && item.date === moving.ev.date) { start = moving.start; end = moving.start + moving.len; active = true; }
+        if (moving?.ev.id === item.event.id && item.date === moving.occ) { date = moving.date; start = moving.start; end = moving.start + moving.len; active = true; }
         if (resizing?.ev.id === item.event.id && item.date === resizing.date) { end = resizing.end; active = true; }
         raw.push({ item, date, start, end, active });
       }
@@ -328,7 +351,7 @@
                   style:top="{(b.start / 60) * HOUR_PX}px" style:height="{Math.max(((b.end - b.start) / 60) * HOUR_PX - 2, 16)}px"
                   style:left="calc({(b.col / b.cols) * 100}% + 2px)" style:width="calc({100 / b.cols}% - 4px)"
                   title={tip(b.item)} onpointerdown={(e) => blockDown(e, ev, d, b.start, b.end - b.start)}
-                  onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), (dialog = { eventId: ev.id }))}>
+                  onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), (dialog = { eventId: ev.id, occurrence: d }))}>
                   <span class="wk-et">{ev.title}</span>
                   <span class="wk-etime">{formatTime(fromMinutes(b.start))} – {formatTime(fromMinutes(Math.min(b.end, 24 * 60 - 1)))}</span>
                   <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -359,7 +382,7 @@
   <div class="overlay" role="presentation" onmousedown={(e) => e.target === e.currentTarget && (dialog = null)}>
     <div class="cal-dialog">
       {#if 'eventId' in dialog}
-        <EventEditor eventId={dialog.eventId} onclose={() => (dialog = null)} />
+        <EventEditor eventId={dialog.eventId} occurrence={dialog.occurrence} onclose={() => (dialog = null)} />
       {:else}
         <EventEditor chooseSubject date={dialog.date} time={dialog.time} endTime={dialog.endTime} onclose={() => (dialog = null)} />
       {/if}

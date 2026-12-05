@@ -2,6 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { folderContents, moveFolder, moveNote, type Target } from './folders';
 import { ask, open, save } from '@tauri-apps/plugin-dialog';
 import { moveBefore } from './reorder';
+import { applyScope, type Draft, type Scope } from './eventedit';
 import { CURRENT_VERSION, SUBJECT_COLORS, firstOccurrence, formatDue, nextOccurrence, parseData, ymd, type Attachment, type Data, type Folder, type Note, type Repeat, type Step, type Subject, type SubjectEvent, type Task } from './model';
 
 export { ymd };
@@ -105,10 +106,23 @@ class Store {
   /** Runs the visible toast's action (Undo), if it has one. Returns whether anything ran. */
   undo(): boolean {
     const a = this.toast?.action;
-    if (!a) return false;
-    this.dismissToast();
-    a.run();
+    if (a) {
+      this.dismissToast();
+      a.run();
+      return true;
+    }
+    // no Undo toast showing: step back through quieter changes (drags, repeat edits)
+    const run = this.#undoStack.pop();
+    if (!run) return false;
+    run();
+    this.showToast('Undone', undefined, 1500);
     return true;
+  }
+  #undoStack: (() => void)[] = [];
+  /** Registers how to reverse a change that has no Undo toast; Ctrl+Z runs the most recent one. */
+  pushUndo(run: () => void) {
+    this.#undoStack.push(run);
+    if (this.#undoStack.length > 50) this.#undoStack.shift();
   }
 
   // ---- Backup ----
@@ -204,8 +218,14 @@ class Store {
   moveSubject(id: string, beforeId: string | null) {
     const next = moveBefore(this.subjects, id, beforeId);
     if (next === this.subjects) return;
+    const before = this.subjects.map((x) => x.id);
     this.subjects = next;
     this.save();
+    this.pushUndo(() => {
+      const byId = new Map(this.subjects.map((x) => [x.id, x]));
+      this.subjects = [...before.map((i) => byId.get(i)), ...this.subjects.filter((x) => !before.includes(x.id))].filter((x): x is Subject => !!x);
+      this.save();
+    });
   }
   updateSubject(s: Subject, patch: Partial<Pick<Subject, 'name' | 'color'>>) {
     Object.assign(s, patch);
@@ -256,6 +276,25 @@ class Store {
     this.events.push(e);
     this.save();
     return e.id;
+  }
+  /** Edits (or, with a null draft, deletes) one occurrence, it and all after, or all of a repeating date. Ctrl+Z reverses it. */
+  editEventScope(id: string, scope: Scope, occurrence: string, draft: Draft | null) {
+    const before = $state.snapshot(this.events) as SubjectEvent[];
+    const next = applyScope(before, id, scope, occurrence, draft, uid);
+    if (next === before) return;
+    this.events = next;
+    this.save();
+    // Undo puts back just this date and drops what the edit created, so anything changed since is left alone.
+    const created = next.filter((e) => !before.some((b) => b.id === e.id)).map((e) => e.id);
+    const old = before.find((b) => b.id === id);
+    const at = before.findIndex((b) => b.id === id);
+    this.pushUndo(() => {
+      this.events = this.events.filter((e) => !created.includes(e.id));
+      const now = this.events.findIndex((e) => e.id === id);
+      if (old && now >= 0) this.events[now] = old;
+      else if (old) this.events.splice(Math.min(at, this.events.length), 0, old);
+      this.save();
+    });
   }
   /** Call after editing an event's fields in place. */
   touchEvent() { this.save(); }

@@ -76,7 +76,7 @@
             {@const isOpen = openEvent === e.id}
             <li class="task event" class:open={isOpen} class:editing={isOpen}>
               {#if isOpen}
-                <EventEditor eventId={e.id} onclose={() => (openEvent = null)} />
+                <EventEditor eventId={e.id} occurrence={item.date} onclose={() => (openEvent = null)} />
               {:else}
                 <div class="trow">
                   <span class="evicon" aria-hidden="true" title="Date">
