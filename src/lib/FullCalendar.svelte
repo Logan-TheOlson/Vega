@@ -11,10 +11,11 @@
   /** Month, week and day views of everything dated: dates (timed and all-day), tasks and project steps. */
   let { onopen }: { onopen?: (taskId: string) => void } = $props();
 
-  type View = 'month' | 'week' | 'day';
+  type View = 'month' | 'week' | '3day' | 'day';
+  const VIEWS: [View, string][] = [['month', 'Month'], ['week', 'Week'], ['3day', '3 days'], ['day', 'Day']];
   const VIEW_KEY = 'vega.calendar.view';
   const today = ymd(new Date());
-  let view = $state<View>((() => { try { const v = localStorage.getItem(VIEW_KEY); return v === 'week' || v === 'day' ? v : 'month'; } catch { return 'month'; } })());
+  let view = $state<View>((() => { try { const v = localStorage.getItem(VIEW_KEY); return v === 'week' || v === 'day' || v === '3day' ? v : 'month'; } catch { return 'month'; } })());
   let cursor = $state(today);
   let now = $state(new Date());
   /** Which way the last move went (1 = later), so the grid slides the right way; 0 = just fade. */
@@ -26,8 +27,8 @@
     view = v;
     try { localStorage.setItem(VIEW_KEY, v); } catch { /* not remembered */ }
   }
-  const step = $derived(view === 'month' ? (n: number) => addMonths(cursor, n) : (n: number) => addDays(cursor, n * (view === 'week' ? 7 : 1)));
-  const days = $derived(view === 'month' ? monthGrid(cursor) : view === 'week' ? weekDays(cursor) : [cursor]);
+  const step = $derived(view === 'month' ? (n: number) => addMonths(cursor, n) : (n: number) => addDays(cursor, n * (view === 'week' ? 7 : view === '3day' ? 3 : 1)));
+  const days = $derived(view === 'month' ? monthGrid(cursor) : view === 'week' ? weekDays(cursor) : view === '3day' ? [cursor, addDays(cursor, 1), addDays(cursor, 2)] : [cursor]);
   const title = $derived(rangeTitle(view, cursor));
   const items = $derived(itemsByDay(store.tasks, store.events, days[0], days[days.length - 1]));
   const cursorMonth = $derived(cursor.slice(0, 7));
@@ -241,7 +242,9 @@
     if ((e.target as HTMLElement).closest('.chip, .mday, .more')) return;
     dialog = { date, time: null, endTime: null };
   }
-  const goDay = (date: string) => { cursor = date; setView('day'); };
+  /** Opens a day from the month grid: three days starting there. */
+  const goDay = (date: string) => { cursor = date; setView('3day'); };
+  const goSingle = (date: string) => { cursor = date; setView('day'); };
   function go(n: number) { dir = n; cursor = step(n); }
   function goToday() { dir = today === cursor ? 0 : today > cursor ? 1 : -1; cursor = today; }
   const MAX_CHIPS = 3;
@@ -267,8 +270,8 @@
     </div>
     <h2 class="fc-title">{title}</h2>
     <div class="seg" role="tablist" aria-label="View">
-      {#each ['month', 'week', 'day'] as v (v)}
-        <button role="tab" class:on={view === v} aria-selected={view === v} onclick={() => setView(v as View)}>{v[0].toUpperCase() + v.slice(1)}</button>
+      {#each VIEWS as [v, label] (v)}
+        <button role="tab" class:on={view === v} aria-selected={view === v} onclick={() => setView(v)}>{label}</button>
       {/each}
     </div>
     <button class="primary addbtn" onclick={newDate}>＋ Date</button>
@@ -298,7 +301,7 @@
       <div class="wk-top">
         <div class="wk-gutter"></div>
         {#each days as d (d)}
-          <button class="wk-dh" class:today={d === today} onclick={() => view === 'week' && goDay(d)} disabled={view === 'day'}>
+          <button class="wk-dh" class:today={d === today} onclick={() => view !== 'day' && goSingle(d)} disabled={view === 'day'}>
             <span class="wk-dow">{dow(d)}</span><span class="wk-dn">{dayNum(d)}</span>
           </button>
         {/each}

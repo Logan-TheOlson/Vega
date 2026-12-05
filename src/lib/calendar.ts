@@ -89,11 +89,13 @@ export function itemsByDay(tasks: Task[], events: SubjectEvent[], from: string, 
 }
 
 /** Title shown above the grid for a view. */
-export function rangeTitle(view: 'month' | 'week' | 'day', key: string, first = 0, locale?: string): string {
+export function rangeTitle(view: 'month' | 'week' | '3day' | 'day', key: string, first = 0, locale?: string): string {
   const d = parseKey(key);
   if (view === 'month') return d.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
   if (view === 'day') return d.toLocaleDateString(locale, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
-  const a = parseKey(startOfWeek(key, first)), b = parseKey(addDays(startOfWeek(key, first), 6));
-  const sameMonth = a.getMonth() === b.getMonth();
-  return `${a.toLocaleDateString(locale, { month: 'short', day: 'numeric' })} – ${b.toLocaleDateString(locale, sameMonth ? { day: 'numeric', year: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' })}`;
+  const from = view === 'week' ? startOfWeek(key, first) : key;
+  const a = parseKey(from), b = parseKey(addDays(from, view === 'week' ? 6 : 2));
+  const md = (x: Date) => x.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
+  const end = a.getMonth() === b.getMonth() ? String(b.getDate()) : md(b);
+  return `${md(a)} – ${end}, ${b.getFullYear()}`;
 }

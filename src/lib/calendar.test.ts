@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, addMonths, eventSpan, fromMinutes, itemsByDay, layoutColumns, monthGrid, snap, startOfWeek, toMinutes, weekDays } from './calendar';
+import { rangeTitle, addDays, addMonths, eventSpan, fromMinutes, itemsByDay, layoutColumns, monthGrid, snap, startOfWeek, toMinutes, weekDays } from './calendar';
 import type { SubjectEvent, Task } from './model';
 
 const ev = (o: Partial<SubjectEvent>): SubjectEvent => ({ id: 'e', subjectId: 's', title: 'E', date: '2026-12-07', time: null, repeat: null, ...o });
@@ -77,5 +77,12 @@ describe('itemsByDay', () => {
     const m = itemsByDay([task({ due: '2027-01-01' })], [ev({ date: '2026-12-01', repeat: { unit: 'week', every: 1, days: [2] } })], '2026-12-01', '2026-12-31');
     expect([...m.keys()].filter((k) => m.get(k)!.allDay.length)).toHaveLength(5);
     expect(m.has('2027-01-01')).toBe(false);
+  });
+});
+
+describe('rangeTitle', () => {
+  it('spans three days from the start day', () => {
+    expect(rangeTitle('3day', '2026-12-04', 0, 'en-US')).toBe('Dec 4 – 6, 2026');
+    expect(rangeTitle('3day', '2026-12-30', 0, 'en-US')).toBe('Dec 30 – Jan 1, 2027');
   });
 });
