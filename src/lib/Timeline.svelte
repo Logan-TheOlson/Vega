@@ -85,6 +85,7 @@
                   <button class="tmain" onclick={() => showEvent(e.id)}>
                     <span class="title">{e.title}</span>
                     <span class="subtitle">{e.time ? formatTime(e.time) : 'All day'}{e.repeat ? ` · ${repeatLabel(e.repeat)}` : ''}</span>
+                    {#if e.description}<span class="subtitle">{e.description}</span>{/if}
                   </button>
                   {#if e.repeat}<span class="rep" title={repeatLabel(e.repeat)} role="img" aria-label={repeatLabel(e.repeat)}>↻</span>{/if}
                 </div>

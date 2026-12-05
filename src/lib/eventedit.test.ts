@@ -3,12 +3,20 @@ import { applyScope, type Draft } from './eventedit';
 import { eventOccurrences, type SubjectEvent } from './model';
 
 const weekly = (o: Partial<SubjectEvent> = {}): SubjectEvent => ({ id: 'a', subjectId: 's', title: 'Lecture', date: '2026-12-01', time: '10:00', repeat: { unit: 'week', every: 1, days: [2] }, ...o });
-const draft = (o: Partial<Draft> = {}): Draft => ({ title: 'Lecture', date: '2026-12-15', time: '10:00', endTime: null, repeat: { unit: 'week', every: 1, days: [2] }, ...o });
+const draft = (o: Partial<Draft> = {}): Draft => ({ title: 'Lecture', date: '2026-12-15', time: '10:00', endTime: null, description: '', color: null, repeat: { unit: 'week', every: 1, days: [2] }, ...o });
 let n = 0;
 const nid = () => `n${++n}`;
 const occ = (e: SubjectEvent) => eventOccurrences(e, '2026-12-01', '2027-01-31');
 
 describe('applyScope', () => {
+  it('carries a description and color into the edited dates', () => {
+    const out = applyScope([weekly()], 'a', 'this', '2026-12-15', draft({ description: 'Bring notes', color: '#ff8fb1' }), nid);
+    expect(out[1]).toMatchObject({ description: 'Bring notes', color: '#ff8fb1' });
+    const all = applyScope(out, 'a', 'all', '2026-12-08', draft({ date: '2026-12-08', description: '', color: null }), nid);
+    expect(all[0].description).toBeUndefined();
+    expect(all[0].color).toBeUndefined();
+  });
+
   it('all: edits the whole series and shifts it with the occurrence', () => {
     const out = applyScope([weekly()], 'a', 'all', '2026-12-15', draft({ title: 'Seminar', date: '2026-12-16' }), nid);
     expect(out).toHaveLength(1);

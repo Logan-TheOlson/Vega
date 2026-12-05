@@ -3,15 +3,17 @@ import type { Repeat, SubjectEvent } from './model';
 
 /** Which occurrences of a repeating date an edit or delete applies to. */
 export type Scope = 'this' | 'following' | 'all';
-export type Draft = { title: string; date: string; time: string | null; endTime: string | null; repeat: Repeat | null };
+export type Draft = { title: string; date: string; time: string | null; endTime: string | null; repeat: Repeat | null; description: string; color: string | null };
 
 const days = (a: string, b: string) => Math.round((parseKey(b).getTime() - parseKey(a).getTime()) / 86_400_000);
 const copy = (e: SubjectEvent): SubjectEvent => JSON.parse(JSON.stringify(e));
 
-function fields(d: Draft): Pick<SubjectEvent, 'title' | 'date' | 'time' | 'repeat'> & { endTime?: string } {
+function fields(d: Draft): Pick<SubjectEvent, 'title' | 'date' | 'time' | 'repeat'> & { endTime?: string; description?: string; color?: string } {
   return {
     title: d.title, date: d.date, time: d.time,
     ...(d.time && d.endTime && d.endTime > d.time && { endTime: d.endTime }),
+    ...(d.description.trim() && { description: d.description }),
+    ...(d.color && { color: d.color }),
     repeat: d.repeat ? { ...d.repeat, ...(d.repeat.days && { days: [...d.repeat.days] }) } : null
   };
 }

@@ -6,7 +6,7 @@
         [['1'], 'Go to Today'],
         [['2'], 'Go to Calendar'],
         [['Ctrl', 'Shift', 'F'], 'Search everything'],
-        [['Ctrl', 'Z'], 'Undo the last delete'],
+        [['Ctrl', 'Z'], 'Undo the last delete or calendar change'],
         [['?'], 'Open Settings (this list)'],
         [['Esc'], 'Close a menu or card']
       ]
@@ -22,6 +22,16 @@
         [['Enter'], 'Open the selected task (or E)'],
         [['X'], 'Mark the selected task complete'],
         [['Delete'], 'Delete the selected task']
+      ]
+    },
+    {
+      title: 'Calendar',
+      rows: [
+        [['←'], 'Previous (also →, Page Up/Down)'],
+        [['T'], 'Jump to today'],
+        [['M'], 'Month view (also W for week, 3 for 3 days)'],
+        [['N'], 'New date'],
+        [['X'], 'Mark the focused task or step done']
       ]
     },
     { title: 'Subject page', rows: [[['A'], 'Add anything (task, date, link or note)']] }

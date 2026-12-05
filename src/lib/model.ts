@@ -39,7 +39,10 @@ export type SubjectEvent = { id: string; subjectId: string; title: string; date:
   /** When a timed date ends (same day, after `time`); without it the date is shown as an hour long. */
   endTime?: string | null; repeat: Repeat | null;
   /** Occurrences of a repeating date that were removed or edited on their own (yyyy-mm-dd). */
-  exdates?: string[] };
+  exdates?: string[];
+  /** Notes about the date, and a color of its own (otherwise it takes its subject's). */
+  description?: string;
+  color?: string };
 
 /** A file copied into Vega, or a web link, attached to a subject. */
 export type Attachment =
@@ -159,7 +162,9 @@ export function parseData(raw: string): Data {
     .filter((e: any) => e && typeof e.id === 'string' && typeof e.title === 'string' && isYmd(e.date) && ref(e.subjectId))
     .map((e: any) => ({ id: e.id, subjectId: e.subjectId, title: e.title, date: e.date, time: isTime(e.time) ? e.time : null,
       ...(isTime(e.time) && isTime(e.endTime) && e.endTime > e.time && { endTime: e.endTime }), repeat: normRepeat(e.repeat),
-      ...(Array.isArray(e.exdates) && e.exdates.some(isYmd) && { exdates: e.exdates.filter(isYmd) }) }));
+      ...(Array.isArray(e.exdates) && e.exdates.some(isYmd) && { exdates: e.exdates.filter(isYmd) }),
+      ...(typeof e.description === 'string' && e.description.trim() && { description: e.description }),
+      ...(typeof e.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(e.color) && { color: e.color }) }));
   const attachments: Attachment[] = list(d.attachments).filter(
     (a: any) =>
       a && typeof a.id === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(a.id) && typeof a.name === 'string' && ref(a.subjectId) &&

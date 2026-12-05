@@ -898,3 +898,24 @@ body.cal-dragging, body.cal-dragging * { cursor: grabbing !important; user-selec
 .subrow.drop-after::after { bottom: -2px; }
 .subrow:not([data-sub='misc']) .subitem { touch-action: none; }
 body.sub-dragging, body.sub-dragging * { cursor: grabbing !important; user-select: none; }
+
+/* Dates on the Today page (these were dropped with the old mini calendar by mistake) */
+.dayevents { display: grid; gap: 6px; margin-bottom: 14px; }
+.dayev { display: flex; align-items: stretch; gap: 10px; width: 100%; padding: 8px 10px; text-align: left; background: color-mix(in srgb, var(--c) 10%, transparent); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); border-radius: 10px; }
+.dayev:hover { border-color: var(--c); }
+
+/* Event color and description */
+.ev-colors { padding: 2px 0 4px; }
+.ev-colors .swatch { width: 18px; height: 18px; border-radius: 50%; border: 2px solid transparent; }
+.ev-colors .swatch.on { border-color: var(--text); }
+.ev-colors .swatch.auto { background: transparent; border: 2px dashed var(--c); }
+.ev-colors .swatch.auto.on { border-style: solid; border-color: var(--c); background: color-mix(in srgb, var(--c) 35%, transparent); }
+.wk-edesc { display: none; margin-top: 2px; font-size: .7rem; color: var(--muted); overflow: hidden; }
+.wk-ev:not(.short) .wk-edesc { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; }
+
+/* Calendar: tick a task off */
+.chip .cbox { width: 12px; height: 12px; border-radius: 4px; transition: background-color .15s var(--ease), box-shadow .15s var(--ease); cursor: pointer; }
+.chip .cbox:hover { background: color-mix(in srgb, var(--c) 40%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 18%, transparent); }
+.chip.completing { opacity: .5; transition: opacity .3s var(--ease); }
+.chip.completing .ctext { text-decoration: line-through; }
+.chip.completing .cbox { background: var(--c); }

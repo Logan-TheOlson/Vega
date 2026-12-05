@@ -2,6 +2,7 @@
   import { onMount, tick } from 'svelte';
   import { store, ymd } from './store.svelte';
   import { formatTime, type SubjectEvent } from './model';
+  import { hasModifier, isTyping } from './keys';
   import EventEditor from './EventEditor.svelte';
   import {
     HOUR_PX, STEP_MIN, addDays, addMonths, fromMinutes, itemsByDay, layoutColumns, monthGrid, parseKey, rangeTitle, snap, toMinutes, weekDays,
@@ -33,7 +34,7 @@
   const items = $derived(itemsByDay(store.tasks, store.events, days[0], days[days.length - 1]));
   const cursorMonth = $derived(cursor.slice(0, 7));
 
-  const colorOf = (it: CalItem) => store.subject(it.kind === 'event' ? it.event.subjectId : it.task.subjectId)?.color ?? 'var(--accent)';
+  const colorOf = (it: CalItem) => (it.kind === 'event' && it.event.color) || (store.subject(it.kind === 'event' ? it.event.subjectId : it.task.subjectId)?.color ?? 'var(--accent)');
   const labelOf = (it: CalItem) => (it.kind === 'event' ? it.event.title : it.kind === 'task' ? it.task.title : it.step.title);
   const dow = (key: string) => parseKey(key).toLocaleDateString(undefined, { weekday: 'short' });
   const dayNum = (key: string) => parseKey(key).getDate();
@@ -186,6 +187,40 @@
     drag = { kind: 'chip', item, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, moved: false, over: null };
     listen();
   }
+  // ---- ticking tasks and steps off ----
+  let completing = $state<string[]>([]);
+  function complete(item: CalItem) {
+    if (item.kind === 'event' || completing.includes(item.key)) return;
+    const taskId = item.task.id, stepId = item.kind === 'step' ? item.step.id : null;
+    const flip = () => {
+      const t = store.tasks.find((x) => x.id === taskId);
+      if (!t) return;
+      if (stepId) { const st = t.steps?.find((x) => x.id === stepId); if (st) store.toggleStep(t, st); } else store.toggleTask(t);
+    };
+    completing = [...completing, item.key]; // strikes it through for a moment before it leaves the calendar
+    setTimeout(() => {
+      flip();
+      completing = completing.filter((k) => k !== item.key);
+      store.pushUndo(flip);
+    }, 320);
+  }
+  const tickOff = (e: Event, item: CalItem) => { e.stopPropagation(); complete(item); };
+
+  // ---- keyboard ----
+  function onKey(e: KeyboardEvent) {
+    if (hasModifier(e) || isTyping(e) || (e.target as Element).closest('.dp, .fmenu')) return;
+    const k = e.key.toLowerCase();
+    if (k === 'arrowleft' || k === 'pageup') go(-1);
+    else if (k === 'arrowright' || k === 'pagedown') go(1);
+    else if (k === 't') goToday();
+    else if (k === 'm') setView('month');
+    else if (k === 'w') setView('week');
+    else if (k === '3') setView('3day');
+    else if (k === 'n') newDate();
+    else return;
+    e.preventDefault();
+  }
+
   function activate(item: CalItem) {
     if (item.kind === 'event') dialog = { eventId: item.event.id, occurrence: item.date };
     else onopen?.(item.task.id);
@@ -270,18 +305,21 @@
   function go(n: number) { dir = n; cursor = step(n); }
   function goToday() { dir = today === cursor ? 0 : today > cursor ? 1 : -1; cursor = today; }
   const MAX_CHIPS = 3;
-  const tip = (it: CalItem) => `${labelOf(it)}${it.kind === 'event' && it.event.time ? ` · ${formatTime(it.event.time)}` : ''}`;
+  const tip = (it: CalItem) => `${labelOf(it)}${it.kind === 'event' && it.event.time ? ` · ${formatTime(it.event.time)}` : ''}${it.kind === 'event' && it.event.description ? `\n${it.event.description}` : ''}`;
 </script>
 
 {#snippet chip(it: CalItem)}
-  <button class="chip {it.kind}" class:ghosted={drag?.kind === 'chip' && drag.moved && drag.item.key === it.key} style:--c={colorOf(it)} title={tip(it)}
-    onpointerdown={(e) => chipDown(e, it)} onclick={(e) => chipClick(e, it)}>
+  <button class="chip {it.kind}" class:completing={completing.includes(it.key)} class:ghosted={drag?.kind === 'chip' && drag.moved && drag.item.key === it.key} style:--c={colorOf(it)} title={tip(it)}
+    onpointerdown={(e) => chipDown(e, it)} onclick={(e) => chipClick(e, it)}
+    onkeydown={(e) => { if (e.key.toLowerCase() === 'x' && !hasModifier(e) && it.kind !== 'event') { e.preventDefault(); e.stopPropagation(); complete(it); } }}>
     {#if it.kind === 'event'}<span class="cdot"></span>{#if it.event.time}<span class="ctime">{formatTime(it.event.time).replace(/\s?(AM|PM)$/i, (m) => m.trim().toLowerCase()[0])}</span>{/if}
-    {:else if it.kind === 'task'}<span class="cbox"></span>
-    {:else}<span class="cstep">↳</span>{/if}
+    {:else}<!-- svelte-ignore a11y_click_events_have_key_events, a11y_interactive_supports_focus --><span class="cbox" role="checkbox" aria-checked={completing.includes(it.key)} aria-label="Mark done" title={it.kind === 'step' ? 'Mark step done (or press X)' : 'Mark done (or press X)'}
+        onpointerdown={(e) => e.stopPropagation()} onclick={(e) => tickOff(e, it)}></span>{/if}
     <span class="ctext">{labelOf(it)}</span>
   </button>
 {/snippet}
+
+<svelte:window onkeydown={onKey} />
 
 <section class="fc" aria-label="Calendar">
   <header class="fc-head">
@@ -354,6 +392,7 @@
                   onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), (dialog = { eventId: ev.id, occurrence: d }))}>
                   <span class="wk-et">{ev.title}</span>
                   <span class="wk-etime">{formatTime(fromMinutes(b.start))} – {formatTime(fromMinutes(Math.min(b.end, 24 * 60 - 1)))}</span>
+                  {#if ev.description}<span class="wk-edesc">{ev.description}</span>{/if}
                   <!-- svelte-ignore a11y_no_static_element_interactions -->
                   <span class="wk-grip" onpointerdown={(e) => resizeDown(e, ev, d, b.start, b.end)}></span>
                 </div>

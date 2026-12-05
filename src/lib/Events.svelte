@@ -36,6 +36,7 @@
           <span class="subtitle">
             {next ? formatDue(next) : formatDue(e.date)}{e.time ? ` · ${formatTime(e.time)}` : ''}{e.repeat ? ` · ${repeatLabel(e.repeat)}` : ''}
           </span>
+          {#if e.description}<span class="subtitle">{e.description}</span>{/if}
         </button>
         {#if e.repeat}<span class="rep" title={repeatLabel(e.repeat)} role="img" aria-label={repeatLabel(e.repeat)}>↻</span>{/if}
         <button class="x" onclick={() => store.removeEvent(e.id)} aria-label="Delete {e.title}">✕</button>

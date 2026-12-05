@@ -3,7 +3,7 @@
   import Select from './Select.svelte';
   import DatePicker from './DatePicker.svelte';
   import RepeatPicker from './RepeatPicker.svelte';
-  import type { Repeat } from './model';
+  import { SUBJECT_COLORS, type Repeat } from './model';
   import type { Scope } from './eventedit';
 
   /** Pass eventId to edit an existing date, or subjectId (and optional date) to create one. */
@@ -45,15 +45,20 @@
   // svelte-ignore state_referenced_locally
   let nRepeat = $state<Repeat | null>(draftMode ? JSON.parse(JSON.stringify(src!.repeat)) : null);
   // svelte-ignore state_referenced_locally
+  // svelte-ignore state_referenced_locally
+  let nDesc = $state(draftMode ? (src!.description ?? '') : '');
+  // svelte-ignore state_referenced_locally
+  let nColor = $state<string | null>(draftMode ? (src!.color ?? null) : null);
+  // svelte-ignore state_referenced_locally
   let asking = $state<'save' | 'delete' | null>(draftMode && proposed ? 'save' : null);
 
   const dirty = $derived(
-    draftMode && !!src && (nTitle !== src.title || nDate !== occurrence || nTime !== src.time || (nEnd ?? null) !== (src.endTime ?? null) || JSON.stringify(nRepeat) !== JSON.stringify(src.repeat))
+    draftMode && !!src && (nTitle !== src.title || nDate !== occurrence || nTime !== src.time || (nEnd ?? null) !== (src.endTime ?? null) || JSON.stringify(nRepeat) !== JSON.stringify(src.repeat) || nDesc !== (src.description ?? '') || nColor !== (src.color ?? null))
   );
   function apply(scope: Scope) {
     if (!src || !occurrence) return;
     if (asking === 'delete') store.editEventScope(src.id, scope, occurrence, null);
-    else store.editEventScope(src.id, scope, occurrence, { title: nTitle.trim() || 'Untitled', date: nDate, time: nTime, endTime: nEnd, repeat: nRepeat });
+    else store.editEventScope(src.id, scope, occurrence, { title: nTitle.trim() || 'Untitled', date: nDate, time: nTime, endTime: nEnd, repeat: nRepeat, description: nDesc, color: nColor });
     onclose();
   }
 
@@ -62,6 +67,15 @@
   const time = $derived(live ? live.time : nTime);
   const endT = $derived(live ? (live.endTime ?? null) : nEnd);
   const repeat = $derived(live ? live.repeat : nRepeat);
+  const desc = $derived(live ? (live.description ?? '') : nDesc);
+  const color = $derived(live ? (live.color ?? null) : nColor);
+  const subjColor = $derived(store.subject(ev?.subjectId ?? subjectId ?? nSubject)?.color ?? 'var(--accent)');
+  function setDesc(v: string) {
+    if (live) { if (v.trim()) live.description = v; else delete live.description; store.touchEvent(); } else nDesc = v;
+  }
+  function setColor(c: string | null) {
+    if (live) { if (c) live.color = c; else delete live.color; store.touchEvent(); } else nColor = c;
+  }
 
   let confirmDelete = $state(false);
 
@@ -84,7 +98,7 @@
     const t = nTitle.trim();
     const sid = subjectId ?? nSubject;
     if (!t || !sid) return;
-    store.addEvent(sid, t, nDate, nTime, nRepeat, nEnd);
+    store.addEvent(sid, t, nDate, nTime, nRepeat, nEnd, nDesc, nColor);
     onclose();
   }
   function remove() {
@@ -124,6 +138,15 @@
           </label>
         {/if}
         <RepeatPicker value={repeat} due={when} onchange={setRepeat} />
+      </div>
+
+      <textarea class="m-desc" rows="2" placeholder="Add a description" aria-label="Description" value={desc}
+        oninput={(e) => setDesc(e.currentTarget.value)}></textarea>
+      <div class="swatches ev-colors" role="radiogroup" aria-label="Color">
+        <button type="button" class="swatch auto" class:on={!color} style:--c={subjColor} role="radio" aria-checked={!color} aria-label="Subject color" title="Subject color" onclick={() => setColor(null)}></button>
+        {#each SUBJECT_COLORS as c (c)}
+          <button type="button" class="swatch" class:on={color === c} style:background={c} role="radio" aria-checked={color === c} aria-label={c} onclick={() => setColor(c)}></button>
+        {/each}
       </div>
 
       {#if isNew && chooseSubject && !subjectId}

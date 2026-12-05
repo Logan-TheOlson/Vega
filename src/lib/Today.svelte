@@ -45,11 +45,11 @@
 
 {#snippet eventRow(e: SubjectEvent)}
   {@const s = store.subject(e.subjectId)}
-  <button class="dayev" style:--c={s?.color ?? 'var(--accent)'} onclick={() => onopen(e.subjectId)} title="Open {s?.name ?? 'subject'}">
+  <button class="dayev" style:--c={e.color ?? s?.color ?? 'var(--accent)'} onclick={() => onopen(e.subjectId)} title="Open {s?.name ?? 'subject'}">
     <span class="evbar"></span>
     <span class="evtext">
       <span class="title">{e.title}</span>
-      <span class="subtitle">{s?.name ?? ''}{e.time ? ` · ${formatTime(e.time)}` : ''}</span>
+      <span class="subtitle">{s?.name ?? ''}{e.time ? ` · ${formatTime(e.time)}` : ''}{e.description ? ` · ${e.description}` : ''}</span>
     </span>
   </button>
 {/snippet}
