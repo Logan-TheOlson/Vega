@@ -867,3 +867,26 @@ body.dock-resizing-x .dock-col, body.dock-resizing-y .dock-group { transition: n
 .cal-dialog { width: min(460px, 92vw); }
 body.cal-dragging, body.cal-dragging * { cursor: grabbing !important; user-select: none; }
 @media (max-width: 640px) { .fc { height: auto; } .mo-grid { grid-auto-rows: 80px; grid-template-rows: none; } .wk { --gut: 40px; } }
+
+/* Calendar: alternating columns and motion */
+.mcell.alt { background: color-mix(in srgb, var(--bg) 95%, #8ab4ff); }
+.mcell.alt:hover { background: #10143a; }
+.wk-ad:nth-child(odd), .wk-col:nth-child(odd) { background-color: rgba(138, 180, 255, .035); }
+.wk-col.today, .wk-col.today:nth-child(odd) { background-color: rgba(138, 180, 255, .08); }
+.wk-dh:nth-child(even) { background: rgba(138, 180, 255, .035); border-radius: 8px 8px 0 0; }
+.mo-dow span:nth-child(even) { background: rgba(138, 180, 255, .035); border-radius: 6px 6px 0 0; }
+.fc-body { flex: 1; min-height: 0; display: flex; flex-direction: column; animation: cal-in .26s var(--ease); }
+.fc-body.fwd { animation-name: cal-fwd; }
+.fc-body.back { animation-name: cal-back; }
+@keyframes cal-in { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes cal-fwd { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes cal-back { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+.chip, .wk-ev:not(.ghost), .more { animation: cal-pop .24s var(--ease) backwards; }
+.wk-ev.active, .chip.ghosted { animation: none; }
+@keyframes cal-pop { from { opacity: 0; transform: translateY(4px) scale(.97); } to { opacity: 1; transform: none; } }
+.wk-ev.ghost { animation: fade-in .12s var(--ease); }
+.wk-now::before { animation: now-pulse 2.4s ease-in-out infinite; }
+@keyframes now-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 122, 144, .5); } 50% { box-shadow: 0 0 0 5px rgba(255, 122, 144, 0); } }
+.mcell, .wk-ad, .wk-col, .wk-dh, .seg button { transition: background-color .15s var(--ease), color .15s var(--ease); }
+.mday, .wk-dn { transition: background-color .15s var(--ease), color .15s var(--ease), transform .15s var(--ease); }
+.mday:hover, .wk-dh:not(:disabled):hover .wk-dn { transform: scale(1.08); }

@@ -17,9 +17,12 @@
   let view = $state<View>((() => { try { const v = localStorage.getItem(VIEW_KEY); return v === 'week' || v === 'day' ? v : 'month'; } catch { return 'month'; } })());
   let cursor = $state(today);
   let now = $state(new Date());
+  /** Which way the last move went (1 = later), so the grid slides the right way; 0 = just fade. */
+  let dir = $state(0);
   let dialog = $state<{ eventId: string } | { date: string; time: string | null; endTime: string | null } | null>(null);
 
   function setView(v: View) {
+    dir = 0;
     view = v;
     try { localStorage.setItem(VIEW_KEY, v); } catch { /* not remembered */ }
   }
@@ -225,7 +228,7 @@
     return () => { clearInterval(id); endDrag(); };
   });
   $effect(() => {
-    view; // scroll the time grid to the working day (or to now) whenever it appears
+    view; cursor; // scroll the time grid to the working day (or to now) whenever it appears
     void tick().then(() => {
       if (!scrollEl) return;
       const target = days.includes(today) ? Math.max(0, nowMin - 90) : 7 * 60;
@@ -239,6 +242,8 @@
     dialog = { date, time: null, endTime: null };
   }
   const goDay = (date: string) => { cursor = date; setView('day'); };
+  function go(n: number) { dir = n; cursor = step(n); }
+  function goToday() { dir = today === cursor ? 0 : today > cursor ? 1 : -1; cursor = today; }
   const MAX_CHIPS = 3;
   const tip = (it: CalItem) => `${labelOf(it)}${it.kind === 'event' && it.event.time ? ` · ${formatTime(it.event.time)}` : ''}`;
 </script>
@@ -256,9 +261,9 @@
 <section class="fc" aria-label="Calendar">
   <header class="fc-head">
     <div class="fc-nav">
-      <button onclick={() => (cursor = step(-1))} aria-label="Previous">‹</button>
-      <button onclick={() => (cursor = today)}>Today</button>
-      <button onclick={() => (cursor = step(1))} aria-label="Next">›</button>
+      <button onclick={() => go(-1)} aria-label="Previous">‹</button>
+      <button onclick={goToday}>Today</button>
+      <button onclick={() => go(1)} aria-label="Next">›</button>
     </div>
     <h2 class="fc-title">{title}</h2>
     <div class="seg" role="tablist" aria-label="View">
@@ -269,15 +274,17 @@
     <button class="primary addbtn" onclick={newDate}>＋ Date</button>
   </header>
 
+  {#key `${view}:${cursor}`}
+  <div class="fc-body" class:fwd={dir > 0} class:back={dir < 0}>
   {#if view === 'month'}
     <div class="mo" bind:this={gridEl}>
       <div class="mo-dow">{#each days.slice(0, 7) as d (d)}<span>{dow(d)}</span>{/each}</div>
       <div class="mo-grid">
-        {#each days as d (d)}
+        {#each days as d, i (d)}
           {@const day = items.get(d)}
           {@const merged = day ? [...day.allDay.filter((i) => i.kind === 'event'), ...day.timed, ...day.allDay.filter((i) => i.kind !== 'event')] : []}
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-          <div class="mcell" class:other={d.slice(0, 7) !== cursorMonth} class:today={d === today} class:over={drag?.kind === 'chip' && drag.moved && drag.over === d}
+          <div class="mcell" class:alt={(i % 7) % 2 === 1} class:other={d.slice(0, 7) !== cursorMonth} class:today={d === today} class:over={drag?.kind === 'chip' && drag.moved && drag.over === d}
             data-date={d} onclick={(e) => cellClick(e, d)}>
             <button class="mday" onclick={() => goDay(d)} title="Open this day">{dayNum(d)}</button>
             {#each merged.slice(0, MAX_CHIPS) as it (it.key)}{@render chip(it)}{/each}
@@ -338,6 +345,8 @@
       </div>
     </div>
   {/if}
+  </div>
+  {/key}
 </section>
 
 {#if drag?.kind === 'chip' && drag.moved}
