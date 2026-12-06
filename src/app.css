@@ -1209,15 +1209,16 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .cm-figure-problems { padding: 4px 10px 6px; font-size: .74rem; line-height: 1.4; color: #e5484d; white-space: pre-line; border-top: 1px solid var(--line); }
 .cm-figure-problems[hidden] { display: none; }
 /* the bar at the top left: fold the elements, edit the code, zoom, lock */
-.cm-figure-bar { position: absolute; top: 6px; left: 6px; z-index: 3; display: flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); opacity: 0; transition: opacity .15s var(--ease); }
+.cm-figure-bar { position: absolute; top: 6px; right: 6px; z-index: 3; display: flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); opacity: 0; transition: opacity .15s var(--ease); }
 .cm-figure:hover .cm-figure-bar, .cm-figure-bar:focus-within { opacity: 1; }
 .cm-figure-bar[hidden] { display: none; }
-.cm-figure-foldall { gap: 5px; padding: 0 8px 0 6px; font: .72rem system-ui, sans-serif; }
+.cm-figure-foldall { position: absolute; top: 6px; left: 8px; z-index: 3; display: flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px 0 7px; border: 1px solid var(--line); border-radius: 8px; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(10px); color: var(--muted); font: .72rem system-ui, sans-serif; cursor: pointer; }
+.cm-figure-foldall:hover { color: var(--text); }
 .cm-figure-foldall svg { transition: transform .15s var(--ease); }
 .cm-figure.folded .cm-figure-foldall svg { transform: rotate(-90deg); }
-.cm-figure-sep { align-self: stretch; width: 1px; margin: 4px 3px; background: var(--line); }
 .cm-figure.folded .cm-figure-rows > :not(.slider) { display: none; }
-.cm-figure.locked .cm-figure-bar .cm-figure-tool:not(.cm-figure-lock, .cm-figure-edit), .cm-figure.locked .cm-figure-sep { display: none; }
+.cm-figure.locked .cm-figure-bar .cm-figure-tool:not(.cm-figure-lock, .cm-figure-edit) { display: none; }
+.cm-figure.locked .cm-figure-foldall { display: none; }
 .cm-figure-tool:hover { color: var(--text); background: rgba(var(--accent-rgb), .1); }
 .cm-figure-tool.on { color: var(--accent); background: rgba(var(--accent-rgb), .16); }
 .cm-figure-key { position: absolute; right: 10px; top: 38px; z-index: 2; display: flex; flex-direction: column; gap: 3px; padding: 5px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-size: .76rem; line-height: 1.2; pointer-events: none; }

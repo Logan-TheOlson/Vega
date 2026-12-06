@@ -9,7 +9,7 @@ import { addPinchTarget } from './pinch';
 import { ownsScroll } from './scroll';
 import { el } from './dom';
 import { applyTheme, css, loadLibrary, look3, SERIES, type JBoard, type JEl, type JLib, type JSolid } from './figurelib';
-import { LOCK, topBar } from './figurebar';
+import { foldButton, LOCK, topBar } from './figurebar';
 import { make2d, make3d, type Ctx, type SliderMade } from './figuremake';
 
 /**
@@ -76,11 +76,12 @@ class FigureBoard {
       });
     }, { passive: false });
     const bar = topBar(this.main, {
-      fold: () => this.dom.classList.toggle('folded'), edit: editing ? null : () => this.edit(),
+      edit: editing ? null : () => this.edit(),
       center: () => this.board && this.center(), zoomOut: () => this.board?.zoomOut(), zoomIn: () => this.board?.zoomIn(), fitAll: () => this.board && this.fitAll(),
       home: () => { const v = this.home; if (v && this.board) this.board.setBoundingBox(this.homeBox(v), false); },
       lock: () => this.write((b) => withLocked(b, !this.locked))
     });
+    foldButton(this.dom, () => this.dom.classList.toggle('folded'));
     this.bar = bar.bar; this.lockButton = bar.lock;
     this.unpinch = addPinchTarget(this);
     boards.add(this);
