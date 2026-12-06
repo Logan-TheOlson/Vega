@@ -1,8 +1,10 @@
-//! Pictures pasted into notes. Each is a file in its subject's folder, `<Subject>/images/<name>`, where the name is
-//! made from the picture's content (16 hex digits and the type), so the same picture is only ever stored once.
+//! Pictures pasted into notes. Each is a file in its subject's hidden folder, `<Subject>/.images/<name>`, where the name
+//! is made from the picture's content (16 hex digits and the type), so the same picture is only ever stored once.
+//! The folder is Vega's own: pictures no note links to any more are moved to `.trash/<Subject>/.images/` (and are
+//! brought back if something asks for them again, which is what Undo does), and the trash is emptied at startup.
 //! The bytes travel as a raw request body and a raw response, not as text.
 
-use std::{fs, io, path::{Path, PathBuf}};
+use std::{collections::{HashMap, HashSet}, fs, io, path::{Path, PathBuf}};
 use tauri::{ipc::{InvokeBody, Request, Response}, AppHandle};
 
 use crate::workspace::{valid_name, workspace_dir};
@@ -19,20 +21,83 @@ fn valid_image(name: &str) -> bool {
 
 fn path_of(ws: &Path, dir: &str, name: &str) -> io::Result<PathBuf> {
     if !valid_name(dir) || !valid_image(name) { return Err(bad("invalid picture location")); }
-    Ok(ws.join(dir).join("images").join(name))
+    Ok(ws.join(dir).join(".images").join(name))
+}
+
+fn trashed(ws: &Path, dir: &str, name: &str) -> PathBuf { ws.join(".trash").join(dir).join(".images").join(name) }
+
+/// Brings a picture back from the trash, if it is there.
+fn restore(ws: &Path, dir: &str, name: &str) -> io::Result<bool> {
+    let from = trashed(ws, dir, name);
+    if !from.is_file() { return Ok(false); }
+    let to = path_of(ws, dir, name)?;
+    fs::create_dir_all(to.parent().unwrap())?;
+    fs::rename(from, to)?;
+    Ok(true)
 }
 
 fn save(ws: &Path, dir: &str, name: &str, bytes: &[u8]) -> io::Result<()> {
     if bytes.is_empty() || bytes.len() > MAX_BYTES { return Err(bad("that picture is empty or too large")); }
     let path = path_of(ws, dir, name)?;
-    if path.is_file() { return Ok(()); } // the same picture is already there
+    if path.is_file() || restore(ws, dir, name)? { return Ok(()); } // the same picture is already there
     fs::create_dir_all(path.parent().unwrap())?;
     let tmp = path.with_extension("tmp");
     fs::write(&tmp, bytes)?;
     fs::rename(&tmp, &path)
 }
 
-fn read(ws: &Path, dir: &str, name: &str) -> io::Result<Vec<u8>> { fs::read(path_of(ws, dir, name)?) }
+fn read(ws: &Path, dir: &str, name: &str) -> io::Result<Vec<u8>> {
+    let path = path_of(ws, dir, name)?;
+    if !path.is_file() { restore(ws, dir, name)?; }
+    fs::read(path)
+}
+
+/// Every subject folder that has pictures, with the pictures in it.
+fn stored(ws: &Path) -> io::Result<Vec<(String, Vec<String>)>> {
+    let mut out = Vec::new();
+    for e in fs::read_dir(ws)? {
+        let e = e?;
+        let dir = e.file_name().to_string_lossy().into_owned();
+        let images = e.path().join(".images");
+        if dir.starts_with('.') || !images.is_dir() { continue; }
+        let names = fs::read_dir(&images)?.filter_map(|f| f.ok()).map(|f| f.file_name().to_string_lossy().into_owned()).filter(|n| valid_image(n)).collect();
+        out.push((dir, names));
+    }
+    Ok(out)
+}
+
+/// Moves the pictures no note uses to the trash. `keep` lists, per subject folder, the pictures still in use.
+fn prune(ws: &Path, keep: &HashMap<String, HashSet<String>>) -> io::Result<usize> {
+    let mut moved = 0;
+    for (dir, names) in stored(ws)? {
+        for name in names {
+            if keep.get(&dir).is_some_and(|k| k.contains(&name)) { continue; }
+            let to = trashed(ws, &dir, &name);
+            fs::create_dir_all(to.parent().unwrap())?;
+            fs::rename(path_of(ws, &dir, &name)?, to)?;
+            moved += 1;
+        }
+        let _ = fs::remove_dir(ws.join(&dir).join(".images")); // only if now empty
+    }
+    Ok(moved)
+}
+
+/// Earlier versions kept pictures in a visible `images` folder; they belong in `.images` now.
+pub fn move_legacy(ws: &Path) {
+    let Ok(entries) = fs::read_dir(ws) else { return };
+    for e in entries.flatten() {
+        let old = e.path().join("images");
+        if e.file_name().to_string_lossy().starts_with('.') || !old.is_dir() { continue; }
+        let Ok(files) = fs::read_dir(&old) else { continue };
+        for f in files.flatten() {
+            let name = f.file_name().to_string_lossy().into_owned();
+            if !valid_image(&name) { continue; } // not one of ours: left alone
+            let to = e.path().join(".images").join(&name);
+            if fs::create_dir_all(to.parent().unwrap()).is_ok() { let _ = fs::rename(f.path(), to); }
+        }
+        let _ = fs::remove_dir(&old); // only if now empty
+    }
+}
 
 /// Undoes `encodeURIComponent`: header values are plain text, but a subject's folder name may not be.
 fn percent_decode(s: &str) -> Option<String> {
@@ -56,6 +121,13 @@ pub fn save_image(app: AppHandle, request: Request<'_>) -> Result<(), String> {
     let header = |k: &str| request.headers().get(k).and_then(|v| v.to_str().ok()).map(str::to_owned).ok_or_else(|| format!("missing {k}"));
     let dir = percent_decode(&header("x-dir")?).ok_or("bad folder name")?;
     save(&workspace_dir(&app)?, &dir, &header("x-name")?, bytes).map_err(|e| e.to_string())
+}
+
+/// Moves pictures that no note links to into the trash. `keep` maps a subject folder to the pictures still in use.
+#[tauri::command]
+pub fn prune_images(app: AppHandle, keep: HashMap<String, Vec<String>>) -> Result<usize, String> {
+    let keep = keep.into_iter().map(|(k, v)| (k, v.into_iter().collect())).collect();
+    prune(&workspace_dir(&app)?, &keep).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -94,7 +166,40 @@ mod tests {
         save(&ws, "Math", "0123456789abcdef.png", b"first").unwrap();
         save(&ws, "Math", "0123456789abcdef.png", b"second").unwrap(); // same name: kept as is
         assert_eq!(read(&ws, "Math", "0123456789abcdef.png").unwrap(), b"first");
-        assert!(!ws.join("Math/images/0123456789abcdef.tmp").exists());
+        assert!(!ws.join("Math/.images/0123456789abcdef.tmp").exists());
+        let _ = fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn unused_pictures_go_to_the_trash_and_come_back_when_asked_for() {
+        let ws = temp("prune");
+        save(&ws, "Math", "aaaaaaaaaaaaaaaa.png", b"a").unwrap();
+        save(&ws, "Math", "bbbbbbbbbbbbbbbb.png", b"b").unwrap();
+        save(&ws, "Old", "cccccccccccccccc.png", b"c").unwrap(); // a subject with no notes any more
+        let keep = HashMap::from([("Math".to_string(), HashSet::from(["aaaaaaaaaaaaaaaa.png".to_string()]))]);
+        assert_eq!(prune(&ws, &keep).unwrap(), 2);
+        assert!(ws.join("Math/.images/aaaaaaaaaaaaaaaa.png").is_file());
+        assert!(!ws.join("Math/.images/bbbbbbbbbbbbbbbb.png").exists());
+        assert!(!ws.join("Old/.images").exists()); // emptied folders go
+        assert!(ws.join(".trash/Math/.images/bbbbbbbbbbbbbbbb.png").is_file());
+        // asking for it again (Undo) brings it back
+        assert_eq!(read(&ws, "Math", "bbbbbbbbbbbbbbbb.png").unwrap(), b"b");
+        assert!(ws.join("Math/.images/bbbbbbbbbbbbbbbb.png").is_file());
+        // saving the same picture again does too
+        save(&ws, "Old", "cccccccccccccccc.png", b"c").unwrap();
+        assert!(ws.join("Old/.images/cccccccccccccccc.png").is_file());
+        let _ = fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn moves_the_old_visible_folder() {
+        let ws = temp("legacy");
+        fs::create_dir_all(ws.join("Math/images")).unwrap();
+        fs::write(ws.join("Math/images/0123456789abcdef.png"), b"x").unwrap();
+        fs::write(ws.join("Math/images/mine.png"), b"y").unwrap();
+        move_legacy(&ws);
+        assert!(ws.join("Math/.images/0123456789abcdef.png").is_file());
+        assert!(ws.join("Math/images/mine.png").is_file()); // not ours
         let _ = fs::remove_dir_all(&ws);
     }
 

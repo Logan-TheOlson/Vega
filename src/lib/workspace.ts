@@ -89,9 +89,9 @@ export function applyRenames(files: Files, renames: [string, string][]): Files {
 const noteText = (n: Note, depth: number) => `---\nid: ${JSON.stringify(n.id)}\ntitle: ${JSON.stringify(n.title)}\nupdated: ${n.updated}\n---\n${toDiskBody(n.body, depth)}`;
 
 /** Reads a note file. Files from other editors have no header; their name becomes the title. */
-function parseNote(text: string, stem: string): { id: string | null; title: string; updated: number | null; body: string } {
+function parseNote(text: string, stem: string): { id: string | null; title: string; updated: number | null; body: string; raw: string } {
   const m = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
-  const plain = { id: null, title: stem, updated: null, body: fromDiskBody(text) };
+  const plain = { id: null, title: stem, updated: null, body: fromDiskBody(text), raw: text };
   if (!m) return plain;
   const lines = m[1].split(/\r?\n/).filter((l) => l.trim());
   // Something else that starts with a rule ("---") is part of the text, not a header.
@@ -107,7 +107,8 @@ function parseNote(text: string, stem: string): { id: string | null; title: stri
     id: typeof id === 'string' && id ? id : null,
     title: typeof title === 'string' ? title : stem,
     updated: typeof updated === 'number' && Number.isFinite(updated) ? updated : null,
-    body: fromDiskBody(text.slice(m[0].length))
+    body: fromDiskBody(text.slice(m[0].length)),
+    raw: text.slice(m[0].length)
   };
 }
 
@@ -245,6 +246,8 @@ export function fromTree(files: Files): { data: Data; dirs: Map<string, string>;
       if (!id || seen.has(id)) { id = uid(); adopted = true; }
       seen.add(id);
       if (n.updated === null) adopted = true;
+      const depth = 1 + (cut < 0 ? 0 : rel.slice(0, cut).split('/').length);
+      if (toDiskBody(n.body, depth) !== n.raw) adopted = true; // picture links written some other way are written again
       notes.push({ id, title: n.title, body: n.body, updated: n.updated ?? Date.now(), subjectId: meta.id, folderId: cut < 0 ? null : folder(rel.slice(0, cut)) });
     }
   }

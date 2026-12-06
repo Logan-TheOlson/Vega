@@ -175,13 +175,14 @@ pub fn run() {
             // Files deleted last session are gone for good now (their Undo has long expired).
             if let Ok(ws) = workspace::workspace_dir(app.handle()) {
                 files::purge_trash(&ws);
+                images::move_legacy(&ws);
             }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             workspace::read_workspace, workspace::write_workspace, workspace::read_legacy, workspace::finish_migration,
             backup_dir, get_backup_folder, set_backup_folder, run_daily_backup, export_backup, read_backup, save_pre_import,
-            files::add_file, files::export_backup_files, files::import_backup_files, files::migrate_files, files::trash_file, files::restore_file, files::open_file, files::open_link, images::save_image, images::read_image
+            files::add_file, files::export_backup_files, files::import_backup_files, files::migrate_files, files::trash_file, files::restore_file, files::open_file, files::open_link, images::save_image, images::read_image, images::prune_images
         ])
         .run(tauri::generate_context!())
         .expect("error while running Vega");

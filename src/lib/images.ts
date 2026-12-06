@@ -1,6 +1,6 @@
 /**
  * Pictures in notes. A note holds `![alt](images/<name>)`; the picture itself is a file in the subject's
- * `images` folder, named after its content (so pasting the same picture twice stores it once). On disk the
+ * hidden `.images` folder, named after its content (so pasting the same picture twice stores it once). On disk the
  * link is written relative to the note's own folder so any Markdown tool can show it (see `toDiskBody`).
  * Older notes carried the picture inside the text as a data address; `externalize` moves those out.
  */
@@ -25,7 +25,7 @@ export async function imageName(bytes: Uint8Array, mime: string): Promise<string
 
 const DATA_IMAGE = /(!\[[^\]]*\]\()(data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+)(\))/g;
 const REF = /(!\[[^\]]*\]\()images\/([0-9a-f]{16}\.(?:png|jpg|gif|webp))(\))/g;
-const DISK_REF = /(!\[[^\]]*\]\()(?:\.\.\/)+images\/([0-9a-f]{16}\.(?:png|jpg|gif|webp))(\))/g;
+const DISK_REF = /(!\[[^\]]*\]\()(?:\.\.\/)+\.?images\/([0-9a-f]{16}\.(?:png|jpg|gif|webp))(\))/g;
 
 export function bytesToBase64(bytes: Uint8Array): string {
   let s = '';
@@ -37,9 +37,9 @@ export const base64ToBytes = (b64: string): Uint8Array => Uint8Array.from(atob(b
 /** The links of a note as they are written to its file: relative to the note's folder, `depth` levels below the subject's. */
 export function toDiskBody(body: string, depth: number): string {
   if (!body.includes('](images/')) return body;
-  return body.replace(REF, (_m, a, name, z) => `${a}${'../'.repeat(depth)}images/${name}${z}`);
+  return body.replace(REF, (_m, a, name, z) => `${a}${'../'.repeat(depth)}.images/${name}${z}`);
 }
-/** The reverse: whatever number of `../` a file used, the note keeps the plain `images/<name>`. */
+/** The reverse: whatever number of `../` a file used (and whether the folder is `.images` or the old `images`), the note keeps the plain `images/<name>`. */
 export function fromDiskBody(body: string): string {
   if (!body.includes('images/')) return body;
   return body.replace(DISK_REF, (_m, a, name, z) => `${a}images/${name}${z}`);

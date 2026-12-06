@@ -19,11 +19,12 @@ describe('links on disk', () => {
   const body = 'a ![pic](images/0123456789abcdef.png) b ![x](https://e.test/images/y.png) ![z](images/short.png)\n';
   it('are relative to the note and read back unchanged', () => {
     const disk = toDiskBody(body, 3);
-    expect(disk).toContain('![pic](../../../images/0123456789abcdef.png)');
+    expect(disk).toContain('![pic](../../../.images/0123456789abcdef.png)');
     expect(disk).toContain('(https://e.test/images/y.png)');
     expect(disk).toContain('(images/short.png)'); // not one of ours
     expect(fromDiskBody(disk)).toBe(body);
     expect(fromDiskBody(toDiskBody(body, 1))).toBe(body);
+    expect(fromDiskBody('![o](../images/0123456789abcdef.png)')).toBe('![o](images/0123456789abcdef.png)'); // the old visible folder
   });
   it('are found by name', () => { expect(imageNames(body)).toEqual(['0123456789abcdef.png']); });
 });

@@ -4,10 +4,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const disk = new Map<string, string>();
 let legacy = '';
 const calls: string[] = [];
+const pruned: Record<string, string[]>[] = [];
 const images = new Map<string, Uint8Array>(); // `${dir}/${name}` -> bytes
 const invokeMock = vi.fn(async (cmd: string, args?: any, opts?: any): Promise<any> => {
   calls.push(cmd);
   switch (cmd) {
+    case 'prune_images': pruned.push(args.keep); return 0;
     case 'save_image': images.set(`${decodeURIComponent(opts.headers['x-dir'])}/${opts.headers['x-name']}`, args); return;
     case 'read_image': { const b = images.get(`${args.dir}/${args.name}`); if (!b) throw new Error('missing'); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); }
     case 'read_workspace': return [...disk].map(([path, content]) => ({ path, content }));
@@ -33,6 +35,7 @@ const keys = () => [...disk.keys()].sort();
 beforeEach(() => {
   disk.clear();
   images.clear();
+  pruned.length = 0;
   legacy = '';
   calls.length = 0;
   invokeMock.mockClear();
@@ -208,7 +211,7 @@ describe('pictures in notes', () => {
     const body = store.notes.find((n) => n.id === 'n')!.body;
     expect(body).toMatch(/^hi !\[p\]\(images\/[0-9a-f]{16}\.png\)\n$/);
     expect(images.size).toBe(1);
-    expect(disk.get('Math/notes/A.md')).toMatch(/\]\(\.\.\/images\/[0-9a-f]{16}\.png\)/);
+    expect(disk.get('Math/notes/A.md')).toMatch(/\]\(\.\.\/\.images\/[0-9a-f]{16}\.png\)/);
     expect(disk.get('Math/notes/A.md')).not.toContain('data:image');
   });
 
@@ -224,5 +227,31 @@ describe('pictures in notes', () => {
     const json = invokeMock.mock.calls.find((c) => c[0] === 'run_daily_backup')![1].json as string;
     expect(json).toContain(uri);
     expect(json).not.toContain('images/');
+  });
+
+  it('asks for unused pictures to be trashed once the notes are saved, keeping the ones still linked', async () => {
+    await store.init();
+    const s = store.addSubject('Math');
+    const a = await store.saveImage(s, png, 'image/png');
+    const n = store.addNote(s);
+    store.notes.find((x) => x.id === n)!.body = `![p](${a})`;
+    await store.flush();
+    pruned.length = 0;
+    await store.pruneImages();
+    expect(pruned).toEqual([{ Math: [a.slice('images/'.length)] }]);
+    store.notes.find((x) => x.id === n)!.body = 'no picture now';
+    await store.flush();
+    pruned.length = 0;
+    await store.pruneImages();
+    expect(pruned).toEqual([{ Math: [] }]); // nothing is used any more
+  });
+
+  it('does not prune while there are unsaved changes', async () => {
+    await store.init();
+    const s = store.addSubject('Math');
+    store.addNote(s);
+    pruned.length = 0;
+    await store.pruneImages();
+    expect(pruned).toEqual([]);
   });
 });

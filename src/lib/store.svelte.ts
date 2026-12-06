@@ -4,7 +4,7 @@ import { ask, open, save } from '@tauri-apps/plugin-dialog';
 import { moveBefore } from './reorder';
 import { applyScope, type Draft, type Scope } from './eventedit';
 import { applyRenames, assignDirs, diffTree, fromTree, owned, renamesFor, sameTree, toTree, uniqueAttachmentNames, type Files } from './workspace';
-import { IMAGE_SRC, externalize, imageName, inline } from './images';
+import { IMAGE_SRC, externalize, imageName, imageNames, inline } from './images';
 import { CURRENT_VERSION, SUBJECT_COLORS, firstOccurrence, formatDue, nextOccurrence, parseData, ymd, type Attachment, type Data, type Folder, type Note, type Repeat, type Step, type Subject, type SubjectEvent, type Task } from './model';
 
 export { ymd };
@@ -184,6 +184,25 @@ class Store {
     try {
       if (await this.#externalizeNotes(this.notes, (id) => this.#dirFor(id))) this.save();
     } catch { /* they stay in the text, and it is tried again next time */ }
+    this.#schedulePrune(0);
+  }
+
+  #pruneTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Soon after the notes are saved, pictures that no note links to are put in the trash (see `images.rs`). */
+  #schedulePrune(ms = 4000) {
+    clearTimeout(this.#pruneTimer);
+    this.#pruneTimer = setTimeout(() => void this.pruneImages(), ms);
+  }
+  /** Never runs on data that did not load, or while there are unsaved changes: only saved notes decide what is used. */
+  async pruneImages() {
+    if (!this.loaded || this.#readOnly || this.#dirty) return;
+    const keep: Record<string, string[]> = {};
+    for (const n of this.notes) {
+      if (!n.subjectId) continue;
+      const dir = this.#diskDirs.get(n.subjectId);
+      if (dir) (keep[dir] ??= []).push(...imageNames(n.body));
+    }
+    try { await this.#serial(() => invoke('prune_images', { keep })); } catch { /* tried again after the next save */ }
   }
 
   /** The data for a backup: one file, so pictures are put back into the note text. */
@@ -230,6 +249,7 @@ class Store {
         this.#dirs = new Map(dirs);
       });
       this.error = '';
+      this.#schedulePrune();
       return true;
     } catch (e) {
       this.#dirty = true;

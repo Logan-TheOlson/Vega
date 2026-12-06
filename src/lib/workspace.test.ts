@@ -126,12 +126,17 @@ describe('toTree / fromTree', () => {
     d.notes.find((n) => n.id === 'n1')!.body = `top ${link}`;
     d.notes.find((n) => n.id === 'n3')!.body = `deep ${link}`;
     const files = toTree(d, assignDirs(d.subjects, new Map()));
-    expect(files.get('Chemistry/notes/Lab 3.md')).toContain('![p](../images/0123456789abcdef.png)');
-    expect(files.get('Chemistry/notes/Exams/Old/Old stuff.md')).toContain('![p](../../../images/0123456789abcdef.png)');
+    expect(files.get('Chemistry/notes/Lab 3.md')).toContain('![p](../.images/0123456789abcdef.png)');
+    expect(files.get('Chemistry/notes/Exams/Old/Old stuff.md')).toContain('![p](../../../.images/0123456789abcdef.png)');
     const back = fromTree(files);
     expect(back.data.notes.find((n) => n.id === 'n1')!.body).toBe(`top ${link}`);
     expect(back.data.notes.find((n) => n.id === 'n3')!.body).toBe(`deep ${link}`);
     expect(sameTree(toTree(back.data, back.dirs), files)).toBe(true);
+    // a note still linking the old visible folder is read fine and flagged to be written again
+    files.set('Chemistry/notes/Lab 3.md', files.get('Chemistry/notes/Lab 3.md')!.replace('.images/', 'images/'));
+    const old = fromTree(files);
+    expect(old.adopted).toBe(true);
+    expect(old.data.notes.find((n) => n.id === 'n1')!.body).toBe(`top ${link}`);
   });
 
   it('numbers notes with the same title in one folder', () => {
