@@ -33,6 +33,26 @@ export const THEMES: Theme[] = [
   {
     id: 'daylight', name: 'Daylight', light: true,
     colors: { bg: '#f4f6fb', glow: '#ffffff', panel: '#ffffff', surface: '#eef1fa', raise: '#f7f8fd', hi: '#e6ebf8', chip: '#dde4f7', field: '#ffffff', deep: '#e3e8f5', sidebar: '#eaeef8', line: '#d5dbea', text: '#1c2240', muted: '#6a7194', due: '#4a5280', accent: '#2f6bff', accent2: '#8a4fff', danger: '#d6334d' }
+  },
+  {
+    id: 'cocoa', name: 'Cocoa', light: false,
+    colors: { bg: '#1c1512', glow: '#33261e', panel: '#2a201a', surface: '#30241d', raise: '#271d17', hi: '#3a2c23', chip: '#4a382c', field: '#211914', deep: '#17110e', sidebar: '#140e0b', line: '#4d3a2e', text: '#f3e6d8', muted: '#b39a86', due: '#e3c9a8', accent: '#e8a76b', accent2: '#d98c8c', danger: '#ef7d6e' }
+  },
+  {
+    id: 'lavender-night', name: 'Lavender night', light: false,
+    colors: { bg: '#17142b', glow: '#2a2450', panel: '#231f3f', surface: '#272246', raise: '#201c3a', hi: '#2f2a55', chip: '#3b3466', field: '#1c1834', deep: '#13102a', sidebar: '#100d24', line: '#3f3870', text: '#ece7ff', muted: '#a49ccc', due: '#cdc3f2', accent: '#b9a2ff', accent2: '#ffa6c9', danger: '#ff8aa0' }
+  },
+  {
+    id: 'rainy-window', name: 'Rainy window', light: false,
+    colors: { bg: '#0f1a22', glow: '#1c3140', panel: '#172733', surface: '#192d3a', raise: '#142430', hi: '#203b4b', chip: '#27475a', field: '#11202a', deep: '#0c161d', sidebar: '#0a1319', line: '#2c4a5c', text: '#dcebf2', muted: '#86a3b3', due: '#b5d1de', accent: '#7fc8d9', accent2: '#e6b98a', danger: '#f0827a' }
+  },
+  {
+    id: 'matcha', name: 'Matcha', light: false,
+    colors: { bg: '#181c14', glow: '#2a3322', panel: '#222a1c', surface: '#272f20', raise: '#1f261a', hi: '#2f3a27', chip: '#3a4730', field: '#1c2217', deep: '#14180f', sidebar: '#10140c', line: '#414f35', text: '#eaf0dc', muted: '#9fae8a', due: '#cddab5', accent: '#b5d37a', accent2: '#e9c46a', danger: '#e8826f' }
+  },
+  {
+    id: 'peach-tea', name: 'Peach tea', light: true,
+    colors: { bg: '#fbf1e6', glow: '#fff8ef', panel: '#fffaf3', surface: '#f6e7d7', raise: '#fbefe1', hi: '#f2dfcb', chip: '#ecd3b8', field: '#fffdf9', deep: '#efdcc7', sidebar: '#f4e4d2', line: '#e3cdb4', text: '#46322a', muted: '#8f7565', due: '#7a5a48', accent: '#d9714f', accent2: '#a8627a', danger: '#c8433a' }
   }
 ];
 

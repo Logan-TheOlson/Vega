@@ -3,6 +3,7 @@
   import { hasModifier, isTyping } from './keys';
   import Select from './Select.svelte';
   import NoteEditor from './NoteEditor.svelte';
+  import { prepareImage } from './format/image';
   import NotesTree from './NotesTree.svelte';
   import { snippetStore } from './latex/snippetStore.svelte';
   import { tick } from 'svelte';
@@ -92,7 +93,15 @@
         {#key active.id}
           <NoteEditor value={active.body} snippets={() => snippetStore.compiled}
             onchange={(doc) => { active.body = doc; store.touchNote(active); }}
-            onerror={(m) => store.showToast(m)} />
+            onerror={(m) => store.showToast(m)}
+            images={{
+              save: async (file) => {
+                if (!active?.subjectId) throw new Error('Put this note in a subject to add pictures.');
+                const { bytes, mime } = await prepareImage(file);
+                return store.saveImage(active.subjectId, bytes, mime);
+              },
+              url: async (src) => (active?.subjectId ? store.imageUrl(active.subjectId, src) : null)
+            }} />
         {/key}
       </div>
     {:else}

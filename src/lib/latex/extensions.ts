@@ -4,6 +4,7 @@ import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { markdown } from '@codemirror/lang-markdown';
 import { GFM } from '@lezer/markdown';
 import { richText } from '../format/live';
+import type { NoteImages } from '../format/image';
 import { focusState, touchesSelection, trackFocus } from '../format/focus';
 import { HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/language';
 import { EditorState, Prec, StateField, type Extension, type Range } from '@codemirror/state';
@@ -234,6 +235,7 @@ export type EditorOptions = {
   placeholderText?: string;
   onRequestLink?: () => void;
   onError?: (message: string) => void;
+  images?: NoteImages;
   onUpdate?: (view: EditorView) => void;
 };
 
@@ -250,7 +252,7 @@ export function noteExtensions(o: EditorOptions): Extension[] {
     closeBrackets(),
     EditorState.languageData.of(() => [{ closeBrackets: { brackets: ['(', '[', '{', '$'] } }]),
     markdown({ extensions: GFM }),
-    richText({ math: (state) => state.field(mathRanges), onRequestLink: o.onRequestLink ?? (() => {}), onError: o.onError ?? (() => {}) }),
+    richText({ math: (state) => state.field(mathRanges), onRequestLink: o.onRequestLink ?? (() => {}), onError: o.onError ?? (() => {}), images: o.images }),
     syntaxHighlighting(markdownStyle),
     hideMarks,
     keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap]), // Backspace on an opening ( [ { or $ also removes its pair

@@ -1,4 +1,5 @@
 mod files;
+mod images;
 mod workspace;
 
 use std::{fs, io, path::{Path, PathBuf}, sync::Mutex};
@@ -180,7 +181,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             workspace::read_workspace, workspace::write_workspace, workspace::read_legacy, workspace::finish_migration,
             backup_dir, get_backup_folder, set_backup_folder, run_daily_backup, export_backup, read_backup, save_pre_import,
-            files::add_file, files::export_backup_files, files::import_backup_files, files::migrate_files, files::trash_file, files::restore_file, files::open_file, files::open_link
+            files::add_file, files::export_backup_files, files::import_backup_files, files::migrate_files, files::trash_file, files::restore_file, files::open_file, files::open_link, images::save_image, images::read_image
         ])
         .run(tauri::generate_context!())
         .expect("error while running Vega");

@@ -60,7 +60,7 @@ describe('toTree / fromTree', () => {
     const d = sample();
     const files = toTree(d, assignDirs(d.subjects, new Map()));
     expect([...files.keys()].sort()).toEqual([
-      'Chemistry/attachments.json', 'Chemistry/notes/Exams/Midterm_ prep_.md', 'Chemistry/notes/Exams/Old/Old stuff.md',
+      'Chemistry/attachments.json', 'Chemistry/folders.json', 'Chemistry/notes/Exams/Midterm_ prep_.md', 'Chemistry/notes/Exams/Old/Old stuff.md',
       'Chemistry/notes/Empty/', 'Chemistry/notes/Lab 3.md', 'Chemistry/subject.json', 'Chemistry/tasks.json',
       'History/dates.json', 'History/notes/Lab 3.md', 'History/subject.json', 'History/tasks.json', 'vega.json'
     ].sort());
@@ -83,7 +83,54 @@ describe('toTree / fromTree', () => {
     const names = (id: string | null): string[] => { const f = back.data.folders.find((x) => x.id === id); return f ? [...names(f.parentId), f.name] : []; };
     expect(names(back.data.notes.find((n) => n.id === 'n3')!.folderId)).toEqual(['Exams', 'Old']);
     expect(back.data.folders.map((f) => f.name).sort()).toEqual(['Empty', 'Exams', 'Old']);
-    // folder ids are made up on load, but the layout they produce is the same
+    // the ids come back as they were written, and the layout they produce is the same
+    expect(back.data.folders.map((f) => f.id).sort()).toEqual(['f1', 'f2', 'f3']);
+    expect(sameTree(toTree(back.data, back.dirs), files)).toBe(true);
+  });
+
+  it('keeps a folder\'s id when it is renamed or moved', () => {
+    const d = sample();
+    const renamed = { ...d, folders: d.folders.map((f) => (f.id === 'f1' ? { ...f, name: 'Finals' } : f.id === 'f3' ? { ...f, parentId: 'f2' } : f)) };
+    const back = fromTree(toTree(renamed, assignDirs(renamed.subjects, new Map())));
+    expect(back.adopted).toBe(false);
+    expect(back.data.folders.find((f) => f.id === 'f1')!.name).toBe('Finals');
+    expect(back.data.folders.find((f) => f.id === 'f3')).toMatchObject({ name: 'Empty', parentId: 'f2' });
+    expect(back.data.notes.find((n) => n.id === 'n3')!.folderId).toBe('f2');
+  });
+
+  it('gives folders made elsewhere an id, and a copied folder a new one', () => {
+    const d = sample();
+    const files = toTree(d, assignDirs(d.subjects, new Map()));
+    files.set('Chemistry/notes/New/a.md', 'x');
+    const added = fromTree(files);
+    expect(added.adopted).toBe(true);
+    const id = added.data.folders.find((f) => f.name === 'New')!.id;
+    expect(id).toBeTruthy();
+    // saved, then read again, it is the same
+    const again = fromTree(toTree(added.data, added.dirs));
+    expect(again.adopted).toBe(false);
+    expect(again.data.folders.find((f) => f.name === 'New')!.id).toBe(id);
+    // a folder copied with its folders.json would repeat an id
+    const copy = toTree(d, assignDirs(d.subjects, new Map()));
+    const list = JSON.parse(copy.get('Chemistry/folders.json')!);
+    list.find((x: any) => x.path === 'Empty').id = 'f1';
+    copy.set('Chemistry/folders.json', JSON.stringify(list));
+    const fixed = fromTree(copy);
+    expect(fixed.adopted).toBe(true);
+    expect(new Set(fixed.data.folders.map((f) => f.id)).size).toBe(fixed.data.folders.length);
+  });
+
+  it('writes picture links relative to the note, and reads them back', () => {
+    const link = '![p](images/0123456789abcdef.png)';
+    const d = sample();
+    d.notes.find((n) => n.id === 'n1')!.body = `top ${link}`;
+    d.notes.find((n) => n.id === 'n3')!.body = `deep ${link}`;
+    const files = toTree(d, assignDirs(d.subjects, new Map()));
+    expect(files.get('Chemistry/notes/Lab 3.md')).toContain('![p](../images/0123456789abcdef.png)');
+    expect(files.get('Chemistry/notes/Exams/Old/Old stuff.md')).toContain('![p](../../../images/0123456789abcdef.png)');
+    const back = fromTree(files);
+    expect(back.data.notes.find((n) => n.id === 'n1')!.body).toBe(`top ${link}`);
+    expect(back.data.notes.find((n) => n.id === 'n3')!.body).toBe(`deep ${link}`);
     expect(sameTree(toTree(back.data, back.dirs), files)).toBe(true);
   });
 

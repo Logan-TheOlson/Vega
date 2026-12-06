@@ -1,0 +1,79 @@
+/**
+ * Pictures in notes. A note holds `![alt](images/<name>)`; the picture itself is a file in the subject's
+ * `images` folder, named after its content (so pasting the same picture twice stores it once). On disk the
+ * link is written relative to the note's own folder so any Markdown tool can show it (see `toDiskBody`).
+ * Older notes carried the picture inside the text as a data address; `externalize` moves those out.
+ */
+
+const EXT: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' };
+const MIME: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
+
+/** What an image file in the folder is called: 16 hex digits of its content hash, and its type. */
+export const IMAGE_NAME = /^[0-9a-f]{16}\.(?:png|jpg|gif|webp)$/;
+/** The link a note keeps for a picture. */
+export const IMAGE_SRC = /^images\/([0-9a-f]{16}\.(?:png|jpg|gif|webp))$/;
+
+export const mimeOf = (name: string) => MIME[name.slice(name.lastIndexOf('.') + 1)] ?? 'application/octet-stream';
+
+/** The name a picture is stored under. */
+export async function imageName(bytes: Uint8Array, mime: string): Promise<string> {
+  const ext = EXT[mime];
+  if (!ext) throw new Error('That kind of image is not supported (use PNG, JPEG, GIF or WebP).');
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as BufferSource));
+  return `${[...digest.slice(0, 8)].map((b) => b.toString(16).padStart(2, '0')).join('')}.${ext}`;
+}
+
+const DATA_IMAGE = /(!\[[^\]]*\]\()(data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+)(\))/g;
+const REF = /(!\[[^\]]*\]\()images\/([0-9a-f]{16}\.(?:png|jpg|gif|webp))(\))/g;
+const DISK_REF = /(!\[[^\]]*\]\()(?:\.\.\/)+images\/([0-9a-f]{16}\.(?:png|jpg|gif|webp))(\))/g;
+
+export function bytesToBase64(bytes: Uint8Array): string {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+export const base64ToBytes = (b64: string): Uint8Array => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+
+/** The links of a note as they are written to its file: relative to the note's folder, `depth` levels below the subject's. */
+export function toDiskBody(body: string, depth: number): string {
+  if (!body.includes('](images/')) return body;
+  return body.replace(REF, (_m, a, name, z) => `${a}${'../'.repeat(depth)}images/${name}${z}`);
+}
+/** The reverse: whatever number of `../` a file used, the note keeps the plain `images/<name>`. */
+export function fromDiskBody(body: string): string {
+  if (!body.includes('images/')) return body;
+  return body.replace(DISK_REF, (_m, a, name, z) => `${a}images/${name}${z}`);
+}
+
+/** Every stored picture a body links to. */
+export function imageNames(body: string): string[] {
+  return [...new Set([...body.matchAll(REF)].map((m) => m[2]))];
+}
+
+/**
+ * Moves the pictures that sit inside a note's text (as data addresses) into files: `save` stores one and returns its
+ * name. A picture that cannot be stored is left where it is.
+ */
+export async function externalize(body: string, save: (mime: string, bytes: Uint8Array) => Promise<string | null>): Promise<string> {
+  if (!body.includes('data:image/')) return body;
+  const found = [...body.matchAll(DATA_IMAGE)];
+  if (!found.length) return body;
+  const names = new Map<string, string | null>();
+  for (const m of found) {
+    if (names.has(m[2])) continue;
+    try { names.set(m[2], await save(`image/${m[3]}`, base64ToBytes(m[2].slice(m[2].indexOf(',') + 1)))); } catch { names.set(m[2], null); }
+  }
+  return body.replace(DATA_IMAGE, (whole, a, uri, _t, z) => { const n = names.get(uri); return n ? `${a}images/${n}${z}` : whole; });
+}
+
+/** The opposite, for backups: puts the pictures back into the text, so a backup is one self-contained file. */
+export async function inline(body: string, read: (name: string) => Promise<Uint8Array | null>): Promise<string> {
+  const names = imageNames(body);
+  if (!names.length) return body;
+  const uris = new Map<string, string>();
+  for (const n of names) {
+    const bytes = await read(n).catch(() => null);
+    if (bytes) uris.set(n, `data:${mimeOf(n)};base64,${bytesToBase64(bytes)}`);
+  }
+  return body.replace(REF, (whole, a, name, z) => (uris.has(name) ? `${a}${uris.get(name)}${z}` : whole));
+}

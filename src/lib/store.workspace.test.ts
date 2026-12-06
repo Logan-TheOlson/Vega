@@ -4,9 +4,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const disk = new Map<string, string>();
 let legacy = '';
 const calls: string[] = [];
-const invokeMock = vi.fn(async (cmd: string, args?: any): Promise<any> => {
+const images = new Map<string, Uint8Array>(); // `${dir}/${name}` -> bytes
+const invokeMock = vi.fn(async (cmd: string, args?: any, opts?: any): Promise<any> => {
   calls.push(cmd);
   switch (cmd) {
+    case 'save_image': images.set(`${decodeURIComponent(opts.headers['x-dir'])}/${opts.headers['x-name']}`, args); return;
+    case 'read_image': { const b = images.get(`${args.dir}/${args.name}`); if (!b) throw new Error('missing'); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); }
     case 'read_workspace': return [...disk].map(([path, content]) => ({ path, content }));
     case 'read_legacy': return legacy;
     case 'finish_migration': legacy = ''; return;
@@ -19,7 +22,7 @@ const invokeMock = vi.fn(async (cmd: string, args?: any): Promise<any> => {
     default: return '';
   }
 });
-vi.mock('@tauri-apps/api/core', () => ({ invoke: (cmd: string, args?: any) => invokeMock(cmd, args) }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke: (cmd: string, args?: any, opts?: any) => invokeMock(cmd, args, opts) }));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ ask: vi.fn(), open: vi.fn(), save: vi.fn() }));
 
 const { store } = await import('./store.svelte');
@@ -29,6 +32,7 @@ const keys = () => [...disk.keys()].sort();
 
 beforeEach(() => {
   disk.clear();
+  images.clear();
   legacy = '';
   calls.length = 0;
   invokeMock.mockClear();
@@ -174,5 +178,51 @@ describe('the workspace folder', () => {
     invokeMock.mockClear();
     await store.dailyBackup();
     expect(invokeMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('pictures in notes', () => {
+  const png = new Uint8Array([137, 80, 78, 71, 9, 8, 7]);
+  const uri = `data:image/png;base64,${btoa(String.fromCharCode(...png))}`;
+  const settle = () => new Promise((r) => setTimeout(r, 20));
+
+  it('stores a picture in the subject\'s images folder and finds it again', async () => {
+    await store.init();
+    const s = store.addSubject('Math & Physics');
+    const src = await store.saveImage(s, png, 'image/png');
+    expect(src).toMatch(/^images\/[0-9a-f]{16}\.png$/);
+    expect([...images.keys()]).toEqual([`Math & Physics/${src.slice('images/'.length)}`]);
+    expect(await store.saveImage(s, png, 'image/png')).toBe(src); // the same picture, the same file
+    expect(await store.imageUrl(s, src)).toMatch(/^blob:/);
+    expect(await store.imageUrl(s, 'images/0000000000000000.png')).toBeNull();
+    expect(await store.imageUrl(s, 'https://x.test/a.png')).toBeNull();
+  });
+
+  it('moves pictures out of older notes at launch', async () => {
+    disk.set('vega.json', JSON.stringify({ version: 7, subjects: [{ id: 's', dir: 'Math' }] }));
+    disk.set('Math/subject.json', JSON.stringify({ id: 's', name: 'Math', color: '#8ab4ff', created: 1 }));
+    disk.set('Math/notes/A.md', `---\nid: "n"\ntitle: "A"\nupdated: 5\n---\nhi ![p](${uri})\n`);
+    await store.init();
+    await settle();
+    await store.flush();
+    const body = store.notes.find((n) => n.id === 'n')!.body;
+    expect(body).toMatch(/^hi !\[p\]\(images\/[0-9a-f]{16}\.png\)\n$/);
+    expect(images.size).toBe(1);
+    expect(disk.get('Math/notes/A.md')).toMatch(/\]\(\.\.\/images\/[0-9a-f]{16}\.png\)/);
+    expect(disk.get('Math/notes/A.md')).not.toContain('data:image');
+  });
+
+  it('puts pictures back into a backup, so it is one file', async () => {
+    await store.init();
+    const s = store.addSubject('Math');
+    const src = await store.saveImage(s, png, 'image/png');
+    const n = store.addNote(s);
+    store.notes.find((x) => x.id === n)!.body = `look ![p](${src})`;
+    await store.flush();
+    invokeMock.mockClear();
+    await store.dailyBackup();
+    const json = invokeMock.mock.calls.find((c) => c[0] === 'run_daily_backup')![1].json as string;
+    expect(json).toContain(uri);
+    expect(json).not.toContain('images/');
   });
 });

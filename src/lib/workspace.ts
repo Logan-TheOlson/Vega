@@ -8,11 +8,14 @@
  *   <Subject>/tasks.json            tasks and projects
  *   <Subject>/dates.json            dates (with their repeat rules)
  *   <Subject>/attachments.json      the files and links listed under Files
+ *   <Subject>/folders.json          each note folder's id, so a folder keeps its identity when it is renamed or moved
  *   <Subject>/notes/<Folder>/<Title>.md   a note: a small header (id, title, updated), then the text
  *   <Subject>/files/<name>          the attached files themselves
+ *   <Subject>/images/<hash>.<ext>   pictures pasted into notes (written and read by the Rust side, not part of the tree)
  *
  * A "tree" is a map from a relative path to its text. A path ending in "/" stands for an empty folder.
  */
+import { fromDiskBody, toDiskBody } from './images';
 import { CURRENT_VERSION, parseData, type Attachment, type Data, type Folder, type Note, type Subject, type SubjectEvent, type Task } from './model';
 
 export type Files = Map<string, string>;
@@ -82,12 +85,13 @@ export function applyRenames(files: Files, renames: [string, string][]): Files {
 
 // ---- Notes ----
 
-const noteText = (n: Note) => `---\nid: ${JSON.stringify(n.id)}\ntitle: ${JSON.stringify(n.title)}\nupdated: ${n.updated}\n---\n${n.body}`;
+/** A note's file. `depth` is how far below the subject's folder it sits, which the picture links are written relative to. */
+const noteText = (n: Note, depth: number) => `---\nid: ${JSON.stringify(n.id)}\ntitle: ${JSON.stringify(n.title)}\nupdated: ${n.updated}\n---\n${toDiskBody(n.body, depth)}`;
 
 /** Reads a note file. Files from other editors have no header; their name becomes the title. */
 function parseNote(text: string, stem: string): { id: string | null; title: string; updated: number | null; body: string } {
   const m = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
-  const plain = { id: null, title: stem, updated: null, body: text };
+  const plain = { id: null, title: stem, updated: null, body: fromDiskBody(text) };
   if (!m) return plain;
   const lines = m[1].split(/\r?\n/).filter((l) => l.trim());
   // Something else that starts with a rule ("---") is part of the text, not a header.
@@ -103,7 +107,7 @@ function parseNote(text: string, stem: string): { id: string | null; title: stri
     id: typeof id === 'string' && id ? id : null,
     title: typeof title === 'string' ? title : stem,
     updated: typeof updated === 'number' && Number.isFinite(updated) ? updated : null,
-    body: text.slice(m[0].length)
+    body: fromDiskBody(text.slice(m[0].length))
   };
 }
 
@@ -135,6 +139,8 @@ export function toTree(data: Data, dirs: Map<string, string>): Files {
       }
     };
     place(null, '');
+    const ids = mine.filter((f) => path.has(f.id)).map((f) => ({ id: f.id, path: path.get(f.id)!, created: f.created })).sort((a, b) => a.path.localeCompare(b.path));
+    if (ids.length) files.set(`${d}/folders.json`, json(ids));
 
     const used = new Set<string>(); // folders that hold something
     const taken = new Map<string, Set<string>>(); // note names in use, per folder
@@ -142,7 +148,7 @@ export function toTree(data: Data, dirs: Map<string, string>): Files {
     for (const n of notes) {
       const dir = n.folderId ? path.get(n.folderId) ?? '' : '';
       const set = taken.get(dir) ?? taken.set(dir, new Set()).get(dir)!;
-      files.set(`${d}/notes/${dir ? `${dir}/` : ''}${unique(safeName(n.title, 'Untitled'), set, '.md')}`, noteText(n));
+      files.set(`${d}/notes/${dir ? `${dir}/` : ''}${unique(safeName(n.title, 'Untitled'), set, '.md')}`, noteText(n, 1 + (dir ? dir.split('/').length : 0)));
       for (let p = dir; p; p = p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '') used.add(p);
     }
     for (const f of mine) {
@@ -159,7 +165,7 @@ export function toTree(data: Data, dirs: Map<string, string>): Files {
 export function owned(path: string): boolean {
   if (path === INDEX) return true;
   const parts = path.split('/');
-  if (parts.length === 2 && /^(subject|tasks|dates|attachments)\.json$/.test(parts[1])) return true;
+  if (parts.length === 2 && /^(subject|tasks|dates|attachments|folders)\.json$/.test(parts[1])) return true;
   return parts.length >= 3 && parts[1] === 'notes' && (path.endsWith('.md') || path.endsWith('/'));
 }
 
@@ -191,6 +197,7 @@ export function fromTree(files: Files): { data: Data; dirs: Map<string, string>;
   const subjects: Subject[] = [], tasks: Task[] = [], events: SubjectEvent[] = [], attachments: Attachment[] = [], notes: Note[] = [], folders: Folder[] = [];
   const dirs = new Map<string, string>();
   const seen = new Set<string>(); // ids already used by a note
+  const seenFolders = new Set<string>(); // ids already used by a folder
   let adopted = false;
 
   for (const d of dirList) {
@@ -206,15 +213,24 @@ export function fromTree(files: Files): { data: Data; dirs: Map<string, string>;
     attachments.push(...own<Attachment>(parseList(files, `${d}/attachments.json`)));
 
     const root = `${d}/notes/`;
+    const known = new Map<string, { id: string; created: number }>(); // what folders.json says about each path
+    for (const x of parseList(files, `${d}/folders.json`)) {
+      if (x && typeof x.id === 'string' && x.id && typeof x.path === 'string' && !known.has(x.path)) known.set(x.path, { id: x.id, created: typeof x.created === 'number' ? x.created : 0 });
+    }
     const folderId = new Map<string, string>(); // path -> id
     const folder = (path: string): string | null => {
       if (!path) return null;
       let id = folderId.get(path);
       if (!id) {
         const cut = path.lastIndexOf('/');
-        id = `${meta.id}:${path}`;
+        // A folder keeps the id folders.json gave it. A new one (made outside Vega, or before ids were kept) gets
+        // the id its path used to stand for, or a fresh one if that is taken, and the result is saved.
+        const k = known.get(path);
+        id = k && !seenFolders.has(k.id) ? k.id : seenFolders.has(`${meta.id}:${path}`) ? uid() : `${meta.id}:${path}`;
+        if (!k || k.id !== id) adopted = true;
+        seenFolders.add(id);
         folderId.set(path, id);
-        folders.push({ id, name: path.slice(cut + 1), parentId: cut < 0 ? null : folder(path.slice(0, cut)), subjectId: meta.id, created: 0 });
+        folders.push({ id, name: path.slice(cut + 1), parentId: cut < 0 ? null : folder(path.slice(0, cut)), subjectId: meta.id, created: k?.created ?? 0 });
       }
       return id;
     };

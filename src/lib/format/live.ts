@@ -14,7 +14,8 @@ import {
   toggleUnderline, type Block, type Spec
 } from './commands';
 import { touchesSelection } from './focus';
-import { imageFiles, imageToDataUri } from './image';
+import { imageFiles, type NoteImages } from './image';
+import { IMAGE_SRC } from '../images';
 import { lineAlign, scanInline, styleString } from './inline';
 
 export type RichTextOptions = {
@@ -22,6 +23,8 @@ export type RichTextOptions = {
   /** Ctrl+K: the toolbar asks for the address. */
   onRequestLink: () => void;
   onError: (message: string) => void;
+  /** Where pictures are kept. Without it, pasting a picture does nothing and only old inline pictures show. */
+  images?: NoteImages;
 };
 
 const touches = touchesSelection;
@@ -48,11 +51,14 @@ class CheckboxWidget extends WidgetType {
 }
 
 class ImageWidget extends WidgetType {
-  constructor(readonly src: string, readonly alt: string) { super(); }
+  constructor(readonly src: string, readonly alt: string, readonly images?: NoteImages) { super(); }
   eq(o: ImageWidget) { return o.src === this.src && o.alt === this.alt; }
   toDOM(view: EditorView) {
     const img = document.createElement('img');
-    img.src = this.src;
+    if (IMAGE_SRC.test(this.src)) {
+      // a stored picture: fetched from its file
+      this.images?.url(this.src).then((u) => { if (u) img.src = u; else img.title = 'Picture not found'; }).catch(() => (img.title = 'Picture not found'));
+    } else img.src = this.src;
     img.alt = this.alt;
     img.className = 'cm-note-image';
     img.draggable = false;
@@ -109,8 +115,8 @@ function build(view: EditorView, opts: RichTextOptions): DecorationSet {
       if (line.text.includes('![')) {
         for (const m of line.text.matchAll(/!\[([^\]]*)\]\(([^)\s]+)\)/g)) {
           const a = line.from + m.index!;
-          if (!SAFE_IMAGE.test(m[2]) || inMath(math, a, a + m[0].length)) continue;
-          out.push(Decoration.replace({ widget: new ImageWidget(m[2], m[1]) }).range(a, a + m[0].length));
+          if (!(SAFE_IMAGE.test(m[2]) || (opts.images && IMAGE_SRC.test(m[2]))) || inMath(math, a, a + m[0].length)) continue;
+          out.push(Decoration.replace({ widget: new ImageWidget(m[2], m[1], opts.images) }).range(a, a + m[0].length));
         }
       }
     }
@@ -241,8 +247,10 @@ const tabKeys = keymap.of([
 /** Pasting or dropping a picture puts it in the note. */
 function pictures(opts: RichTextOptions) {
   const take = (view: EditorView, files: File[]) => {
-    Promise.all(files.map(imageToDataUri))
-      .then((urls) => urls.forEach((u) => apply(view, insertImage(view.state, u))))
+    const images = opts.images;
+    if (!images) return opts.onError('Pictures can’t be added here.');
+    Promise.all(files.map((f) => images.save(f)))
+      .then((srcs) => srcs.forEach((src) => apply(view, insertImage(view.state, src))))
       .catch((e) => opts.onError(e instanceof Error ? e.message : String(e)));
   };
   return EditorView.domEventHandlers({

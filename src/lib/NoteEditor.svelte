@@ -9,7 +9,7 @@
     activeFormats, clearFormatting, indentList, insertImage, insertLink, insertTable, setAlign, setBlock, setStyle, toggleBold, toggleItalic,
     toggleStrike, toggleUnderline, type Active, type Block, type Spec
   } from './format/commands';
-  import { imageToDataUri } from './format/image';
+  import type { NoteImages } from './format/image';
   import type { Align } from './format/inline';
   import { noteExtensions } from './latex/extensions';
   import type { Compiled } from './latex/input';
@@ -18,11 +18,13 @@
    * The note editor: Markdown that renders as you type, with Word-style formatting (toolbar and shortcuts),
    * LaTeX math typeset in place, and the Latex Suite shortcuts (snippets, auto-fractions, Tab to jump, matrices).
    */
-  let { value, snippets, onchange, onerror = () => {} }: {
+  let { value, snippets, onchange, onerror = () => {}, images }: {
     value: string;
     snippets: () => Compiled[];
     onchange: (doc: string) => void;
     onerror?: (message: string) => void;
+    /** Where this note's pictures are kept. */
+    images?: NoteImages;
   } = $props();
 
   let host = $state<HTMLDivElement>();
@@ -43,6 +45,7 @@
           doc: value, snippets, onChange: (doc) => onchange(doc), placeholderText: 'Write something…  (try $x^2$, or type mk)',
           onRequestLink: () => (linkOpen = true),
           onError: (m) => onerror(m),
+          images: { save: (f) => images ? images.save(f) : Promise.reject(new Error('Pictures can’t be added here.')), url: (s) => images ? images.url(s) : Promise.resolve(null) },
           onUpdate: (v) => (active = activeFormats(v.state))
         })
       })
@@ -88,7 +91,7 @@
 
   async function addImage(file: File) {
     try {
-      apply(insertImage(view!.state, await imageToDataUri(file), file.name.replace(/\.[^.]+$/, '')));
+      apply(insertImage(view!.state, await images!.save(file), file.name.replace(/\.[^.]+$/, '')));
     } catch (e) {
       onerror(e instanceof Error ? e.message : String(e));
     }

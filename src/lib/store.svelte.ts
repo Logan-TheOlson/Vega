@@ -4,6 +4,7 @@ import { ask, open, save } from '@tauri-apps/plugin-dialog';
 import { moveBefore } from './reorder';
 import { applyScope, type Draft, type Scope } from './eventedit';
 import { applyRenames, assignDirs, diffTree, fromTree, owned, renamesFor, sameTree, toTree, uniqueAttachmentNames, type Files } from './workspace';
+import { IMAGE_SRC, externalize, imageName, inline } from './images';
 import { CURRENT_VERSION, SUBJECT_COLORS, firstOccurrence, formatDue, nextOccurrence, parseData, ymd, type Attachment, type Data, type Folder, type Note, type Repeat, type Step, type Subject, type SubjectEvent, type Task } from './model';
 
 export { ymd };
@@ -101,6 +102,7 @@ class Store {
     }
     this.loaded = true;
     if (adopted) this.save();
+    if (!this.#readOnly) void this.#moveImagesOut();
   }
 
   /** Moves the single-file data into the workspace. The old file is kept aside, so nothing is lost if this stops halfway. */
@@ -127,6 +129,70 @@ class Store {
       events: $state.snapshot(this.events),
       attachments: $state.snapshot(this.attachments)
     };
+  }
+
+  // ---- Pictures in notes ----
+
+  #imageUrls = new Map<string, string>();
+
+  async #readImage(dir: string, name: string): Promise<Uint8Array | null> {
+    try { return new Uint8Array(await this.#serial(() => invoke<ArrayBuffer>('read_image', { dir, name }))); } catch { return null; }
+  }
+
+  /** Stores a picture in a subject's images folder and returns the link a note keeps for it (`images/<name>`). */
+  async saveImage(subjectId: string, bytes: Uint8Array, mime: string): Promise<string> {
+    if (this.#readOnly) throw new Error("Vega couldn't read your data file, so changes are turned off to protect it.");
+    return `images/${await this.#storeImage(this.#dirFor(subjectId), bytes, mime)}`;
+  }
+  /** Stores the bytes and returns the picture's file name. */
+  async #storeImage(dir: string, bytes: Uint8Array, mime: string): Promise<string> {
+    const name = await imageName(bytes, mime);
+    // Header values are plain text; the folder name may not be.
+    await this.#serial(() => invoke('save_image', bytes, { headers: { 'x-dir': encodeURIComponent(dir), 'x-name': name } }));
+    return name;
+  }
+
+  /** An address the page can show for a note's picture link, or null if it is not one of ours or is missing. */
+  async imageUrl(subjectId: string, src: string): Promise<string | null> {
+    const name = IMAGE_SRC.exec(src)?.[1];
+    if (!name) return null;
+    const dir = this.#dirFor(subjectId);
+    const key = `${dir}/${name}`;
+    const known = this.#imageUrls.get(key);
+    if (known) return known;
+    const bytes = await this.#readImage(dir, name);
+    if (!bytes) return null;
+    const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: name.endsWith('.png') ? 'image/png' : name.endsWith('.gif') ? 'image/gif' : name.endsWith('.webp') ? 'image/webp' : 'image/jpeg' }));
+    this.#imageUrls.set(key, url);
+    return url;
+  }
+
+  /** Moves pictures stored inside note text (older notes) out into files. Returns whether any note changed. */
+  async #externalizeNotes(notes: Note[], dirOf: (subjectId: string) => string | undefined): Promise<boolean> {
+    let changed = false;
+    for (const n of notes) {
+      const dir = n.subjectId ? dirOf(n.subjectId) : undefined;
+      if (!dir || !n.body.includes('data:image/')) continue;
+      const body = await externalize(n.body, (mime, bytes) => this.#storeImage(dir, bytes, mime));
+      if (body !== n.body) { n.body = body; changed = true; }
+    }
+    return changed;
+  }
+
+  /** At launch: pictures kept inside note text move into the images folder. */
+  async #moveImagesOut() {
+    try {
+      if (await this.#externalizeNotes(this.notes, (id) => this.#dirFor(id))) this.save();
+    } catch { /* they stay in the text, and it is tried again next time */ }
+  }
+
+  /** The data for a backup: one file, so pictures are put back into the note text. */
+  async #backupSnapshot(snap: Data = this.#snapshot()): Promise<Data> {
+    const notes = await Promise.all(snap.notes.map(async (n) => {
+      const dir = n.subjectId ? this.#dirFor(n.subjectId) : undefined;
+      return dir && n.body.includes('](images/') ? { ...n, body: await inline(n.body, (name) => this.#readImage(dir, name)) } : n;
+    }));
+    return { ...snap, notes };
   }
 
   /** Queues a save shortly after the last change. */
@@ -204,7 +270,7 @@ class Store {
   async dailyBackup() {
     // Never back up what failed to load, or an empty workspace: that would push real backups out.
     if (!this.loaded || this.#readOnly || !this.subjects.length) return;
-    await invoke('run_daily_backup', { json: JSON.stringify(this.#snapshot()) });
+    await invoke('run_daily_backup', { json: JSON.stringify(await this.#backupSnapshot()) });
   }
 
   // ---- Toasts and undo ----
@@ -258,7 +324,7 @@ class Store {
       });
       if (!path) return;
       const snap = this.#snapshot();
-      await invoke('export_backup', { path, json: JSON.stringify(snap, null, 2) });
+      await invoke('export_backup', { path, json: JSON.stringify(await this.#backupSnapshot(snap), null, 2) });
       // Attached files go in a folder beside the backup (name.json → name-files), which must be kept with it.
       const items = snap.attachments.filter((a) => a.kind === 'file').map((a) => ({ id: a.id, dir: this.#dirFor(a.subjectId), name: a.name }));
       const ids = items.map((i) => i.id);
@@ -285,7 +351,7 @@ class Store {
       if (!ok) return;
       await this.flush();
       const prev = this.#snapshot();
-      await invoke('save_pre_import', { json: JSON.stringify(prev) });
+      await invoke('save_pre_import', { json: JSON.stringify(await this.#backupSnapshot(prev)) });
       // The files of a subject share one folder, so their names must not clash.
       uniqueAttachmentNames(incoming);
       const dirs = assignDirs(incoming.subjects, new Map([...this.#dirs, ...this.#diskDirs]));
@@ -293,6 +359,7 @@ class Store {
       let missing: string[] = [];
       if (items.length) missing = await this.#serial(() => invoke<string[]>('import_backup_files', { path, items }));
       this.#dirs = dirs;
+      await this.#externalizeNotes(incoming.notes, (id) => dirs.get(id));
       // Files that came with neither the backup nor this computer can't be opened, so their entries are dropped.
       if (missing.length) incoming.attachments = incoming.attachments.filter((a) => !missing.includes(a.id));
       this.#replaceAll(incoming);
