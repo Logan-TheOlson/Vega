@@ -853,7 +853,11 @@ body.dock-resizing-x .dock-col, body.dock-resizing-y .dock-group { transition: n
 .more:hover { color: var(--accent); }
 
 .wk { flex: 1; min-height: 0; display: flex; flex-direction: column; --gut: 56px; }
-.wk-top, .wk-allday, .wk-body { display: grid; grid-template-columns: var(--gut) repeat(var(--n), minmax(0, 1fr)); }
+.wk-top, .wk-allday, .wk-body { display: grid; grid-template-columns: var(--gut) minmax(0, 1fr); }
+/* The days sit on a track one column wider than the view on each side, clipped, and slide while the calendar is dragged. */
+.wk-days { position: relative; overflow: hidden; display: grid; min-width: 0; }
+.wk-track { display: grid; grid-template-columns: repeat(calc(var(--n) + 2), minmax(0, 1fr)); width: calc(100% * (var(--n) + 2) / var(--n)); margin-left: calc(-100% / var(--n)); transform: translateX(var(--pan, 0px)); will-change: transform; }
+.wk.settle .wk-track { transition: transform .24s var(--ease); }
 .wk-top { padding-right: 8px; }
 .wk-allday { padding-right: 8px; border-bottom: 1px solid var(--line); }
 .wk-gutter { position: relative; font-size: .68rem; color: var(--muted); }
@@ -864,7 +868,7 @@ body.dock-resizing-x .dock-col, body.dock-resizing-y .dock-group { transition: n
 .wk-dn { display: grid; place-items: center; min-width: 30px; height: 30px; padding: 0 4px; border-radius: 99px; font-size: 1.05rem; color: var(--text); }
 .wk-dh.today .wk-dn { background: var(--accent); color: #0a0c24; font-weight: 600; }
 .wk-ad { display: flex; flex-direction: column; gap: 2px; min-height: 28px; padding: 2px 2px 4px; border-left: 1px solid rgba(38, 43, 90, .5); cursor: pointer; }
-.wk-scroll { flex: 1; min-height: 0; overflow-y: auto; }
+.wk-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
 .wk-body { position: relative; }
 .wk-hour { position: absolute; right: 8px; transform: translateY(-50%); white-space: nowrap; }
 .wk-col { position: relative; border-left: 1px solid rgba(38, 43, 90, .5); cursor: grab; touch-action: none;
@@ -889,9 +893,9 @@ body.cal-dragging, body.cal-dragging * { cursor: grabbing !important; user-selec
 /* Calendar: alternating columns and motion */
 .mcell.alt { background: color-mix(in srgb, var(--bg) 95%, #8ab4ff); }
 .mcell.alt:hover { background: #10143a; }
-.wk-ad:nth-child(odd), .wk-col:nth-child(odd) { background-color: rgba(138, 180, 255, .035); }
-.wk-col.today, .wk-col.today:nth-child(odd) { background-color: rgba(138, 180, 255, .08); }
-.wk-dh:nth-child(even) { background: rgba(138, 180, 255, .035); border-radius: 8px 8px 0 0; }
+.wk-ad.alt, .wk-col.alt { background-color: rgba(138, 180, 255, .035); }
+.wk-col.today, .wk-col.today.alt { background-color: rgba(138, 180, 255, .08); }
+.wk-dh.alt { background: rgba(138, 180, 255, .035); border-radius: 8px 8px 0 0; }
 .mo-dow span:nth-child(even) { background: rgba(138, 180, 255, .035); border-radius: 6px 6px 0 0; }
 .fc-body { flex: 1; min-height: 0; display: flex; flex-direction: column; animation: cal-in .26s var(--ease); }
 .fc-body.fwd { animation-name: cal-fwd; }

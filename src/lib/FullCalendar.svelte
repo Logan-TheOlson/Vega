@@ -35,7 +35,11 @@
   const step = $derived(view === 'month' ? (n: number) => addMonths(cursor, n) : (n: number) => addDays(cursor, n * (view === 'week' ? 7 : 3)));
   const days = $derived(view === 'month' ? monthGrid(cursor) : view === 'week' ? weekDays(cursor) : [cursor, addDays(cursor, 1), addDays(cursor, 2)]);
   const title = $derived(rangeTitle(view, cursor));
-  const items = $derived(itemsByDay(store.tasks, store.events, days[0], days[days.length - 1]));
+  /** The time-grid views draw one extra day on each side (clipped away), so there is something to slide in while panning. */
+  const shown = $derived(view === 'month' ? days : [addDays(days[0], -1), ...days, addDays(days[days.length - 1], 1)]);
+  const items = $derived(itemsByDay(store.tasks, store.events, shown[0], shown[shown.length - 1]));
+  /** Alternate day shading follows the date, not the column, so it does not flicker while sliding. */
+  const alt = (key: string) => Math.round(parseKey(key).getTime() / 86_400_000) % 2 === 0;
   const cursorMonth = $derived(cursor.slice(0, 7));
 
   const colorOf = (it: CalItem) => (it.kind === 'event' && it.event.color) || (store.subject(it.kind === 'event' ? it.event.subjectId : it.task.subjectId)?.color ?? 'var(--accent)');
@@ -53,9 +57,13 @@
   let gridEl = $state<HTMLElement>();
   let scrollEl = $state<HTMLElement>();
   let justDragged = false;
+  /** How far the days are slid, in px, while panning (less than half a column; whole columns change `cursor`). */
+  let panX = $state(0);
 
   const minutesAt = (rect: DOMRect, y: number) => ((y - rect.top) / HOUR_PX) * 60;
   function colAt(x: number): { date: string; rect: DOMRect } | null {
+    const area = gridEl?.querySelector('.wk-body .wk-days')?.getBoundingClientRect();
+    if (area && (x < area.left || x >= area.right)) return null; // the extra days beyond the edges are not there to drop on
     for (const el of gridEl?.querySelectorAll<HTMLElement>('.wk-col') ?? []) {
       const r = el.getBoundingClientRect();
       if (x >= r.left && x < r.right) return { date: el.dataset.date!, rect: r };
@@ -79,6 +87,7 @@
   }
   function endDrag() {
     drag = null;
+    panX = 0; // eases back into the grid
     document.body.classList.remove('cal-dragging');
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onUp);
@@ -87,7 +96,7 @@
   }
   const onEsc = (e: KeyboardEvent) => {
     if (e.key !== 'Escape') return;
-    if (drag?.kind === 'pan') { cursor = drag.cursor0; if (scrollEl) scrollEl.scrollTop = drag.top0; } // put the view back
+    if (drag?.kind === 'pan') { cursor = drag.cursor0; panX = 0; if (scrollEl) scrollEl.scrollTop = drag.top0; } // put the view back
     endDrag();
   };
 
@@ -102,7 +111,9 @@
       d.moved = true;
       document.body.classList.add('cal-dragging');
       if (scrollEl) scrollEl.scrollTop = d.top0 - dy;
-      cursor = addDays(d.cursor0, -Math.round(dx / d.colW));
+      const shift = Math.round(dx / d.colW);
+      cursor = addDays(d.cursor0, -shift);
+      panX = dx - shift * d.colW; // the rest of the way is a smooth slide
     } else if (d.kind === 'move') {
       if (!d.moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 5) return;
       d.moved = true;
@@ -284,7 +295,7 @@
       }
     }
     // A moved date may land in a day that isn't in the range's items yet; it is still drawn there.
-    for (const date of days) {
+    for (const date of shown) {
       const list = raw.filter((r) => r.date === date);
       const lay = layoutColumns(list.filter((r) => !r.active).map((r) => ({ id: r.item.key, start: r.start, end: r.end })));
       byDay.set(date, list.map((r) => ({ item: r.item, start: r.start, end: r.end, active: r.active, ...(r.active ? { col: 0, cols: 1 } : (lay.get(r.item.key) ?? { col: 0, cols: 1 })) })));
@@ -370,32 +381,37 @@
       </div>
     </div>
   {:else}
-    <div class="wk" bind:this={gridEl} style:--n={days.length} style:--hp="{HOUR_PX}px">
+    <div class="wk" class:settle={drag?.kind !== 'pan'} bind:this={gridEl} style:--n={days.length} style:--hp="{HOUR_PX}px" style:--pan="{panX}px">
       <div class="wk-top">
         <div class="wk-gutter"></div>
-        {#each days as d (d)}
-          <button class="wk-dh" class:today={d === today} onclick={() => goDay(d)} disabled={view === '3day'}>
-            <span class="wk-dow">{dow(d)}</span><span class="wk-dn">{dayNum(d)}</span>
-          </button>
-        {/each}
+        <div class="wk-days"><div class="wk-track">
+          {#each shown as d (d)}
+            <button class="wk-dh" class:alt={alt(d)} class:today={d === today} onclick={() => goDay(d)} disabled={view === '3day'}>
+              <span class="wk-dow">{dow(d)}</span><span class="wk-dn">{dayNum(d)}</span>
+            </button>
+          {/each}
+        </div></div>
       </div>
       <div class="wk-allday">
         <div class="wk-gutter"><span>all-day</span></div>
-        {#each days as d (d)}
+        <div class="wk-days"><div class="wk-track">
+        {#each shown as d (d)}
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-          <div class="wk-ad" class:over={drag?.kind === 'chip' && drag.moved && drag.over === d} data-date={d} onpointerdown={panDown} onclick={(e) => cellClick(e, d)}>
+          <div class="wk-ad" class:alt={alt(d)} class:over={drag?.kind === 'chip' && drag.moved && drag.over === d} data-date={d} onpointerdown={panDown} onclick={(e) => cellClick(e, d)}>
             {#each items.get(d)?.allDay ?? [] as it (it.key)}{@render chip(it)}{/each}
           </div>
         {/each}
+        </div></div>
       </div>
       <div class="wk-scroll" bind:this={scrollEl}>
         <div class="wk-body" style:height="{24 * HOUR_PX}px">
           <div class="wk-gutter">
             {#each hours as h (h)}<span class="wk-hour" style:top="{h * HOUR_PX}px">{h ? formatTime(`${h}:00`) : ''}</span>{/each}
           </div>
-          {#each days as d (d)}
+          <div class="wk-days"><div class="wk-track">
+          {#each shown as d (d)}
             <!-- svelte-ignore a11y_no_static_element_interactions -->
-            <div class="wk-col" class:today={d === today} data-date={d} onpointerdown={panDown} ondblclick={(e) => colDouble(e, d)}>
+            <div class="wk-col" class:alt={alt(d)} class:today={d === today} data-date={d} onpointerdown={panDown} ondblclick={(e) => colDouble(e, d)}>
               {#each blocks.get(d) ?? [] as b (b.item.key)}
                 {@const ev = b.item.event}
                 <div class="wk-ev" class:active={b.active} class:short={b.end - b.start <= 30} role="button" tabindex="0" style:--c={colorOf(b.item)}
@@ -413,6 +429,7 @@
               {#if d === today}<div class="wk-now" style:top="{(nowMin / 60) * HOUR_PX}px"></div>{/if}
             </div>
           {/each}
+          </div></div>
         </div>
       </div>
     </div>
