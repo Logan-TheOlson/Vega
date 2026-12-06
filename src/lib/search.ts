@@ -1,6 +1,6 @@
 /** Search across everything in Vega: tasks, notes, dates, files, links and subjects. Pure, so it is easy to test. */
 import type { Attachment, Note, Subject, SubjectEvent, Task } from './model';
-import { hasTag, tagsIn } from './tags';
+import { hasTag } from './tags';
 
 export type HitKind = 'task' | 'note' | 'date' | 'file' | 'link' | 'subject';
 export type Hit = { kind: HitKind; id: string; title: string; detail: string; subjectId: string | null; score: number };
@@ -60,8 +60,8 @@ export function parseQuery(query: string): { terms: string[]; tags: string[] } {
   return { terms, tags };
 }
 
-/** `tagsOf` lets the caller supply cached tags (see tagindex.ts); by default they are read from the text. */
-export function searchAll(d: Searchable, query: string, limit = 40, tagsOf: (n: Note) => string[] = (n) => tagsIn(n.body)): Hit[] {
+/** `tagsOf` lets the caller supply cached tags (see tagindex.ts); by default they are the note's own. */
+export function searchAll(d: Searchable, query: string, limit = 40, tagsOf: (n: Note) => string[] = (n) => n.tags): Hit[] {
   const { terms, tags } = parseQuery(query);
   if (tags.length) return searchTags(d, terms, tags, limit, tagsOf);
   if (!terms.length) return [];

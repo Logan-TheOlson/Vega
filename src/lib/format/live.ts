@@ -16,7 +16,6 @@ import {
 import { touchesSelection } from './focus';
 import { imageFiles, type NoteImages } from './image';
 import { IMAGE_SRC } from '../images';
-import { tagRanges } from '../tags';
 import { effectiveAlign, lineAlign, scanInline, styleString } from './inline';
 
 export type RichTextOptions = {
@@ -26,8 +25,6 @@ export type RichTextOptions = {
   onError: (message: string) => void;
   /** Where pictures are kept. Without it, pasting a picture does nothing and only old inline pictures show. */
   images?: NoteImages;
-  /** Ctrl/Cmd+click on a #tag. */
-  onTag?: (tag: string) => void;
 };
 
 const touches = touchesSelection;
@@ -113,17 +110,6 @@ function build(view: EditorView, opts: RichTextOptions): DecorationSet {
         }
       }
 
-      // #tags
-      if (line.text.includes('#')) {
-        for (const t of tagRanges(line.text)) {
-          const a = line.from + t.from, b = line.from + t.to;
-          if (inMath(math, a, b)) continue;
-          const node = tree.resolveInner(a, 1).name;
-          if (node === 'InlineCode' || node === 'CodeText' || node === 'FencedCode' || node === 'CodeBlock' || node === 'URL') continue;
-          out.push(Decoration.mark({ class: 'cm-tag', attributes: { 'data-tag': t.tag, title: 'Ctrl+click to find notes with this tag' } }).range(a, b));
-        }
-      }
-
       // pictures
       if (line.text.includes('![')) {
         for (const m of line.text.matchAll(/!\[([^\]]*)\]\(([^)\s]+)\)/g)) {
@@ -180,12 +166,10 @@ function plugin(opts: RichTextOptions) {
   );
 }
 
-/** Ctrl/Cmd+click on a link opens it in the browser, and on a tag searches for it. */
+/** Ctrl/Cmd+click on a link opens it in the browser. */
 const openLinks = (opts: RichTextOptions) => EditorView.domEventHandlers({
   click(e, view) {
     if (!(e.ctrlKey || e.metaKey)) return false;
-    const tag = (e.target as HTMLElement | null)?.closest?.('.cm-tag')?.getAttribute('data-tag');
-    if (tag && opts.onTag) { e.preventDefault(); opts.onTag(tag); return true; }
     const pos = view.posAtCoords({ x: e.clientX, y: e.clientY });
     if (pos === null) return false;
     for (let n: ReturnType<typeof syntaxTree>['topNode'] | null = syntaxTree(view.state).resolveInner(pos, 1); n; n = n.parent) {

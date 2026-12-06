@@ -1,73 +1,51 @@
 /**
- * Tags: a word after a # in a note, like #exam or #week3/review (letters, digits, _ - and / for nesting; at least
- * one letter, so #1 is not a tag). A tag starts at the beginning of a line or after a space or "(", so a web
- * address with a #fragment, a heading ("# Title") and colors in styled text are left alone. Code, math, HTML tags
- * and link addresses are skipped. Tags match without regard to case.
+ * Tags belong to a note and are kept in its header, so the notes' text is only text. A tag is letters, digits, _ - and /
+ * (for nesting, like exam/final), with at least one letter. Tags match without regard to case.
  */
-
-/** Blanks out what cannot hold a tag, keeping every other character where it was. */
-export function maskNonTags(text: string): string {
-  const blank = (m: string) => m.replace(/[^\n]/g, ' ');
-  return text
-    .replace(/^(```|~~~)[^\n]*\n[\s\S]*?(?:\n\1[^\n]*(?=\n|$)|$)/gm, blank) // fenced code
-    .replace(/`[^`\n]*`/g, blank)
-    .replace(/\$\$[\s\S]*?\$\$/g, blank)
-    .replace(/\$[^$\n]+\$/g, blank)
-    .replace(/<[^>\n]*>/g, blank)
-    .replace(/\]\([^)\n]*\)/g, blank)
-    .replace(/\bhttps?:\/\/\S+/g, blank);
-}
-
-const TAG = /(^|[\s(])#([\p{L}\p{N}_][\p{L}\p{N}_/-]*)/gu;
 
 /** The text of a tag as it is matched. */
 export const tagKey = (tag: string) => tag.toLowerCase();
 
-/** Cleans what the regular expression took: no trailing - or /, and at least one letter. */
-function clean(raw: string): string | null {
-  const tag = raw.replace(/[-/]+$/, '');
-  return /\p{L}/u.test(tag) ? tag : null;
+/** What someone typed made into a tag: a leading # is dropped and spaces become dashes. Null if it cannot be one. */
+export function cleanTag(input: string): string | null {
+  const tag = input.trim().replace(/^#+/, '').replace(/\s+/g, '-').replace(/[-/]+$/, '').replace(/^[-/]+/, '');
+  return /^[\p{L}\p{N}_/-]+$/u.test(tag) && /\p{L}/u.test(tag) ? tag : null;
 }
 
-/** Every tag in a body, each once (by its first spelling), in the order they appear. */
-export function tagsIn(body: string): string[] {
-  if (!body.includes('#')) return [];
+/** A tag list made safe: bad entries dropped, each tag once (by its first spelling). */
+export function normalizeTags(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
   const seen = new Set<string>();
   const out: string[] = [];
-  for (const m of maskNonTags(body).matchAll(TAG)) {
-    const tag = clean(m[2]);
-    if (tag && !seen.has(tagKey(tag))) { seen.add(tagKey(tag)); out.push(tag); }
+  for (const r of raw) {
+    const t = typeof r === 'string' ? cleanTag(r) : null;
+    if (t && !seen.has(tagKey(t))) { seen.add(tagKey(t)); out.push(t); }
   }
   return out;
 }
 
-/** Where the tags of one line are: for highlighting. Offsets are within the line, and include the #. */
-export function tagRanges(line: string): { from: number; to: number; tag: string }[] {
-  if (!line.includes('#')) return [];
-  const out: { from: number; to: number; tag: string }[] = [];
-  for (const m of maskNonTags(line).matchAll(TAG)) {
-    const tag = clean(m[2]);
-    if (!tag) continue;
-    const from = m.index! + m[1].length;
-    out.push({ from, to: from + 1 + tag.length, tag });
-  }
-  return out;
+/**
+ * Notes written before tags had a place of their own marked them in the text, as #exam. This finds those, so they
+ * can be turned into real tags once (after a #, at the start of a line or after a space or "(").
+ */
+export function tagsInText(body: string): string[] {
+  if (!body.includes('#')) return [];
+  const blank = (m: string) => m.replace(/[^\n]/g, ' ');
+  const text = body
+    .replace(/^(```|~~~)[^\n]*\n[\s\S]*?(?:\n\1[^\n]*(?=\n|$)|$)/gm, blank)
+    .replace(/`[^`\n]*`/g, blank).replace(/\$\$[\s\S]*?\$\$/g, blank).replace(/\$[^$\n]+\$/g, blank)
+    .replace(/<[^>\n]*>/g, blank).replace(/\]\([^)\n]*\)/g, blank).replace(/\bhttps?:\/\/\S+/g, blank);
+  return normalizeTags([...text.matchAll(/(^|[\s(])#([\p{L}\p{N}_][\p{L}\p{N}_/-]*)/gu)].map((m) => m[2]));
 }
 
-/** Whether a note with these tags matches a wanted tag: the same tag, or one nested under it (#exam matches #exam/final). */
+/** Whether a note with these tags matches a wanted tag: the same tag, or one nested under it (exam matches exam/final). */
 export function hasTag(tags: string[], wanted: string): boolean {
   const w = tagKey(wanted);
   return tags.some((t) => { const k = tagKey(t); return k === w || k.startsWith(`${w}/`); });
 }
 
-/** The tag being typed at the end of `before` (the text of a line up to the cursor), if there is one: where its text starts, and what has been typed. */
-export function partialTag(before: string): { start: number; prefix: string } | null {
-  const m = /(^|[\s(])#([\p{L}\p{N}_][\p{L}\p{N}_/-]*)$/u.exec(maskNonTags(before));
-  return m ? { start: m.index + m[1].length + 1, prefix: m[2] } : null;
-}
-
 /** Known tags that start with what was typed (not the same tag), most used first, at most `limit`. */
 export function suggestTags(prefix: string, known: { tag: string; count: number }[], limit = 6): string[] {
-  const p = tagKey(prefix);
+  const p = tagKey(prefix.replace(/^#+/, ''));
   return known.filter((k) => tagKey(k.tag).startsWith(p) && tagKey(k.tag) !== p).slice(0, limit).map((k) => k.tag);
 }

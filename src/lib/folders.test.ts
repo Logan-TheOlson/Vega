@@ -4,7 +4,7 @@ import type { Folder, Note, Subject } from './model';
 
 const subj = (id: string, name = id): Subject => ({ id, name, color: '#fff', created: 0 });
 const folder = (id: string, parentId: string | null, subjectId: string | null, name = id): Folder => ({ id, name, parentId, subjectId, created: 0 });
-const note = (id: string, subjectId: string | null, folderId: string | null, updated = 0, title = id): Note => ({ id, title, body: '', updated, subjectId, folderId });
+const note = (id: string, subjectId: string | null, folderId: string | null, updated = 0, title = id): Note => ({ id, title, body: '', updated, subjectId, folderId, tags: [] });
 
 describe('descendants and paths', () => {
   const fs = [folder('a', null, 's'), folder('b', 'a', 's'), folder('c', 'b', 's'), folder('x', null, 's')];

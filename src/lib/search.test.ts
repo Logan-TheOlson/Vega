@@ -9,8 +9,8 @@ const data: Searchable = {
     { id: 't3', title: 'Physics reading', due: null, done: false, created: 3, subjectId: null, description: '', repeat: null }
   ],
   notes: [
-    { id: 'n1', title: 'Lorentz force', body: '### <span style="color:red">Topics</span>\n- Magnetic force on a charge\n- Biot-Savart law', updated: 1, subjectId: 's1', folderId: null },
-    { id: 'n2', title: '', body: 'Remember the Fermí level', updated: 2, subjectId: null, folderId: null }
+    { id: 'n1', title: 'Lorentz force', body: '### <span style="color:red">Topics</span>\n- Magnetic force on a charge\n- Biot-Savart law', updated: 1, subjectId: 's1', folderId: null, tags: [] },
+    { id: 'n2', title: '', body: 'Remember the Fermí level', updated: 2, subjectId: null, folderId: null, tags: [] }
   ],
   events: [{ id: 'e1', subjectId: 's1', title: 'Midterm exam', date: '2026-12-01', time: '09:30', repeat: null }],
   attachments: [
@@ -85,9 +85,9 @@ describe('searching by tag', () => {
   const tagged: Searchable = {
     ...data,
     notes: [
-      { id: 'a', title: 'Old', body: 'review #exam/final and #chem', updated: 1, subjectId: 's1', folderId: null },
-      { id: 'b', title: 'New', body: 'plan #Exam', updated: 5, subjectId: 's2', folderId: null },
-      { id: 'c', title: 'Other', body: 'no tags # here, item #1', updated: 9, subjectId: 's1', folderId: null }
+      { id: 'a', title: 'Old', body: 'review the final', updated: 1, subjectId: 's1', folderId: null, tags: ['exam/final', 'chem'] },
+      { id: 'b', title: 'New', body: 'plan', updated: 5, subjectId: 's2', folderId: null, tags: ['Exam'] },
+      { id: 'c', title: 'Other', body: 'no tags # here, item #1', updated: 9, subjectId: 's1', folderId: null, tags: [] }
     ]
   };
   it('lists the notes with a tag, newest first, from #tag or tag:', () => {

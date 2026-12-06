@@ -1,12 +1,12 @@
 /**
- * An index of the tags in the notes, kept up to date by comparing text: a note's tags are worked out again only
- * when its body is no longer the same string as last time. Reading is lazy and nothing is stored on disk, so the
- * notes stay the only source of truth.
+ * An index of the tags across the notes, kept up to date by comparing: a note is counted again only when its list
+ * of tags is no longer the same as last time. Reading is lazy and nothing is stored on disk, so the notes stay the
+ * only source of truth.
  */
-import { tagKey, tagsIn } from './tags';
+import { tagKey } from './tags';
 
-type Note = { id: string; body: string };
-type Entry = { body: string; tags: string[] };
+type Note = { id: string; tags: string[] };
+type Entry = { key: string; tags: string[] };
 export type TagCount = { tag: string; count: number };
 
 export class TagIndex {
@@ -29,13 +29,14 @@ export class TagIndex {
     this.#sorted = null;
   }
 
-  /** The tags of a note, worked out only if its text changed since the last look. */
+  /** The tags of a note; the index is brought up to date for it if its tags changed since the last look. */
   tagsOf(note: Note): string[] {
+    const key = note.tags.join('\n');
     const e = this.#notes.get(note.id);
-    if (e && e.body === note.body) return e.tags;
+    if (e && e.key === key) return e.tags;
     if (e) this.#drop(e.tags);
-    const tags = tagsIn(note.body);
-    this.#notes.set(note.id, { body: note.body, tags });
+    const tags = [...note.tags];
+    this.#notes.set(note.id, { key, tags });
     this.#add(tags);
     return tags;
   }

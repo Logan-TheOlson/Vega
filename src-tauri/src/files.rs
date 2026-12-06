@@ -97,18 +97,6 @@ fn restore(ws: &Path, dir: &str, name: &str) -> io::Result<()> {
     fs::rename(from, stored(ws, dir, name))
 }
 
-/// Copies the stored files into `dest/<id>/<name>`. Files that are missing are skipped.
-fn export_files(ws: &Path, items: &[FileRef], dest: &Path) -> io::Result<()> {
-    for it in items {
-        check_id(&it.id)?;
-        let Ok(src) = find_file(ws, &it.dir, &it.name) else { continue };
-        let folder = dest.join(&it.id);
-        fs::create_dir_all(&folder)?;
-        fs::copy(&src, folder.join(&it.name))?;
-    }
-    Ok(())
-}
-
 /// Copies files from a backup's `src/<id>/` folders into their subject folders; returns the ids that had none.
 fn import_files(ws: &Path, items: &[FileRef], src: &Path) -> io::Result<Vec<String>> {
     let mut missing = Vec::new();
@@ -180,13 +168,6 @@ pub fn restore_file(app: AppHandle, dir: String, name: String) -> Result<(), Str
 fn files_folder_for(backup: &Path) -> PathBuf {
     let stem = backup.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "backup".into());
     backup.with_file_name(format!("{stem}-files"))
-}
-
-/// Copies the stored files next to a backup file (see `files_folder_for`).
-#[tauri::command]
-pub fn export_backup_files(app: AppHandle, path: String, items: Vec<FileRef>) -> Result<(), String> {
-    if items.is_empty() { return Ok(()); }
-    export_files(&workspace_dir(&app)?, &items, &files_folder_for(Path::new(&path))).map_err(|e| e.to_string())
 }
 
 /// Brings in the files that sit beside a backup; returns the ids whose file was not in the backup.
@@ -319,21 +300,20 @@ mod tests {
     }
 
     #[test]
-    fn backup_files_round_trip() {
+    fn backup_files_are_brought_in() {
         let ws = temp("bk");
         let src = ws.join("a.txt");
         fs::write(&src, b"data").unwrap();
         copy_in(&ws, "Math", &src).unwrap();
         let dest = ws.join("out-files");
-        export_files(&ws, &[item("id-1", "Math", "a.txt"), item("ghost", "Math", "nope.txt")], &dest).unwrap();
-        assert_eq!(fs::read(dest.join("id-1/a.txt")).unwrap(), b"data");
+        fs::create_dir_all(dest.join("id-1")).unwrap();
+        fs::write(dest.join("id-1/a.txt"), b"data").unwrap();
 
         // into another workspace, and under a different name
         let other = temp("bk2");
         let missing = import_files(&other, &[item("id-1", "Algebra", "b.txt"), item("ghost", "Algebra", "c.txt")], &dest).unwrap();
         assert_eq!(missing, ["ghost"]);
         assert_eq!(fs::read(find_file(&other, "Algebra", "b.txt").unwrap()).unwrap(), b"data");
-        assert!(export_files(&ws, &[item("../x", "Math", "a.txt")], &dest).is_err());
         fs::remove_dir_all(ws).unwrap();
         fs::remove_dir_all(other).unwrap();
     }

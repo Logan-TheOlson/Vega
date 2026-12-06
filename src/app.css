@@ -960,13 +960,21 @@ input[type='color']::-webkit-color-swatch-wrapper { padding: 0; }
 input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 
 /* Tags in notes */
-.cm-tag { color: var(--accent2); background: rgba(var(--accent2-rgb), .12); border-radius: 4px; padding: 0 3px; }
-.tagchip { cursor: pointer; color: var(--accent2); border-color: rgba(var(--accent2-rgb), .35); background: rgba(var(--accent2-rgb), .08); }
+.ntags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 2px 0 8px; }
+.tagchip { display: inline-flex; align-items: center; border: 1px solid rgba(var(--accent2-rgb), .35); background: rgba(var(--accent2-rgb), .08); border-radius: 99px; color: var(--accent2); font-size: .85rem; }
 .tagchip:hover { background: rgba(var(--accent2-rgb), .18); }
-.cm-tag-suggest { display: flex; align-items: center; gap: 4px; padding: 4px 6px; background: var(--raise); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px rgba(0, 0, 0, .4); font-size: .85rem; }
-.cm-tag-suggest span { padding: 1px 7px; border-radius: 5px; color: var(--accent2); }
-.cm-tag-suggest span.on { background: rgba(var(--accent2-rgb), .25); }
-.cm-tag-suggest kbd { margin-left: 4px; font-size: .7rem; color: var(--muted); }
+.tagchip button { all: unset; cursor: pointer; padding: 1px 4px 1px 9px; }
+.tagchip .tagx { padding: 1px 8px 1px 2px; color: var(--muted); }
+.tagchip .tagx:hover { color: var(--danger); }
+.taginput { width: 7.5em; padding: 2px 8px; font-size: .85rem; border-radius: 99px; background: transparent; border-style: dashed; }
+.tagsug { display: inline-flex; align-items: center; gap: 4px; font-size: .85rem; }
+.tagsug span { padding: 1px 7px; border-radius: 5px; color: var(--accent2); }
+.tagsug span.on { background: rgba(var(--accent2-rgb), .25); }
+.tagsug kbd { margin-left: 2px; font-size: .7rem; color: var(--muted); }
+.taglist { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.taglist .tagchip { padding: 2px 10px; cursor: pointer; }
+.taglist .tagchip b { margin-left: 6px; font-weight: 400; color: var(--muted); font-size: .78rem; }
+.set-actions button.on { border-color: var(--accent); background: rgba(var(--accent-rgb), .16); color: var(--text); box-shadow: 0 0 0 1px var(--accent); }
 .hbtns .focusbtn { padding: 6px 8px; display: inline-flex; align-items: center; }
 .hbtns .focusbtn.on { color: var(--accent); }
 .mcell { cursor: grab; }

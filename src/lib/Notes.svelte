@@ -3,7 +3,7 @@
   import { hasModifier, isTyping } from './keys';
   import Select from './Select.svelte';
   import NoteEditor from './NoteEditor.svelte';
-  import { tagsIn } from './tags';
+  import TagEditor from './TagEditor.svelte';
   import { tagIndex } from './tagindex';
   import { prepareImage } from './format/image';
   import NotesTree from './NotesTree.svelte';
@@ -106,17 +106,14 @@
             {@const sub = store.subject(subjectId)}
             {#if sub}<span class="chip"><span class="dot" style:background={sub.color}></span>{sub.name}</span>{/if}
           {/if}
-          {#each tagsIn(active.body) as t (t.toLowerCase())}
-            <button class="chip tagchip" title="Find notes with #{t}" onclick={() => nav.openSearch(`#${t}`)}>#{t}</button>
-          {/each}
           <span class="chip muted" title={new Date(active.updated).toLocaleString()}>Edited {new Date(active.updated).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span>
         </div>
+        <TagEditor tags={active.tags} known={() => tagIndex.counts(store.notes)} onopen={(t) => nav.openSearch(`#${t}`)}
+          onchange={(t) => { active.tags = t; store.touchNote(active); }} />
         {#key active.id}
           <NoteEditor value={active.body} snippets={() => snippetStore.compiled}
             onchange={(doc) => { active.body = doc; store.touchNote(active); }}
             onerror={(m) => store.showToast(m)}
-            ontag={(t) => nav.openSearch(`#${t}`)}
-            tags={() => tagIndex.counts(store.notes)}
             images={{
               save: async (file) => {
                 if (!active?.subjectId) throw new Error('Put this note in a subject to add pictures.');

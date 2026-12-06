@@ -5,6 +5,8 @@
   import { autosave } from './autosave.svelte';
   import { ask, open } from '@tauri-apps/plugin-dialog';
   import { store } from './store.svelte';
+  import { tagIndex } from './tagindex';
+  import { nav } from './nav.svelte';
   import { layoutStore } from './layout.svelte';
   import { PANELS, PANEL_LABELS } from './layout';
   import Shortcuts from './Shortcuts.svelte';
@@ -35,6 +37,7 @@
   let workspace = $state('');
   let switching = $state(false);
   onMount(async () => { try { workspace = await invoke<string>('workspace_location'); } catch { /* shown without the path */ } });
+  const allTags = $derived(tagIndex.counts(store.notes));
   async function useFolder(how: 'open' | 'move') {
     if (switching) return;
     try {
@@ -136,12 +139,26 @@
 
   <div class="set-block">
     <h3>Workspace</h3>
-    <p class="muted set-note">Everything lives in one folder: your subjects with their notes, dates, tasks, files and pictures, plus your settings (theme, layout, snippets). Open that folder from any Vega, or from a synced cloud folder, and it comes up exactly as you left it.</p>
+    <p class="muted set-note">Everything lives in one folder: your subjects with their notes, dates, tasks, files and pictures, plus your settings (theme, layout, snippets). Open that folder from any Vega, or from a synced cloud folder, and it comes up exactly as you left it. A backup is just a one-time copy of the workspace as a zip; to restore one, unzip it and open the folder.</p>
     <div class="set-actions">
       <button onclick={() => useFolder('open')} disabled={switching}>Open another folder…</button>
       <button onclick={() => useFolder('move')} disabled={switching}>Move the workspace to a new folder…</button>
+      <button onclick={() => store.backupWorkspace()}>Back up to a zip…</button>
+      <button onclick={() => store.importBackup()} title="For a .json backup made by an earlier version of Vega">Import an old backup…</button>
     </div>
     {#if workspace}<p class="muted set-path">Folder: {workspace}</p>{/if}
+  </div>
+
+  <div class="set-block">
+    <h3>Tags</h3>
+    <p class="muted set-note">Add tags to a note under its title. Click one here to see the notes that have it. {allTags.length ? '' : 'No notes are tagged yet.'}</p>
+    {#if allTags.length}
+      <div class="taglist">
+        {#each allTags as t (t.tag.toLowerCase())}
+          <button class="tagchip" onclick={() => nav.openSearch(`#${t.tag}`)} title="Find notes with {t.tag}">#{t.tag}<b>{t.count}</b></button>
+        {/each}
+      </div>
+    {/if}
   </div>
 
   <div class="set-block">
@@ -150,15 +167,6 @@
     <div class="set-actions">
       <button onclick={openUnused}>Open the unused images folder</button>
       <button onclick={deleteUnused} disabled={!unused?.count}>Delete unused pictures…</button>
-    </div>
-  </div>
-
-  <div class="set-block">
-    <h3>Backup</h3>
-    <p class="muted set-note">A backup is one file of your data; an export also includes attached files. Your workspace folder is the live copy, so syncing or copying that folder is the simplest backup.</p>
-    <div class="set-actions">
-      <button onclick={() => store.exportBackup()}>Export backup…</button>
-      <button onclick={() => store.importBackup()}>Import backup…</button>
     </div>
   </div>
 

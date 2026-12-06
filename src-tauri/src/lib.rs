@@ -24,12 +24,6 @@ pub(crate) fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(dir)
 }
 
-/// Saves a backup file chosen by the user (the JSON is validated first).
-#[tauri::command]
-fn export_backup(path: String, json: String) -> Result<(), String> {
-    write_data(Path::new(&path), &json)
-}
-
 /// Reads a backup file chosen by the user. The frontend validates and upgrades it.
 #[tauri::command]
 fn read_backup(path: String) -> Result<String, String> {
@@ -76,9 +70,9 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             workspace::read_workspace, workspace::write_workspace, workspace::read_legacy, workspace::finish_migration,
-            workspace::workspace_location, workspace::set_workspace_location, workspace::move_workspace, workspace::read_settings, workspace::write_settings,
-            export_backup, read_backup, save_pre_import,
-            files::add_file, files::export_backup_files, files::import_backup_files, files::migrate_files, files::trash_file, files::restore_file, files::open_file, files::open_link, images::save_image, images::read_image, images::prune_images, images::unused_images, images::open_unused_images, images::delete_unused_images
+            workspace::workspace_location, workspace::set_workspace_location, workspace::move_workspace, workspace::backup_workspace, workspace::read_settings, workspace::write_settings,
+            read_backup, save_pre_import,
+            files::add_file, files::import_backup_files, files::migrate_files, files::trash_file, files::restore_file, files::open_file, files::open_link, images::save_image, images::read_image, images::prune_images, images::unused_images, images::open_unused_images, images::delete_unused_images
         ])
         .run(tauri::generate_context!())
         .expect("error while running Vega");

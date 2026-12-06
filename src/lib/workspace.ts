@@ -9,13 +9,14 @@
  *   <Subject>/dates.json            dates (with their repeat rules)
  *   <Subject>/attachments.json      the files and links listed under Files
  *   <Subject>/folders.json          each note folder's id, so a folder keeps its identity when it is renamed or moved
- *   <Subject>/notes/<Folder>/<Title>.md   a note: a small header (id, title, updated), then the text
+ *   <Subject>/notes/<Folder>/<Title>.md   a note: a small header (id, title, updated, tags), then the text
  *   <Subject>/files/<name>          the attached files themselves
  *   <Subject>/images/<hash>.<ext>   pictures pasted into notes (written and read by the Rust side, not part of the tree)
  *
  * A "tree" is a map from a relative path to its text. A path ending in "/" stands for an empty folder.
  */
 import { fromDiskBody, toDiskBody } from './images';
+import { normalizeTags, tagsInText } from './tags';
 import { CURRENT_VERSION, parseData, type Attachment, type Data, type Folder, type Note, type Subject, type SubjectEvent, type Task } from './model';
 
 export type Files = Map<string, string>;
@@ -88,27 +89,28 @@ export function applyRenames(files: Files, renames: [string, string][]): Files {
 // ---- Notes ----
 
 /** A note's file. `depth` is how far below the subject's folder it sits, which the picture links are written relative to. */
-const noteText = (n: Note, depth: number) => `---\nid: ${JSON.stringify(n.id)}\ntitle: ${JSON.stringify(n.title)}\nupdated: ${n.updated}\n---\n${toDiskBody(n.body, depth)}`;
+const noteText = (n: Note, depth: number) => `---\nid: ${JSON.stringify(n.id)}\ntitle: ${JSON.stringify(n.title)}\nupdated: ${n.updated}\ntags: ${JSON.stringify(n.tags)}\n---\n${toDiskBody(n.body, depth)}`;
 
 /** Reads a note file. Files from other editors have no header; their name becomes the title. */
-function parseNote(text: string, stem: string): { id: string | null; title: string; updated: number | null; body: string; raw: string } {
+function parseNote(text: string, stem: string): { id: string | null; title: string; updated: number | null; tags: string[] | undefined; body: string; raw: string } {
   const m = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
-  const plain = { id: null, title: stem, updated: null, body: fromDiskBody(text), raw: text };
+  const plain = { id: null, title: stem, updated: null, tags: undefined, body: fromDiskBody(text), raw: text };
   if (!m) return plain;
   const lines = m[1].split(/\r?\n/).filter((l) => l.trim());
   // Something else that starts with a rule ("---") is part of the text, not a header.
-  if (!lines.length || !lines.every((l) => /^(id|title|updated):/.test(l))) return plain;
+  if (!lines.length || !lines.every((l) => /^(id|title|updated|tags):/.test(l))) return plain;
   const val = (key: string): unknown => {
     const line = lines.find((l) => l.startsWith(`${key}:`));
     if (line === undefined) return undefined;
     const raw = line.slice(key.length + 1).trim();
     try { return JSON.parse(raw); } catch { return raw; }
   };
-  const id = val('id'), title = val('title'), updated = val('updated');
+  const id = val('id'), title = val('title'), updated = val('updated'), tags = val('tags');
   return {
     id: typeof id === 'string' && id ? id : null,
     title: typeof title === 'string' ? title : stem,
     updated: typeof updated === 'number' && Number.isFinite(updated) ? updated : null,
+    tags: Array.isArray(tags) ? normalizeTags(tags) : undefined,
     body: fromDiskBody(text.slice(m[0].length)),
     raw: text.slice(m[0].length)
   };
@@ -247,10 +249,10 @@ export function fromTree(files: Files): { data: Data; dirs: Map<string, string>;
       let id = n.id;
       if (!id || seen.has(id)) { id = uid(); adopted = true; }
       seen.add(id);
-      if (n.updated === null) adopted = true;
+      if (n.updated === null || (n.tags === undefined && n.body.includes('#'))) adopted = true;
       const depth = 1 + (cut < 0 ? 0 : rel.slice(0, cut).split('/').length);
       if (toDiskBody(n.body, depth) !== n.raw) adopted = true; // picture links written some other way are written again
-      notes.push({ id, title: n.title, body: n.body, updated: n.updated ?? Date.now(), subjectId: meta.id, folderId: cut < 0 ? null : folder(rel.slice(0, cut)) });
+      notes.push({ id, title: n.title, body: n.body, tags: n.tags ?? tagsInText(n.body), updated: n.updated ?? Date.now(), subjectId: meta.id, folderId: cut < 0 ? null : folder(rel.slice(0, cut)) });
     }
   }
   const data = parseData(JSON.stringify({ version: CURRENT_VERSION, subjects, tasks, notes, folders, events, attachments }));

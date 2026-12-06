@@ -180,6 +180,50 @@ pub fn move_workspace(app: AppHandle, path: String) -> Result<(), String> {
     write_location(&crate::data_dir(&app)?, &to).map_err(|e| e.to_string())
 }
 
+fn zip_dir(z: &mut zip::ZipWriter<fs::File>, dir: &Path, rel: &str) -> io::Result<()> {
+    let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    let mut any = false;
+    for e in fs::read_dir(dir)? {
+        let e = e?;
+        let kind = e.file_type()?;
+        let name = e.file_name().to_string_lossy().into_owned();
+        if kind.is_symlink() || (rel.is_empty() && name == ".trash") { continue; }
+        any = true;
+        let path = if rel.is_empty() { name } else { format!("{rel}/{name}") };
+        if kind.is_dir() { zip_dir(z, &e.path(), &path)?; } else {
+            z.start_file(path, opts).map_err(io::Error::other)?;
+            io::copy(&mut fs::File::open(e.path())?, z)?;
+        }
+    }
+    if !any && !rel.is_empty() { z.add_directory(rel, opts).map_err(io::Error::other)?; }
+    Ok(())
+}
+
+/// Writes the whole workspace (notes, settings, files, pictures) into one zip file. A zip that would land inside the
+/// workspace is refused, since it would contain itself.
+fn zip_workspace(base: &Path, out: &Path) -> io::Result<()> {
+    if !out.is_absolute() { return Err(bad("choose a full file path")); }
+    let root = base.canonicalize()?;
+    if out.parent().and_then(|p| p.canonicalize().ok()).is_some_and(|p| p.starts_with(&root)) {
+        return Err(bad("choose a place outside the workspace folder"));
+    }
+    let tmp = out.with_extension("zip.part");
+    let result = (|| {
+        let mut z = zip::ZipWriter::new(fs::File::create(&tmp)?);
+        zip_dir(&mut z, base, "")?;
+        z.finish().map_err(io::Error::other)?;
+        fs::rename(&tmp, out)
+    })();
+    if result.is_err() { let _ = fs::remove_file(&tmp); }
+    result
+}
+
+/// A one-time copy of the workspace as a zip file, wherever the user puts it.
+#[tauri::command]
+pub fn backup_workspace(app: AppHandle, path: String) -> Result<(), String> {
+    zip_workspace(&workspace_dir(&app)?, Path::new(&path)).map_err(|e| e.to_string())
+}
+
 /// The workspace's settings file (empty if there is none yet).
 #[tauri::command]
 pub fn read_settings(app: AppHandle) -> Result<String, String> {
@@ -346,5 +390,24 @@ mod tests {
         assert!(copy_workspace(&from, &to).is_err(), "not empty any more");
         assert!(copy_workspace(&from, &from.join("inside")).is_err());
         assert!(copy_workspace(&from, Path::new("relative")).is_err());
+    }
+
+    #[test]
+    fn zips_everything_except_the_trash_and_refuses_to_land_inside() {
+        let ws = temp("zip-ws");
+        fs::create_dir_all(ws.join("Math/.images")).unwrap();
+        fs::create_dir_all(ws.join("Math/notes/Empty")).unwrap();
+        fs::create_dir_all(ws.join(".trash")).unwrap();
+        fs::write(ws.join("Math/.images/a.png"), [1u8, 2, 3]).unwrap();
+        fs::write(ws.join("settings.json"), "{}").unwrap();
+        fs::write(ws.join(".trash/x"), "x").unwrap();
+        let out = temp("zip-out").join("backup.zip");
+        zip_workspace(&ws, &out).unwrap();
+        let a = zip::ZipArchive::new(fs::File::open(&out).unwrap()).unwrap();
+        let mut names: Vec<String> = (0..a.len()).map(|i| a.name_for_index(i).unwrap().unwrap().to_string()).collect();
+        names.sort();
+        assert_eq!(names, vec!["Math/.images/a.png", "Math/notes/Empty/", "settings.json"]);
+        assert!(zip_workspace(&ws, &ws.join("in.zip")).is_err());
+        assert!(!out.with_extension("zip.part").exists());
     }
 }

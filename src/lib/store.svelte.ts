@@ -343,24 +343,17 @@ class Store {
     this.save();
   }
 
-  async exportBackup() {
+  /** A one-time copy of the whole workspace (notes, settings, files, pictures) as a zip file, wherever the user puts it. */
+  async backupWorkspace() {
     try {
       await this.flush();
-      const path = await save({
-        title: 'Save Vega backup',
-        defaultPath: `vega-backup-${ymd(new Date())}.json`,
-        filters: [{ name: 'Vega backup', extensions: ['json'] }]
-      });
+      await settingsSync.flush();
+      const path = await save({ title: 'Save a zip of the workspace', defaultPath: `vega-workspace-${ymd(new Date())}.zip`, filters: [{ name: 'Zip file', extensions: ['zip'] }] });
       if (!path) return;
-      const snap = this.#snapshot();
-      await invoke('export_backup', { path, json: JSON.stringify(await this.#backupSnapshot(snap), null, 2) });
-      // Attached files go in a folder beside the backup (name.json → name-files), which must be kept with it.
-      const items = snap.attachments.filter((a) => a.kind === 'file').map((a) => ({ id: a.id, dir: this.#dirFor(a.subjectId), name: a.name }));
-      const ids = items.map((i) => i.id);
-      if (items.length) await this.#serial(() => invoke('export_backup_files', { path, items }));
-      this.showToast(ids.length ? `Backup saved, with ${plural(ids.length, 'file')} in a folder beside it` : 'Backup saved', undefined, ids.length ? 10000 : 6000);
+      await this.#serial(() => invoke('backup_workspace', { path }));
+      this.showToast('Workspace saved as a zip');
     } catch (e) {
-      this.showToast(`Could not save backup: ${e}`, undefined, 10000);
+      this.showToast(`Could not save the zip: ${e}`, undefined, 10000);
     }
   }
 
@@ -695,7 +688,7 @@ class Store {
   /** A new note at the top of a subject (null = Unfiled), or inside a folder (which decides its subject). */
   addNote(subjectId: string | null = null, folderId: string | null = null): string {
     const folder = folderId ? this.folders.find((f) => f.id === folderId) : undefined;
-    const n: Note = { id: uid(), title: '', body: '', updated: Date.now(), subjectId: folder ? folder.subjectId : subjectId, folderId: folder ? folder.id : null };
+    const n: Note = { id: uid(), title: '', body: '', updated: Date.now(), tags: [], subjectId: folder ? folder.subjectId : subjectId, folderId: folder ? folder.id : null };
     this.notes.unshift(n);
     this.save();
     return n.id;
