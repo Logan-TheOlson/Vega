@@ -13,6 +13,18 @@ describe('highlightLatex', () => {
     expect(kinds('{a]')).toEqual(['{:b0', ']:err']);
     expect(kinds('((((x))))').map((k) => k.split(':')[1])).toEqual(['b0', 'b1', 'b2', 'b3', 'b3', 'b2', 'b1', 'b0']);
   });
+  it('colors \\left and \\right like the bracket they go with', () => {
+    expect(kinds('\\left( x \\left[ y \\right] \\right)')).toEqual(['\\left:b0', '(:b0', '\\left:b1', '[:b1', '\\right:b1', ']:b1', '\\right:b0', '):b0']);
+    expect(kinds('\\bigl( a \\bigr)')).toEqual(['\\bigl:b0', '(:b0', '\\bigr:b0', '):b0']);
+  });
+  it('handles escaped braces after \\left and \\right, and half-open intervals', () => {
+    expect(kinds('\\left\\{ a \\right\\}')).toEqual(['\\left:b0', '\\{:b0', '\\right:b0', '\\}:b0']);
+    expect(kinds('\\left( 0,1 \\right]')).toEqual(['\\left:b0', '(:b0', '0:num', ',:op', '1:num', '\\right:b0', ']:b0']);
+    expect(kinds('( 0 ]')).toContain(']:err'); // without \\right a mismatch is still flagged
+  });
+  it('leaves \\left alone when no bracket follows it', () => {
+    expect(kinds('\\left. x')).toEqual(['\\left:cmd']);
+  });
   it('treats \\begin and \\end with their names as environments', () => {
     expect(kinds('\\begin{align*}a\\\\b\\end{align*}')).toEqual(['\\begin:env', '{align*}:env', '\\\\:op', '\\end:env', '{align*}:env']);
   });
@@ -20,7 +32,7 @@ describe('highlightLatex', () => {
     expect(kinds('a % note 1+2\nb')).toEqual(['% note 1+2:comment']);
   });
   it('handles escaped symbols and decimals', () => {
-    expect(kinds('\\{ 3.14 \\%')).toEqual(['\\{:cmd', '3.14:num', '\\%:cmd']);
+    expect(kinds('\\{ 3.14 \\%')).toEqual(['\\{:b0', '3.14:num', '\\%:cmd']);
   });
   it('never overlaps and stays in order', () => {
     const src = '\\begin{pmatrix} 1 & 2 \\\\ 3 & (4) \\end{pmatrix} % x';
