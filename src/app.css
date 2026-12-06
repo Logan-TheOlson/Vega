@@ -232,6 +232,8 @@ button:disabled { opacity: .45; cursor: default; }
 
 /* Backup menu */
 .helpbtn { margin-top: auto; }
+.navitem.syn { padding-top: 4px; padding-bottom: 4px; font-size: .8rem; opacity: .85; }
+.navitem.syn svg { width: 15px; height: 15px; }
 .sbtoggle:disabled { opacity: 1; cursor: default; }
 .sbtoggle.spinning svg { animation: spin .7s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
