@@ -1,5 +1,5 @@
 // Adapted from Obsidian Latex Suite (MIT, Copyright (c) 2022 artisticat1). See THIRD_PARTY_NOTICES.md.
-import { closeBrackets, hasNextSnippetField, snippet } from '@codemirror/autocomplete';
+import { closeBrackets, closeBracketsKeymap, hasNextSnippetField, snippet } from '@codemirror/autocomplete';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { markdown } from '@codemirror/lang-markdown';
 import { GFM } from '@lezer/markdown';
@@ -95,9 +95,9 @@ const mathPopup = StateField.define<Tooltip | null>({
     const src = state.doc.sliceString(ctx.range.innerFrom, ctx.range.innerTo);
     if (!src.trim()) return null;
     return {
-      pos,
+      // Under the whole formula, not at the cursor, so a multi-line one is not covered by its own preview.
+      pos: ctx.range.to,
       above: false,
-      strictSide: true,
       arrow: false,
       create: () => {
         const dom = document.createElement('div');
@@ -113,10 +113,13 @@ const mathPopup = StateField.define<Tooltip | null>({
 // ---------- markdown that renders as you type ----------
 
 const markdownStyle = HighlightStyle.define([
-  { tag: tags.heading1, fontSize: '1.7em', fontWeight: '600' },
-  { tag: tags.heading2, fontSize: '1.4em', fontWeight: '600' },
-  { tag: tags.heading3, fontSize: '1.2em', fontWeight: '600' },
-  { tag: [tags.heading4, tags.heading5, tags.heading6], fontWeight: '600' },
+  // Each level has its own color (--h1 … --h6, set in Settings).
+  { tag: tags.heading1, fontSize: '1.7em', fontWeight: '600', color: 'var(--h1)' },
+  { tag: tags.heading2, fontSize: '1.4em', fontWeight: '600', color: 'var(--h2)' },
+  { tag: tags.heading3, fontSize: '1.2em', fontWeight: '600', color: 'var(--h3)' },
+  { tag: tags.heading4, fontWeight: '600', color: 'var(--h4)' },
+  { tag: tags.heading5, fontWeight: '600', color: 'var(--h5)' },
+  { tag: tags.heading6, fontWeight: '600', color: 'var(--h6)' },
   { tag: tags.strong, fontWeight: '700' },
   { tag: tags.emphasis, fontStyle: 'italic' },
   { tag: tags.strikethrough, textDecoration: 'line-through' },
@@ -145,6 +148,13 @@ const hideMarks = ViewPlugin.fromClass(
         syntaxTree(state).iterate({
           from, to,
           enter: (node) => {
+            if (node.name === 'HorizontalRule') {
+              // A line of --- (or *** or ___) is drawn as a rule, until the cursor goes onto it.
+              const hr = state.doc.lineAt(node.from);
+              if (math.some((m) => node.from >= m.from && node.to <= m.to) || touchesSelection(state, hr.from, hr.to)) return;
+              out.push(Decoration.line({ class: 'cm-hr' }).range(hr.from), Decoration.replace({}).range(node.from, node.to));
+              return;
+            }
             if (!HIDDEN_MARKS.has(node.name) && !(node.name === 'CodeMark' && node.node.parent?.name === 'InlineCode')) return;
             if (math.some((m) => node.from >= m.from && node.to <= m.to)) return; // an underscore inside math is not emphasis
             const line = state.doc.lineAt(node.from);
@@ -243,7 +253,7 @@ export function noteExtensions(o: EditorOptions): Extension[] {
     richText({ math: (state) => state.field(mathRanges), onRequestLink: o.onRequestLink ?? (() => {}), onError: o.onError ?? (() => {}) }),
     syntaxHighlighting(markdownStyle),
     hideMarks,
-    keymap.of([...defaultKeymap, ...historyKeymap]),
+    keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap]), // Backspace on an opening ( [ { or $ also removes its pair
     EditorView.lineWrapping,
     placeholder(o.placeholderText ?? ''),
     theme,

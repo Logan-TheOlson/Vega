@@ -8,6 +8,7 @@
   import Shortcuts from './Shortcuts.svelte';
   import SnippetsEditor from './SnippetsEditor.svelte';
   import { snippetStore } from './latex/snippetStore.svelte';
+  import { headingColors } from './headings.svelte';
 
   let showSnippets = $state(false);
 
@@ -56,6 +57,18 @@
     <h3>Math snippets</h3>
     <p class="muted set-note">Shortcuts that expand as you type math in notes: type a trigger and it becomes the replacement. {snippetStore.snippets.length} snippets.</p>
     <div class="set-actions"><button onclick={() => (showSnippets = true)}>Edit snippets…</button></div>
+  </div>
+
+  <div class="set-block">
+    <h3>Note headings</h3>
+    <p class="muted set-note">The color of each heading level in notes.</p>
+    {#each headingColors.colors as c, i (i)}
+      <label class="lrow hcolor">
+        <input type="color" value={c} aria-label="Heading {i + 1} color" oninput={(e) => headingColors.set(i, e.currentTarget.value)} />
+        <span style:color={c} style:font-weight="600">Heading {i + 1}</span>
+      </label>
+    {/each}
+    <div class="set-actions"><button onclick={() => headingColors.reset()}>Reset colors</button></div>
   </div>
 
   <div class="set-block">

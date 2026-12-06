@@ -5,6 +5,7 @@
   import FullCalendar from '$lib/FullCalendar.svelte';
   import SubjectPage from '$lib/SubjectPage.svelte';
   import Settings from '$lib/Settings.svelte';
+  import '$lib/headings.svelte'; // applies the saved heading colors
   import Today from '$lib/Today.svelte';
   import Search from '$lib/Search.svelte';
   import { nav } from '$lib/nav.svelte';
@@ -220,6 +221,9 @@
     <aside class="sidebar">
       <div class="brand">
         <span class="logo">✦</span><span class="brandname">Vega</span>
+        <button class="sbtoggle sbrefresh" class:spinning={refreshing} onclick={refreshNow} disabled={refreshing} aria-label="Refresh from the folder" title="Reload from the folder (picks up changes made outside Vega)">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3M4 5v4h4" /><path d="M4 13a8 8 0 0 0 14.9 3M20 19v-4h-4" /></svg>
+        </button>
         <button class="sbtoggle" onclick={toggleSidebar} aria-label={sbCollapsed ? 'Expand the sidebar' : 'Collapse the sidebar'} aria-expanded={!sbCollapsed}
           title={sbCollapsed ? 'Expand the sidebar' : 'Collapse the sidebar'}>
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" />{#if sbCollapsed}<path d="M14 10l2 2-2 2" />{:else}<path d="M16 10l-2 2 2 2" />{/if}</svg>
@@ -285,12 +289,7 @@
           {/if}
         </div>
       </div>
-      <button class="navitem helpbtn" class:spinning={refreshing} title="Reload from the folder (picks up changes made outside Vega)" onclick={refreshNow} aria-label="Refresh from the folder" disabled={refreshing}>
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
-          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3M4 5v4h4" /><path d="M4 13a8 8 0 0 0 14.9 3M20 19v-4h-4" /></svg>
-        <span class="lbl">Refresh</span>
-      </button>
-      <button class="navitem" title="Search" onclick={() => (searching = true)} aria-label="Search everything">
+      <button class="navitem helpbtn" title="Search" onclick={() => (searching = true)} aria-label="Search everything">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
         <span class="lbl">Search</span> <kbd class="hint">Ctrl+Shift+F</kbd>
