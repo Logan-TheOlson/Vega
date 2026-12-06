@@ -364,7 +364,7 @@ class FigureBoard {
     const st: NonNullable<FigureBoard['state']> = { sig, ops: plan.ops, color: new Map(), lines: [], made, errors: new Map() };
     this.state = st;
     const num = (a: Arg): Any => ('num' in a ? a.num : 'expr' in a ? JXG.createFunction(a.expr, board, '') : 0);
-    const coord = (a: Arg): Any => ('num' in a ? a.num : 'expr' in a ? (/^[A-Za-z_]\w*$/.test(a.expr) ? `${a.expr}+0` : a.expr) : 0); // a bare name would be looked up as an element
+    const coord = (a: Arg): Any => ('num' in a ? a.num : 'expr' in a ? (/^[A-Za-z_]\w*$/.test(a.expr) ? `Value(${a.expr})` : a.expr) : 0); // a bare name would be the slider itself, not its value
     const ref = (a: Arg) => made.get((a as { ref: string }).ref);
     const pick = () => SERIES[series++ % SERIES.length];
     const ctx: Ctx = {
