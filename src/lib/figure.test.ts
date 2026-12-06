@@ -1,0 +1,207 @@
+import { describe, expect, it } from 'vitest';
+import { findFigures, movePoint, newFigureText, parseFigure, splitArgs, tidy, withHeight } from './figure';
+import { normalise } from './expr';
+import { planFigure } from './figurebuild';
+
+describe('finding figures', () => {
+  it('finds a block and its body', () => {
+    const text = 'before\n\n```figure\nA = (1, 2)\nB = (3, 4)\n```\n\nafter';
+    const [f] = findFigures(text);
+    expect(f.body).toBe('A = (1, 2)\nB = (3, 4)');
+    expect(text.slice(f.bodyFrom, f.bodyTo)).toBe(f.body);
+    expect(text.slice(f.from, f.to).startsWith('```figure')).toBe(true);
+    expect(text.slice(f.to)).toBe('\n\nafter');
+  });
+  it('finds an empty one and several', () => {
+    expect(findFigures('```figure\n\n```')[0].body).toBe('');
+    expect(findFigures('```figure\nA = (0,0)\n```\n\n```figure\nB = (1,1)\n```')).toHaveLength(2);
+    expect(findFigures('```js\nnope\n```')).toEqual([]);
+  });
+  it('makes a starter that reads back clean', () => {
+    const [f] = findFigures(newFigureText());
+    const fig = parseFigure(f.body);
+    expect(fig.problems).toEqual([]);
+    expect(fig.lines.map((l) => l.cmd)).toEqual(['Function', 'Point', 'Point', 'Segment']);
+  });
+});
+
+describe('reading', () => {
+  it('splits arguments outside brackets and quotes', () => {
+    expect(splitArgs('1, f(2, 3), "a, b", [1,2]')).toEqual(['1', 'f(2, 3)', '"a, b"', '[1,2]']);
+  });
+  it('reads the view', () => {
+    const { view, problems } = parseFigure('view: -3..9, -2..5, h=400, nogrid, equal');
+    expect(problems).toEqual([]);
+    expect(view).toMatchObject({ x0: -3, x1: 9, y0: -2, y1: 5, h: 400, grid: false, axes: true, equal: true });
+  });
+  it('limits the height and rejects a backwards range', () => {
+    expect(parseFigure('view: h=99999').view.h).toBe(1000);
+    expect(parseFigure('view: 5..1').problems).toHaveLength(1);
+  });
+  it('reads the forms of a line', () => {
+    const { lines, problems } = parseFigure('A = (1, 2)\nB = Point(3, 4)\nf(x) = x^2\ny = 2x\ns = Segment(A, B)\nSegment(A, B)\nr = 3');
+    expect(problems).toEqual([]);
+    expect(lines.map((l) => [l.name, l.cmd, l.args])).toEqual([
+      ['A', 'Point', ['1', '2']], ['B', 'Point', ['3', '4']], ['f', 'Function', ['x^2']], [null, 'Function', ['2x']],
+      ['s', 'Segment', ['A', 'B']], [null, 'Segment', ['A', 'B']], ['r', 'Number', ['3']]
+    ]);
+  });
+  it('skips comments and blank lines, and keeps the line numbers', () => {
+    const { lines } = parseFigure('# note\n\nA = (1, 2)');
+    expect(lines[0].n).toBe(3);
+  });
+  it('reports a line that makes no sense and keeps the rest', () => {
+    const fig = parseFigure('A = (1, 2\nB = (1, 2)\n???\nC = (1)');
+    expect(fig.lines.map((l) => l.name)).toEqual(['B']);
+    expect(fig.problems.map((p) => p.n)).toEqual([1, 3, 4]);
+  });
+});
+
+describe('writing', () => {
+  it('moves a free point and keeps its style', () => {
+    expect(movePoint('A = (1, 2)\nB = Point(3, 4)', 'B', 5.123456, -1)).toBe('A = (1, 2)\nB = Point(5.12, -1)');
+    expect(movePoint('A = (1, 2)', 'A', 0, 0)).toBe('A = (0, 0)');
+  });
+  it('leaves a point that is worked out alone', () => {
+    expect(movePoint('a = Slider(0,1,0.5)\nA = (a, 2)', 'A', 1, 1)).toBeNull();
+    expect(movePoint('A = (1, 2)', 'Z', 1, 1)).toBeNull();
+  });
+  it('rounds to the precision of the view', () => {
+    expect(tidy(1.23456, 0.1)).toBe('1.23');
+    expect(tidy(1.23456, 0.001)).toBe('1.2346');
+    expect(tidy(100.4, 10)).toBe('100');
+  });
+  it('sets the height', () => {
+    expect(withHeight('A = (1,2)', 400)).toBe('view: h=400\nA = (1,2)');
+    expect(withHeight('view: -6..6, h=200\nA = (1,2)', 400)).toBe('view: -6..6, h=400\nA = (1,2)');
+    expect(withHeight('view: -6..6\nA = (1,2)', 400)).toBe('view: -6..6, h=400\nA = (1,2)');
+  });
+});
+
+describe('formulas', () => {
+  it('adds the multiplication that was left out', () => {
+    expect(normalise('2x^2 - 3')).toBe('2*x^2 - 3');
+    expect(normalise('3(x+1)')).toBe('3*(x+1)');
+    expect(normalise('(x+1)(x-1)')).toBe('(x+1)*(x-1)');
+    expect(normalise('2sin(x)')).toBe('2*sin(x)');
+    expect(normalise('1.5x')).toBe('1.5*x');
+  });
+  it('leaves numbers, names with digits and exponents alone', () => {
+    expect(normalise('x1 + 2')).toBe('x1 + 2');
+    expect(normalise('f2(x)')).toBe('f2(x)');
+    expect(normalise('2e3 + 1')).toBe('2e3 + 1');
+  });
+  it('spells constants and logarithms for the library', () => {
+    expect(normalise('sin(pi)')).toBe('sin(PI)');
+    expect(normalise('2π')).toBe('2*PI');
+    expect(normalise('ln(x)')).toBe('log(x)');
+  });
+});
+
+describe('planning', () => {
+  const plan = (body: string) => planFigure(parseFigure(body));
+  it('lists the objects in order, with what they are made of', () => {
+    const { ops, problems } = plan('A = (1, 2)\nB = (4, 0)\ns = Segment(A, B)\nM = Midpoint(A, B)\nc = Circle(M, A)\nf(x) = 2x');
+    expect(problems).toEqual([]);
+    expect(ops.map((o) => [o.name, o.kind])).toEqual([['A', 'point'], ['B', 'point'], ['s', 'segment'], ['M', 'midpoint'], ['c', 'circle'], ['f', 'functiongraph']]);
+    expect(ops[2].args).toEqual([{ ref: 'A' }, { ref: 'B' }]);
+    expect(ops[0].free).toBe(true);
+    expect(ops[5].args).toEqual([{ expr: '2*x' }]);
+  });
+  it('lets a circle take a point or a radius', () => {
+    const { ops, problems } = plan('A = (0, 0)\nc = Circle(A, 3)\nd = Circle(A, r)');
+    expect(problems.map((p) => p.n)).toEqual([]);
+    expect(ops[1].args).toEqual([{ ref: 'A' }, { num: 3 }]);
+    expect(ops[2].args).toEqual([{ ref: 'A' }, { expr: 'r' }]);
+  });
+  it('a point worked out from a slider is not free', () => {
+    const { ops } = plan('a = Slider(0, 5, 1)\nA = (a, 2a)');
+    expect(ops[0].kind).toBe('slider');
+    expect(ops[1].free).toBeUndefined();
+    expect(ops[1].args).toEqual([{ expr: 'a' }, { expr: '2*a' }]);
+  });
+  it('reads curves with or without the variable', () => {
+    for (const line of ['Curve(cos(t), sin(t), 0, 6)', 'Curve(cos(t), sin(t), t, 0, 6)']) {
+      expect(plan(line).ops[0].args).toEqual([{ expr: 'cos(t)' }, { expr: 'sin(t)' }, { num: 0 }, { num: 6 }]);
+    }
+  });
+  it('keeps a plain number for formulas', () => {
+    const { ops } = plan('k = 3');
+    expect(ops[0]).toMatchObject({ name: 'k', kind: 'slider', hidden: true });
+  });
+  it('names objects that have no name', () => {
+    const { ops } = plan('A = (0,0)\nB = (1,1)\nSegment(A, B)\nCircle(A, B)');
+    expect(ops.slice(2).map((o) => [o.name, o.named])).toEqual([['_1', false], ['_2', false]]);
+  });
+  it('reports what cannot be drawn and carries on', () => {
+    const { ops, problems } = plan('A = (0, 0)\ns = Segment(A, Z)\nA = (1, 1)\nq = Wobble(A)\nSegment(A)\nt = Text(0, 0, hello)\nok = (2, 2)');
+    expect(ops.map((o) => o.name)).toEqual(['A', 'ok']);
+    expect(problems.map((p) => p.n)).toEqual([2, 3, 4, 5, 6]);
+    expect(problems[0].message).toMatch(/unknown point Z/);
+    expect(problems[1].message).toMatch(/already used/);
+  });
+  it('wants a polygon to have three corners', () => {
+    expect(plan('A=(0,0)\nB=(1,0)\nPolygon(A, B)').problems).toHaveLength(1);
+    expect(plan('A=(0,0)\nB=(1,0)\nC=(0,1)\nPolygon(A, B, C)').ops.at(-1)!.args).toHaveLength(3);
+  });
+  it('a segment cannot join something that is not a point', () => {
+    expect(plan('A=(0,0)\nf(x)=x\nSegment(A, f)').problems[0].message).toMatch(/not a point/);
+  });
+});
+
+describe('constructions', () => {
+  const plan = (body: string) => planFigure(parseFigure(body));
+  const base = 'A = (0, 0)\nB = (4, 0)\nC = (2, 3)\n';
+  it('makes lines through a point, and where things cross', () => {
+    const { ops, problems } = plan(base + 's = Segment(A, B)\np = Perpendicular(C, s)\nq = Parallel(C, s)\nc = Circle(C, A)\nX = Intersect(p, s)\nY = Intersect(c, s, 1)');
+    expect(problems).toEqual([]);
+    expect(ops.slice(3).map((o) => o.kind)).toEqual(['segment', 'perpendicular', 'parallel', 'circle', 'intersect', 'intersect']);
+    expect(ops.at(-1)!.args).toEqual([{ ref: 'c' }, { ref: 's' }, { num: 1 }]);
+  });
+  it('a worked-out point can be used like any other', () => {
+    const { problems } = plan(base + 's = Segment(A, B)\np = Perpendicular(C, s)\nX = Intersect(p, s)\nt = Segment(X, C)\nM = Midpoint(X, C)\nu = Segment(M, A)');
+    expect(problems).toEqual([]);
+  });
+  it('measures and splits angles, makes arcs and ellipses', () => {
+    const { ops, problems } = plan(base + 'a = Angle(A, B, C)\nb = Bisector(A, B, C)\nd = Arc(A, B, C)\ne = Ellipse(A, B, C)');
+    expect(problems).toEqual([]);
+    expect(ops.slice(3).map((o) => o.kind)).toEqual(['angle', 'bisector', 'arc', 'ellipse']);
+  });
+  it('puts a point on something that it can slide along', () => {
+    const { ops, problems } = plan('c = Circle((0,0), 1)\nf(x) = x^2\nA = (0,0)\nd = Circle(A, 2)\nG = Glider(d)\nH = Glider(d, 1, 1)');
+    expect(problems.map((p) => p.n)).toEqual([1]);
+    expect(ops.at(-1)!.args).toHaveLength(3);
+    expect(ops.at(-2)!.args).toEqual([{ ref: 'd' }]);
+  });
+  it('says what kind of thing an argument has to be', () => {
+    expect(plan(base + 'Perpendicular(C, A)').problems[0].message).toMatch(/A is not a line/);
+    expect(plan(base + 'Angle(A, B, nope)').problems[0].message).toMatch(/unknown point nope/);
+    expect(plan(base + 's = Segment(A, B)\nIntersect(s, C)').problems[0].message).toMatch(/C is not a line, circle or curve/);
+  });
+});
+
+describe('looks', () => {
+  const plan = (body: string) => planFigure(parseFigure(body));
+  it('reads settings after a command', () => {
+    const { ops, problems } = plan('A = (0, 0) {color=red, size=5}\nB = (1, 1)\ns = Segment(A, B) {color=#336699, dashed, width=3, nolabel}\nf(x) = x^2 {hidden}');
+    expect(problems).toEqual([]);
+    expect(ops[0].look).toEqual({ color: '#e5484d', size: 5 });
+    expect(ops[2].look).toEqual({ color: '#336699', dash: true, width: 3, label: false });
+    expect(ops[3].look).toEqual({ hidden: true });
+  });
+  it('does not mistake braces in a formula for settings', () => {
+    const { lines } = parseFigure('f(x) = x^{2}\nText(1, 1, "$x^{2}$")');
+    expect(lines[0].args).toEqual(['x^{2}']);
+    expect(lines[0].style).toEqual({});
+    expect(lines[1].args[2]).toBe('"$x^{2}$"');
+  });
+  it('says what is wrong with a setting and still draws', () => {
+    const { ops, problems } = plan('A = (0, 0) {color=chartreuse, size=99}');
+    expect(ops).toHaveLength(1);
+    expect(problems.map((p) => p.n)).toEqual([1, 1]);
+  });
+  it('moving a point keeps its settings', () => {
+    expect(movePoint('A = (1, 2) {color=red}', 'A', 3, 4)).toBe('A = (3, 4) {color=red}');
+  });
+});
+

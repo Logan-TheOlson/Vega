@@ -40,4 +40,4 @@ SOFTWARE.
 ## Libraries
 
 Vega also depends on open-source libraries, each under its own licence (see their packages):
-CodeMirror 6 (MIT), KaTeX (MIT), Svelte (MIT), Tauri (MIT or Apache-2.0).
+CodeMirror 6 (MIT), KaTeX (MIT), JSXGraph (MIT or LGPL-3.0, used under MIT), Svelte (MIT), Tauri (MIT or Apache-2.0).

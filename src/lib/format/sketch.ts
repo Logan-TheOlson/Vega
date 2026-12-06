@@ -1,10 +1,10 @@
 import { undo } from '@codemirror/commands';
-import { listen } from '@tauri-apps/api/event';
 import { StateField, type EditorState, type Range } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
 import { round1, simplify, strokePath, touches, type Stroke } from '../ink';
 import { MAX_H, MIN_H, SPACINGS, findSketches, serializeSketch, type Backdrop, type Sketch } from '../sketch';
 import { cssColor } from './inkmarks';
+import { addPinchTarget } from './pinch';
 
 /**
  * Sketch blocks (see `sketch.ts`) drawn as a canvas in the note. The canvas is as wide as the column, and what is drawn on
@@ -71,10 +71,6 @@ function preview(bg?: Backdrop) {
 }
 const clampZ = (z: number) => Math.min(MAX_Z, Math.max(MIN_Z, z));
 
-/** The sketches on screen, and the touchpad pinch the app reports (see `pinch_to_app` in lib.rs; the page itself is never told). */
-const canvases = new Set<SketchCanvas>();
-let pinching: SketchCanvas | undefined;
-let listening = false;
 /**
  * Who a scroll belongs to is decided where it starts: a scroll that began on the note keeps scrolling the note when the pointer
  * moves over a sketch, and one that began on a sketch keeps moving that sketch. A new scroll is one after a short pause.
@@ -86,16 +82,6 @@ if (typeof window !== 'undefined') {
     if (now - lastWheel > 250) scrollOwner = ((e.target as Element | null)?.closest?.('.cm-sketch') as (HTMLElement & { _sketch?: SketchCanvas }) | null)?._sketch ?? null;
     lastWheel = now;
   }, { capture: true, passive: true });
-}
-function listenForPinch() {
-  if (listening) return;
-  listening = true;
-  listen<[number, number, number, number]>('pinch', (e) => {
-    const [scale, phase, x, y] = e.payload;
-    if (phase === 0) pinching = [...canvases].find((c) => c.hit(x, y));
-    pinching?.pinchBy(phase, scale, x, y);
-    if (phase >= 2) pinching = undefined;
-  }).catch(() => { listening = false; }); // (no app around it in a plain browser)
 }
 
 /** One sketch on screen. The widget keeps it (and its zoom and position) alive while the sketch's strokes change. */
@@ -134,10 +120,10 @@ class SketchCanvas {
     this.resizer = new ResizeObserver(() => requestAnimationFrame(() => { this.w = dom.clientWidth || this.w; this.apply(); }));
     this.resizer.observe(dom);
     this.set(sketch);
-    canvases.add(this);
-    listenForPinch();
+    this.unpinch = addPinchTarget(this);
   }
-  destroy() { this.resizer.disconnect(); canvases.delete(this); }
+  private unpinch: () => void;
+  destroy() { this.resizer.disconnect(); this.unpinch(); }
 
   /** Whether a point (in window pixels) is on this sketch, and it can be pinched. */
   hit(x: number, y: number) {

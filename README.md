@@ -8,6 +8,7 @@ Built with Tauri 2 (Rust) and Svelte 5.
 - **Notes** in live Markdown: headings, lists, tables, code blocks, pictures (drag to resize), links, and maths with KaTeX (snippets, auto-fractions, matrices, chemistry).
 - **Pen marks**: highlight, underline or box words with a pen; the marks follow the text and are kept inside the note file.
 - **Sketches**: inline drawing blocks with pen, eraser, colours, zoom, pan, lock, and grid or dot backgrounds.
+- **Figures**: graphs, geometry and things to drag, typed as GeoGebra-style commands (`f(x) = sin(x)`, `Circle(A, B)`) in a `figure` block; drag a point and its line in the note follows.
 - **Import** PDFs and slides as pictures (`.pptx` needs LibreOffice).
 - **Calendar, dates and tasks**: day, week and month views, repeats, quick add, and a timeline.
 - **Search**, themes, custom snippets and keyboard shortcuts.

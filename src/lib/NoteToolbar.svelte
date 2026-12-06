@@ -4,7 +4,7 @@
   import { floatBelow } from './float';
   import type { Active, Block } from './format/commands';
 
-  let { active, run, focus, onlink, onimage, ontable, onundo, onredo, ondraw, onpdf, onsketch, linkOpen = $bindable(false) }: {
+  let { active, run, focus, onlink, onimage, ontable, onundo, onredo, ondraw, onpdf, onsketch, onfigure, linkOpen = $bindable(false) }: {
     active: Active;
     /** Runs one formatting command by name. */
     run: (name: string, arg?: string | null) => void;
@@ -13,6 +13,8 @@
     onimage: (file: File) => void;
     /** Adds a sketch block to draw in. */
     onsketch: () => void;
+    /** Adds a figure block (graphs and geometry). */
+    onfigure: () => void;
     ontable: (rows: number, cols: number) => void;
     onundo: () => void;
     onredo: () => void;
@@ -46,6 +48,7 @@
     pen: 'M4 20l1-4L16 5l3 3L8 19z M14 7l3 3',
     pdf: 'M6 3h9l4 4v14H6z M14 3v5h5 M9 13h6 M9 17h6',
     sketch: 'M4 20c3-9 5-9 7-5s4 2 9-10 M3 21h18',
+    figure: 'M4 4v16h16 M7 15c3-9 6-9 8-3s3 3 5-6',
     image: 'M4 5h16v14H4z M8.5 10h.01 M20 16l-5-5-8 8',
     table: 'M3 5h18v14H3z M3 10h18 M3 15h18 M9 5v14 M15 5v14',
     clear: 'M7 4h10 M12 4v6 M5 20h14 M8 20l6-10'
@@ -229,6 +232,9 @@
             </button>
             <button type="button" role="menuitem" class="tb-item" onmousedown={keep} onclick={() => { pop = null; onsketch(); }}>
               <span class="tb-item-icon">{@render icon('sketch')}</span><span class="tb-item-label">Sketch</span>
+            </button>
+            <button type="button" role="menuitem" class="tb-item" onmousedown={keep} onclick={() => { pop = null; onfigure(); }}>
+              <span class="tb-item-icon">{@render icon('figure')}</span><span class="tb-item-label">Figure</span>
             </button>
             {#if onpdf}
               <button type="button" role="menuitem" class="tb-item" onmousedown={keep} onclick={() => { pop = null; onpdf(); }}>

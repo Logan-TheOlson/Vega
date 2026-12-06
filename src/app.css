@@ -1137,3 +1137,14 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .cm-sketch-grip { position: absolute; left: 0; right: 0; bottom: 0; height: 8px; cursor: ns-resize; }
 .cm-sketch.locked .cm-sketch-grip { display: none; }
 .cm-sketch-grip:hover { background: rgba(var(--accent-rgb), .15); }
+
+/* Figures (graphs and geometry): see format/figure.ts */
+.cm-figure { position: relative; margin: 6px 0; border: 1px solid var(--line); border-radius: 10px; background: rgba(var(--accent-rgb), .03); overflow: hidden; }
+.cm-figure .jxgbox { background: transparent; border: 0; border-radius: 0; margin: 0; }
+.cm-figure-problems { padding: 4px 10px 6px; font-size: .74rem; line-height: 1.4; color: #e5484d; white-space: pre-line; border-top: 1px solid var(--line); }
+.cm-figure-problems[hidden] { display: none; }
+.cm-figure-edit { position: absolute; top: 6px; right: 6px; z-index: 3; display: flex; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--muted); cursor: pointer; opacity: 0; transition: opacity .15s var(--ease); }
+.cm-figure:hover .cm-figure-edit, .cm-figure-edit:focus-visible { opacity: 1; }
+.cm-figure-edit:hover { color: var(--text); }
+.cm-figure-grip { position: absolute; left: 0; right: 0; bottom: 0; height: 8px; cursor: ns-resize; z-index: 3; touch-action: none; }
+.cm-figure-grip:hover { background: rgba(var(--accent-rgb), .15); }

@@ -12,7 +12,7 @@
   import Popover from './Popover.svelte';
   import { open } from '@tauri-apps/plugin-dialog';
   import {
-    activeFormats, clearFormatting, indentList, insertBlocks, insertImage, insertLink, insertSketch, insertTable, setAlign, setBlock, setStyle, toggleBold, toggleItalic,
+    activeFormats, clearFormatting, indentList, insertBlocks, insertImage, insertLink, insertFigure, insertSketch, insertTable, setAlign, setBlock, setStyle, toggleBold, toggleItalic,
     toggleStrike, toggleUnderline, type Active, type Block, type Spec
   } from './format/commands';
   import type { NoteImages } from './format/image';
@@ -137,6 +137,7 @@
     onlink={(url) => apply(insertLink(view!.state, url))}
     onimage={addImage}
     onsketch={() => apply(insertSketch(view!.state))}
+    onfigure={() => apply(insertFigure(view!.state))}
     ontable={(r, c) => apply(insertTable(view!.state, r, c))}
     onundo={() => view && undo(view)} onredo={() => view && redo(view)} />
   {/if}

@@ -6,6 +6,7 @@
 import { syntaxTree } from '@codemirror/language';
 import { ChangeSet, EditorSelection, type ChangeSpec, type EditorState, type TransactionSpec } from '@codemirror/state';
 import { findMath } from '../latex/mathmode';
+import { newFigureText } from '../figure';
 import { newSketchText } from '../sketch';
 import { effectiveAlign, inlineAt, isImageLine, lineAlign, parseStyle, styleString, type Align } from './inline';
 
@@ -258,6 +259,9 @@ export function insertBlocks(state: EditorState, text: string): Spec {
   const insert = (line.text.trim() ? '\n\n' : '') + text.trimEnd() + (state.doc.sliceString(at, at + 1) === '\n' ? '' : '\n\n');
   return { changes: { from: at, to: at, insert }, selection: { anchor: at + insert.length }, userEvent: 'input.paste' };
 }
+
+/** A starter figure (see `figure.ts`) as its own block. */
+export const insertFigure = (state: EditorState): Spec => insertBlocks(state, newFigureText());
 
 /** An empty sketch (see `sketch.ts`) as its own block. */
 export const insertSketch = (state: EditorState): Spec => insertBlocks(state, newSketchText());
