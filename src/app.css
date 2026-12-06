@@ -1155,6 +1155,7 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .cm-figure-row:hover { background: rgba(var(--accent-rgb), .07); }
 .cm-figure-row:focus-within { background: rgba(var(--accent-rgb), .1); }
 .cm-figure-row.bad { background: rgba(229, 72, 77, .09); box-shadow: inset 2px 0 0 #e5484d; }
+.cm-figure-row-text:focus { outline: none; } /* (the row shows the focus; the global input ring would double it) */
 .cm-figure-row-text { flex: 1; min-width: 0; padding: 3px 2px; border: 0; background: transparent; color: var(--text); font: .8rem ui-monospace, monospace; outline: none; }
 .cm-figure-row-add { margin-top: 4px; padding: 3px 4px 3px 8px; border: 1px dashed var(--line); background: none; }
 .cm-figure-row-add:focus-within { border-style: solid; border-color: var(--accent); background: none; }
@@ -1186,6 +1187,11 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .cm-figure-arg::placeholder { color: var(--muted); opacity: .6; font-style: italic; }
 .cm-figure-arg:hover { background: rgba(127, 127, 127, .2); }
 .cm-figure-arg:focus { border-color: var(--accent); background: transparent; }
+/* the add box's list of what can be added */
+.cm-figure-menu { flex-basis: 100%; max-height: 210px; margin: 4px 0 2px; padding: 3px; overflow-y: auto; border-radius: 8px; background: rgba(127, 127, 127, .12); font-size: .78rem; scrollbar-width: thin; }
+.cm-figure-menu > div { display: flex; justify-content: space-between; gap: 10px; padding: 4px 8px; border-radius: 5px; cursor: pointer; }
+.cm-figure-menu > div.on { background: rgba(var(--accent-rgb), .18); }
+.cm-figure-menu span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: .68rem ui-monospace, monospace; color: var(--muted); }
 /* completing a command's name */
 .cm-figure-suggest { flex-basis: 100%; margin: 3px 0 2px; padding: 3px; border-radius: 8px; background: rgba(127, 127, 127, .12); font: .76rem ui-monospace, monospace; }
 .cm-figure-suggest > div { display: flex; gap: 8px; padding: 3px 6px; border-radius: 5px; cursor: pointer; }

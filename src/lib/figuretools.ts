@@ -122,6 +122,24 @@ export function suggest(text: string, cursor: number): { from: number; items: ty
   const word = m[2].toLowerCase(), items = COMMANDS.filter((c) => c.name.toLowerCase().startsWith(word)).slice(0, 5);
   return items.length ? { from: cursor - m[2].length, items } : null;
 }
+/** Everything the add box offers: a name, what it is, and the line it writes (the next free name, template fields empty). */
+export type Addable = { label: string; hint: string; line: string };
+export function addables(body: string): Addable[] {
+  const fn = free(body, 'fghpqrstuvw');
+  return [
+    { label: 'Function', hint: 'y = f(x)', line: `${fn}(x) = x^2` },
+    { label: 'Point', hint: 'x, y', line: `${nextPointName(body)} = (0, 0)` },
+    { label: 'Slider', hint: 'min, max, start, step', line: `${free(body, 'abcdegkmnst')} = Slider(0, 5, 1, 0.1)` },
+    ...COMMANDS.filter((c) => c.name !== 'Slider').map((c) => ({ label: c.name, hint: c.sig, line: template(c.name) ?? `${c.name}()` }))
+  ];
+}
+/** The ones matching what was typed (names that begin with it first). */
+export function findAddables(all: Addable[], q: string): Addable[] {
+  const w = q.trim().toLowerCase();
+  if (!w) return all;
+  const at = (a: Addable) => a.label.toLowerCase().indexOf(w);
+  return all.filter((a) => at(a) >= 0 || a.hint.toLowerCase().includes(w)).sort((a, b) => (at(a) === 0 ? 0 : 1) - (at(b) === 0 ? 0 : 1));
+}
 /** What a command's arguments are called (as a hint in its empty fields). */
 export const hintsOf = (head: string): string[] => COMMANDS.find((c) => c.name.toLowerCase() === head.toLowerCase())?.sig.split(', ') ?? [];
 

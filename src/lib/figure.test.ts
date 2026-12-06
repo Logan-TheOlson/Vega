@@ -478,3 +478,16 @@ describe('formulas typed with braces, and points from sliders', () => {
     expect(planFigure(parseFigure('a = Slider(0, 3, 1)\nb = Slider(0, 3, 1)\nc = Circle(a, b, 1)')).problems).toEqual([]);
   });
 });
+
+describe('the add box lists what can be added', () => {
+  it('offers the next free names and templates', async () => {
+    const { addables, findAddables } = await import('./figuretools');
+    const all = addables('A = (1, 2)\nf(x) = x');
+    expect(all.find((a) => a.label === 'Point')?.line).toBe('B = (0, 0)');
+    expect(all.find((a) => a.label === 'Function')?.line).toBe('g(x) = x^2');
+    expect(all.find((a) => a.label === 'Circle')?.line).toMatch(/^Circle\(/);
+    expect(findAddables(all, '').length).toBe(all.length);
+    expect(findAddables(all, 'cir')[0].label).toBe('Circle');
+    expect(findAddables(all, 'zzzz')).toEqual([]);
+  });
+});

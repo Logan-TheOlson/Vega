@@ -1,7 +1,7 @@
 import katex from 'katex';
 import { findSnippet, type Compiled } from '../latex/snippets';
 import { rowTex } from '../figuretex';
-import { appendLine, fieldsOf, fromFields, helpFor, hintsOf, isHeader, isPointPart, layoutOf, moveBlock, rowsOf, setRow as setLine, suggest, template, toggleHidden, type Fields } from '../figuretools';
+import { addables, appendLine, findAddables, type Addable, fieldsOf, fromFields, helpFor, hintsOf, isHeader, isPointPart, layoutOf, moveBlock, rowsOf, setRow as setLine, suggest, template, toggleHidden, type Fields } from '../figuretools';
 import type { Problem } from '../figure';
 
 /**
@@ -100,6 +100,7 @@ export class FigureList {
   private collapsed = new Set<string>(); // the groups folded away, by name (kept as the figure is drawn again)
   private drag?: { n: number; head: boolean }; // the line being dragged to another place
   private shown?: { all: { n: number; text: string }[]; heads: { n: number; text: string }[] };
+  private text = ''; // the figure's lines, as last shown
   private total = 0; // how many lines the text has
   private newGroup = false; // a group was just made: its name takes the cursor
 
@@ -108,15 +109,44 @@ export class FigureList {
     this.names.id = `cm-figure-points-${FigureList.count++}`;
     this.dom.append(this.names);
     this.dom.addEventListener('keydown', (e) => e.stopPropagation()); // (typing here is not typing in the note)
-    this.add = field(row('cm-figure-row cm-figure-row-add', this.body), (t) => { if (t) { this.focusing = this.add.value.trim(); commit(); } });
-    this.add.placeholder = 'Add: f(x) = sin(x), A = (1, 2), Circle(A, 2)';
+    this.add = Object.assign(document.createElement('input'), { className: 'cm-figure-row-text', spellcheck: false, autocomplete: 'off', placeholder: 'Add… (search, or type a line)' });
+    row('cm-figure-row cm-figure-row-add', this.body).append(this.add);
     this.target(this.add.parentElement!, () => this.total + 1);
     button('cm-figure-newgroup', 'New group', this.add.parentElement!, '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6M9 13h6"/></svg>')
       .addEventListener('mousedown', (e) => { e.preventDefault(); this.newGroup = true; this.change((b) => appendLine(b, '# Group')); });
-    const commit = () => { const v = this.add.value.trim(); if (v) { this.add.value = ''; this.change((b) => appendLine(b, v)); } };
-    this.add.addEventListener('input', () => expandSnippet(this.add));
-    this.add.addEventListener('keydown', (e) => { if (e.key === 'Enter') commit(); });
-    this.add.addEventListener('blur', commit);
+    this.pick(this.add);
+  }
+
+  /** The add box: focusing it lists what can be added; typing narrows the list; ↑ ↓ or Tab choose, Enter adds (a typed line with = or ( is added as it is). */
+  private pick(input: HTMLInputElement) {
+    const box = document.createElement('div'); box.className = 'cm-figure-menu'; box.hidden = true;
+    input.parentElement!.append(box);
+    let items: Addable[] = [], at = 0;
+    const raw = () => /[=(]/.test(input.value);
+    const paint = () => {
+      box.replaceChildren(...items.map((c, i) => {
+        const o = document.createElement('div'); o.className = i === at ? 'on' : ''; o.innerHTML = '<b></b><span></span>';
+        o.firstElementChild!.textContent = c.label; o.lastElementChild!.textContent = c.hint;
+        o.addEventListener('mousedown', (e) => { e.preventDefault(); accept(c.line); });
+        return o;
+      }));
+      box.children[at]?.scrollIntoView({ block: 'nearest' });
+    };
+    const show = () => {
+      items = raw() ? [] : findAddables(addables(this.text), input.value);
+      at = 0; box.hidden = !items.length; if (items.length) paint();
+    };
+    const accept = (line: string) => { input.value = ''; box.hidden = true; this.focusing = line; this.change((b) => appendLine(b, line)); };
+    const commitRaw = () => { const v = input.value.trim(); if (v) accept(v); };
+    input.addEventListener('focus', show);
+    input.addEventListener('input', () => { expandSnippet(input); show(); });
+    input.addEventListener('keydown', (e) => {
+      const open = !box.hidden;
+      if (e.key === 'Enter') { e.preventDefault(); if (open) accept(items[at].line); else commitRaw(); }
+      else if (open && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Tab')) { e.preventDefault(); at = (at + (e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey) ? items.length - 1 : 1)) % items.length; paint(); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); box.hidden = true; input.blur(); }
+    });
+    input.addEventListener('blur', () => { box.hidden = true; if (raw()) commitRaw(); else input.value = ''; });
   }
 
   /** What each line's object works out to, by line number (shown under its text). */
@@ -139,6 +169,7 @@ export class FigureList {
   update(body: string, colors: Map<number, string>, problems: Problem[], kinds: Map<number, string>) {
     const lines = body.split('\n'), all = rowsOf(body), items = all.filter((r) => !isHeader(r.text));
     this.total = lines.length;
+    this.text = body;
     const points = all.flatMap((r) => (['point', 'midpoint', 'intersect', 'glider'].includes(kinds.get(r.n) ?? '') ? [/^\s*([A-Za-z][\w']*)\s*=/.exec(r.text)?.[1] ?? ''] : [])).filter(Boolean);
     if (this.names.dataset.v !== points.join()) { this.names.dataset.v = points.join(); this.names.replaceChildren(...points.map((p) => Object.assign(document.createElement('option'), { value: p }))); }
     while (this.rows.length > items.length) { const r = this.rows.pop()!; clearTimeout(r.timer); r.el.remove(); }
