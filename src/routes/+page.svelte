@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { getCurrentWindow } from '@tauri-apps/api/window';
+  import { invoke } from '@tauri-apps/api/core';
   import { MISC_ID, store } from '$lib/store.svelte';
   import { settingsSync } from '$lib/settingsSync.svelte';
   import '$lib/autosave.svelte';
@@ -16,6 +17,7 @@
   import { hasModifier, inside, isTyping } from '$lib/keys';
   import { SUBJECT_COLORS } from '$lib/model';
   import { ask } from '@tauri-apps/plugin-dialog';
+  const openLink = (url: string) => invoke('open_link', { url }).catch(() => {});
 
   const tabs = [
     { id: 'today', label: 'Today', icon: 'M12 3v2M12 19v2M5 12H3M21 12h-2M6.3 6.3 4.9 4.9M19.1 19.1l-1.4-1.4M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z' },
@@ -288,7 +290,17 @@
           {/if}
         </div>
       </div>
-      <button class="navitem helpbtn" title="Search" onclick={() => (searching = true)} aria-label="Search everything">
+      <button class="navitem helpbtn" title="Markdown syntax (opens in your browser)" onclick={() => openLink('https://www.markdownguide.org/basic-syntax/')} aria-label="Markdown syntax">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2" /><path d="M6 15V9l3 3.5L12 9v6M16 9v6m0 0l-2-2m2 2l2-2" /></svg>
+        <span class="lbl">Markdown syntax</span>
+      </button>
+      <button class="navitem" title="KaTeX syntax (opens in your browser)" onclick={() => openLink('https://katex.org/docs/supported.html')} aria-label="KaTeX syntax">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14l-8 7 8 7H5" /></svg>
+        <span class="lbl">KaTeX syntax</span>
+      </button>
+      <button class="navitem" title="Search" onclick={() => (searching = true)} aria-label="Search everything">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
         <span class="lbl">Search</span> <kbd class="hint">Ctrl+Shift+F</kbd>
