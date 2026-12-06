@@ -225,7 +225,7 @@ function plugin(opts: RichTextOptions) {
 }
 
 /** Ctrl/Cmd+click on a link opens it in the browser. */
-const openLinks = (opts: RichTextOptions) => EditorView.domEventHandlers({
+const openLinks = EditorView.domEventHandlers({
   click(e, view) {
     if (!(e.ctrlKey || e.metaKey)) return false;
     const pos = view.posAtCoords({ x: e.clientX, y: e.clientY });
@@ -331,5 +331,5 @@ function pictures(opts: RichTextOptions) {
 }
 
 export function richText(opts: RichTextOptions): Extension[] {
-  return [plugin(opts), openLinks(opts), pictures(opts), Prec.high(formatKeymap(opts)), tabKeys];
+  return [plugin(opts), openLinks, pictures(opts), Prec.high(formatKeymap(opts)), tabKeys];
 }

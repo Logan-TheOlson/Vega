@@ -21,7 +21,7 @@
     onsave: (ink: string) => void;
   } = $props();
 
-  const PEN_W = 2.2, HL_W = 14, ERASER = 9;
+  const PEN_W = 2.2, HL_W = 14;
   let live = $state.raw<{ pts: number[]; color: string; w: number; hl: boolean } | null>(null);
   let el = $state<HTMLDivElement>();
   let height = $state(0);

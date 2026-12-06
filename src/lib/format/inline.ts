@@ -80,7 +80,6 @@ export function effectiveAlign(line: string): Align {
 }
 
 /** The line without its alignment comment. */
-export const stripAlign = (line: string): string => line.replace(ALIGN, '');
 
 /** What formatting applies at `offset` in a line: underline, and the colour/size/font set by the spans around it. */
 export function inlineAt(line: string, offset: number): { underline: boolean; style: Map<string, string> } {

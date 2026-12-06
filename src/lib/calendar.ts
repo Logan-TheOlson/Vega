@@ -15,11 +15,6 @@ export function startOfWeek(key: string, first = 0): string {
   const d = parseKey(key);
   return addDays(key, -((d.getDay() - first + 7) % 7));
 }
-/** The six weeks (42 days) shown for the month containing `key`. */
-export function monthGrid(key: string, first = 0): string[] {
-  const start = startOfWeek(`${key.slice(0, 7)}-01`, first);
-  return Array.from({ length: 42 }, (_, i) => addDays(start, i));
-}
 /** The first day shown when the month grid is laid out for `key`'s month. */
 export const monthStartFor = (key: string, first = 0): string => startOfWeek(`${key.slice(0, 7)}-01`, first);
 /** The day that stands for the month a grid starting at `start` shows: well inside it, whatever weeks the grid was slid to. */
@@ -96,7 +91,7 @@ export function itemsByDay(tasks: Task[], events: SubjectEvent[], from: string, 
 }
 
 /** Title shown above the grid for a view. */
-export function rangeTitle(view: 'month' | 'week' | '3day', key: string, first = 0, locale?: string): string {
+export function rangeTitle(view: 'month' | 'week' | '3day', key: string, locale?: string): string {
   const d = parseKey(key);
   if (view === 'month') return d.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
   const from = view === 'week' ? addDays(key, -1) : key;

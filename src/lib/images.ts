@@ -8,8 +8,6 @@
 const EXT: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' };
 const MIME: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
 
-/** What an image file in the folder is called: 16 hex digits of its content hash, and its type. */
-export const IMAGE_NAME = /^[0-9a-f]{16}\.(?:png|jpg|gif|webp)$/;
 /** The link a note keeps for a picture. */
 export const IMAGE_SRC = /^images\/([0-9a-f]{16}\.(?:png|jpg|gif|webp))$/;
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  defaultLayout, hidePanel, movePanel, normalizeLayout, resizeColumns, resizeGroups, resizePair, setActive, showPanel, visiblePanels,
+  defaultLayout, hidePanel, movePanel, normalizeLayout, resizeColumns, resizeGroups, resizePair, setActive, showPanel,
   type Layout, type PanelId
 } from './layout';
 
@@ -15,7 +15,7 @@ describe('default layout', () => {
     expect(l.columns[0].size / (l.columns[0].size + l.columns[1].size)).toBeCloseTo(3 / 4);
   });
   it('shows every panel exactly once', () => {
-    expect([...visiblePanels(defaultLayout())].sort()).toEqual(['dates', 'files', 'notes', 'tasks']);
+    expect(defaultLayout().columns.flatMap((c) => c.groups.flatMap((g) => g.panels)).sort()).toEqual(['dates', 'files', 'notes', 'tasks']);
   });
 });
 

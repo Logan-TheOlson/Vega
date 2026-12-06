@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inlineAt, effectiveAlign, isImageLine, lineAlign, parseStyle, scanInline, stripAlign, styleString } from './inline';
+import { inlineAt, effectiveAlign, isImageLine, lineAlign, parseStyle, scanInline, styleString } from './inline';
 
 describe('parseStyle', () => {
   it('keeps the allowed properties', () => {
@@ -44,10 +44,9 @@ describe('inlineAt', () => {
 });
 
 describe('alignment comments', () => {
-  it('reads and strips them', () => {
+  it('reads them', () => {
     expect(lineAlign('Title <!--center-->')).toEqual({ align: 'center', from: 5, marked: true });
     expect(lineAlign('plain').align).toBe('left');
-    expect(stripAlign('x <!--right-->')).toBe('x');
   });
   it('centers a line of pictures unless it says otherwise', () => {
     const img = '![a](images/0123456789abcdef.png)';

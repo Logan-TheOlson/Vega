@@ -5,7 +5,6 @@
   import { autosave } from './autosave.svelte';
   import { ask, open } from '@tauri-apps/plugin-dialog';
   import { store } from './store.svelte';
-  import { nav } from './nav.svelte';
   import { layoutStore } from './layout.svelte';
   import { PANELS, PANEL_LABELS } from './layout';
   import Shortcuts from './Shortcuts.svelte';

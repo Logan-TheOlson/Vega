@@ -15,7 +15,6 @@
   import type { Hit } from '$lib/search';
   import { hasModifier, inside, isTyping } from '$lib/keys';
   import { SUBJECT_COLORS } from '$lib/model';
-  import { invoke } from '@tauri-apps/api/core';
   import { ask } from '@tauri-apps/plugin-dialog';
 
   const tabs = [

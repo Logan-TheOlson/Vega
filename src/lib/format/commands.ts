@@ -7,7 +7,7 @@ import { syntaxTree } from '@codemirror/language';
 import { ChangeSet, EditorSelection, type ChangeSpec, type EditorState, type TransactionSpec } from '@codemirror/state';
 import { findMath } from '../latex/mathmode';
 import { newSketchText } from '../sketch';
-import { effectiveAlign, inlineAt, isImageLine, lineAlign, parseStyle, stripAlign, styleString, type Align } from './inline';
+import { effectiveAlign, inlineAt, isImageLine, lineAlign, parseStyle, styleString, type Align } from './inline';
 
 export type Spec = TransactionSpec | null;
 type Piece = { from: number; to: number };

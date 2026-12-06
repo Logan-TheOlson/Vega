@@ -9,7 +9,6 @@ vi.stubGlobal('localStorage', {
 });
 
 const { layoutStore } = await import('./layout.svelte');
-const { visiblePanels } = await import('./layout');
 
 const shape = () => layoutStore.layout.columns.map((c) => c.groups.map((g) => g.panels.join('+')).join('/')).join('|');
 
@@ -31,7 +30,7 @@ describe('layout store', () => {
     expect(shape()).toBe('notes|files|tasks');
     expect(JSON.parse(storage.get('vega.layout.v1')!).hidden).toEqual(['dates']);
     layoutStore.toggle('dates');
-    expect(visiblePanels(layoutStore.layout)).toHaveLength(4);
+    expect(layoutStore.layout.columns.flatMap((c) => c.groups.flatMap((g) => g.panels))).toHaveLength(4);
   });
 
   it('keeps the lock between launches', () => {

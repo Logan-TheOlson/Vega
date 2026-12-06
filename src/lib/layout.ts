@@ -217,7 +217,3 @@ export function normalizeLayout(raw: unknown): Layout {
   return out;
 }
 
-/** Panels that are on the page, in reading order. */
-export function visiblePanels(layout: Layout): PanelId[] {
-  return layout.columns.flatMap((c) => c.groups.flatMap((g) => g.panels));
-}
