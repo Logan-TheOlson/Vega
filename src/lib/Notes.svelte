@@ -11,6 +11,7 @@
   import { tick } from 'svelte';
   import { toTabBar } from './tabbar';
   import { nav } from './nav.svelte';
+  import { focus } from './focus.svelte';
 
   /** With a subject, only that subject's notes are listed and new notes belong to it (used inside a subject hub). */
   let { subjectId = null, keys = true }: { subjectId?: string | null; keys?: boolean } = $props();
@@ -19,6 +20,13 @@
   let tree = $state<NotesTree>();
   const OPEN_KEY = 'vega.notes.listOpen';
   let listOpen = $state((() => { try { return localStorage.getItem(OPEN_KEY) !== '0'; } catch { return true; } })());
+  /** The list is shown unless it was hidden, or focus mode is on. */
+  const open = $derived(listOpen && !focus.active);
+  /** The list's own button, and anything that needs the list: ends focus mode, since that hides it. */
+  function showList(v: boolean) {
+    if (focus.active) { focus.off(); setListOpen(v || listOpen); return; }
+    setListOpen(v);
+  }
   function setListOpen(v: boolean) {
     listOpen = v;
     try { localStorage.setItem(OPEN_KEY, v ? '1' : '0'); } catch { /* not remembered */ }
@@ -56,20 +64,26 @@
 
 <section class="panel notes">
   <h2 class="thead">
-    <button class="listtoggle" use:toTabBar={'start'} onclick={() => setListOpen(!listOpen)} aria-expanded={listOpen} aria-label={listOpen ? 'Hide the file list' : 'Show the file list'} title={listOpen ? 'Hide the file list' : 'Show the file list'}>
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" />{#if listOpen}<path d="M16 10l-2 2 2 2" />{:else}<path d="M14 10l2 2-2 2" />{/if}</svg>
+    <button class="listtoggle" use:toTabBar={'start'} onclick={() => showList(!open)} aria-expanded={open} aria-label={open ? 'Hide the file list' : 'Show the file list'} title={open ? 'Hide the file list' : 'Show the file list'}>
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" />{#if open}<path d="M16 10l-2 2 2 2" />{:else}<path d="M14 10l2 2-2 2" />{/if}</svg>
     </button>
     Notes
     <span class="hbtns" use:toTabBar>
-      <button onclick={() => { setListOpen(true); tick().then(() => tree?.newFolder()); }} title="New folder" aria-label="New folder">
+      <button onclick={() => { showList(true); tick().then(() => tree?.newFolder()); }} title="New folder" aria-label="New folder">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M12 10v6 M9 13h6" /></svg>
         Folder
       </button>
       <button class="primary addbtn" onclick={newNote}>＋ New note</button>
+      <button class="focusbtn" class:on={focus.active} onclick={() => focus.toggle()} aria-pressed={focus.active}
+        aria-label={focus.active ? 'Show everything again' : 'Collapse everything to focus on the note'} title={focus.active ? 'Show everything again' : 'Collapse everything to focus on the note'}>
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          {#if focus.active}<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />{:else}<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />{/if}
+        </svg>
+      </button>
     </span>
   </h2>
-  <div class="notes-body" class:list-closed={!listOpen}>
-    <div class="nlist-wrap" inert={!listOpen}>
+  <div class="notes-body" class:list-closed={!open}>
+    <div class="nlist-wrap" inert={!open}>
       <div class="nlist-body">
         <NotesTree bind:this={tree} scope={subjectId} activeId={activeId} onopen={(id) => (activeId = id)} />
       </div>

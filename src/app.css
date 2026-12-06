@@ -963,3 +963,5 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .cm-tag-suggest span { padding: 1px 7px; border-radius: 5px; color: var(--accent2); }
 .cm-tag-suggest span.on { background: rgba(var(--accent2-rgb), .25); }
 .cm-tag-suggest kbd { margin-left: 4px; font-size: .7rem; color: var(--muted); }
+.hbtns .focusbtn { padding: 6px 8px; display: inline-flex; align-items: center; }
+.hbtns .focusbtn.on { color: var(--accent); }

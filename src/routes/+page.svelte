@@ -10,6 +10,7 @@
   import Today from '$lib/Today.svelte';
   import Search from '$lib/Search.svelte';
   import { nav } from '$lib/nav.svelte';
+  import { focus } from '$lib/focus.svelte';
   import type { Hit } from '$lib/search';
   import { hasModifier, inside, isTyping } from '$lib/keys';
   import { SUBJECT_COLORS } from '$lib/model';
@@ -40,8 +41,10 @@
   const subjectList = $derived([...store.subjects.filter((x) => x.id !== MISC_ID), ...store.subjects.filter((x) => x.id === MISC_ID)]);
   // The sidebar can shrink to icons. Remembered across launches.
   let sbCollapsed = $state((() => { try { return localStorage.getItem('vega.sidebar') === 'collapsed'; } catch { return false; } })());
+  /** Shown as icons only: by choice, or because focus mode is on. */
+  const sbShrunk = $derived(sbCollapsed || focus.active);
   function toggleSidebar() {
-    sbCollapsed = !sbCollapsed;
+    if (focus.active) { focus.off(); sbCollapsed = false; } else sbCollapsed = !sbCollapsed;
     try { localStorage.setItem('vega.sidebar', sbCollapsed ? 'collapsed' : 'open'); } catch {}
   }
   // ---- drag a subject to reorder (Miscellaneous always stays last) ----
@@ -221,16 +224,16 @@
 <svelte:window onclick={onWindowClick} onkeydown={onWindowKey} />
 <div class="stars" aria-hidden="true"></div>
 {#if store.loaded}
-  <div class="shell" class:sb-collapsed={sbCollapsed}>
+  <div class="shell" class:sb-collapsed={sbShrunk}>
     <aside class="sidebar">
       <div class="brand">
         <span class="logo">✦</span><span class="brandname">Vega</span>
         <button class="sbtoggle sbrefresh" class:spinning={refreshing} onclick={refreshNow} disabled={refreshing} aria-label="Refresh from the folder" title="Reload from the folder (picks up changes made outside Vega)">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3M4 5v4h4" /><path d="M4 13a8 8 0 0 0 14.9 3M20 19v-4h-4" /></svg>
         </button>
-        <button class="sbtoggle" onclick={toggleSidebar} aria-label={sbCollapsed ? 'Expand the sidebar' : 'Collapse the sidebar'} aria-expanded={!sbCollapsed}
-          title={sbCollapsed ? 'Expand the sidebar' : 'Collapse the sidebar'}>
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" />{#if sbCollapsed}<path d="M14 10l2 2-2 2" />{:else}<path d="M16 10l-2 2 2 2" />{/if}</svg>
+        <button class="sbtoggle" onclick={toggleSidebar} aria-label={sbShrunk ? 'Expand the sidebar' : 'Collapse the sidebar'} aria-expanded={!sbShrunk}
+          title={sbShrunk ? 'Expand the sidebar' : 'Collapse the sidebar'}>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" />{#if sbShrunk}<path d="M14 10l2 2-2 2" />{:else}<path d="M16 10l-2 2 2 2" />{/if}</svg>
         </button>
       </div>
       <div class="navlist" role="tablist" aria-orientation="vertical" tabindex="-1" onkeydown={onKey}>
