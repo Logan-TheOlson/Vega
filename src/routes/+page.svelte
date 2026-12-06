@@ -7,7 +7,6 @@
   import FullCalendar from '$lib/FullCalendar.svelte';
   import SubjectPage from '$lib/SubjectPage.svelte';
   import Settings from '$lib/Settings.svelte';
-  import '$lib/headings.svelte'; // applies the saved heading colors
   import '$lib/themes.svelte'; // applies the saved color theme
   import Today from '$lib/Today.svelte';
   import Search from '$lib/Search.svelte';

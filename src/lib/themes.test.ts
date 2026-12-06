@@ -32,3 +32,42 @@ describe('themes', () => {
     expect(normalizeSaved({ id: 'forest' }).id).toBe('forest');
   });
 });
+
+describe('saved themes', () => {
+  it('keeps well-formed ones, repairs their colors and drops junk', () => {
+    const s = normalizeSaved({ id: 'my-a', mine: [
+      { id: 'my-a', name: '  Mine ', light: true, colors: { bg: '#ABCDEF' } },
+      { id: 'my-a', name: 'dup' }, { id: 'forest', name: 'clash' }, { id: 'custom', name: 'clash' }, { name: 'no id' }, 7
+    ] });
+    expect(s.mine).toHaveLength(1);
+    expect(s.mine[0]).toMatchObject({ id: 'my-a', name: 'Mine', light: true });
+    expect(s.mine[0].colors.bg).toBe('#abcdef');
+    expect(s.mine[0].colors.text).toBe(DEFAULT_THEME.colors.text);
+    expect(s.id).toBe('my-a');
+  });
+  it('falls back to the default when the chosen saved theme is gone', () => {
+    expect(normalizeSaved({ id: 'my-x', mine: [] }).id).toBe('vega');
+  });
+  it('has as many light themes as dark ones', () => {
+    expect(THEMES.filter((t) => t.light)).toHaveLength(THEMES.filter((t) => !t.light).length);
+  });
+});
+
+describe('heading colors', () => {
+  it('are part of every theme and become --h1 … --h6', () => {
+    const vars = cssVars(DEFAULT_THEME.colors, false);
+    for (const n of [1, 2, 3, 4, 5, 6]) expect(vars[`--h${n}`]).toMatch(/^#[0-9a-f]{6}$/);
+    expect(vars['--h1']).toBe(DEFAULT_THEME.colors.accent);
+  });
+  it('differ from theme to theme, following each palette', () => {
+    const forest = THEMES.find((t) => t.id === 'forest')!;
+    expect(forest.colors.h1).toBe(forest.colors.accent);
+    expect(forest.colors.h1).not.toBe(DEFAULT_THEME.colors.h1);
+  });
+  it('follow the palette for colors saved before headings were part of a theme', () => {
+    const old = normalizeColors({ bg: '#111111', accent: '#abcdef', accent2: '#fedcba' });
+    expect(old.h1).toBe('#abcdef');
+    expect(old.h2).toBe('#fedcba');
+    expect(normalizeColors({ accent: '#abcdef', h1: '#123456' }).h1).toBe('#123456');
+  });
+});

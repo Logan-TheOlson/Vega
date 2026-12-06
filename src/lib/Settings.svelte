@@ -11,9 +11,8 @@
   import Shortcuts from './Shortcuts.svelte';
   import SnippetsEditor from './SnippetsEditor.svelte';
   import { snippetStore } from './latex/snippetStore.svelte';
-  import { headingColors } from './headings.svelte';
   import { themeStore } from './themes.svelte';
-  import { THEMES, THEME_KEYS, CUSTOM_ID, type Colors } from './themes';
+  import { THEMES, BASE_KEYS, HEADING_KEYS, CUSTOM_ID, type Colors } from './themes';
 
   let showSnippets = $state(false);
 
@@ -56,6 +55,7 @@
     { id: 'data', label: 'Workspace' },
     { id: 'keys', label: 'Shortcuts' }
   ] as const;
+  let themeName = $state('');
   let group = $state<(typeof GROUPS)[number]['id']>('look');
 
   onMount(loadUnused);
@@ -75,43 +75,53 @@
   <div class="set-block wide">
     <h3>Theme</h3>
     <p class="muted set-note">The colors of the whole app. Pick one, or change any color below to make your own.</p>
-    {#snippet card(id: string, name: string, c: Colors)}
-      <button class="theme-card" class:on={themeStore.id === id} onclick={() => themeStore.choose(id)} aria-pressed={themeStore.id === id}>
-        <span class="theme-dots" style:background={c.bg} style:border-color={c.line}>
-          {#each [c.surface, c.accent, c.accent2, c.text] as col, i (i)}<i style:background={col}></i>{/each}
-        </span>
-        {name}
-      </button>
+    {#snippet card(id: string, name: string, c: Colors, removable = false)}
+      <span class="theme-wrap">
+        <button class="theme-card" class:on={themeStore.id === id} onclick={() => themeStore.choose(id)} aria-pressed={themeStore.id === id}>
+          <span class="theme-dots" style:background={c.bg} style:border-color={c.line}>
+            {#each [c.surface, c.accent, c.accent2, c.text] as col, i (i)}<i style:background={col}></i>{/each}
+          </span>
+          {name}
+        </button>
+        {#if removable}<button class="theme-x" aria-label="Delete the theme {name}" title="Delete this theme" onclick={() => themeStore.removeMine(id)}>×</button>{/if}
+      </span>
     {/snippet}
     <p class="set-sub">Dark</p>
     <div class="themes">{#each THEMES.filter((t) => !t.light) as t (t.id)}{@render card(t.id, t.name, t.colors)}{/each}</div>
     <p class="set-sub">Light</p>
     <div class="themes">{#each THEMES.filter((t) => t.light) as t (t.id)}{@render card(t.id, t.name, t.colors)}{/each}</div>
     <p class="set-sub">Your own</p>
-    <div class="themes">{@render card(CUSTOM_ID, 'Custom', themeStore.custom)}</div>
+    <div class="themes">
+      {@render card(CUSTOM_ID, 'Custom', themeStore.custom)}
+      {#each themeStore.mine as m (m.id)}{@render card(m.id, m.name, m.colors, true)}{/each}
+    </div>
+    {#if themeStore.id === CUSTOM_ID}
+      <form class="theme-save" onsubmit={(e) => { e.preventDefault(); themeStore.saveCurrent(themeName); themeName = ''; }}>
+        <input bind:value={themeName} placeholder="Name this theme to keep it" maxlength="40" aria-label="Theme name" />
+        <button type="submit">Save theme</button>
+      </form>
+    {/if}
     <p class="set-sub">Colors{themeStore.id === CUSTOM_ID ? ' (custom)' : ''}</p>
     <div class="theme-colors">
-      {#each THEME_KEYS as [key, label] (key)}
+      {#each BASE_KEYS as [key, label] (key)}
         <label class="lrow hcolor">
           <input type="color" value={themeStore.colors[key]} aria-label="{label} color" oninput={(e) => themeStore.setColor(key, e.currentTarget.value)} />
           <span>{label}</span>
         </label>
       {/each}
     </div>
+    <p class="set-sub">Note headings</p>
+    <div class="theme-colors">
+      {#each HEADING_KEYS as [key, label] (key)}
+        <label class="lrow hcolor">
+          <input type="color" value={themeStore.colors[key]} aria-label="{label} color" oninput={(e) => themeStore.setColor(key, e.currentTarget.value)} />
+          <span style:color={themeStore.colors[key]} style:font-weight="600">{label}</span>
+        </label>
+      {/each}
+    </div>
     {#if themeStore.id === CUSTOM_ID}
       <label class="lrow"><input type="checkbox" checked={themeStore.light} onchange={(e) => themeStore.setLight(e.currentTarget.checked)} />Light colors (dark text, no stars)</label>
     {/if}
-  </div>
-  <div class="set-block">
-    <h3>Note headings</h3>
-    <p class="muted set-note">The color of each heading level in notes.</p>
-    {#each headingColors.colors as c, i (i)}
-      <label class="lrow hcolor">
-        <input type="color" value={c} aria-label="Heading {i + 1} color" oninput={(e) => headingColors.set(i, e.currentTarget.value)} />
-        <span style:color={c} style:font-weight="600">Heading {i + 1}</span>
-      </label>
-    {/each}
-    <div class="set-actions"><button onclick={() => headingColors.reset()}>Reset colors</button></div>
   </div>
     {/if}
     {#if group === 'notes'}

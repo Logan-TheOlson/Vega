@@ -1,4 +1,4 @@
-import { CUSTOM_ID, THEMES, DEFAULT_THEME, cssVars, normalizeColors, normalizeSaved, type Colors, type ThemeKey } from './themes';
+import { CUSTOM_ID, THEMES, DEFAULT_THEME, cssVars, normalizeColors, normalizeSaved, type Colors, type MyTheme, type ThemeKey } from './themes';
 
 import { settingsSync } from './settings.svelte';
 
@@ -22,10 +22,15 @@ class ThemeStore {
 
   get id() { return this.#saved.id; }
   get custom() { return this.#saved.custom; }
-  get light() { return this.#saved.id === CUSTOM_ID ? this.#saved.customLight : (THEMES.find((t) => t.id === this.#saved.id) ?? DEFAULT_THEME).light; }
+  /** The themes the user saved. */
+  get mine() { return this.#saved.mine; }
+  get light() { return this.#current().light; }
   /** The colors in use right now. */
-  get colors(): Colors {
-    return this.#saved.id === CUSTOM_ID ? this.#saved.custom : (THEMES.find((t) => t.id === this.#saved.id) ?? DEFAULT_THEME).colors;
+  get colors(): Colors { return this.#current().colors; }
+  #current(): { light: boolean; colors: Colors } {
+    const s = this.#saved;
+    if (s.id === CUSTOM_ID) return { light: s.customLight, colors: s.custom };
+    return THEMES.find((t) => t.id === s.id) ?? s.mine.find((m) => m.id === s.id) ?? DEFAULT_THEME;
   }
 
   choose(id: string) {
@@ -45,8 +50,22 @@ class ThemeStore {
     this.#save();
   }
 
+  /** Keeps the colors being edited as a theme of their own, and switches to it. */
+  saveCurrent(name: string) {
+    const t: MyTheme = { id: `my-${Date.now().toString(36)}`, name: name.trim().slice(0, 40) || 'My theme', light: this.light, colors: { ...this.colors } };
+    this.#saved = { ...this.#saved, id: t.id, mine: [...this.#saved.mine, t] };
+    this.#save();
+  }
+  /** Deletes a saved theme; if it was in use, the colors stay as an unsaved custom theme. */
+  removeMine(id: string) {
+    const was = this.#saved.id === id;
+    if (was) this.#toCustom();
+    this.#saved = { ...this.#saved, mine: this.#saved.mine.filter((m) => m.id !== id) };
+    this.#save();
+  }
+
   #toCustom() {
-    this.#saved = { id: CUSTOM_ID, custom: { ...this.colors }, customLight: this.light };
+    this.#saved = { ...this.#saved, id: CUSTOM_ID, custom: { ...this.colors }, customLight: this.light };
   }
   #save(sync = true) {
     this.#apply();

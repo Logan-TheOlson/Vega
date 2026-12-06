@@ -13,6 +13,7 @@ import { tags } from '@lezer/highlight';
 import katex from 'katex';
 import 'katex/contrib/mhchem';
 import { enlargeChanges, handleExitMatrix, handleNewRow, handleTab, handleTabBack, handleTyped, type Action, type Compiled } from './input';
+import { highlightLatex } from './highlight';
 import { findMath, mathContextAt, type MathRange } from './mathmode';
 
 // ---------- typesetting ----------
@@ -74,6 +75,7 @@ function buildMath(state: EditorState): DecorationSet {
     const src = state.doc.sliceString(r.innerFrom, r.innerTo);
     if (touchesSelection(state, r.from, r.to)) {
       out.push(Decoration.mark({ class: r.display ? 'cm-math-src cm-math-src-display' : 'cm-math-src' }).range(r.from, r.to));
+      for (const t of highlightLatex(src)) out.push(Decoration.mark({ class: `cm-tx-${t.kind}` }).range(r.innerFrom + t.from, r.innerFrom + t.to));
       continue;
     }
     // A display formula that fills its lines becomes a block; otherwise it is drawn inline in its line.
