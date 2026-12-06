@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rangeTitle, addDays, addMonths, eventSpan, fromMinutes, itemsByDay, layoutColumns, monthGrid, snap, startOfWeek, toMinutes, weekDays } from './calendar';
+import { rangeTitle, addDays, addMonths, eventSpan, fromMinutes, itemsByDay, layoutColumns, monthGrid, monthOf, monthStartFor, snap, startOfWeek, toMinutes, weekDays, weeksFrom } from './calendar';
 import type { SubjectEvent, Task } from './model';
 
 const ev = (o: Partial<SubjectEvent>): SubjectEvent => ({ id: 'e', subjectId: 's', title: 'E', date: '2026-12-07', time: null, repeat: null, ...o });
@@ -92,5 +92,20 @@ describe('rangeTitle', () => {
   it('spans three days from the start day', () => {
     expect(rangeTitle('3day', '2026-12-04', 0, 'en-US')).toBe('Dec 4 – 6, 2026');
     expect(rangeTitle('3day', '2026-12-30', 0, 'en-US')).toBe('Dec 30 – Jan 1, 2027');
+  });
+});
+
+describe('month grid positions', () => {
+  it('starts on the week that holds the 1st, and counts weeks from any start', () => {
+    expect(monthStartFor('2026-12-15')).toBe('2026-11-29'); // Dec 1 2026 is a Tuesday
+    expect(weeksFrom('2026-11-29', 2)).toHaveLength(14);
+    expect(weeksFrom('2026-11-29', 1)[6]).toBe('2026-12-05');
+  });
+  it('names the month a slid grid shows by a day well inside it', () => {
+    for (const k of ['2026-12-01', '2027-02-01', '2026-05-31']) {
+      const start = monthStartFor(k);
+      expect(monthOf(start).slice(0, 7)).toBe(k.slice(0, 7));
+    }
+    expect(monthOf(addDays(monthStartFor('2026-12-15'), 21)).slice(0, 7)).toBe('2027-01'); // slid three weeks on
   });
 });

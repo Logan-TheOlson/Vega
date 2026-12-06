@@ -20,6 +20,12 @@ export function monthGrid(key: string, first = 0): string[] {
   const start = startOfWeek(`${key.slice(0, 7)}-01`, first);
   return Array.from({ length: 42 }, (_, i) => addDays(start, i));
 }
+/** The first day shown when the month grid is laid out for `key`'s month. */
+export const monthStartFor = (key: string, first = 0): string => startOfWeek(`${key.slice(0, 7)}-01`, first);
+/** The day that stands for the month a grid starting at `start` shows: well inside it, whatever weeks the grid was slid to. */
+export const monthOf = (start: string): string => addDays(start, 17);
+/** `rows` weeks of days from `start`. */
+export const weeksFrom = (start: string, rows: number): string[] => Array.from({ length: rows * 7 }, (_, i) => addDays(start, i));
 /** The seven days of the week view: the day before `key` through five days after it, so today sits second and the view rolls on with it. */
 export const weekDays = (key: string): string[] => Array.from({ length: 7 }, (_, i) => addDays(key, i - 1));
 

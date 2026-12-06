@@ -5,7 +5,7 @@
   import { hasModifier, isTyping } from './keys';
   import EventEditor from './EventEditor.svelte';
   import {
-    HOUR_PX, STEP_MIN, addDays, addMonths, fromMinutes, itemsByDay, layoutColumns, monthGrid, parseKey, rangeTitle, snap, toMinutes, weekDays,
+    HOUR_PX, STEP_MIN, addDays, addMonths, fromMinutes, itemsByDay, layoutColumns, monthOf, monthStartFor, parseKey, rangeTitle, snap, toMinutes, weekDays, weeksFrom,
     type CalItem
   } from './calendar';
 
@@ -20,7 +20,13 @@
   let cursor = $state(today);
   /** What the body is keyed on. Navigating moves both; panning moves only `cursor`, so dragging does not redraw or rescroll the grid. */
   let anchor = $state(today);
-  function navigate(c: string) { cursor = c; anchor = c; }
+  /** The first day of the month grid. Navigating puts the grid on a month; dragging slides it by whole weeks. */
+  let monthStart = $state(monthStartFor(today));
+  /** Month view: how far the weeks are slid vertically, and how many extra weeks are drawn each side while that is going on. */
+  let panY = $state(0);
+  let extra = $state(0);
+  const EXTRA_ROWS = 6;
+  function navigate(c: string) { cursor = c; anchor = c; monthStart = monthStartFor(c); }
   let now = $state(new Date());
   /** Which way the last move went (1 = later), so the grid slides the right way; 0 = just fade. */
   let dir = $state(0);
@@ -30,13 +36,14 @@
     dir = 0;
     view = v;
     anchor = cursor;
+    monthStart = monthStartFor(cursor);
     try { localStorage.setItem(VIEW_KEY, v); } catch { /* not remembered */ }
   }
   const step = $derived(view === 'month' ? (n: number) => addMonths(cursor, n) : (n: number) => addDays(cursor, n * (view === 'week' ? 7 : 3)));
-  const days = $derived(view === 'month' ? monthGrid(cursor) : view === 'week' ? weekDays(cursor) : [cursor, addDays(cursor, 1), addDays(cursor, 2)]);
+  const days = $derived(view === 'month' ? weeksFrom(monthStart, 6) : view === 'week' ? weekDays(cursor) : [cursor, addDays(cursor, 1), addDays(cursor, 2)]);
   const title = $derived(rangeTitle(view, cursor));
   /** The time-grid views draw a screenful of extra days on each side (clipped away), so there is something to slide in while panning. */
-  const shown = $derived(view === 'month' ? days : Array.from({ length: days.length * 3 }, (_, i) => addDays(days[0], i - days.length)));
+  const shown = $derived(view === 'month' ? weeksFrom(addDays(monthStart, -7 * extra), 6 + 2 * extra) : Array.from({ length: days.length * 3 }, (_, i) => addDays(days[0], i - days.length)));
   const items = $derived(itemsByDay(store.tasks, store.events, shown[0], shown[shown.length - 1]));
   /** Alternate day shading follows the date, not the column, so it does not flicker while sliding. */
   const alt = (key: string) => Math.round(parseKey(key).getTime() / 86_400_000) % 2 === 0;
@@ -49,6 +56,7 @@
 
   // ---------- dragging ----------
   type Drag =
+    | { kind: 'mpan'; y0: number; x0: number; start0: string; rowH: number; moved: boolean }
     | { kind: 'pan'; x0: number; y0: number; top0: number; cursor0: string; colW: number; moved: boolean }
     | { kind: 'move'; ev: SubjectEvent; date: string; occ: string; start: number; len: number; offY: number; x0: number; y0: number; moved: boolean }
     | { kind: 'resize'; ev: SubjectEvent; date: string; start: number; end: number; moved: boolean }
@@ -98,6 +106,7 @@
   const onEsc = (e: KeyboardEvent) => {
     if (e.key !== 'Escape') return;
     if (drag?.kind === 'pan') { settle = true; panX = 0; if (scrollEl) scrollEl.scrollTop = drag.top0; } // put the view back
+    if (drag?.kind === 'mpan') { settle = true; panY = 0; releaseRows(); }
     endDrag();
   };
 
@@ -115,6 +124,16 @@
       settle = false;
       const max = days.length * d.colW; // as far as there are days drawn
       panX = Math.max(-max, Math.min(max, dx)); // stays exactly under the pointer
+    } else if (d.kind === 'mpan') {
+      // Grab the month: it follows the pointer up and down, through as many weeks as are drawn.
+      const dy = e.clientY - d.y0;
+      if (!d.moved && Math.hypot(e.clientX - d.x0, dy) < 4) return;
+      d.moved = true;
+      document.body.classList.add('cal-dragging');
+      extra = EXTRA_ROWS;
+      settle = false;
+      const max = EXTRA_ROWS * d.rowH;
+      panY = Math.max(-max, Math.min(max, dy));
     } else if (d.kind === 'move') {
       if (!d.moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 5) return;
       d.moved = true;
@@ -151,6 +170,16 @@
           cursor = addDays(d.cursor0, -shift);
           panX -= shift * d.colW;
           requestAnimationFrame(() => requestAnimationFrame(() => { settle = true; panX = 0; }));
+        }
+      } else if (d.kind === 'mpan') {
+        if (d.moved) {
+          // Land on the nearest week: the grid moves by whole weeks and the rest slides out.
+          const weeks = -Math.round(panY / d.rowH);
+          monthStart = addDays(d.start0, weeks * 7);
+          cursor = monthOf(monthStart);
+          panY += weeks * d.rowH;
+          requestAnimationFrame(() => requestAnimationFrame(() => { settle = true; panY = 0; }));
+          releaseRows();
         }
       } else if (d.kind === 'move') {
         if (!d.moved) dialog = { eventId: d.ev.id, occurrence: d.occ };
@@ -277,6 +306,16 @@
     e.preventDefault();
     listen();
   }
+  /** Left-drag on an empty part of a day in the month grabs the month and slides it by weeks. */
+  function monthPanDown(e: PointerEvent) {
+    if (e.button !== 0 || e.target !== e.currentTarget) return;
+    const clip = gridEl?.querySelector<HTMLElement>('.mo-clip');
+    drag = { kind: 'mpan', x0: e.clientX, y0: e.clientY, start0: monthStart, rowH: (clip?.getBoundingClientRect().height ?? 600) / 6, moved: false };
+    e.preventDefault();
+    listen();
+  }
+  /** Once the slide has settled, the extra weeks are no longer drawn. */
+  function releaseRows() { setTimeout(() => { if (!drag) extra = 0; }, 320); }
   function colDouble(e: MouseEvent, date: string) {
     if (e.target !== e.currentTarget) return;
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -371,21 +410,21 @@
   {#key `${view}:${anchor}`}
   <div class="fc-body" class:fwd={dir > 0} class:back={dir < 0}>
   {#if view === 'month'}
-    <div class="mo" bind:this={gridEl}>
+    <div class="mo" class:settle bind:this={gridEl}>
       <div class="mo-dow">{#each days.slice(0, 7) as d (d)}<span>{dow(d)}</span>{/each}</div>
-      <div class="mo-grid">
-        {#each days as d, i (d)}
+      <div class="mo-clip"><div class="mo-grid" style:--rows={6 + 2 * extra} style:--x={extra} style:--pany="{panY}px">
+        {#each shown as d, i (d)}
           {@const day = items.get(d)}
           {@const merged = day ? [...day.allDay.filter((i) => i.kind === 'event'), ...day.timed, ...day.allDay.filter((i) => i.kind !== 'event')] : []}
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
           <div class="mcell" class:alt={(i % 7) % 2 === 1} class:other={d.slice(0, 7) !== cursorMonth} class:today={d === today} class:over={drag?.kind === 'chip' && drag.moved && drag.over === d}
-            data-date={d} onclick={(e) => cellClick(e, d)}>
+            data-date={d} onpointerdown={monthPanDown} onclick={(e) => cellClick(e, d)}>
             <button class="mday" onclick={() => goDay(d)} title="Open this day">{dayNum(d)}</button>
             {#each merged.slice(0, MAX_CHIPS) as it (it.key)}{@render chip(it)}{/each}
             {#if merged.length > MAX_CHIPS}<button class="more" onclick={() => goDay(d)}>+{merged.length - MAX_CHIPS} more</button>{/if}
           </div>
         {/each}
-      </div>
+      </div></div>
     </div>
   {:else}
     <div class="wk" class:settle bind:this={gridEl} style:--n={days.length} style:--hp="{HOUR_PX}px" style:--pan="{panX}px">
