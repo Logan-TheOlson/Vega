@@ -627,8 +627,6 @@ body.tree-dragging, body.tree-dragging * { cursor: grabbing !important; user-sel
 .nlist-body[hidden] { display: none; }
 .listtoggle { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border-color: transparent; background: transparent; color: var(--muted); }
 .listtoggle:hover { color: var(--text); background: var(--surface); border-color: var(--line); }
-.listtoggle { position: relative; margin-right: 14px; }
-.listtoggle::after { content: ""; position: absolute; right: -8px; top: 3px; bottom: 3px; width: 1px; background: var(--line); }
 .nlist-body .ntree { flex: 1; min-height: 0; }
 
 /* toolbar dropdowns */
@@ -653,10 +651,10 @@ body.tree-dragging, body.tree-dragging * { cursor: grabbing !important; user-sel
 /* the file-list toggle sits before the panel's name */
 .dock-lead { display: flex; align-items: center; padding: 0 2px 6px 0; }
 .dock-lead:empty { display: none; }
-h2.thead .listtoggle { vertical-align: middle; margin-right: 14px; }
-.nlist-wrap { flex: 0 1 240px; min-width: 150px; margin-right: 10px; overflow: hidden; transition: flex-basis .22s var(--ease), min-width .22s var(--ease), margin .22s var(--ease), opacity .18s var(--ease); }
+h2.thead .listtoggle { vertical-align: middle; margin-right: 6px; }
+.nlist-wrap { flex: 0 1 240px; min-width: 150px; margin-right: 10px; overflow: hidden; border-right: 1px solid rgba(var(--text-rgb), .16); transition: flex-basis .22s var(--ease), min-width .22s var(--ease), margin .22s var(--ease), opacity .18s var(--ease); }
 .nlist-wrap > .nlist-body { min-width: 150px; } /* the list is clipped, not squeezed, while it slides shut */
-.list-closed .nlist-wrap { flex-basis: 0; min-width: 0; margin-right: 0; opacity: 0; pointer-events: none; }
+.list-closed .nlist-wrap { flex-basis: 0; min-width: 0; margin-right: 0; border-right-width: 0; opacity: 0; pointer-events: none; }
 .trashbtn { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-color: transparent; background: transparent; color: var(--muted); }
 .trashbtn.armed { width: auto; padding: 0 10px; gap: 6px; grid-auto-flow: column; color: var(--danger); background: rgba(var(--danger-rgb, 255, 122, 144), .12); border-color: var(--danger); font-size: .85rem; }
 .trashbtn:hover, .trashbtn:focus-visible { color: var(--danger); background: var(--surface); border-color: var(--line); }
