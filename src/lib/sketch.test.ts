@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { clampH, emptySketch, findSketches, newSketchText, parseSketch, serializeSketch } from './sketch';
 
-const sk = { h: 200, locked: true, strokes: [{ color: 'accent', w: 2.2, pts: [1, 2, 3.04, 4] }, { color: '#aabbcc', w: 14, hl: true, pts: [0, 0, 9, 9] }] };
+const sk = { h: 200, locked: true, bg: { kind: 'dots' as const, size: 28 }, strokes: [{ color: 'accent', w: 2.2, pts: [1, 2, 3.04, 4] }, { color: '#aabbcc', w: 14, hl: true, pts: [0, 0, 9, 9] }] };
 
 describe('sketch blocks', () => {
   it('round-trips through its one-line body', () => {
@@ -12,6 +12,9 @@ describe('sketch blocks', () => {
   it('shrugs off anything that is not a sketch', () => {
     expect(parseSketch('nonsense')).toEqual(emptySketch());
     expect(parseSketch('{"h":"x","s":[{"p":[1]},null,{"p":[1,2,"a",4]}]}')).toEqual(emptySketch());
+    expect(parseSketch('{"h":100,"bg":"grid:3"}').bg).toBeUndefined();
+    expect(parseSketch('{"h":100,"bg":"star:20"}').bg).toBeUndefined();
+    expect(parseSketch('{"h":100,"bg":"grid:16"}').bg).toEqual({ kind: 'grid', size: 16 });
     expect(clampH(5)).toBe(80);
     expect(clampH(99999)).toBe(1400);
   });

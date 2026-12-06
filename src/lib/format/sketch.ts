@@ -3,7 +3,7 @@ import { listen } from '@tauri-apps/api/event';
 import { StateField, type EditorState, type Range } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
 import { round1, simplify, strokePath, touches, type Stroke } from '../ink';
-import { MAX_H, MIN_H, findSketches, serializeSketch, type Sketch } from '../sketch';
+import { MAX_H, MIN_H, SPACINGS, findSketches, serializeSketch, type Backdrop, type Sketch } from '../sketch';
 import { cssColor } from './inkmarks';
 
 /**
@@ -24,7 +24,9 @@ const ICON = {
   undo: 'M9 14L4 9l5-5 M4 9h10a6 6 0 0 1 0 12h-3',
   unlocked: 'M6 11h12v9H6z M9 11V8a3 3 0 0 1 6 0',
   locked: 'M6 11h12v9H6z M9 11V8a3 3 0 0 1 6 0v3',
-  trash: 'M5 7h14 M10 7V4h4v3 M7 7l1 13h8l1-13'
+  trash: 'M5 7h14 M10 7V4h4v3 M7 7l1 13h8l1-13',
+  grid: 'M4 4h16v16H4z M4 9.3h16 M4 14.7h16 M9.3 4v16 M14.7 4v16',
+  center: 'M12 3v4 M12 17v4 M3 12h4 M17 12h4 M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z'
 };
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?: HTMLElement): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -47,6 +49,25 @@ function pathOf(s: Stroke) {
   p.setAttribute('stroke-width', String(s.w));
   if (s.hl) p.setAttribute('class', 'hl');
   return p;
+}
+/** A small picture of a background: the spacing is shrunk to fit, but the three keep their proportions. */
+function preview(bg?: Backdrop) {
+  const W = 56, H = 38, svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('width', String(W)); svg.setAttribute('height', String(H));
+  const p = document.createElementNS(NS, 'path');
+  const paint = (fill: string, stroke: string) => { p.style.fill = fill; p.style.stroke = stroke; p.style.strokeWidth = '1'; p.style.strokeLinecap = 'round'; }; // (styles: the sketch's own CSS sets path fills)
+  let d = '';
+  if (bg) {
+    // laid out from the middle outwards, so the picture is the same on both sides
+    const n = bg.size * 0.42, half = bg.kind === 'grid' ? 0 : n / 2;
+    const at = (mid: number, max: number) => { const out: number[] = []; for (let k = -Math.ceil(max / n); k <= Math.ceil(max / n); k++) { const v = mid + k * n + half; if (v > 1.5 && v < max - 1.5) out.push(v); } return out; };
+    const xs = at(W / 2, W), ys = at(H / 2, H);
+    if (bg.kind === 'grid') { for (const x of xs) d += `M${x} 0V${H}`; for (const y of ys) d += `M0 ${y}H${W}`; paint('none', 'var(--muted)'); p.style.opacity = '.8'; }
+    else { for (const x of xs) for (const y of ys) d += `M${x} ${y}h.01`; paint('none', 'var(--muted)'); p.style.strokeWidth = '2.4'; }
+  }
+  p.setAttribute('d', d);
+  svg.append(p);
+  return svg;
 }
 const clampZ = (z: number) => Math.min(MAX_Z, Math.max(MIN_Z, z));
 
@@ -89,11 +110,21 @@ class SketchCanvas {
   private w = 720;
   private z = 1; private px = 0; private py = 0;
   private resizer: ResizeObserver;
+  private pattern = document.createElementNS(NS, 'pattern');
+  private backdrop = document.createElementNS(NS, 'rect');
+  private menu!: HTMLElement;
+  private static count = 0;
 
   constructor(private view: EditorView, private sketch: Sketch) {
     const { dom, svg } = this;
     svg.style.height = `${sketch.h}px`;
     dom.append(svg as unknown as HTMLElement);
+    // the background: a pattern tiled over a big rectangle, in the canvas's own space so it zooms and moves with the drawing
+    const id = `sk-bg-${SketchCanvas.count++}`, defs = svg.appendChild(document.createElementNS(NS, 'defs'));
+    this.pattern.setAttribute('id', id); this.pattern.setAttribute('patternUnits', 'userSpaceOnUse');
+    defs.append(this.pattern);
+    for (const [k, v] of Object.entries({ x: '-20000', y: '-20000', width: '40000', height: '40000', fill: `url(#${id})` })) this.backdrop.setAttribute(k, v);
+    svg.append(this.backdrop);
     this.buildBar();
     this.listen();
     const grip = el('div', 'cm-sketch-grip', dom);
@@ -129,6 +160,36 @@ class SketchCanvas {
     this.dom.classList.toggle('locked', !!sketch.locked);
     this.lockBtn.replaceChildren(svgIcon(sketch.locked ? 'locked' : 'unlocked') as unknown as Node);
     this.lockBtn.title = sketch.locked ? 'Unlock the sketch' : 'Lock the sketch';
+    this.drawBackdrop(sketch.bg);
+    const now = sketch.bg ? `${sketch.bg.kind}:${sketch.bg.size}` : '';
+    this.menu.querySelectorAll<HTMLElement>('.cm-sketch-pick').forEach((b) => b.classList.toggle('on', b.dataset.bg === now));
+    this.apply();
+  }
+
+  private drawBackdrop(bg?: Backdrop) {
+    this.pattern.replaceChildren();
+    this.backdrop.style.display = bg ? '' : 'none';
+    if (!bg) return;
+    const n = bg.size;
+    this.pattern.setAttribute('width', String(n)); this.pattern.setAttribute('height', String(n));
+    if (bg.kind === 'grid') {
+      const p = document.createElementNS(NS, 'path');
+      p.setAttribute('d', `M${n} 0H0V${n}`); p.setAttribute('stroke', 'var(--line)'); p.setAttribute('stroke-width', '1');
+      this.pattern.append(p);
+    } else {
+      const c = document.createElementNS(NS, 'circle');
+      c.setAttribute('cx', String(n / 2)); c.setAttribute('cy', String(n / 2)); c.setAttribute('r', '1.4'); c.setAttribute('fill', 'var(--muted)'); c.setAttribute('opacity', '.55');
+      this.pattern.append(c);
+    }
+  }
+  /** Brings the drawing into view: its middle at the middle of the canvas, shrunk to fit if it is bigger; with nothing drawn, back to the corner. */
+  private centre() {
+    const strokes = this.sketch.strokes;
+    if (!strokes.length) { this.z = 1; this.px = 0; this.py = 0; this.apply(); return; }
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const s of strokes) for (let i = 0; i + 1 < s.pts.length; i += 2) { x0 = Math.min(x0, s.pts[i]); x1 = Math.max(x1, s.pts[i]); y0 = Math.min(y0, s.pts[i + 1]); y1 = Math.max(y1, s.pts[i + 1]); }
+    this.z = clampZ(Math.min(1, (this.w * 0.9) / Math.max(1, x1 - x0), (this.sketch.h * 0.9) / Math.max(1, y1 - y0)));
+    this.px = (x0 + x1) / 2 - this.w / this.z / 2; this.py = (y0 + y1) / 2 - this.sketch.h / this.z / 2;
     this.apply();
   }
 
@@ -281,6 +342,26 @@ class SketchCanvas {
       this.swatches.push(s);
     });
     this.button(bar, 'Undo', 'undo', () => undo(this.view)).classList.add('edit');
+    const bgBtn = this.button(bar, 'Background', 'grid', () => { this.menu.hidden = !this.menu.hidden; });
+    bgBtn.classList.add('edit');
+    this.menu = el('div', 'cm-sketch-menu', this.dom);
+    this.menu.hidden = true;
+    // each choice is a little picture of itself, at its real spacing
+    const pick = (row: HTMLElement, label: string, bg?: Backdrop) => {
+      const b = el('button', 'cm-sketch-pick', row);
+      b.type = 'button'; b.title = label; b.setAttribute('aria-label', label);
+      b.dataset.bg = bg ? `${bg.kind}:${bg.size}` : '';
+      b.append(preview(bg) as unknown as Node);
+      b.addEventListener('pointerdown', (e) => e.preventDefault());
+      b.addEventListener('click', () => { this.menu.hidden = true; const { bg: _old, ...rest } = this.sketch; this.put(bg ? { ...rest, bg } : rest); });
+    };
+    pick(el('div', 'cm-sketch-row', this.menu), 'Plain');
+    for (const kind of ['grid', 'dots'] as const) {
+      const row = el('div', 'cm-sketch-row', this.menu);
+      SPACINGS.forEach((size, i) => pick(row, `${kind === 'grid' ? 'Grid' : 'Dots'}, ${['close', 'medium', 'wide'][i]}`, { kind, size }));
+    }
+    this.dom.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') this.menu.hidden = true; }); // goes with the bar when the pointer leaves
+    this.dom.addEventListener('pointerdown', (e) => { if (!this.menu.hidden && !(e.target as Element).closest('.cm-sketch-menu, .cm-sketch-bar')) this.menu.hidden = true; });
     this.lockBtn = this.button(bar, 'Lock the sketch', 'unlocked', () => this.put({ ...this.sketch, locked: !this.sketch.locked }));
     this.button(bar, 'Delete sketch', 'trash', () => this.write((f) => ({ from: Math.max(0, f.from - (this.view.state.doc.sliceString(f.from - 1, f.from) === '\n' ? 1 : 0)), to: f.to, insert: '' }))).classList.add('edit');
     for (const b of bar.querySelectorAll('.tb, .swatch')) if (b !== this.lockBtn) b.classList.add('edit');
@@ -288,6 +369,8 @@ class SketchCanvas {
     const zoom = el('div', 'cm-sketch-zoom', this.dom);
     const mid = () => { const r = this.svg.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
     const plus = (t: string, f: () => void) => { const b = el('button', 'tb', zoom); b.type = 'button'; b.textContent = t; b.addEventListener('pointerdown', (e) => e.preventDefault()); b.addEventListener('click', f); return b; };
+    const mid0 = plus('', () => this.centre());
+    mid0.append(svgIcon('center') as unknown as Node); mid0.title = 'Centre the view on the drawing';
     plus('−', () => this.zoomAbout(this.z / 1.25, ...(mid() as [number, number]))).title = 'Zoom out';
     this.zoomLabel = plus('100%', () => { this.z = 1; this.px = 0; this.py = 0; this.apply(); });
     this.zoomLabel.title = 'Back to the actual size';

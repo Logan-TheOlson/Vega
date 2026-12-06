@@ -171,6 +171,20 @@ function build(view: EditorView, opts: RichTextOptions): DecorationSet {
             const kind = k === first ? 'cm-table-head' : k === first + 1 ? 'cm-table-rule' : '';
             out.push(Decoration.line({ class: `cm-table-line ${kind}` }).range(l.from));
           }
+        } else if (n.name === 'FencedCode') {
+          // one block: a shared background, with the fences (and their language) tucked away unless it is being edited
+          const first = state.doc.lineAt(n.from), last = state.doc.lineAt(n.to);
+          const open = touches(state, n.from, n.to);
+          for (let k = first.number; k <= last.number; k++) {
+            const l = state.doc.line(k);
+            const edge = k === first.number ? ' cm-code-first' : k === last.number ? ' cm-code-last' : '';
+            out.push(Decoration.line({ class: `cm-codeblock${edge}${open ? '' : edge ? ' cm-fence-hidden' : ''}` }).range(l.from));
+          }
+          if (!open) {
+            const lead = /^\s*(?:`{3,}|~{3,})/.exec(first.text);
+            if (lead) out.push(Decoration.replace({}).range(first.from, first.from + lead[0].length));
+            if (last.number > first.number && /^\s*(?:`{3,}|~{3,})\s*$/.test(last.text) && last.length) out.push(Decoration.replace({}).range(last.from, last.to));
+          }
         } else if (n.name === 'TableDelimiter') {
           out.push(Decoration.mark({ class: 'cm-table-pipe' }).range(n.from, n.to));
         } else if (n.name === 'LinkMark' || n.name === 'URL') {
