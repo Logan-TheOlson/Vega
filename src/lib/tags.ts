@@ -60,16 +60,6 @@ export function hasTag(tags: string[], wanted: string): boolean {
   return tags.some((t) => { const k = tagKey(t); return k === w || k.startsWith(`${w}/`); });
 }
 
-/** Every tag across notes, with how many notes use it, most used first. */
-export function tagCounts(bodies: string[]): { tag: string; count: number }[] {
-  const counts = new Map<string, { tag: string; count: number }>();
-  for (const b of bodies) for (const t of tagsIn(b)) {
-    const e = counts.get(tagKey(t));
-    if (e) e.count++; else counts.set(tagKey(t), { tag: t, count: 1 });
-  }
-  return [...counts.values()].sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
-}
-
 /** The tag being typed at the end of `before` (the text of a line up to the cursor), if there is one: where its text starts, and what has been typed. */
 export function partialTag(before: string): { start: number; prefix: string } | null {
   const m = /(^|[\s(])#([\p{L}\p{N}_][\p{L}\p{N}_/-]*)$/u.exec(maskNonTags(before));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasTag, tagCounts, tagRanges, tagsIn } from './tags';
+import { hasTag, tagRanges, tagsIn } from './tags';
 
 describe('tagsIn', () => {
   it('finds tags in text, once each, in order', () => {
@@ -24,7 +24,7 @@ describe('tagsIn', () => {
   });
 });
 
-describe('tag ranges, matching and counts', () => {
+describe('tag ranges and matching', () => {
   it('gives the place of each tag in a line', () => {
     expect(tagRanges('go #a and #b/c.')).toEqual([{ from: 3, to: 5, tag: 'a' }, { from: 10, to: 14, tag: 'b/c' }]);
     expect(tagRanges('plain')).toEqual([]);
@@ -33,8 +33,5 @@ describe('tag ranges, matching and counts', () => {
     expect(hasTag(['Exam/Final'], 'exam')).toBe(true);
     expect(hasTag(['exam'], 'EXAM')).toBe(true);
     expect(hasTag(['examples'], 'exam')).toBe(false);
-  });
-  it('counts notes per tag, most used first', () => {
-    expect(tagCounts(['#a #b', '#a', '#A #c'])).toEqual([{ tag: 'a', count: 3 }, { tag: 'b', count: 1 }, { tag: 'c', count: 1 }]);
   });
 });

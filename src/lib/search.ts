@@ -60,9 +60,10 @@ export function parseQuery(query: string): { terms: string[]; tags: string[] } {
   return { terms, tags };
 }
 
-export function searchAll(d: Searchable, query: string, limit = 40): Hit[] {
+/** `tagsOf` lets the caller supply cached tags (see tagindex.ts); by default they are read from the text. */
+export function searchAll(d: Searchable, query: string, limit = 40, tagsOf: (n: Note) => string[] = (n) => tagsIn(n.body)): Hit[] {
   const { terms, tags } = parseQuery(query);
-  if (tags.length) return searchTags(d, terms, tags, limit);
+  if (tags.length) return searchTags(d, terms, tags, limit, tagsOf);
   if (!terms.length) return [];
   const subjectName = (id: string | null) => d.subjects.find((s) => s.id === id)?.name ?? '';
   const out: Hit[] = [];
@@ -93,11 +94,11 @@ export function searchAll(d: Searchable, query: string, limit = 40): Hit[] {
 }
 
 /** Notes that have every wanted tag (and match the other words, if any), most recently edited first. */
-function searchTags(d: Searchable, terms: string[], tags: string[], limit: number): Hit[] {
+function searchTags(d: Searchable, terms: string[], tags: string[], limit: number, tagsOf: (n: Note) => string[]): Hit[] {
   const subjectName = (id: string | null) => d.subjects.find((s) => s.id === id)?.name ?? '';
   const out: (Hit & { updated: number })[] = [];
   for (const n of d.notes) {
-    const have = tagsIn(n.body);
+    const have = tagsOf(n);
     if (!tags.every((t) => hasTag(have, t))) continue;
     const body = plainText(n.body);
     const score = terms.length ? scoreFields([{ text: n.title, weight: 10 }, { text: body, weight: 3 }], terms) : 1;

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { store } from './store.svelte';
   import { searchAll, type Hit, type HitKind } from './search';
+  import { tagIndex } from './tagindex';
 
   /** Search across tasks, notes, dates, files, links and subjects. */
   let { onpick, onclose, initial = '' }: { onpick: (hit: Hit) => void; onclose: () => void; initial?: string } = $props();
@@ -12,7 +13,7 @@
   let index = $state(0);
   let input = $state<HTMLInputElement>();
   let list = $state<HTMLElement>();
-  const hits = $derived(searchAll(store, query));
+  const hits = $derived(searchAll(store, query, 40, (n) => tagIndex.tagsOf(n)));
   $effect(() => { query; index = 0; });
   $effect(() => input?.focus());
   $effect(() => { list?.querySelector('.sr.on')?.scrollIntoView({ block: 'nearest' }); index; });
