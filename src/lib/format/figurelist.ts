@@ -150,7 +150,7 @@ export class FigureList {
       const kind = kinds.get(n) ?? '';
       if (r.kind !== kind) { r.kind = kind; r.dot.innerHTML = ICONS[kind] ?? OTHER; }
       if (document.activeElement !== r.input) r.input.value = text;
-      const tex = kind === 'functiongraph' || kind === 'surface' ? rowTex(text) : null; // (an equation shows as math until clicked)
+      const tex = !kind || kind === 'functiongraph' || kind === 'surface' ? rowTex(text) : null; // (an equation shows as math until clicked)
       const def = kind === 'slider' ? this.sliders.get(n) : undefined; // (a slider shows as one until its name is clicked)
       const f = !def && !tex ? fieldsOf(text, kind) : null; // (so does a shape: its arguments as fields)
       if (def) this.showSlider(r, def);

@@ -158,7 +158,7 @@ function tex(n: Node): string {
 /** A formula as LaTeX; null when it cannot be read (it is then shown as typed). A formula already in LaTeX is used as it is. */
 export function toTex(formula: string): string | null {
   if (formula.includes('\\')) return formula;
-  const t = read(formula);
+  const t = read(/[{]/.test(formula) ? fromLatex(formula) : formula);
   return t && tex(t);
 }
 

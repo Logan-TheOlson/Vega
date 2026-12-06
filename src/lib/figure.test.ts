@@ -467,3 +467,14 @@ describe('row fields and completion', () => {
     expect(suggest('f(x) = s', 8)).toBeNull();
   });
 });
+
+describe('formulas typed with braces, and points from sliders', () => {
+  it('reads 2x/3^{5} and shows it as math', () => {
+    expect(normalize('2x/3^{5}')).toBe('2*x/3^(5)');
+    expect(rowTex('g(x) = 2x/3^{5}')).toMatch(/3\^/);
+    expect(planFigure(parseFigure('g(x) = 2x/3^{5}')).problems).toEqual([]);
+  });
+  it('takes a center made of slider names', () => {
+    expect(planFigure(parseFigure('a = Slider(0, 3, 1)\nb = Slider(0, 3, 1)\nc = Circle(a, b, 1)')).problems).toEqual([]);
+  });
+});

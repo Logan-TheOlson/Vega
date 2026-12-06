@@ -183,7 +183,7 @@ export function planFigure(fig: Figure): Plan {
       else if (slot === 'point' || slot === 'line' || slot === 'path' || slot === 'fn') {
         // a point may be written where it is used, as (x, y): it is made, unseen, just for this
         const xy = slot === 'point' ? /^\(\s*([^,()]+?)\s*,\s*([^,()]+?)\s*\)$/.exec(a) : null, px = xy && val(xy[1]), py = xy && val(xy[2]);
-        if (px && py && 'num' in px && 'num' in py && !Number.isNaN(px.num + py.num)) {
+        if (px && py && !('num' in px && Number.isNaN(px.num)) && !('num' in py && Number.isNaN(py.num))) { // (numbers, or formulas in sliders)
           const pn = `_${++auto}`;
           ops.push({ name: pn, kind: 'point', args: [px, py], n: l.n, named: false, look: { ...look, hidden: true } });
           made.set(pn, 'point');
