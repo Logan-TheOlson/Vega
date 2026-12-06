@@ -16,6 +16,7 @@
  * A "tree" is a map from a relative path to its text. A path ending in "/" stands for an empty folder.
  */
 import { fromDiskBody, toDiskBody } from './images';
+import { joinInk, splitInk } from './ink';
 import { CURRENT_VERSION, parseData, type Attachment, type Data, type Folder, type Note, type Subject, type SubjectEvent, type Task } from './model';
 
 export type Files = Map<string, string>;
@@ -88,12 +89,13 @@ export function applyRenames(files: Files, renames: [string, string][]): Files {
 // ---- Notes ----
 
 /** A note's file. `depth` is how far below the subject's folder it sits, which the picture links are written relative to. */
-const noteText = (n: Note, depth: number) => `---\nid: ${JSON.stringify(n.id)}\ntitle: ${JSON.stringify(n.title)}\nupdated: ${n.updated}\n---\n${toDiskBody(n.body, depth)}`;
+const noteText = (n: Note, depth: number) => `---\nid: ${JSON.stringify(n.id)}\ntitle: ${JSON.stringify(n.title)}\nupdated: ${n.updated}\n---\n${joinInk(toDiskBody(n.body, depth), n.ink)}`;
 
 /** Reads a note file. Files from other editors have no header; their name becomes the title. A `tags:` line (from a short-lived earlier build) is ignored. */
-function parseNote(text: string, stem: string): { id: string | null; title: string; updated: number | null; hadTags: boolean; body: string; raw: string } {
+function parseNote(whole: string, stem: string): { id: string | null; title: string; updated: number | null; hadTags: boolean; body: string; raw: string; ink: string } {
+  const { text, ink } = splitInk(whole);
   const m = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
-  const plain = { id: null, title: stem, updated: null, hadTags: false, body: fromDiskBody(text), raw: text };
+  const plain = { id: null, title: stem, updated: null, hadTags: false, body: fromDiskBody(text), raw: text, ink };
   if (!m) return plain;
   const lines = m[1].split(/\r?\n/).filter((l) => l.trim());
   // Something else that starts with a rule ("---") is part of the text, not a header.
@@ -111,7 +113,8 @@ function parseNote(text: string, stem: string): { id: string | null; title: stri
     updated: typeof updated === 'number' && Number.isFinite(updated) ? updated : null,
     hadTags: lines.some((l) => l.startsWith('tags:')),
     body: fromDiskBody(text.slice(m[0].length)),
-    raw: text.slice(m[0].length)
+    raw: text.slice(m[0].length),
+    ink
   };
 }
 
@@ -251,7 +254,7 @@ export function fromTree(files: Files): { data: Data; dirs: Map<string, string>;
       if (n.updated === null || n.hadTags) adopted = true; // a tags line from an earlier build is written out
       const depth = 1 + (cut < 0 ? 0 : rel.slice(0, cut).split('/').length);
       if (toDiskBody(n.body, depth) !== n.raw) adopted = true; // picture links written some other way are written again
-      notes.push({ id, title: n.title, body: n.body, updated: n.updated ?? Date.now(), subjectId: meta.id, folderId: cut < 0 ? null : folder(rel.slice(0, cut)) });
+      notes.push({ id, title: n.title, body: n.body, updated: n.updated ?? Date.now(), subjectId: meta.id, folderId: cut < 0 ? null : folder(rel.slice(0, cut)), ...(n.ink && { ink: n.ink }) });
     }
   }
   const data = parseData(JSON.stringify({ version: CURRENT_VERSION, subjects, tasks, notes, folders, events, attachments }));

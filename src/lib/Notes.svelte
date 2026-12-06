@@ -120,6 +120,8 @@
           <NoteEditor value={active.body} snippets={() => snippetStore.compiled}
             onchange={(doc) => { active.body = doc; store.touchNote(active); }}
             onerror={(m) => store.showToast(m)}
+            ink={active.ink}
+            oninkchange={(s) => { if (s) active.ink = s; else delete active.ink; store.touchNote(active); }}
             images={{
               save: async (file) => {
                 if (!active?.subjectId) throw new Error('Put this note in a subject to add pictures.');

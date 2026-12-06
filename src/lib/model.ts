@@ -32,7 +32,9 @@ export type Task = { id: string; title: string; due: string | null; done: boolea
 };
 /** A folder of notes. Folders nest; the top ones live in a subject (or in Unfiled when subjectId is null). */
 export type Folder = { id: string; name: string; parentId: string | null; subjectId: string | null; created: number };
-export type Note = { id: string; title: string; body: string; updated: number; subjectId: string | null; folderId: string | null };
+export type Note = { id: string; title: string; body: string; updated: number; subjectId: string | null; folderId: string | null;
+  /** Pen drawings and marks on the text, as saved by `serializeInk` (kept at the end of the note's file). */
+  ink?: string };
 
 /** Something with a date that belongs to a subject: an exam, a deadline, a class meeting (which can repeat). */
 export type SubjectEvent = { id: string; subjectId: string; title: string; date: string; time: string | null;
@@ -156,7 +158,7 @@ export function parseData(raw: string): Data {
   const ref = (id: unknown) => (typeof id === 'string' && known.has(id) ? id : null);
   const { folders, notes } = normalizeFolders(list(d.folders), list(d.notes)
     .filter((n: any) => n && typeof n === 'object' && typeof n.id === 'string')
-    .map((n: any) => ({ id: n.id, title: str(n.title), body: str(n.body), updated: num(n.updated), subjectId: ref(n.subjectId), folderId: typeof n.folderId === 'string' ? n.folderId : null })), known);
+    .map((n: any) => ({ id: n.id, title: str(n.title), body: str(n.body), updated: num(n.updated), subjectId: ref(n.subjectId), folderId: typeof n.folderId === 'string' ? n.folderId : null, ...(typeof n.ink === 'string' && n.ink && { ink: n.ink }) })), known);
   // Dates and attachments only make sense inside a subject, so ones that lost theirs are dropped.
   const events: SubjectEvent[] = list(d.events)
     .filter((e: any) => e && typeof e.id === 'string' && typeof e.title === 'string' && isYmd(e.date) && ref(e.subjectId))

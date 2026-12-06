@@ -4,7 +4,7 @@
   import { floatBelow } from './float';
   import type { Active, Block } from './format/commands';
 
-  let { active, run, focus, onlink, onimage, ontable, onundo, onredo, linkOpen = $bindable(false) }: {
+  let { active, run, focus, onlink, onimage, ontable, onundo, onredo, ondraw, linkOpen = $bindable(false) }: {
     active: Active;
     /** Runs one formatting command by name. */
     run: (name: string, arg?: string | null) => void;
@@ -14,6 +14,8 @@
     ontable: (rows: number, cols: number) => void;
     onundo: () => void;
     onredo: () => void;
+    /** Switches to the pen. */
+    ondraw?: () => void;
     linkOpen?: boolean;
   } = $props();
 
@@ -37,6 +39,7 @@
     right: 'M3 6h18 M9 12h12 M5 18h16',
     justify: 'M3 6h18 M3 12h18 M3 18h18',
     link: 'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1 M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1',
+    pen: 'M4 20l1-4L16 5l3 3L8 19z M14 7l3 3',
     image: 'M4 5h16v14H4z M8.5 10h.01 M20 16l-5-5-8 8',
     table: 'M3 5h18v14H3z M3 10h18 M3 15h18 M9 5v14 M15 5v14',
     clear: 'M7 4h10 M12 4v6 M5 20h14 M8 20l6-10'
@@ -232,6 +235,7 @@
         {/if}
       {/if}
     </span>
+    {#if ondraw}<button type="button" class="tb" title="Draw on the note" aria-label="Draw on the note" onclick={ondraw}>{@render icon('pen')}</button>{/if}
     <input bind:this={fileInput} type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden onchange={pickImage} />
   </div>
 </div>

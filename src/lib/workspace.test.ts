@@ -73,6 +73,18 @@ describe('toTree / fromTree', () => {
     expect(JSON.parse(files.get('Chemistry/tasks.json')!)[0].subjectId).toBeUndefined();
   });
 
+  it('keeps a note\'s ink at the end of its file, out of the text', () => {
+    const ink = '{"v":1,"groups":[],"marks":[{"kind":"ul","color":"text","from":0,"to":2,"text":"hi"}]}';
+    const d = data({ subjects: [subject('s', 'Math')], notes: [{ ...note('n1', 's', 'Ink', 'hi there\n'), ink }, note('n2', 's', 'Plain', 'x')] });
+    const files = toTree(d, assignDirs(d.subjects, new Map()));
+    expect(files.get('Math/notes/Ink.md')).toContain('<!-- vega-ink');
+    expect(files.get('Math/notes/Plain.md')).not.toContain('vega-ink');
+    const back = fromTree(files);
+    expect(back.data.notes.find((n) => n.id === 'n1')).toMatchObject({ body: 'hi there\n', ink });
+    expect(back.data.notes.find((n) => n.id === 'n2')?.ink).toBeUndefined();
+    expect(back.adopted).toBe(false);
+    expect(sameTree(toTree(back.data, back.dirs), files)).toBe(true);
+  });
   it('round-trips the data, and writing it again changes nothing', () => {
     const d = sample();
     const files = toTree(d, assignDirs(d.subjects, new Map()));

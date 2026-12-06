@@ -1047,3 +1047,26 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .mcell.today { background: rgba(var(--accent-rgb), .08); }
 .mcell.out.alt:not(.today) { background: linear-gradient(rgba(var(--accent-rgb), .035), rgba(var(--accent-rgb), .035)), var(--shade, var(--deep)); }
 .mcell.out.today { background: linear-gradient(rgba(var(--accent-rgb), .08), rgba(var(--accent-rgb), .08)), var(--shade, var(--deep)); }
+
+/* ---- Ink: pen drawings and marks on a note ---- */
+.note-editor { container-type: inline-size; }
+.ink-layer { position: absolute; top: 0; left: 0; right: 0; z-index: 3; pointer-events: none; overflow: hidden; touch-action: none; }
+.ink-layer.on { pointer-events: auto; cursor: crosshair; }
+.ink-layer.eraser.on { cursor: cell; }
+.ink-layer svg { display: block; overflow: visible; }
+.ink-layer path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.ink-layer path.hl { opacity: .35; mix-blend-mode: multiply; }
+.ink-layer g.orphan { opacity: .35; }
+.ink-rule { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 5; }
+.ink-bar .swatches { gap: 6px; padding: 0 4px; }
+.ink-bar .swatch { width: 18px; height: 18px; border-radius: 50%; border: 2px solid transparent; }
+.ink-bar .swatch.on { border-color: var(--text); }
+.ink-bar .ink-done { margin-left: auto; border-left: 0; }
+.ink-bar .ink-orphans { font-size: .78rem; padding: 0 10px; }
+.ink-bar .tb:disabled { opacity: .4; pointer-events: none; }
+/* the margin: room beside the text, only on wide windows */
+@container (min-width: 640px) { .note-editor.gutter .cm-content { margin-right: 220px; } }
+/* marks on words */
+.ink-hl { background: color-mix(in srgb, var(--ink) 38%, transparent); border-radius: 3px; }
+.ink-ul { text-decoration: underline; text-decoration-color: var(--ink); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.ink-circle { box-shadow: 0 0 0 2px var(--ink); border-radius: 999px / 60%; padding: 0 .3em; margin: 0 -.05em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }

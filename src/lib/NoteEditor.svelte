@@ -5,6 +5,9 @@
   import { EditorView } from '@codemirror/view';
   import { onDestroy } from 'svelte';
   import NoteToolbar from './NoteToolbar.svelte';
+  import InkLayer from './InkLayer.svelte';
+  import InkBar from './InkBar.svelte';
+  import { inkExtension } from './format/inkmarks';
   import {
     activeFormats, clearFormatting, indentList, insertImage, insertLink, insertTable, setAlign, setBlock, setStyle, toggleBold, toggleItalic,
     toggleStrike, toggleUnderline, type Active, type Block, type Spec
@@ -18,17 +21,27 @@
    * The note editor: Markdown that renders as you type, with Word-style formatting (toolbar and shortcuts),
    * LaTeX math typeset in place, and the Latex Suite shortcuts (snippets, auto-fractions, Tab to jump, matrices).
    */
-  let { value, snippets, onchange, onerror = () => {}, images }: {
+  let { value, snippets, onchange, onerror = () => {}, images, ink, oninkchange }: {
     value: string;
     snippets: () => Compiled[];
     onchange: (doc: string) => void;
     onerror?: (message: string) => void;
     /** Where this note's pictures are kept. */
     images?: NoteImages;
+    /** The note's drawings (see `ink.ts`), and where to put them when they change. */
+    ink?: string;
+    oninkchange?: (ink: string) => void;
   } = $props();
 
   let host = $state<HTMLDivElement>();
   let view: EditorView | undefined;
+  /** The same editor, once it exists, for the ink layer. */
+  let inkView = $state<EditorView>();
+  let layer = $state<InkLayer>();
+  let drawing = $state(false);
+  let tool = $state<'pen' | 'highlighter' | 'eraser'>('pen');
+  let penColor = $state('accent');
+  let hlColor = $state('#ffe066');
   let linkOpen = $state(false);
   const NONE: Active = { bold: false, italic: false, strike: false, underline: false, block: 'p', align: 'left', color: null, background: null, size: null, font: null };
   let active = $state<Active>(NONE);
@@ -40,16 +53,17 @@
       state: EditorState.create({
         // svelte-ignore state_referenced_locally
         doc: value,
-        extensions: noteExtensions({
+        extensions: [inkExtension(() => layer?.moved()), ...noteExtensions({
           // svelte-ignore state_referenced_locally
           doc: value, snippets, onChange: (doc) => onchange(doc), placeholderText: 'Write something…  (try $x^2$, or type mk)',
           onRequestLink: () => (linkOpen = true),
           onError: (m) => onerror(m),
           images: { save: (f) => images ? images.save(f) : Promise.reject(new Error('Pictures can’t be added here.')), url: (s) => images ? images.url(s) : Promise.resolve(null) },
           onUpdate: (v) => (active = activeFormats(v.state))
-        })
+        })]
       })
     });
+    inkView = view;
     active = activeFormats(view.state);
   });
 
@@ -99,10 +113,18 @@
 </script>
 
 <div class="note-editor-wrap">
-  <NoteToolbar {active} {run} focus={() => view?.focus()} bind:linkOpen
+  {#if drawing && layer}
+    <InkBar bind:tool bind:penColor bind:hlColor canUndo={layer.undoable()} canRedo={layer.redoable()} orphans={layer.orphans()}
+      onundo={() => layer?.undo()} onredo={() => layer?.redo()} onreattach={() => layer?.reattach()} ondone={() => (drawing = false)} />
+  {:else}
+  <NoteToolbar {active} {run} focus={() => view?.focus()} bind:linkOpen ondraw={() => (drawing = true)}
     onlink={(url) => apply(insertLink(view!.state, url))}
     onimage={addImage}
     ontable={(r, c) => apply(insertTable(view!.state, r, c))}
     onundo={() => view && undo(view)} onredo={() => view && redo(view)} />
-  <div class="note-editor" bind:this={host}></div>
+  {/if}
+  <div class="note-editor" class:gutter={drawing || layer?.hasMargin()} bind:this={host}></div>
+  {#if inkView}
+    <InkLayer bind:this={layer} view={inkView} {ink} active={drawing} {tool} {penColor} {hlColor} onsave={(s) => oninkchange?.(s)} />
+  {/if}
 </div>
