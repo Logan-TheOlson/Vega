@@ -102,7 +102,7 @@ const { JXG } = c;
     }
     case 'text': {
       const s = (a[2] as { str: string }).str, tex = /^\$(.*)\$$/s.exec(s);
-      return board.create('text', [c.num(a[0]), c.num(a[1]), tex ? tex[1] : s], { useKatex: !!tex, fontSize: 16, fixed: true, ...(look.color && { strokeColor: paint(look.color) }) });
+      return board.create('text', [c.num(a[0]), c.num(a[1]), tex ? tex[1] : s], { useKatex: !!tex, ...(tex && { display: 'html' }), fontSize: 16, fixed: true, ...(look.color && { strokeColor: paint(look.color) }) });
     }
   }
 }

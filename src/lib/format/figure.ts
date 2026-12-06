@@ -71,8 +71,15 @@ class FigureBoard {
         if (e.deltaY < 0) this.board.zoomIn(x, y); else this.board.zoomOut(x, y);
         return;
       }
-      const side = e.shiftKey && !e.deltaX, dx = side ? e.deltaY : e.deltaX, dy = side ? 0 : e.deltaY, o = this.board.origin.scrCoords;
-      this.board.moveOrigin(o[1] - dx, o[2] - dy);
+      // a touchpad sends many wheel events a frame: they add up and the view moves once a frame
+      const side = e.shiftKey && !e.deltaX;
+      this.panBy.x += side ? e.deltaY : e.deltaX; this.panBy.y += side ? 0 : e.deltaY;
+      if (!this.panFrame) this.panFrame = requestAnimationFrame(() => {
+        this.panFrame = 0;
+        const { x, y } = this.panBy, o = this.board?.origin.scrCoords;
+        this.panBy = { x: 0, y: 0 };
+        if (o) this.board.moveOrigin(o[1] - x, o[2] - y);
+      });
     }, { passive: false });
     const tools = palette(this.main, { tool: (id) => this.use(id), toggleList: () => { listShown = !listShown; boards.forEach((b) => b.dom.classList.toggle('no-list', !listShown)); } });
     const zoom = zoomBar(this.main, {
@@ -85,6 +92,8 @@ class FigureBoard {
     boards.add(this);
     this.rebuild();
   }
+  private panBy = { x: 0, y: 0 };
+  private panFrame = 0;
   private unpinch: () => void;
   destroy() { this.gone = true; clearTimeout(this.later); this.resizer.disconnect(); window.removeEventListener('resize', this.onResize); this.unpinch(); boards.delete(this); this.free(); }
 

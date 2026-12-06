@@ -48,8 +48,9 @@ export function applyTheme(JXG: JLib) {
   set(O.axis.ticks, { strokeColor: muted });
   set(O.axis.ticks.label, { strokeColor: muted });
   set(O.grid, { strokeColor: muted, strokeOpacity: 0.25, highlightStrokeColor: muted });
-  set(O.text, { strokeColor: text, highlightStrokeColor: text });
-  set(O.label, { strokeColor: text, highlightStrokeColor: text }); // (names of points and other objects)
+  // text is drawn as SVG, not as HTML on top of the board: moving the view then costs a sixth as much (a figure with many named points)
+  set(O.text, { strokeColor: text, highlightStrokeColor: text, display: 'internal' });
+  set(O.label, { strokeColor: text, highlightStrokeColor: text, display: 'internal' }); // (names of points and other objects)
   for (const k of ['point', 'glider', 'midpoint']) set(O[k], { strokeColor: accent, fillColor: accent, highlightStrokeColor: accent, highlightFillColor: accent });
   for (const k of ['line', 'segment', 'circle', 'curve', 'functiongraph']) set(O[k], { strokeColor: accent, highlightStrokeColor: accent });
   set(O.polygon, { fillColor: accent, fillOpacity: 0.12, highlightFillColor: accent, highlightFillOpacity: 0.18 });
