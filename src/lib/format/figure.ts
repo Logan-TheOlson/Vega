@@ -3,14 +3,13 @@ import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemir
 import { findFigures, movePoint, niceStep, parseFigure, withLocked, type Figure } from '../figure';
 import { describe } from './figureinfo';
 import { FigureList } from './figurelist';
-import { addDragged, addPoint, TOOLS, type ToolId } from '../figuretools';
 import { planFigure, type Arg, type Op } from '../figurebuild';
 import { focusState } from './focus';
 import { addPinchTarget } from './pinch';
 import { ownsScroll } from './scroll';
 import { el } from './dom';
 import { applyTheme, css, loadLibrary, look3, SERIES, type JBoard, type JEl, type JLib, type JSolid } from './figurelib';
-import { LOCK, palette, zoomBar } from './figurebar';
+import { LOCK, topBar } from './figurebar';
 import { make2d, make3d, type Ctx, type SliderMade } from './figuremake';
 
 /**
@@ -23,7 +22,6 @@ type Any = any; // (the library's objects are only loosely typed; see figurelib.
 /** What the fit-to-everything button leaves out: functions (they go on forever) and what is made from them, and the sliders. */
 const SKIP_FIT = new Set(['functiongraph', 'surface', 'fill', 'riemann', 'slider', 'perpendicular', 'parallel', 'bisector', 'arc', 'ellipse', 'angle']);
 const boards = new Set<FigureBoard>();
-let listShown = true; // the list beside figures, for all of them
 if (typeof document !== 'undefined') {
   // a new theme: the colors are chosen when a board is made, so make them again
   let wait: ReturnType<typeof setTimeout> | undefined;
@@ -50,16 +48,12 @@ class FigureBoard {
   private gone = false;
   private solid: JSolid | null = null;
   private color = ''; // the color the object being made was given (for the legend)
-  private tool: ToolId | null = null; // the palette's tool in use, and the points picked so far for it
-  private named = new Map<JEl, string>(); // the points on the board, by the name of their line
   private bar!: HTMLElement;
   private hint!: HTMLElement;
 
   constructor(private view: EditorView, private body: string, readonly editing: boolean) {
     this.dom.append(this.list.dom);
     this.dom.append(this.note); // (below the board and the list)
-    this.dom.classList.toggle('no-list', !listShown);
-    if (!editing) this.edit();
     this.resizer = new ResizeObserver(() => requestAnimationFrame(() => this.fit()));
     // Ctrl and the wheel zoom about the pointer; plain scrolling (two fingers on a touchpad) moves the view while the pointer is over
     // the figure that scroll began on, and the note goes on scrolling otherwise (Shift turns a mouse wheel sideways)
@@ -81,13 +75,13 @@ class FigureBoard {
         if (o) this.board.moveOrigin(o[1] - x, o[2] - y);
       });
     }, { passive: false });
-    const tools = palette(this.main, { tool: (id) => this.use(id), toggleList: () => { listShown = !listShown; boards.forEach((b) => b.dom.classList.toggle('no-list', !listShown)); } });
-    const zoom = zoomBar(this.main, {
+    const bar = topBar(this.main, {
+      fold: () => this.dom.classList.toggle('folded'), edit: editing ? null : () => this.edit(),
       center: () => this.board && this.center(), zoomOut: () => this.board?.zoomOut(), zoomIn: () => this.board?.zoomIn(), fitAll: () => this.board && this.fitAll(),
       home: () => { const v = this.home; if (v && this.board) this.board.setBoundingBox(this.homeBox(v), false); },
       lock: () => this.write((b) => withLocked(b, !this.locked))
     });
-    this.bar = tools.bar; this.mark = tools.mark; this.zoom = zoom.bar; this.lockButton = zoom.lock;
+    this.bar = bar.bar; this.lockButton = bar.lock;
     this.unpinch = addPinchTarget(this);
     boards.add(this);
     this.rebuild();
@@ -97,13 +91,6 @@ class FigureBoard {
   private unpinch: () => void;
   destroy() { this.gone = true; clearTimeout(this.later); this.resizer.disconnect(); window.removeEventListener('resize', this.onResize); this.unpinch(); boards.delete(this); this.free(); }
 
-  private use(tool: ToolId | null) {
-    this.tool = tool; this.drag = null;
-    this.mark(tool);
-    this.box.style.cursor = tool ? 'crosshair' : '';
-    this.rebuild(true); // (points hold still while a tool is in hand, and the board does not pan)
-  }
-  private mark: (tool: ToolId | null) => void = () => {};
   private lockButton!: HTMLButtonElement;
   /** Moves the view (not the zoom) so that the origin is in the middle. */
   private center() {
@@ -128,11 +115,10 @@ class FigureBoard {
     const px = pad(x0, x1), py = pad(y0, y1);
     x0 -= px; x1 += px; y0 -= py; y1 += py;
     const { w, h } = this.sizes(), has = (c: string) => this.dom.classList.contains(c);
-    const left = (!has('no-list') && !has('locked')) || has('has-sliders') ? 346 : 0, room = Math.max(60, w - left); // (the list covers the left of the board)
+    const left = (!has('folded') && !has('locked')) || has('has-sliders') ? 346 : 0, room = Math.max(60, w - left); // (the list covers the left of the board)
     const unit = Math.min(room / (x1 - x0), h / (y1 - y0)), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, x = cx - (left + room / 2) / unit;
     this.board.setBoundingBox([x, cy + h / unit / 2, x + w / unit, cy - h / unit / 2], false);
   }
-  private zoom!: HTMLElement;
   private locked = false;
   private home: Figure['view'] | null = null; // the view the text asks for
 
@@ -143,43 +129,6 @@ class FigureBoard {
     const next = change(f.body);
     this.view.dispatch({ changes: { from: f.bodyFrom, to: f.bodyTo, insert: next }, userEvent: 'input.figure' });
   }
-  /** Where an event on the board is, in the figure's own coordinates, and the named point under it (if any). */
-  private at(e: Any): { x: number; y: number; hit?: string } {
-    const [x, y] = new this.JXG!.Coords(this.JXG!.COORDS_BY_SCREEN, this.board.getMousePosition(e, 0), this.board).usrCoords.slice(1);
-    const under = this.board.getAllObjectsUnderMouse(e).find((o) => this.named.has(o));
-    return { x, y, hit: under && this.named.get(under) };
-  }
-  private drag: { from: { x: number; y: number; hit?: string }; temp: JEl[] } | null = null;
-  /** A press with a tool in hand: a point tool places a point; the others start a drag, drawn as it goes and written when let go. */
-  private press(e: Any) {
-    const tool = this.tool;
-    if (!tool || !this.board || e.button > 0) return;
-    const from = this.at(e), step = 10 / this.board.unitX;
-    if (tool === 'point') { if (!from.hit) this.write((b) => addPoint(b, from.x, from.y, step).body); return; }
-    const board = this.board, a = board.create('point', [from.x, from.y], { visible: false, fixed: true, withLabel: false });
-    const b = board.create('point', [from.x, from.y], { visible: false, fixed: true, withLabel: false });
-    const look = { strokeColor: css('--accent', '#8ab4ff'), dash: 2, strokeWidth: 2, fillOpacity: 0.1, withLabel: false, fixed: true, highlight: false };
-    const shape = tool === 'circle' ? board.create('circle', [a, b], look)
-      : tool === 'polygon' ? board.create('polygon', [a, [() => b.X(), () => a.Y()], b, [() => a.X(), () => b.Y()]], { ...look, vertices: { visible: false }, borders: look })
-      : board.create(tool === 'line' ? 'line' : 'segment', [a, b], look);
-    this.drag = { from, temp: [shape, b, a] };
-  }
-  private moveDrag(e: Any) {
-    if (!this.drag) return;
-    const to = this.at(e), b = this.drag.temp[1];
-    b.setPosition(this.JXG!.COORDS_BY_USER, [to.x, to.y]);
-    this.board.update();
-  }
-  private release(e: Any) {
-    const d = this.drag, tool = this.tool;
-    if (!d || !tool) return;
-    this.drag = null;
-    const to = this.at(e), step = 10 / this.board.unitX;
-    for (const o of d.temp) this.board.removeObject(o);
-    if (Math.hypot(to.x - d.from.x, to.y - d.from.y) * this.board.unitX < 6) return; // (a click, not a drag)
-    this.write((body) => addDragged(body, tool, d.from, to, step));
-  }
-
   // a touchpad pinch over the board zooms about the fingers (see `pinch.ts`)
   private pinchFrom: { box: number[]; at: number[] } | null = null;
   hit(x: number, y: number) { const r = this.box.getBoundingClientRect(); return !!this.board && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; }
@@ -200,15 +149,10 @@ class FigureBoard {
     this.later = setTimeout(() => this.rebuild(), this.editing ? 150 : 0);
   }
 
+  /** Puts the cursor in the figure's text, which shows its code. */
   private edit() {
-    const b = el('button', 'cm-figure-edit', this.main);
-    b.type = 'button'; b.title = 'Edit the figure'; b.setAttribute('aria-label', 'Edit the figure');
-    b.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7l-5 5 5 5 M16 7l5 5-5 5 M14 4l-4 16"/></svg>';
-    b.addEventListener('mousedown', (e) => {
-      e.preventDefault();
-      const f = this.found();
-      if (f) { this.view.dispatch({ selection: { anchor: f.bodyFrom } }); this.view.focus(); }
-    });
+    const f = this.found();
+    if (f) { this.view.dispatch({ selection: { anchor: f.bodyFrom } }); this.view.focus(); }
   }
   /** This figure's block in the note, found by where the widget is (the note may have moved on since it was made). */
   private found() {
@@ -309,7 +253,6 @@ class FigureBoard {
     const keep = same && !view.d3 ? this.board.getBoundingBox() : null, units = same && !view.d3 ? [this.board.unitX, this.board.unitY] : null;
     const turn = same && view.d3 && this.solid ? [this.solid.az_slide.Value(), this.solid.el_slide.Value()] : null; // (how a 3D figure was turned)
     this.free();
-    this.named.clear();
     this.colors.clear();
     this.items = [];
     this.sliderDefs = [];
@@ -334,7 +277,7 @@ class FigureBoard {
         y: { withLabel: !!view.ylabel, name: view.ylabel, label: { position: 'rt', offset: [10, -4], strokeColor: css('--muted', '#889') } }
       }
     }));
-    this.bar.hidden = view.d3; this.zoom.hidden = view.d3;
+    this.bar.hidden = view.d3;
     this.home = view;
     this.locked = view.locked && !view.d3;
     this.dom.classList.toggle('locked', this.locked);
@@ -342,8 +285,6 @@ class FigureBoard {
     this.lockButton.title = this.locked ? 'Unlock the figure' : 'Lock the figure';
     this.lockButton.innerHTML = LOCK[this.locked ? 1 : 0];
     if (this.locked) board.setAttribute({ pan: { enabled: false }, zoom: { wheel: false, pinch: false } });
-    if (!view.d3) { board.on('down', (e: Any) => this.press(e)); board.on('move', (e: Any) => this.moveDrag(e)); board.on('up', (e: Any) => this.release(e)); }
-    if (this.tool) board.setAttribute({ pan: { enabled: false } });
     if (!view.d3) { board.resizeContainer(width, height, true, true); board.setBoundingBox(target, false); } // (the board may have been made before the page laid it out)
     const bb = board.getBoundingBox(), page = { ...view, x0: bb[0], y1: bb[1], x1: bb[2], y0: bb[3] }; // (where things go on the board itself)
     const solid = view.d3 ? board.create('view3d', [[-5.5, -5.5], [11, 11], [[view.x0, view.x1], [view.y0, view.y1], [view.z0, view.z1]]], look3()) : null;
@@ -368,7 +309,7 @@ class FigureBoard {
     const ref = (a: Arg) => made.get((a as { ref: string }).ref);
     const pick = () => SERIES[series++ % SERIES.length];
     const ctx: Ctx = {
-      JXG, num, coord, ref, pick, view, frozen: view.locked || !!this.tool,
+      JXG, num, coord, ref, pick, view, frozen: view.locked,
       color: (c) => (this.color = c), saved: (name) => this.sliderValues.get(name), slider: (d) => this.sliderDefs.push(d)
     };
     for (const [i, op] of plan.ops.entries()) {
@@ -377,7 +318,7 @@ class FigureBoard {
         const e = solid && op.kind !== 'slider' ? make3d(solid, op, ctx) : make2d(board, op, ctx);
         if (e && !SKIP_FIT.has(op.kind)) this.items.push({ kind: op.kind, el: e, pts: (op.args[0] as { pts?: number[] } | undefined)?.pts });
         if (e) st.lines.push({ i, el: e });
-        if (e) { st.color.set(i, this.color || css('--accent', '#8ab4ff')); this.colors.set(op.n, this.color || css('--accent', '#8ab4ff')); made.set(op.name, e); if (op.named && !view.d3 && ['point', 'midpoint', 'intersect', 'glider'].includes(op.kind)) this.named.set(e, op.name); }
+        if (e) { st.color.set(i, this.color || css('--accent', '#8ab4ff')); this.colors.set(op.n, this.color || css('--accent', '#8ab4ff')); made.set(op.name, e); }
         if (e && op.look.name) legend.push([op.look.name, this.color || css('--accent', '#8ab4ff')]);
         if (op.free && e && !this.locked) this.moves(e, op.name);
       } catch (err) { const message = String((err as Error).message ?? err); st.errors.set(i, message); plan.problems.push({ n: op.n, message }); }

@@ -2,7 +2,7 @@ import { withLocked } from './figure';
 import { ellipseStats, polygonStats } from './format/figureinfo';
 import { fromLatex, rowTex, toTex } from './figuretex';
 import { isHeader, moveBlock, fieldsOf, fromFields, suggest, template, layoutOf, helpFor } from './figuretools';
-import { rowsOf, setRow, toggleHidden, addDragged, addPoint } from './figuretools';
+import { rowsOf, setRow, toggleHidden } from './figuretools';
 import { describe, expect, it } from 'vitest';
 import { findFigures, movePoint, newFigureText, niceStep, parseFigure, splitArgs, tidy } from './figure';
 import { normalize } from './expr';
@@ -301,26 +301,6 @@ describe('3D', () => {
   });
 });
 
-
-describe('figure tools', () => {
-  it('adds points with the next free name, rounded', () => {
-    const r = addPoint('view: -6..6, -4..4\nA = (1, 2)\nC = (0, 0)', 3.14159, -0.5, 0.1);
-    expect(r.name).toBe('B');
-    expect(r.body.split('\n').pop()).toBe('B = (3.14, -0.5)');
-    expect(addPoint('', 1, 2, 0.1).body).toBe('A = (1, 2)');
-  });
-  it('runs out of letters into numbered names', () => {
-    const body = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((c) => `${c} = (0, 0)`).join('\n');
-    expect(addPoint(body, 1, 1, 1).name).toBe('A1');
-  });
-  it('adds dragged shapes, reusing points that were hit', () => {
-    const body = 'A = (0, 0)';
-    expect(addDragged(body, 'segment', { x: 0, y: 0, hit: 'A' }, { x: 3, y: 4 }, 0.1)).toBe('A = (0, 0)\nB = (3, 4)\nSegment(A, B)');
-    expect(addDragged('', 'circle', { x: 1, y: 1 }, { x: 2, y: 1 }, 0.1)).toBe('A = (1, 1)\nB = (2, 1)\nCircle(A, B)');
-    expect(addDragged('', 'midpoint', { x: 0, y: 0 }, { x: 2, y: 2 }, 0.1).split('\n').pop()).toBe('C = Midpoint(A, B)');
-    expect(addDragged('', 'polygon', { x: 0, y: 0 }, { x: 2, y: 1 }, 0.1)).toBe('A = (0, 0)\nB = (2, 0)\nC = (2, 1)\nD = (0, 1)\nPolygon(A, B, C, D)');
-  });
-});
 
 describe('figure list rows', () => {
   const body = 'view: -6..6, -4..4\nA = (1, 2)\n\nf(x) = x^2';

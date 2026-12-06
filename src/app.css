@@ -1143,20 +1143,12 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .cm-figure .jxgbox { background: transparent; border: 0; border-radius: 0; margin: 0; }
 .cm-figure-main { position: relative; z-index: 0; min-width: 0; } /* (its own layer, so text and labels in the board stay under the list) */
 /* with the list hidden or the figure locked, only the sliders stay */
-.cm-figure:is(.no-list, .locked) .cm-figure-rows > :not(.slider), .cm-figure:is(.no-list, .locked) .cm-figure-row.slider :is(.cm-figure-dot, .cm-figure-drop) { display: none; }
-.cm-figure:is(.no-list, .locked):not(.has-sliders) .cm-figure-rows { display: none; }
+.cm-figure.locked .cm-figure-rows > :not(.slider), .cm-figure:is(.folded, .locked) .cm-figure-row.slider :is(.cm-figure-dot, .cm-figure-drop) { display: none; }
+.cm-figure:is(.folded, .locked):not(.has-sliders) .cm-figure-rows { display: none; }
 .cm-figure-side { display: contents; } /* the list is over the left of the board, which keeps its size */
 .cm-figure-info[hidden] { display: none; }
 .cm-figure-dot.off { opacity: .35; }
 .cm-figure-drop:hover { color: #e5484d; }
-/* the list folds to a small button above it */
-.cm-figure-fold { position: absolute; top: 8px; left: 8px; z-index: 2; display: flex; align-items: center; gap: 5px; padding: 4px 9px; border: 1px solid var(--line); border-radius: 8px; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(10px); color: var(--muted); font: .72rem system-ui, sans-serif; cursor: pointer; }
-.cm-figure-fold:hover { color: var(--text); }
-.cm-figure-fold svg { transition: transform .15s var(--ease); }
-.cm-figure-side.folded .cm-figure-fold svg { transform: rotate(-90deg); }
-.cm-figure-side.folded .cm-figure-rows { display: none; }
-.cm-figure:is(.no-list, .locked) .cm-figure-fold { display: none; }
-.cm-figure:is(.no-list, .locked) .cm-figure-rows { top: 8px; max-height: calc(var(--h, 300px) - 16px); }
 /* the list: a floating card over the left of the board (its width and margins are counted in the board's own buttons and in fitAll, 346px in all) */
 .cm-figure-rows { position: absolute; top: 38px; left: 8px; z-index: 1; width: 330px; max-width: calc(60% - 8px); max-height: calc(var(--h, 300px) - 46px); overflow-y: auto; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(10px); box-shadow: 0 6px 24px rgba(0, 0, 0, .18); scrollbar-width: thin; }
 .cm-figure-row { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; margin: 1px 0; padding: 5px 6px; border-radius: 8px; transition: background .12s var(--ease); }
@@ -1216,27 +1208,22 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .cm-figure-slider-val { min-width: 2.8em; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
 .cm-figure-problems { padding: 4px 10px 6px; font-size: .74rem; line-height: 1.4; color: #e5484d; white-space: pre-line; border-top: 1px solid var(--line); }
 .cm-figure-problems[hidden] { display: none; }
-.cm-figure-tools { position: absolute; top: 6px; left: 6px; z-index: 3; display: flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); opacity: 0; transition: opacity .15s var(--ease); }
-.cm-figure:hover .cm-figure-tools, .cm-figure-tools:focus-within, .cm-figure-tools:has(.on) { opacity: 1; }
-.cm-figure-tools[hidden], .cm-figure-tool { display: flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 4px; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
+/* the bar at the top left: fold the elements, edit the code, zoom, lock */
+.cm-figure-bar { position: absolute; top: 6px; left: 6px; z-index: 3; display: flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); opacity: 0; transition: opacity .15s var(--ease); }
+.cm-figure:hover .cm-figure-bar, .cm-figure-bar:focus-within { opacity: 1; }
+.cm-figure-bar[hidden] { display: none; }
+.cm-figure-foldall { gap: 5px; padding: 0 8px 0 6px; font: .72rem system-ui, sans-serif; }
+.cm-figure-foldall svg { transition: transform .15s var(--ease); }
+.cm-figure.folded .cm-figure-foldall svg { transform: rotate(-90deg); }
+.cm-figure-sep { align-self: stretch; width: 1px; margin: 4px 3px; background: var(--line); }
+.cm-figure.folded .cm-figure-rows > :not(.slider) { display: none; }
+.cm-figure.locked .cm-figure-bar .cm-figure-tool:not(.cm-figure-lock, .cm-figure-edit), .cm-figure.locked .cm-figure-sep { display: none; }
 .cm-figure-tool:hover { color: var(--text); background: rgba(var(--accent-rgb), .1); }
 .cm-figure-tool.on { color: var(--accent); background: rgba(var(--accent-rgb), .16); }
-.cm-figure-hint { padding: 0 6px; font-size: .72rem; color: var(--muted); }
-.cm-figure-zoom { position: absolute; bottom: 12px; right: 6px; z-index: 3; display: flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); opacity: 0; transition: opacity .15s var(--ease); }
-.cm-figure:hover .cm-figure-zoom, .cm-figure-zoom:focus-within { opacity: 1; }
-.cm-figure-zoom[hidden] { display: none; }
-.cm-figure.locked .cm-figure-tools, .cm-figure.locked .cm-figure-zoom .cm-figure-tool:not(.cm-figure-lock) { display: none; }
-.cm-figure.locked .cm-figure-zoom { opacity: 0; }
-.cm-figure.locked:hover .cm-figure-zoom { opacity: 1; }
-.cm-figure-edit { position: absolute; top: 6px; right: 6px; z-index: 3; display: flex; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--muted); cursor: pointer; opacity: 0; transition: opacity .15s var(--ease); }
-.cm-figure:hover .cm-figure-edit, .cm-figure-edit:focus-visible { opacity: 1; }
-.cm-figure-edit:hover { color: var(--text); }
 .cm-figure-key { position: absolute; right: 10px; top: 38px; z-index: 2; display: flex; flex-direction: column; gap: 3px; padding: 5px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-size: .76rem; line-height: 1.2; pointer-events: none; }
 .cm-figure-key[hidden] { display: none; }
 .cm-figure-key-row { display: flex; align-items: center; gap: 6px; }
 .cm-figure-swatch { width: 14px; height: 3px; border-radius: 2px; flex: none; }
-/* the list sits over the right of the board: the board's own buttons go to its left */
-.cm-figure:is(.has-sliders, :not(.no-list):not(.locked)) .cm-figure-tools { left: 346px; }
 
 .cm-figure-row[hidden] { display: none; }
 .cm-figure-fold { display: flex; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; transition: transform .15s var(--ease); }

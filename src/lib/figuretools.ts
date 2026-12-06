@@ -1,18 +1,6 @@
-import { parseFigure, splitArgs, tidy } from './figure';
+import { parseFigure, splitArgs } from './figure';
 
-/**
- * The drawing tools on a figure (the palette): a point is a click, the shapes are dragged out; each adds lines to the figure's
- * text, so the text stays the figure. Pure: the widget (`format/figure.ts`) does the clicking, this says what to write.
- */
-export type ToolId = 'point' | 'segment' | 'line' | 'circle' | 'polygon' | 'midpoint';
-export const TOOLS: { id: ToolId; title: string }[] = [
-  { id: 'point', title: 'Point (click)' },
-  { id: 'segment', title: 'Segment (drag)' },
-  { id: 'line', title: 'Line (drag)' },
-  { id: 'circle', title: 'Circle (drag from the center out)' },
-  { id: 'polygon', title: 'Rectangle (drag corner to corner)' },
-  { id: 'midpoint', title: 'Midpoint (drag between two points)' }
-];
+/** What the figure's list and add box write into its text. Pure: the widgets (`format/figurelist.ts`) do the clicking, this says what to write. */
 
 const used = (body: string) => new Set(parseFigure(body).lines.map((l) => l.name).filter(Boolean) as string[]);
 /** The next free name from a list: A, B, C … then A1, B1 … */
@@ -24,26 +12,6 @@ export const nextPointName = (body: string) => free(body, 'ABCDEFGHIJKLMNOPQRSTU
 
 /** The text with one more line at the end. */
 export const appendLine = (body: string, line: string) => (body.trim() ? `${body.replace(/\s+$/, '')}\n${line}` : line);
-
-/** The text with a new point at (x, y); `step` is how finely to round (the size of a pixel, ish). */
-export function addPoint(body: string, x: number, y: number, step: number): { body: string; name: string } {
-  const name = nextPointName(body);
-  return { body: appendLine(body, `${name} = (${tidy(x, step)}, ${tidy(y, step)})`), name };
-}
-
-type End = { x: number; y: number; hit?: string };
-/** The text with a shape dragged from one end to the other: each end is an existing point (`hit`) or gets a new one; a rectangle has four new corners. */
-export function addDragged(body: string, tool: ToolId, from: End, to: End, step: number): string {
-  if (tool === 'point') return addPoint(body, to.x, to.y, step).body;
-  if (tool === 'polygon') {
-    const names: string[] = [];
-    for (const [x, y] of [[from.x, from.y], [to.x, from.y], [to.x, to.y], [from.x, to.y]]) { const r = addPoint(body, x, y, step); body = r.body; names.push(r.name); }
-    return appendLine(body, `Polygon(${names.join(', ')})`);
-  }
-  const names = [from, to].map((e) => { if (e.hit) return e.hit; const r = addPoint(body, e.x, e.y, step); body = r.body; return r.name; });
-  const line = { segment: 'Segment', line: 'Line', circle: 'Circle', midpoint: 'Midpoint' }[tool];
-  return appendLine(body, `${tool === 'midpoint' ? `${nextPointName(body)} = ` : ''}${line}(${names.join(', ')})`);
-}
 
 // ---- the list beside a figure: one editable row for each command ----
 
