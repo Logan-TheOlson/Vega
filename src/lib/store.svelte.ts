@@ -302,13 +302,6 @@ class Store {
     }
   }
 
-  /** Makes today's backups from the current data, if they are not there yet. */
-  async dailyBackup() {
-    // Never back up what failed to load, or an empty workspace: that would push real backups out.
-    if (!this.loaded || this.#readOnly || !this.subjects.length) return;
-    await invoke('run_daily_backup', { json: JSON.stringify(await this.#backupSnapshot()) });
-  }
-
   // ---- Toasts and undo ----
 
   showToast(message: string, action?: Toast['action'], ms = 6000) {
@@ -707,7 +700,14 @@ class Store {
     this.save();
     return n.id;
   }
-  touchNote(n: Note) { n.updated = Date.now(); this.save(); }
+  /** A note's text or title changed. */
+  touchNote(n: Note) {
+    n.updated = Date.now();
+    if (this.saveNotesAtOnce) this.save();
+    else if (this.loaded && !this.#readOnly) this.#dirty = true;
+  }
+  /** Set from the Saving setting: note edits are saved after a short pause (otherwise on close and at an interval). */
+  saveNotesAtOnce = true;
   removeNote(id: string) {
     const index = this.notes.findIndex((n) => n.id === id);
     if (index < 0) return;

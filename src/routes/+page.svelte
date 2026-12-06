@@ -3,6 +3,7 @@
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import { MISC_ID, store } from '$lib/store.svelte';
   import { settingsSync } from '$lib/settings.svelte';
+  import '$lib/autosave.svelte';
   import FullCalendar from '$lib/FullCalendar.svelte';
   import SubjectPage from '$lib/SubjectPage.svelte';
   import Settings from '$lib/Settings.svelte';
@@ -161,10 +162,6 @@
     else if (h.subjectId) pickSubject(h.subjectId);
   }
 
-  /** Daily backups are made at startup; this covers a window left open past midnight. */
-  async function dailyBackup() {
-    try { await store.flush(); await store.dailyBackup(); } catch (e) { store.showToast(`${e}`, undefined, 10000); }
-  }
   let refreshing = $state(false);
   /** Reads the workspace folder again, for changes made outside the app. */
   async function refreshNow() {
@@ -195,7 +192,7 @@
     document.getElementById(`tab-${next}`)?.focus();
   }
   onMount(() => {
-    store.init().then(() => settingsSync.load(true)).then(dailyBackup);
+    store.init().then(() => settingsSync.load(true));
 
     // Flush pending edits when the window is closed or hidden.
     let unlisten: (() => void) | undefined;
@@ -212,12 +209,10 @@
         await getCurrentWindow().destroy();
       })
       .then((u) => (unlisten = u));
-    const backupTimer = setInterval(dailyBackup, 60 * 60 * 1000);
     const onHide = () => document.visibilityState === 'hidden' && store.flush();
     document.addEventListener('visibilitychange', onHide);
     return () => {
       unlisten?.();
-      clearInterval(backupTimer);
       document.removeEventListener('visibilitychange', onHide);
     };
   });

@@ -31,6 +31,8 @@
     listOpen = v;
     try { localStorage.setItem(OPEN_KEY, v ? '1' : '0'); } catch { /* not remembered */ }
   }
+  // Closing a note (opening another, leaving Notes) saves it.
+  $effect(() => { activeId; return () => void store.flush(); });
   const active = $derived(store.notes.find((n) => n.id === activeId && (!subjectId || n.subjectId === subjectId)) ?? null);
   const subjectOptions = $derived([
     ...store.subjects.map((s) => ({ value: s.id, label: s.name, color: s.color }))

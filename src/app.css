@@ -490,8 +490,9 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .cm-math-src { color: var(--accent2); font-family: ui-monospace, monospace; font-size: .93em; }
 .cm-math-src * { font-style: normal !important; font-weight: normal !important; text-decoration: none !important; font-size: inherit !important; font-family: inherit !important; background: none !important; }
 .cm-math-src-display { background: rgba(var(--accent2-rgb), .06); }
-.cm-tooltip { border: 0 !important; background: transparent !important; z-index: 120 !important; }
+.cm-tooltip { color: var(--text) !important; border: 0 !important; background: transparent !important; z-index: 120 !important; }
 .cm-math-popup { max-width: min(70vw, 640px); max-height: 40vh; overflow: auto; padding: 8px 14px; background: var(--raise); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); color: var(--text); }
+.cm-math-popup .katex { color: var(--text); }
 .cm-math-popup .katex-display { margin: .2em 0; }
 /* KaTeX numbers equations with a counter that only restarts at <body>, so every formula on the page counted on from the last
    one ((3), (4)… in the preview). Restart it for each formula and for the preview. */

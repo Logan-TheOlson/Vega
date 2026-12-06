@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
+  import { AUTOSAVE_MINUTES } from './autosave';
+  import { autosave } from './autosave.svelte';
   import { ask, open } from '@tauri-apps/plugin-dialog';
   import { store } from './store.svelte';
   import { layoutStore } from './layout.svelte';
@@ -51,28 +53,7 @@
   }
 
   /** Everything you set up rather than use: how subject pages are laid out, backups, and the keyboard shortcuts. */
-  let backupPath = $state('');
-  let backupFolder = $state<string | null>(null);
-  onMount(async () => {
-    try { backupPath = await invoke<string>('backup_dir'); } catch { /* shown without the path */ }
-    try { backupFolder = await invoke<string | null>('get_backup_folder'); } catch { /* none set */ }
-    await loadUnused();
-  });
-
-  async function chooseFolder() {
-    try {
-      const picked = await open({ title: 'Choose a folder for daily backups', directory: true, multiple: false });
-      if (!picked || Array.isArray(picked)) return;
-      await store.flush();
-      await invoke('set_backup_folder', { folder: picked });
-      backupFolder = picked;
-      await store.dailyBackup();
-      store.showToast('Daily backups will also go to that folder');
-    } catch (e) { store.showToast(`${e}`, undefined, 10000); }
-  }
-  async function stopFolder() {
-    try { await invoke('set_backup_folder', { folder: null }); backupFolder = null; } catch (e) { store.showToast(`${e}`, undefined, 10000); }
-  }
+  onMount(loadUnused);
 </script>
 
 <section class="panel settings">
@@ -144,6 +125,16 @@
   </div>
 
   <div class="set-block">
+    <h3>Saving</h3>
+    <p class="muted set-note">Tasks and dates save as you change them. Notes save a moment after you stop typing, or, if you pick an interval, when you close them (open another, leave Notes, quit) and at that interval while open.</p>
+    <div class="set-actions">
+      {#each AUTOSAVE_MINUTES as m (m)}
+        <button class:on={autosave.minutes === m} aria-pressed={autosave.minutes === m} onclick={() => autosave.set(m)}>{m === 0 ? 'As you type' : m === 60 ? '1 hour' : `${m} min`}</button>
+      {/each}
+    </div>
+  </div>
+
+  <div class="set-block">
     <h3>Workspace</h3>
     <p class="muted set-note">Everything lives in one folder: your subjects with their notes, dates, tasks, files and pictures, plus your settings (theme, layout, snippets). Open that folder from any Vega, or from a synced cloud folder, and it comes up exactly as you left it.</p>
     <div class="set-actions">
@@ -164,15 +155,11 @@
 
   <div class="set-block">
     <h3>Backup</h3>
-    <p class="muted set-note">Vega saves a backup automatically once a day and keeps the last 7{backupFolder ? ', plus a copy in your folder (the last 30)' : ''}. Automatic backups cover your data, not attached files; a manual export includes them.</p>
+    <p class="muted set-note">A backup is one file of your data; an export also includes attached files. Your workspace folder is the live copy, so syncing or copying that folder is the simplest backup.</p>
     <div class="set-actions">
       <button onclick={() => store.exportBackup()}>Export backup…</button>
       <button onclick={() => store.importBackup()}>Import backup…</button>
-      <button onclick={chooseFolder}>{backupFolder ? 'Change daily backup folder…' : 'Also back up daily to a folder…'}</button>
-      {#if backupFolder}<button onclick={stopFolder}>Stop backing up to that folder</button>{/if}
     </div>
-    {#if backupFolder}<p class="muted set-path">Folder: {backupFolder}</p>{/if}
-    {#if backupPath}<p class="muted set-path">Automatic backups: {backupPath}</p>{/if}
   </div>
 
   <div class="set-block">

@@ -175,13 +175,6 @@ describe('the workspace folder', () => {
     invokeMock.mockImplementation(real);
   });
 
-  it('backs up nothing when the data failed to load', async () => {
-    disk.set('Math/subject.json', '{nope');
-    await store.init();
-    invokeMock.mockClear();
-    await store.dailyBackup();
-    expect(invokeMock).not.toHaveBeenCalled();
-  });
 });
 
 describe('pictures in notes', () => {
@@ -215,19 +208,6 @@ describe('pictures in notes', () => {
     expect(disk.get('Math/notes/A.md')).not.toContain('data:image');
   });
 
-  it('puts pictures back into a backup, so it is one file', async () => {
-    await store.init();
-    const s = store.addSubject('Math');
-    const src = await store.saveImage(s, png, 'image/png');
-    const n = store.addNote(s);
-    store.notes.find((x) => x.id === n)!.body = `look ![p](${src})`;
-    await store.flush();
-    invokeMock.mockClear();
-    await store.dailyBackup();
-    const json = invokeMock.mock.calls.find((c) => c[0] === 'run_daily_backup')![1].json as string;
-    expect(json).toContain(uri);
-    expect(json).not.toContain('images/');
-  });
 
   it('asks for unused pictures to be trashed once the notes are saved, keeping the ones still linked', async () => {
     await store.init();
@@ -253,5 +233,35 @@ describe('pictures in notes', () => {
     pruned.length = 0;
     await store.pruneImages();
     expect(pruned).toEqual([]);
+  });
+});
+
+describe('saving notes', () => {
+  it('holds a note edit until a save is asked for, instead of writing on every keystroke', async () => {
+    store.saveNotesAtOnce = false;
+    await store.init();
+    const s = store.addSubject('Math');
+    const id = store.addNote(s);
+    await store.flush();
+    const note = store.notes.find((n) => n.id === id)!;
+    note.body = 'typed';
+    store.touchNote(note);
+    await new Promise((r) => setTimeout(r, 400));
+    expect([...disk.values()].some((v) => v.includes('typed'))).toBe(false);
+    await store.flush();
+    expect([...disk.values()].some((v) => v.includes('typed'))).toBe(true);
+  });
+
+  it('saves after a short pause when set to save as you type', async () => {
+    store.saveNotesAtOnce = true;
+    await store.init();
+    const s = store.addSubject('Math');
+    const id = store.addNote(s);
+    await store.flush();
+    const note = store.notes.find((n) => n.id === id)!;
+    note.body = 'typed now';
+    store.touchNote(note);
+    await new Promise((r) => setTimeout(r, 500));
+    expect([...disk.values()].some((v) => v.includes('typed now'))).toBe(true);
   });
 });
