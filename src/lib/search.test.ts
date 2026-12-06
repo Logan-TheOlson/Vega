@@ -9,8 +9,8 @@ const data: Searchable = {
     { id: 't3', title: 'Physics reading', due: null, done: false, created: 3, subjectId: null, description: '', repeat: null }
   ],
   notes: [
-    { id: 'n1', title: 'Lorentz force', body: '### <span style="color:red">Topics</span>\n- Magnetic force on a charge\n- Biot-Savart law', updated: 1, subjectId: 's1', folderId: null, tags: [] },
-    { id: 'n2', title: '', body: 'Remember the Fermí level', updated: 2, subjectId: null, folderId: null, tags: [] }
+    { id: 'n1', title: 'Lorentz force', body: '### <span style="color:red">Topics</span>\n- Magnetic force on a charge\n- Biot-Savart law', updated: 1, subjectId: 's1', folderId: null },
+    { id: 'n2', title: '', body: 'Remember the Fermí level', updated: 2, subjectId: null, folderId: null }
   ],
   events: [{ id: 'e1', subjectId: 's1', title: 'Midterm exam', date: '2026-12-01', time: '09:30', repeat: null }],
   attachments: [
@@ -24,7 +24,7 @@ describe('fold', () => {
 });
 
 describe('plainText', () => {
-  it('drops formatting marks, tags, links and images', () => {
+  it('drops formatting marks, links and images', () => {
     expect(plainText('### <span style="color:red">Topics</span>\n- **bold** [site](http://x.y) ![pic](data:image/png;base64,AAA)')).toBe('Topics bold site');
   });
 });
@@ -78,29 +78,5 @@ describe('searchAll', () => {
   });
   it('respects the limit', () => {
     expect(searchAll(data, 'e', 3)).toHaveLength(3);
-  });
-});
-
-describe('searching by tag', () => {
-  const tagged: Searchable = {
-    ...data,
-    notes: [
-      { id: 'a', title: 'Old', body: 'review the final', updated: 1, subjectId: 's1', folderId: null, tags: ['exam/final', 'chem'] },
-      { id: 'b', title: 'New', body: 'plan', updated: 5, subjectId: 's2', folderId: null, tags: ['Exam'] },
-      { id: 'c', title: 'Other', body: 'no tags # here, item #1', updated: 9, subjectId: 's1', folderId: null, tags: [] }
-    ]
-  };
-  it('lists the notes with a tag, newest first, from #tag or tag:', () => {
-    expect(searchAll(tagged, '#exam').map((h) => h.id)).toEqual(['b', 'a']);
-    expect(searchAll(tagged, 'tag:EXAM').map((h) => h.id)).toEqual(['b', 'a']);
-    expect(searchAll(tagged, '#exam/final').map((h) => h.id)).toEqual(['a']);
-  });
-  it('needs every tag, and any other words narrow it further', () => {
-    expect(searchAll(tagged, '#exam #chem').map((h) => h.id)).toEqual(['a']);
-    expect(searchAll(tagged, '#exam plan').map((h) => h.id)).toEqual(['b']);
-    expect(searchAll(tagged, '#nothing')).toEqual([]);
-  });
-  it('shows the tags a note has', () => {
-    expect(searchAll(tagged, '#chem')[0].detail).toContain('#exam/final #chem');
   });
 });

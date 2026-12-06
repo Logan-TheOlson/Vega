@@ -145,8 +145,6 @@
   }
 
   let searching = $state(false);
-  // a tag clicked in a note opens the search with it
-  $effect(() => { if (nav.search !== null) searching = true; });
 
   /** Jumps to what a search result (or a Today row) points at. */
   function reveal(kind: 'task' | 'note', id: string) {
@@ -157,7 +155,6 @@
   }
   function openHit(h: Hit) {
     searching = false;
-    nav.search = null;
     if (h.kind === 'task' || h.kind === 'note') reveal(h.kind, h.id);
     else if (h.subjectId) pickSubject(h.subjectId);
   }
@@ -324,7 +321,7 @@
 {/if}
 
 {#if searching}
-  <Search initial={nav.search ?? ''} onpick={openHit} onclose={() => { searching = false; nav.search = null; }} />
+  <Search onpick={openHit} onclose={() => (searching = false)} />
 {/if}
 
 

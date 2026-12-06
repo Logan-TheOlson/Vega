@@ -3,8 +3,6 @@
   import { hasModifier, isTyping } from './keys';
   import Select from './Select.svelte';
   import NoteEditor from './NoteEditor.svelte';
-  import TagEditor from './TagEditor.svelte';
-  import { tagIndex } from './tagindex';
   import { prepareImage } from './format/image';
   import NotesTree from './NotesTree.svelte';
   import { snippetStore } from './latex/snippetStore.svelte';
@@ -57,8 +55,17 @@
     setListOpen(true);
     activeId = r.id;
   });
+  /** Deleting takes two clicks: the first arms the button for a few seconds, the second deletes. */
+  let armed = $state(false);
+  let armTimer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => { activeId; armed = false; clearTimeout(armTimer); });
   function remove() {
-    if (active) { store.removeNote(active.id); activeId = null; }
+    if (!active) return;
+    if (!armed) { armed = true; clearTimeout(armTimer); armTimer = setTimeout(() => (armed = false), 3000); return; }
+    clearTimeout(armTimer);
+    armed = false;
+    store.removeNote(active.id);
+    activeId = null;
   }
 </script>
 
@@ -94,8 +101,9 @@
       <div class="editor">
         <div class="nhead">
           <input class="ntitle" placeholder="Untitled" aria-label="Title" bind:value={active.title} oninput={() => store.touchNote(active)} />
-          <button class="trashbtn" onclick={remove} aria-label="Delete note" title="Delete note">
+          <button class="trashbtn" class:armed onclick={remove} onblur={() => (armed = false)} aria-label={armed ? 'Click again to delete this note' : 'Delete note'} title={armed ? 'Click again to delete this note' : 'Delete note'}>
             <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+            {#if armed}<span>Delete?</span>{/if}
           </button>
         </div>
         <div class="nmeta">
@@ -108,8 +116,6 @@
           {/if}
           <span class="chip muted" title={new Date(active.updated).toLocaleString()}>Edited {new Date(active.updated).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span>
         </div>
-        <TagEditor tags={active.tags} known={() => tagIndex.counts(store.notes)} onopen={(t) => nav.openSearch(`#${t}`)}
-          onchange={(t) => { active.tags = t; store.touchNote(active); }} />
         {#key active.id}
           <NoteEditor value={active.body} snippets={() => snippetStore.compiled}
             onchange={(doc) => { active.body = doc; store.touchNote(active); }}

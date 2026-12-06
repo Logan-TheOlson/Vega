@@ -5,7 +5,7 @@ import { CURRENT_VERSION, type Data } from './model';
 const subject = (id: string, name: string) => ({ id, name, color: '#8ab4ff', created: 1 });
 const data = (over: Partial<Data> = {}): Data => ({ version: CURRENT_VERSION, subjects: [], tasks: [], notes: [], folders: [], events: [], attachments: [], ...over });
 const task = (id: string, subjectId: string | null, title = 'T') => ({ id, title, due: null, done: false, created: 1, subjectId, description: '', repeat: null });
-const note = (id: string, subjectId: string, title: string, body = '', folderId: string | null = null) => ({ id, title, body, updated: 5, subjectId, folderId, tags: [] as string[] });
+const note = (id: string, subjectId: string, title: string, body = '', folderId: string | null = null) => ({ id, title, body, updated: 5, subjectId, folderId });
 
 describe('names', () => {
   it('makes names safe', () => {
@@ -69,7 +69,7 @@ describe('toTree / fromTree', () => {
       'Chemistry/notes/Empty/', 'Chemistry/notes/Lab 3.md', 'Chemistry/subject.json', 'Chemistry/tasks.json',
       'History/dates.json', 'History/notes/Lab 3.md', 'History/subject.json', 'History/tasks.json', 'vega.json'
     ].sort());
-    expect(files.get('Chemistry/notes/Lab 3.md')).toBe('---\nid: "n1"\ntitle: "Lab 3"\nupdated: 5\ntags: []\n---\n# Lab\n---\nsome text\n');
+    expect(files.get('Chemistry/notes/Lab 3.md')).toBe('---\nid: "n1"\ntitle: "Lab 3"\nupdated: 5\n---\n# Lab\n---\nsome text\n');
     expect(JSON.parse(files.get('Chemistry/tasks.json')!)[0].subjectId).toBeUndefined();
   });
 
@@ -223,23 +223,15 @@ describe('attached file names', () => {
   });
 });
 
-describe('note tags', () => {
-  it('are kept in the note header and read back', () => {
-    const d = data({ subjects: [subject('s', 'S')], notes: [{ ...note('n', 's', 'A', 'text #stays'), tags: ['exam', 'week-3/review'] }] });
-    const files = toTree(d, assignDirs(d.subjects, new Map()));
-    expect(files.get('S/notes/A.md')).toContain('tags: ["exam","week-3/review"]\n---\ntext #stays');
-    const back = fromTree(files);
-    expect(back.data.notes[0].tags).toEqual(['exam', 'week-3/review']);
-    expect(back.adopted).toBe(false);
-  });
-  it('are taken from #words in the text of a note that has none yet, once', () => {
+describe('notes from a build that kept tags', () => {
+  it('ignore the tags line and write the file again without it', () => {
     const files = new Map([
       ['vega.json', JSON.stringify({ version: 7, subjects: [{ id: 's', dir: 'S' }] })],
       ['S/subject.json', JSON.stringify({ id: 's', name: 'S', color: '#8ab4ff', created: 1 })],
-      ['S/notes/A.md', '---\nid: "n"\ntitle: "A"\nupdated: 5\n---\nstudy #exam today\n']
+      ['S/notes/A.md', '---\nid: "n"\ntitle: "A"\nupdated: 5\ntags: ["x"]\n---\nstudy\n']
     ]);
     const r = fromTree(files);
-    expect(r.data.notes[0].tags).toEqual(['exam']);
-    expect(r.adopted).toBe(true); // written again, with the tags line
+    expect(r.data.notes[0].body).toBe('study\n');
+    expect(r.adopted).toBe(true);
   });
 });

@@ -128,28 +128,6 @@ fn write_location(data: &Path, ws: &Path) -> io::Result<()> {
     write_atomic(&data.join(LOCATION), &serde_json::json!({ "path": ws.to_string_lossy() }).to_string())
 }
 
-/// Copies a folder's contents (not the trash, not links) into `to`.
-fn copy_tree(from: &Path, to: &Path) -> io::Result<()> {
-    fs::create_dir_all(to)?;
-    for e in fs::read_dir(from)? {
-        let e = e?;
-        let kind = e.file_type()?;
-        if kind.is_symlink() || e.file_name() == ".trash" { continue; }
-        let target = to.join(e.file_name());
-        if kind.is_dir() { copy_tree(&e.path(), &target)?; } else { fs::copy(e.path(), target)?; }
-    }
-    Ok(())
-}
-
-/// Copies the workspace into an empty folder. Refuses a folder that holds anything or sits inside the workspace.
-fn copy_workspace(from: &Path, to: &Path) -> io::Result<()> {
-    if !to.is_absolute() { return Err(bad("choose a full folder path")); }
-    if to.exists() && fs::read_dir(to)?.next().is_some() { return Err(bad("that folder is not empty")); }
-    let (src, dst) = (from.canonicalize()?, if to.exists() { to.canonicalize()? } else { to.to_path_buf() });
-    if dst.starts_with(&src) { return Err(bad("that folder is inside the current workspace")); }
-    copy_tree(from, to)
-}
-
 pub fn workspace_dir(app: &AppHandle) -> Result<PathBuf, String> {
     let data = crate::data_dir(app)?;
     let dir = read_location(&data).unwrap_or_else(|| data.join("workspace"));
@@ -163,21 +141,13 @@ pub fn workspace_location(app: AppHandle) -> Result<String, String> {
     Ok(workspace_dir(&app)?.to_string_lossy().into_owned())
 }
 
-/// Points the app at another folder (an existing workspace, or an empty folder to start a new one).
+/// Points the app at another folder: an existing workspace, or an empty folder to start a new one.
 #[tauri::command]
 pub fn set_workspace_location(app: AppHandle, path: String) -> Result<(), String> {
     let p = PathBuf::from(path);
     if !p.is_absolute() { return Err("Choose a full folder path.".into()); }
     fs::create_dir_all(&p).map_err(|e| e.to_string())?;
     write_location(&crate::data_dir(&app)?, &p).map_err(|e| e.to_string())
-}
-
-/// Copies the workspace into an empty folder and switches to it. The old folder is left as it was.
-#[tauri::command]
-pub fn move_workspace(app: AppHandle, path: String) -> Result<(), String> {
-    let to = PathBuf::from(path);
-    copy_workspace(&workspace_dir(&app)?, &to).map_err(|e| e.to_string())?;
-    write_location(&crate::data_dir(&app)?, &to).map_err(|e| e.to_string())
 }
 
 fn zip_dir(z: &mut zip::ZipWriter<fs::File>, dir: &Path, rel: &str) -> io::Result<()> {
@@ -374,23 +344,6 @@ mod tests {
         assert_eq!(read_location(&data), None);
     }
 
-    #[test]
-    fn copying_the_workspace_needs_an_empty_folder_outside_it() {
-        let from = temp("cp-from");
-        fs::create_dir_all(from.join("Math/.images")).unwrap();
-        fs::write(from.join("Math/.images/a.png"), [1u8, 2, 3]).unwrap();
-        fs::write(from.join("settings.json"), "{}").unwrap();
-        fs::create_dir_all(from.join(".trash")).unwrap();
-        fs::write(from.join(".trash/x"), "x").unwrap();
-        let to = std::env::temp_dir().join(format!("vega-ws-{}-cp-to", std::process::id()));
-        let _ = fs::remove_dir_all(&to);
-        copy_workspace(&from, &to).unwrap();
-        assert_eq!(fs::read(to.join("Math/.images/a.png")).unwrap(), vec![1, 2, 3]);
-        assert!(to.join("settings.json").exists() && !to.join(".trash").exists());
-        assert!(copy_workspace(&from, &to).is_err(), "not empty any more");
-        assert!(copy_workspace(&from, &from.join("inside")).is_err());
-        assert!(copy_workspace(&from, Path::new("relative")).is_err());
-    }
 
     #[test]
     fn zips_everything_except_the_trash_and_refuses_to_land_inside() {

@@ -107,13 +107,13 @@ class Store {
   }
 
   /**
-   * Points the app at another workspace folder (`open` an existing one or start in an empty one, or `move` a copy of
-   * this one into an empty folder) and loads it, settings included. Throws if the folder is not usable.
+   * Points the app at another workspace folder (an existing one, or an empty one to start fresh) and loads it,
+   * settings included. Throws if the folder is not usable.
    */
-  async useWorkspace(how: 'open' | 'move', path: string) {
+  async useWorkspace(path: string) {
     if (!(await this.flush())) throw new Error(this.error || 'could not save first');
     await settingsSync.flush();
-    await this.#serial(() => invoke(how === 'open' ? 'set_workspace_location' : 'move_workspace', { path }));
+    await this.#serial(() => invoke('set_workspace_location', { path }));
     this.#undoStack = [];
     this.#imageUrls.clear();
     this.dismissToast();
@@ -688,7 +688,7 @@ class Store {
   /** A new note at the top of a subject (null = Unfiled), or inside a folder (which decides its subject). */
   addNote(subjectId: string | null = null, folderId: string | null = null): string {
     const folder = folderId ? this.folders.find((f) => f.id === folderId) : undefined;
-    const n: Note = { id: uid(), title: '', body: '', updated: Date.now(), tags: [], subjectId: folder ? folder.subjectId : subjectId, folderId: folder ? folder.id : null };
+    const n: Note = { id: uid(), title: '', body: '', updated: Date.now(), subjectId: folder ? folder.subjectId : subjectId, folderId: folder ? folder.id : null };
     this.notes.unshift(n);
     this.save();
     return n.id;

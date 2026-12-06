@@ -196,7 +196,7 @@ describe('subject hubs (data v5)', () => {
     const note = { id: 'n', title: 't', body: 'b', updated: 1 };
     const d = parseData(JSON.stringify({ version: 4, subjects: [], tasks: [], notes: [note] }));
     expect(d.version).toBe(CURRENT_VERSION);
-    expect(d.notes).toEqual([{ ...note, subjectId: null, folderId: null, tags: [] }]);
+    expect(d.notes).toEqual([{ ...note, subjectId: null, folderId: null }]);
     expect(d.folders).toEqual([]);
     expect(d.events).toEqual([]);
     expect(d.attachments).toEqual([]);

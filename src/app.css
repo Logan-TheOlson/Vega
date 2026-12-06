@@ -644,6 +644,7 @@ h2.thead .listtoggle { vertical-align: middle; margin-right: 6px; }
 .nlist-wrap > .nlist-body { min-width: 150px; } /* the list is clipped, not squeezed, while it slides shut */
 .list-closed .nlist-wrap { flex-basis: 0; min-width: 0; margin-right: 0; opacity: 0; pointer-events: none; }
 .trashbtn { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-color: transparent; background: transparent; color: var(--muted); }
+.trashbtn.armed { width: auto; padding: 0 10px; gap: 6px; grid-auto-flow: column; color: var(--danger); background: rgba(var(--danger-rgb, 255, 122, 144), .12); border-color: var(--danger); font-size: .85rem; }
 .trashbtn:hover, .trashbtn:focus-visible { color: var(--danger); background: var(--surface); border-color: var(--line); }
 
 /* the note toolbar stays on one line; when it is narrow the Insert label goes first */
@@ -729,7 +730,19 @@ li.task:hover .trow > .x, .trow > .x:focus-visible { opacity: 1; }
 
 
 /* Settings page */
-.settings { max-width: 760px; }
+.settings { max-width: none; }
+.set-layout { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 0 28px; align-items: start; }
+.set-nav { display: flex; flex-direction: column; gap: 2px; position: sticky; top: 8px; }
+.set-nav button { text-align: left; border-color: transparent; background: transparent; color: var(--muted); padding: 8px 12px; border-radius: 8px; }
+.set-nav button:hover { color: var(--text); background: rgba(var(--accent-rgb), .06); }
+.set-nav button.on { color: var(--text); background: rgba(var(--accent-rgb), .14); }
+.set-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 16px; align-items: start; }
+.set-grid .set-block { border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px 18px; background: rgba(var(--accent-rgb), .02); }
+.set-grid .set-block.wide { grid-column: 1 / -1; }
+@media (max-width: 760px) {
+  .set-layout { grid-template-columns: 1fr; }
+  .set-nav { flex-direction: row; flex-wrap: wrap; position: static; margin-bottom: 12px; }
+}
 .set-block { padding: 16px 0 18px; border-top: 1px solid var(--line); }
 .set-block h3 { margin: 0 0 6px; font-size: 1rem; font-weight: 500; }
 .set-note { margin: 0 0 10px; font-size: .85rem; }
@@ -959,21 +972,6 @@ input[type='color'] { width: 36px; height: 24px; padding: 2px; border-radius: 6p
 input[type='color']::-webkit-color-swatch-wrapper { padding: 0; }
 input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 
-/* Tags in notes */
-.ntags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 2px 0 8px; }
-.tagchip { display: inline-flex; align-items: center; border: 1px solid rgba(var(--accent2-rgb), .35); background: rgba(var(--accent2-rgb), .08); border-radius: 99px; color: var(--accent2); font-size: .85rem; }
-.tagchip:hover { background: rgba(var(--accent2-rgb), .18); }
-.tagchip button { all: unset; cursor: pointer; padding: 1px 4px 1px 9px; }
-.tagchip .tagx { padding: 1px 8px 1px 2px; color: var(--muted); }
-.tagchip .tagx:hover { color: var(--danger); }
-.taginput { width: 7.5em; padding: 2px 8px; font-size: .85rem; border-radius: 99px; background: transparent; border-style: dashed; }
-.tagsug { display: inline-flex; align-items: center; gap: 4px; font-size: .85rem; }
-.tagsug span { padding: 1px 7px; border-radius: 5px; color: var(--accent2); }
-.tagsug span.on { background: rgba(var(--accent2-rgb), .25); }
-.tagsug kbd { margin-left: 2px; font-size: .7rem; color: var(--muted); }
-.taglist { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.taglist .tagchip { padding: 2px 10px; cursor: pointer; }
-.taglist .tagchip b { margin-left: 6px; font-weight: 400; color: var(--muted); font-size: .78rem; }
 .set-actions button.on { border-color: var(--accent); background: rgba(var(--accent-rgb), .16); color: var(--text); box-shadow: 0 0 0 1px var(--accent); }
 .hbtns .focusbtn { padding: 6px 8px; display: inline-flex; align-items: center; }
 .hbtns .focusbtn.on { color: var(--accent); }

@@ -5,7 +5,6 @@
   import { autosave } from './autosave.svelte';
   import { ask, open } from '@tauri-apps/plugin-dialog';
   import { store } from './store.svelte';
-  import { tagIndex } from './tagindex';
   import { nav } from './nav.svelte';
   import { layoutStore } from './layout.svelte';
   import { PANELS, PANEL_LABELS } from './layout';
@@ -37,52 +36,43 @@
   let workspace = $state('');
   let switching = $state(false);
   onMount(async () => { try { workspace = await invoke<string>('workspace_location'); } catch { /* shown without the path */ } });
-  const allTags = $derived(tagIndex.counts(store.notes));
-  async function useFolder(how: 'open' | 'move') {
+  async function changeWorkspace() {
     if (switching) return;
     try {
-      const picked = await open({
-        title: how === 'open' ? 'Open a workspace folder (or choose an empty one to start fresh)' : 'Choose an empty folder to move the workspace into',
-        directory: true, multiple: false
-      });
+      const picked = await open({ title: 'Choose a workspace folder (an existing one, or an empty one to start fresh)', directory: true, multiple: false });
       if (!picked || Array.isArray(picked) || picked === workspace) return;
       switching = true;
-      await store.useWorkspace(how, picked);
+      await store.useWorkspace(picked);
       workspace = picked;
-      store.showToast(how === 'open' ? 'Workspace opened' : 'Workspace moved. The old folder was left as it was');
+      store.showToast('Workspace changed');
     } catch (e) {
       store.showToast(`${e}`, undefined, 10000);
     } finally { switching = false; }
   }
 
-  /** Everything you set up rather than use: how subject pages are laid out, backups, and the keyboard shortcuts. */
+  const GROUPS = [
+    { id: 'look', label: 'Appearance' },
+    { id: 'notes', label: 'Notes & layout' },
+    { id: 'data', label: 'Workspace' },
+    { id: 'keys', label: 'Shortcuts' }
+  ] as const;
+  let group = $state<(typeof GROUPS)[number]['id']>('look');
+
   onMount(loadUnused);
 </script>
 
 <section class="panel settings">
   <h2 class="thead">Settings</h2>
-
-  <div class="set-block">
-    <h3>Layout</h3>
-    <p class="muted set-note">How subject pages are arranged. Drag a tab to move a panel: onto another panel's tabs to join it, or to a panel's edge to place it beside or below. Drag the lines between panels to resize.</p>
-    <label class="lrow"><input type="checkbox" checked={layoutStore.locked} onchange={() => layoutStore.toggleLock()} />Lock layout</label>
-    <p class="set-sub">Show panels</p>
-    {#each PANELS as p (p)}
-      <label class="lrow">
-        <input type="checkbox" checked={!layoutStore.isHidden(p)} disabled={layoutStore.locked} onchange={() => layoutStore.toggle(p)} />
-        {PANEL_LABELS[p]}
-      </label>
+  <div class="set-layout">
+  <div class="set-nav" role="tablist" aria-orientation="vertical">
+    {#each GROUPS as g (g.id)}
+      <button role="tab" class:on={group === g.id} aria-selected={group === g.id} onclick={() => (group = g.id)}>{g.label}</button>
     {/each}
-    <div class="set-actions"><button disabled={layoutStore.locked} onclick={() => layoutStore.reset()}>Reset to default layout</button></div>
   </div>
+  <div class="set-grid">
 
-  <div class="set-block">
-    <h3>Math snippets</h3>
-    <p class="muted set-note">Shortcuts that expand as you type math in notes: type a trigger and it becomes the replacement. {snippetStore.snippets.length} snippets.</p>
-    <div class="set-actions"><button onclick={() => (showSnippets = true)}>Edit snippets…</button></div>
-  </div>
-
-  <div class="set-block">
+    {#if group === 'look'}
+  <div class="set-block wide">
     <h3>Theme</h3>
     <p class="muted set-note">The colors of the whole app. Pick one, or change any color below to make your own.</p>
     <div class="themes">
@@ -114,7 +104,6 @@
       <label class="lrow"><input type="checkbox" checked={themeStore.light} onchange={(e) => themeStore.setLight(e.currentTarget.checked)} />Light colors (dark text, no stars)</label>
     {/if}
   </div>
-
   <div class="set-block">
     <h3>Note headings</h3>
     <p class="muted set-note">The color of each heading level in notes.</p>
@@ -126,7 +115,26 @@
     {/each}
     <div class="set-actions"><button onclick={() => headingColors.reset()}>Reset colors</button></div>
   </div>
-
+    {/if}
+    {#if group === 'notes'}
+  <div class="set-block">
+    <h3>Layout</h3>
+    <p class="muted set-note">How subject pages are arranged. Drag a tab to move a panel: onto another panel's tabs to join it, or to a panel's edge to place it beside or below. Drag the lines between panels to resize.</p>
+    <label class="lrow"><input type="checkbox" checked={layoutStore.locked} onchange={() => layoutStore.toggleLock()} />Lock layout</label>
+    <p class="set-sub">Show panels</p>
+    {#each PANELS as p (p)}
+      <label class="lrow">
+        <input type="checkbox" checked={!layoutStore.isHidden(p)} disabled={layoutStore.locked} onchange={() => layoutStore.toggle(p)} />
+        {PANEL_LABELS[p]}
+      </label>
+    {/each}
+    <div class="set-actions"><button disabled={layoutStore.locked} onclick={() => layoutStore.reset()}>Reset to default layout</button></div>
+  </div>
+  <div class="set-block">
+    <h3>Math snippets</h3>
+    <p class="muted set-note">Shortcuts that expand as you type math in notes: type a trigger and it becomes the replacement. {snippetStore.snippets.length} snippets.</p>
+    <div class="set-actions"><button onclick={() => (showSnippets = true)}>Edit snippets…</button></div>
+  </div>
   <div class="set-block">
     <h3>Saving</h3>
     <p class="muted set-note">Tasks and dates save as you change them. Notes save a moment after you stop typing, or, if you pick an interval, when you close them (open another, leave Notes, quit) and at that interval while open.</p>
@@ -136,31 +144,18 @@
       {/each}
     </div>
   </div>
-
+    {/if}
+    {#if group === 'data'}
   <div class="set-block">
     <h3>Workspace</h3>
-    <p class="muted set-note">Everything lives in one folder: your subjects with their notes, dates, tasks, files and pictures, plus your settings (theme, layout, snippets). Open that folder from any Vega, or from a synced cloud folder, and it comes up exactly as you left it. A backup is just a one-time copy of the workspace as a zip; to restore one, unzip it and open the folder.</p>
+    <p class="muted set-note">Everything lives in one folder: your subjects with their notes, dates, tasks, files and pictures, plus your settings (theme, layout, snippets). Point any Vega at that folder, or at a synced cloud folder, and it comes up exactly as you left it. A backup is just a one-time copy of the workspace as a zip; to restore one, unzip it and choose that folder.</p>
     <div class="set-actions">
-      <button onclick={() => useFolder('open')} disabled={switching}>Open another folder…</button>
-      <button onclick={() => useFolder('move')} disabled={switching}>Move the workspace to a new folder…</button>
+      <button onclick={changeWorkspace} disabled={switching}>Change workspace…</button>
       <button onclick={() => store.backupWorkspace()}>Back up to a zip…</button>
       <button onclick={() => store.importBackup()} title="For a .json backup made by an earlier version of Vega">Import an old backup…</button>
     </div>
     {#if workspace}<p class="muted set-path">Folder: {workspace}</p>{/if}
   </div>
-
-  <div class="set-block">
-    <h3>Tags</h3>
-    <p class="muted set-note">Add tags to a note under its title. Click one here to see the notes that have it. {allTags.length ? '' : 'No notes are tagged yet.'}</p>
-    {#if allTags.length}
-      <div class="taglist">
-        {#each allTags as t (t.tag.toLowerCase())}
-          <button class="tagchip" onclick={() => nav.openSearch(`#${t.tag}`)} title="Find notes with {t.tag}">#{t.tag}<b>{t.count}</b></button>
-        {/each}
-      </div>
-    {/if}
-  </div>
-
   <div class="set-block">
     <h3>Pictures</h3>
     <p class="muted set-note">Pictures live in each subject's hidden <code>.images</code> folder. When no note uses a picture any more it is moved to the <b>Unused images</b> folder, where it stays until you delete it. Undo still brings a picture back.{unused ? ` Unused now: ${unused.count} (${size(unused.bytes)}).` : ''}</p>
@@ -169,10 +164,14 @@
       <button onclick={deleteUnused} disabled={!unused?.count}>Delete unused pictures…</button>
     </div>
   </div>
-
-  <div class="set-block">
+    {/if}
+    {#if group === 'keys'}
+  <div class="set-block wide">
     <h3>Keyboard shortcuts</h3>
     <Shortcuts />
+  </div>
+    {/if}
+  </div>
   </div>
 </section>
 
