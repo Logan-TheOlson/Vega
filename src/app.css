@@ -232,9 +232,6 @@ button:disabled { opacity: .45; cursor: default; }
 
 /* Backup menu */
 .helpbtn { margin-top: auto; }
-.synrow { display: flex; gap: 2px; }
-.synrow .navitem { flex: 1; min-width: 0; }
-.sb-collapsed .synrow { flex-direction: column; }
 .sbtoggle:disabled { opacity: 1; cursor: default; }
 .sbtoggle.spinning svg { animation: spin .7s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
