@@ -119,7 +119,7 @@ fn percent_decode(s: &str) -> Option<String> {
 }
 
 /// Stores a picture. The body is the bytes; the `x-dir` and `x-name` headers say where.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn save_image(app: AppHandle, request: Request<'_>) -> Result<(), String> {
     let InvokeBody::Raw(bytes) = request.body() else { return Err("expected the picture's bytes".into()) };
     let header = |k: &str| request.headers().get(k).and_then(|v| v.to_str().ok()).map(str::to_owned).ok_or_else(|| format!("missing {k}"));
@@ -134,7 +134,7 @@ fn unused_stats(ws: &Path) -> (usize, u64) {
     for s in subjects.flatten() {
         let Ok(files) = fs::read_dir(s.path()) else { continue };
         for f in files.flatten() {
-            if let Ok(m) = f.metadata() { if m.is_file() { count += 1; bytes += m.len(); } }
+            if let Ok(m) = f.metadata() && m.is_file() { count += 1; bytes += m.len(); }
         }
     }
     (count, bytes)
@@ -143,14 +143,14 @@ fn unused_stats(ws: &Path) -> (usize, u64) {
 #[derive(serde::Serialize)]
 pub struct UnusedInfo { count: usize, bytes: u64 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn unused_images(app: AppHandle) -> Result<UnusedInfo, String> {
     let (count, bytes) = unused_stats(&workspace_dir(&app)?);
     Ok(UnusedInfo { count, bytes })
 }
 
 /// Opens the folder of unused pictures in the file manager.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn open_unused_images(app: AppHandle) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
     let dir = workspace_dir(&app)?.join(UNUSED);
@@ -159,7 +159,7 @@ pub fn open_unused_images(app: AppHandle) -> Result<(), String> {
 }
 
 /// Deletes every unused picture for good.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn delete_unused_images(app: AppHandle) -> Result<usize, String> {
     let ws = workspace_dir(&app)?;
     let (count, _) = unused_stats(&ws);
@@ -167,13 +167,13 @@ pub fn delete_unused_images(app: AppHandle) -> Result<usize, String> {
 }
 
 /// Moves pictures that no note links to into the unused folder. `keep` maps a subject folder to the pictures still in use.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn prune_images(app: AppHandle, keep: HashMap<String, Vec<String>>) -> Result<usize, String> {
     let keep = keep.into_iter().map(|(k, v)| (k, v.into_iter().collect())).collect();
     prune(&workspace_dir(&app)?, &keep).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn read_image(app: AppHandle, dir: String, name: String) -> Result<Response, String> {
     read(&workspace_dir(&app)?, &dir, &name).map(Response::new).map_err(|e| e.to_string())
 }

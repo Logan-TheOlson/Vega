@@ -149,17 +149,17 @@ pub fn purge_trash(ws: &Path) {
 #[derive(Serialize)]
 pub struct FileInfo { name: String, size: u64 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn add_file(app: AppHandle, dir: String, source: String) -> Result<FileInfo, String> {
     copy_in(&workspace_dir(&app)?, &dir, Path::new(&source)).map(|(name, size)| FileInfo { name, size }).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn trash_file(app: AppHandle, dir: String, name: String) -> Result<(), String> {
     move_to_trash(&workspace_dir(&app)?, &dir, &name).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn restore_file(app: AppHandle, dir: String, name: String) -> Result<(), String> {
     restore(&workspace_dir(&app)?, &dir, &name).map_err(|e| e.to_string())
 }
@@ -171,26 +171,26 @@ fn files_folder_for(backup: &Path) -> PathBuf {
 }
 
 /// Brings in the files that sit beside a backup; returns the ids whose file was not in the backup.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn import_backup_files(app: AppHandle, path: String, items: Vec<FileRef>) -> Result<Vec<String>, String> {
     import_files(&workspace_dir(&app)?, &items, &files_folder_for(Path::new(&path))).map_err(|e| e.to_string())
 }
 
 /// Moves files from the single-file layout into the subject folders; see `migrate`.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn migrate_files(app: AppHandle, items: Vec<FileRef>) -> Result<Vec<(String, String)>, String> {
     migrate(&crate::data_dir(&app)?, &workspace_dir(&app)?, &items).map_err(|e| e.to_string())
 }
 
 /// Opens a stored file with the system's default app.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn open_file(app: AppHandle, dir: String, name: String) -> Result<(), String> {
     let path = find_file(&workspace_dir(&app)?, &dir, &name).map_err(|e| e.to_string())?;
     app.opener().open_path(path.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
 }
 
 /// Opens a web or mail link in the default app. Other kinds of address are refused.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn open_link(app: AppHandle, url: String) -> Result<(), String> {
     let lower = url.trim().to_ascii_lowercase();
     if !(lower.starts_with("https://") || lower.starts_with("http://") || lower.starts_with("mailto:")) {

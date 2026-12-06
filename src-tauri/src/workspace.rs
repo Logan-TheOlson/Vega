@@ -3,7 +3,7 @@
 //! the workspace and are checked so nothing can reach outside it.
 
 use serde::{Deserialize, Serialize};
-use std::{fs, io, path::{Path, PathBuf}, sync::Mutex};
+use std::{fs, io, path::{Path, PathBuf}, sync::{Mutex, atomic::{AtomicU64, Ordering}}};
 use tauri::AppHandle;
 
 const MAX_TEXT: u64 = 64 * 1024 * 1024;
@@ -62,11 +62,13 @@ fn walk(dir: &Path, rel: &str, out: &mut Vec<Entry>) -> io::Result<()> {
     Ok(())
 }
 
-fn write_atomic(path: &Path, content: &str) -> io::Result<()> {
+/// Writes a file whole or not at all: to a hidden temp file beside it (one name per write, so overlapping writes
+/// cannot trample each other), then renamed into place.
+pub(crate) fn write_atomic(path: &Path, content: &str) -> io::Result<()> {
+    static COUNT: AtomicU64 = AtomicU64::new(0);
     if let Some(parent) = path.parent() { fs::create_dir_all(parent)?; }
-    let mut name = path.file_name().map(|n| n.to_os_string()).unwrap_or_default();
-    name.push(format!(".{}.tmp", std::process::id()));
-    let tmp = path.with_file_name(format!(".{}", name.to_string_lossy()));
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let tmp = path.with_file_name(format!(".{name}.{}-{}.tmp", std::process::id(), COUNT.fetch_add(1, Ordering::Relaxed)));
     fs::write(&tmp, content)?;
     fs::rename(&tmp, path).inspect_err(|_| { let _ = fs::remove_file(&tmp); })
 }
@@ -136,13 +138,13 @@ pub fn workspace_dir(app: &AppHandle) -> Result<PathBuf, String> {
 }
 
 /// Where the workspace is.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn workspace_location(app: AppHandle) -> Result<String, String> {
     Ok(workspace_dir(&app)?.to_string_lossy().into_owned())
 }
 
 /// Points the app at another folder: an existing workspace, or an empty folder to start a new one.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn set_workspace_location(app: AppHandle, path: String) -> Result<(), String> {
     let p = PathBuf::from(path);
     if !p.is_absolute() { return Err("Choose a full folder path.".into()); }
@@ -189,13 +191,13 @@ fn zip_workspace(base: &Path, out: &Path) -> io::Result<()> {
 }
 
 /// A one-time copy of the workspace as a zip file, wherever the user puts it.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn backup_workspace(app: AppHandle, path: String) -> Result<(), String> {
     zip_workspace(&workspace_dir(&app)?, Path::new(&path)).map_err(|e| e.to_string())
 }
 
 /// The workspace's settings file (empty if there is none yet).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn read_settings(app: AppHandle) -> Result<String, String> {
     match fs::read_to_string(workspace_dir(&app)?.join(SETTINGS)) {
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(String::new()),
@@ -203,25 +205,25 @@ pub fn read_settings(app: AppHandle) -> Result<String, String> {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn write_settings(app: AppHandle, json: String) -> Result<(), String> {
     serde_json::from_str::<serde_json::Value>(&json).map_err(|e| e.to_string())?;
     write_atomic(&workspace_dir(&app)?.join(SETTINGS), &json).map_err(|e| e.to_string())
 }
 
 /// The text files in the workspace folder, for the app to read.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn read_workspace(app: AppHandle) -> Result<Vec<Entry>, String> {
     read_tree(&workspace_dir(&app)?).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn write_workspace(app: AppHandle, renames: Vec<(String, String)>, changes: Vec<Change>) -> Result<(), String> {
     apply(&workspace_dir(&app)?, &renames, &changes).map_err(|e| e.to_string())
 }
 
 /// The single-file data of earlier versions (empty if there is none).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn read_legacy(app: AppHandle) -> Result<String, String> {
     match fs::read_to_string(crate::data_dir(&app)?.join("vega.json")) {
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(String::new()),
@@ -230,7 +232,7 @@ pub fn read_legacy(app: AppHandle) -> Result<String, String> {
 }
 
 /// Sets the old data file aside once its contents are safely in the workspace. It is kept, never overwritten.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn finish_migration(app: AppHandle) -> Result<(), String> {
     let dir = crate::data_dir(&app)?;
     let old = dir.join("vega.json");

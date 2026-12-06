@@ -3,20 +3,13 @@ mod files;
 mod images;
 mod workspace;
 
-use std::{fs, path::{Path, PathBuf}, sync::Mutex};
+use std::{fs, path::{Path, PathBuf}};
 use tauri::{AppHandle, Manager};
 
-/// Validates the JSON, then writes atomically (temp file + rename) so a crash can't corrupt data.
+/// Validates the JSON, then writes it atomically so a crash can't corrupt data.
 fn write_data(path: &Path, json: &str) -> Result<(), String> {
     serde_json::from_str::<serde_json::Value>(json).map_err(|e| e.to_string())?;
-    // One write at a time, each with its own temp file, so overlapping saves can't trample each other.
-    static WRITE_LOCK: Mutex<()> = Mutex::new(());
-    let _guard = WRITE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let mut name = path.file_name().map(|n| n.to_os_string()).unwrap_or_default();
-    name.push(format!(".{}.tmp", std::process::id()));
-    let tmp = path.with_file_name(name);
-    fs::write(&tmp, json).map_err(|e| e.to_string())?;
-    fs::rename(&tmp, path).map_err(|e| { let _ = fs::remove_file(&tmp); e.to_string() })
+    workspace::write_atomic(path, json).map_err(|e| e.to_string())
 }
 
 pub(crate) fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
@@ -26,7 +19,7 @@ pub(crate) fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
 }
 
 /// Reads a backup file chosen by the user. The frontend validates and upgrades it.
-#[tauri::command]
+#[tauri::command(async)]
 fn read_backup(path: String) -> Result<String, String> {
     const MAX: u64 = 64 * 1024 * 1024;
     let p = Path::new(&path);
@@ -38,7 +31,7 @@ fn read_backup(path: String) -> Result<String, String> {
 
 /// Keeps a copy of the current data (as a backup file) before an import replaces it. Each import gets its own
 /// copy (the newest few are kept), so a second import can't destroy the safety copy of the first.
-#[tauri::command]
+#[tauri::command(async)]
 fn save_pre_import(app: AppHandle, json: String) -> Result<(), String> {
     let dir = data_dir(&app)?;
     let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
@@ -117,7 +110,7 @@ mod tests {
         let p = temp_path("ok.json");
         write_data(&p, r#"{"version":1}"#).unwrap();
         assert_eq!(read_data(&p).unwrap(), r#"{"version":1}"#);
-        assert!(!p.with_file_name(format!("{}.{}.tmp", p.file_name().unwrap().to_string_lossy(), std::process::id())).exists());
+        assert!(fs::read_dir(p.parent().unwrap()).unwrap().flatten().all(|e| !e.file_name().to_string_lossy().ends_with(".tmp") || !e.file_name().to_string_lossy().contains("ok.json")));
         fs::remove_file(p).unwrap();
     }
 

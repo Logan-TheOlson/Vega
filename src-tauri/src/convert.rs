@@ -21,12 +21,7 @@ fn file_url(path: &Path) -> String {
 
 /// Where LibreOffice might be, most likely first.
 fn candidates() -> Vec<PathBuf> {
-    let mut c: Vec<PathBuf> = vec!["soffice".into(), "libreoffice".into()];
-    c.push("/usr/bin/soffice".into());
-    c.push("/Applications/LibreOffice.app/Contents/MacOS/soffice".into());
-    c.push(r"C:\Program Files\LibreOffice\program\soffice.exe".into());
-    c.push(r"C:\Program Files (x86)\LibreOffice\program\soffice.exe".into());
-    c
+    ["soffice", "libreoffice", "/usr/bin/soffice", "/Applications/LibreOffice.app/Contents/MacOS/soffice", r"C:\Program Files\LibreOffice\program\soffice.exe", r"C:\Program Files (x86)\LibreOffice\program\soffice.exe"].map(PathBuf::from).to_vec()
 }
 
 const MISSING: &str = "Importing slides needs LibreOffice (free, libreoffice.org). Install it, or export the slides to PDF and import that.";
