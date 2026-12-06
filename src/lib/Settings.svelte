@@ -13,7 +13,7 @@
   import { snippetStore } from './latex/snippetStore.svelte';
   import { headingColors } from './headings.svelte';
   import { themeStore } from './themes.svelte';
-  import { THEMES, THEME_KEYS, CUSTOM_ID } from './themes';
+  import { THEMES, THEME_KEYS, CUSTOM_ID, type Colors } from './themes';
 
   let showSnippets = $state(false);
 
@@ -75,22 +75,20 @@
   <div class="set-block wide">
     <h3>Theme</h3>
     <p class="muted set-note">The colors of the whole app. Pick one, or change any color below to make your own.</p>
-    <div class="themes">
-      {#each THEMES as t (t.id)}
-        <button class="theme-card" class:on={themeStore.id === t.id} onclick={() => themeStore.choose(t.id)} aria-pressed={themeStore.id === t.id}>
-          <span class="theme-dots" style:background={t.colors.bg} style:border-color={t.colors.line}>
-            {#each [t.colors.surface, t.colors.accent, t.colors.accent2, t.colors.text] as c (c)}<i style:background={c}></i>{/each}
-          </span>
-          {t.name}
-        </button>
-      {/each}
-      <button class="theme-card" class:on={themeStore.id === CUSTOM_ID} onclick={() => themeStore.choose(CUSTOM_ID)} aria-pressed={themeStore.id === CUSTOM_ID}>
-        <span class="theme-dots" style:background={themeStore.custom.bg} style:border-color={themeStore.custom.line}>
-          {#each [themeStore.custom.surface, themeStore.custom.accent, themeStore.custom.accent2, themeStore.custom.text] as c, i (i)}<i style:background={c}></i>{/each}
+    {#snippet card(id: string, name: string, c: Colors)}
+      <button class="theme-card" class:on={themeStore.id === id} onclick={() => themeStore.choose(id)} aria-pressed={themeStore.id === id}>
+        <span class="theme-dots" style:background={c.bg} style:border-color={c.line}>
+          {#each [c.surface, c.accent, c.accent2, c.text] as col, i (i)}<i style:background={col}></i>{/each}
         </span>
-        Custom
+        {name}
       </button>
-    </div>
+    {/snippet}
+    <p class="set-sub">Dark</p>
+    <div class="themes">{#each THEMES.filter((t) => !t.light) as t (t.id)}{@render card(t.id, t.name, t.colors)}{/each}</div>
+    <p class="set-sub">Light</p>
+    <div class="themes">{#each THEMES.filter((t) => t.light) as t (t.id)}{@render card(t.id, t.name, t.colors)}{/each}</div>
+    <p class="set-sub">Your own</p>
+    <div class="themes">{@render card(CUSTOM_ID, 'Custom', themeStore.custom)}</div>
     <p class="set-sub">Colors{themeStore.id === CUSTOM_ID ? ' (custom)' : ''}</p>
     <div class="theme-colors">
       {#each THEME_KEYS as [key, label] (key)}

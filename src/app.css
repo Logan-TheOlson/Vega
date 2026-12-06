@@ -579,6 +579,9 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .note-editor-wrap .note-editor { background: transparent; border: 0; border-radius: 0; }
 .note-editor-wrap .note-editor:focus-within { border: 0; }
 .note-editor .cm-content { padding: 10px 2px; }
+/* A little room between paragraphs, like a word processor; a wrapped line is still one paragraph. */
+.note-editor .cm-content .cm-line { padding-bottom: .45em; }
+.note-editor .cm-content .cm-table-line, .note-editor .cm-content .cm-hr { padding-bottom: 0; }
 
 /* a panel's buttons live on the tab row */
 .dock-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; padding: 0 0 6px 12px; }

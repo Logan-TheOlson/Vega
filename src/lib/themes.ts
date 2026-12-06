@@ -53,6 +53,26 @@ export const THEMES: Theme[] = [
   {
     id: 'peach-tea', name: 'Peach tea', light: true,
     colors: { bg: '#fbf1e6', glow: '#fff8ef', panel: '#fffaf3', surface: '#f6e7d7', raise: '#fbefe1', hi: '#f2dfcb', chip: '#ecd3b8', field: '#fffdf9', deep: '#efdcc7', sidebar: '#f4e4d2', line: '#e3cdb4', text: '#46322a', muted: '#8f7565', due: '#7a5a48', accent: '#d9714f', accent2: '#a8627a', danger: '#c8433a' }
+  },
+  {
+    id: 'sage-paper', name: 'Sage paper', light: true,
+    colors: { bg: '#f0f4ec', glow: '#fbfdf8', panel: '#fafcf6', surface: '#e6eddd', raise: '#f1f6ea', hi: '#dde7d1', chip: '#d0ddc1', field: '#fdfef9', deep: '#dfe8d3', sidebar: '#e8efe0', line: '#cfdcc0', text: '#2b3626', muted: '#74856a', due: '#55694a', accent: '#4f9a5b', accent2: '#b08a3c', danger: '#c4503f' }
+  },
+  {
+    id: 'sky', name: 'Sky', light: true,
+    colors: { bg: '#eef5fb', glow: '#fbfdff', panel: '#fafdff', surface: '#e0ecf7', raise: '#edf4fb', hi: '#d6e6f5', chip: '#c6dcf1', field: '#ffffff', deep: '#d9e8f5', sidebar: '#e3eef8', line: '#c9dcec', text: '#1d2f45', muted: '#6283a3', due: '#44668a', accent: '#2b86d9', accent2: '#4fb3b0', danger: '#d4455a' }
+  },
+  {
+    id: 'rose-milk', name: 'Rose milk', light: true,
+    colors: { bg: '#fbf0f2', glow: '#fff8f9', panel: '#fff9fa', surface: '#f6e3e7', raise: '#fbecef', hi: '#f1d9df', chip: '#ebc9d2', field: '#fffcfd', deep: '#efd7dd', sidebar: '#f5e4e8', line: '#e6cbd3', text: '#43262f', muted: '#946d78', due: '#7d4f5d', accent: '#d65a7e', accent2: '#9a6bc4', danger: '#c23b3b' }
+  },
+  {
+    id: 'oat-latte', name: 'Oat latte', light: true,
+    colors: { bg: '#f3eee6', glow: '#fbf8f3', panel: '#fcfaf6', surface: '#e9e1d4', raise: '#f2ece1', hi: '#e0d6c5', chip: '#d6c9b4', field: '#fefdfa', deep: '#e3dac9', sidebar: '#ebe4d6', line: '#d9cdb8', text: '#36302a', muted: '#85796a', due: '#6b5f4f', accent: '#a8794a', accent2: '#6f8f7a', danger: '#bb4a3d' }
+  },
+  {
+    id: 'lavender-mist', name: 'Lavender mist', light: true,
+    colors: { bg: '#f2f0fa', glow: '#fbfaff', panel: '#fcfbff', surface: '#e6e2f5', raise: '#f0eefa', hi: '#dbd6f0', chip: '#cfc8ea', field: '#fefeff', deep: '#dfdbf1', sidebar: '#e8e5f6', line: '#d4cfe9', text: '#2a2646', muted: '#7a74a3', due: '#5b5588', accent: '#7b5ce6', accent2: '#d05fa0', danger: '#cf4468' }
   }
 ];
 
