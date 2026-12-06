@@ -8,7 +8,7 @@ vi.stubGlobal('localStorage', {
   removeItem: (k: string) => void storage.delete(k)
 });
 
-const { snippetStore } = await import('./snippetStore.svelte');
+const { snippetStore, loadSnippets } = await import('./snippetStore.svelte');
 const { DEFAULT_SNIPPETS } = await import('./defaultSnippets');
 
 beforeEach(() => { snippetStore.reset(); storage.clear(); });
@@ -84,5 +84,31 @@ describe('moving from the first default set', () => {
     expect(fresh.snippets[0].trigger).toBe('mine');
     expect(fresh.snippets.some((s) => s.trigger === 'old default')).toBe(false);
     expect(fresh.snippets.length).toBe(DEFAULT_SNIPPETS.length + 1);
+  });
+});
+
+describe('the tag snippet', () => {
+  it('is a built-in that puts the cursor inside \\tag{}', () => {
+    const tag = DEFAULT_SNIPPETS.find((s) => s.trigger === 'tag')!;
+    expect(tag).toMatchObject({ replacement: '\\tag{$0}', mode: 'math', auto: true });
+    expect(snippetStore.compiled.some((c) => c.snippet.trigger === 'tag')).toBe(true);
+  });
+  it('reaches people who already saved their snippets, once, without bringing back deleted ones', () => {
+    // a list saved before new built-ins were tracked: no "seen" count, no tag, and one built-in deleted
+    const saved = DEFAULT_SNIPPETS.filter((s) => s.trigger !== 'tag' && s.trigger !== 'sq');
+    storage.set('vega.snippets.v3', JSON.stringify(saved));
+    const first = loadSnippets();
+    expect(first.upgraded).toBe(true);
+    expect(first.list.some((s) => s.trigger === 'tag')).toBe(true);
+    expect(first.list.some((s) => s.trigger === 'sq')).toBe(false); // deleted stays deleted
+    // once saved again it is not added a second time
+    storage.set('vega.snippets.v3', JSON.stringify(first.list));
+    storage.set('vega.snippets.seen', String(DEFAULT_SNIPPETS.length));
+    const second = loadSnippets();
+    expect(second.upgraded).toBe(false);
+    expect(second.list.filter((s) => s.trigger === 'tag')).toHaveLength(1);
+    // and a user who deleted tag afterwards keeps it deleted
+    storage.set('vega.snippets.v3', JSON.stringify(first.list.filter((s) => s.trigger !== 'tag')));
+    expect(loadSnippets().list.some((s) => s.trigger === 'tag')).toBe(false);
   });
 });

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ask } from '@tauri-apps/plugin-dialog';
   import { tick, untrack } from 'svelte';
+  import { slide } from 'svelte/transition';
   import { buildRows, canMoveFolder, folderPath, rootKey, type Row, type Target } from './folders';
   import { store } from './store.svelte';
 
@@ -10,6 +11,9 @@
    * With `scope` (a subject id) only that subject's folders and notes are shown.
    */
   let { scope = null, activeId, onopen }: { scope?: string | null; activeId: string | null; onopen: (id: string) => void } = $props();
+
+  /** Folders slide open and shut (not for people who ask for less motion). */
+  const slideMs = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 170;
 
   // ---------- what is open ----------
   const KEY = 'vega.notes.tree.v1';
@@ -271,6 +275,7 @@
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <div class="nrow {r.kind}" class:sel={selected === r.key} class:active={r.kind === 'note' && r.id === activeId}
       class:drop={dropKey === r.key && drag?.moving} class:dragged={drag?.moving && drag.row.key === r.key}
+      transition:slide|local={{ duration: slideMs }}
       role="treeitem" tabindex="-1" aria-selected={selected === r.key} aria-expanded={r.kind === 'note' ? undefined : r.expanded} aria-level={r.depth + 1}
       data-row={r.key} style:padding-left="{6 + r.depth * 14}px"
       onclick={() => click(r)} onpointerdown={(e) => rowDown(e, r)} oncontextmenu={(e) => openMenu(e, r)} ondblclick={() => r.kind !== 'root' && startRename(r.key)}>

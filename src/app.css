@@ -746,7 +746,7 @@ li.task:hover .trow > .x, .trow > .x:focus-visible { opacity: 1; }
 .sb-collapsed .sidebar { padding-left: 8px; padding-right: 8px; overflow: hidden; }
 .sb-collapsed .brand { flex-direction: column; gap: 10px; padding: 4px 0 18px; }
 .sb-collapsed .sbtoggle { margin-left: 0; }
-.sb-collapsed .navitem, .sb-collapsed .subitem { justify-content: center; padding-left: 0; padding-right: 0; }
+.sb-collapsed .navitem, .sb-collapsed .subitem { justify-content: center; padding-left: 0; padding-right: 0; gap: 0; } /* hidden labels would otherwise still take a gap each, pushing the icon off center */
 .sb-collapsed .subnav.top { margin-top: 14px; }
 .sb-collapsed .subrow .subitem { padding-right: 0; }
 .sb-collapsed .dot { width: 12px; height: 12px; }
@@ -763,7 +763,7 @@ li.task:hover .trow > .x, .trow > .x:focus-visible { opacity: 1; }
 /* Smooth motion everywhere */
 :root { --ease: cubic-bezier(.2, .7, .2, 1); }
 button, .navitem, .subitem, .dock-tab, .rail-btn, input, select, textarea, .list li, .trow, .card {
-  transition: color .15s var(--ease), background-color .15s var(--ease), border-color .15s var(--ease), opacity .15s var(--ease), box-shadow .15s var(--ease), transform .15s var(--ease);
+  transition: color .15s var(--ease), background-color .15s var(--ease), border-color .15s var(--ease), opacity .15s var(--ease), box-shadow .15s var(--ease), transform .15s var(--ease), gap .22s var(--ease);
 }
 button:active:not(:disabled) { transform: scale(.97); }
 .view { animation: view-in .22s var(--ease); }
@@ -803,6 +803,7 @@ body.dock-resizing-x .dock-col, body.dock-resizing-y .dock-group { transition: n
 .sidebar .navhead, .sidebar .subitem.add, .sidebar .badge, .sidebar .more { transition: opacity .15s var(--ease), max-height .22s var(--ease), max-width .22s var(--ease), margin .22s var(--ease), padding .22s var(--ease); }
 .sidebar .navhead, .sidebar .subitem.add { max-height: 3em; overflow: hidden; }
 .sb-collapsed .lbl, .sb-collapsed .sname, .sb-collapsed .brandname, .sb-collapsed .hint { max-width: 0; opacity: 0; margin: 0; }
+.sb-collapsed .hint { min-width: 0; padding-left: 0; padding-right: 0; border-width: 0; } /* key hints have a minimum width and padding, which would nudge Search and Settings off center */
 .sb-collapsed .navhead, .sb-collapsed .subitem.add { max-height: 0; opacity: 0; margin: 0; padding-top: 0; padding-bottom: 0; border-width: 0; pointer-events: none; }
 .sb-collapsed .badge, .sb-collapsed .more { max-width: 0; opacity: 0; margin: 0; padding-left: 0; padding-right: 0; overflow: hidden; pointer-events: none; }
 @media (max-width: 760px) { .dock-col.rail { overflow: visible; } .dock-col.rail > .dock-group { opacity: 1; pointer-events: auto; } .rail-btn { position: static; } }

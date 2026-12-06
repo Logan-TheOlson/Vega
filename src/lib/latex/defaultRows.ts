@@ -237,5 +237,6 @@ export const RAW_ROWS: RawRow[] = [
   {"t":"lr[","r":"\\left[ $0 \\right] $1","o":"mA"},
   {"t":"lr|","r":"\\left| $0 \\right| $1","o":"mA"},
   {"t":"lra","r":"\\left< $0 \\right> $1","o":"mA"},
-  {"t":"tayl","r":"${0:f}(${1:x} + ${2:h}) = ${0:f}(${1:x}) + ${0:f}'(${1:x})${2:h} + ${0:f}''(${1:x}) \\frac{${2:h}^{2}}{2!} + \\dots$3","o":"mA","d":"Taylor expansion"}
+  {"t":"tayl","r":"${0:f}(${1:x} + ${2:h}) = ${0:f}(${1:x}) + ${0:f}'(${1:x})${2:h} + ${0:f}''(${1:x}) \\frac{${2:h}^{2}}{2!} + \\dots$3","o":"mA","d":"Taylor expansion"},
+  {"t":"tag","r":"\\tag{$0}","o":"mA","d":"Number or label an equation row"}
 ];
