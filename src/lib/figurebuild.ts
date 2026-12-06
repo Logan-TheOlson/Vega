@@ -1,25 +1,28 @@
 import { normalise } from './expr';
-import { numberOf, type Figure, type Problem } from './figure';
+import { numberOf, splitArgs, type Figure, type Problem, type View } from './figure';
 
 /**
  * What to draw for a figure, worked out without the drawing library: each object with what it is made of. Whoever draws it
  * (see `format/figure.ts`) turns a `ref` into the object of that name, a `num` into a number, and an `expr` into a formula.
  */
-export type Arg = { ref: string } | { num: number } | { expr: string } | { str: string };
+export type Arg = { ref: string } | { num: number } | { expr: string } | { str: string } | { /** x, y, x, y … */ pts: number[] };
 export type Kind = 'point' | 'functiongraph' | 'curve' | 'segment' | 'line' | 'ray' | 'vector' | 'circle' | 'polygon' | 'midpoint' | 'slider' | 'text'
-  | 'perpendicular' | 'parallel' | 'bisector' | 'intersect' | 'angle' | 'arc' | 'ellipse' | 'glider';
+  | 'perpendicular' | 'parallel' | 'bisector' | 'intersect' | 'angle' | 'arc' | 'ellipse' | 'glider'
+  | 'scatter' | 'plot' | 'bars' | 'fill' | 'riemann';
 /** How an object looks, from the settings after its command. */
-export type Look = { color?: string; dash?: boolean; width?: number; size?: number; fill?: string; label?: boolean; hidden?: boolean };
+export type Look = { /** the name in the legend */ name?: string; color?: string; dash?: boolean; width?: number; size?: number; fill?: string; label?: boolean; hidden?: boolean };
 export type Op = { name: string; kind: Kind; args: Arg[]; /** the line it came from */ n: number; look: Look;
   /** A point with plain numbers for coordinates, which can be dragged (and written back). */ free?: boolean; /** Not drawn (a plain number, kept for formulas). */ hidden?: boolean; named: boolean };
-export type Plan = { ops: Op[]; problems: Problem[] };
+/** `view` is the figure's view, fitted to its data when no ranges were given. */
+/** `origin` is where the axes cross: null for the usual (0, 0); a figure fitted to data puts them at its left and bottom, as a plot would. */
+export type Plan = { ops: Op[]; problems: Problem[]; view: View; origin: [number, number] | null };
 
 /** What an argument must be: a point, a straight thing, anything with a path (lines, circles, curves), a number or formula. */
-type Slot = 'point' | 'line' | 'path' | 'val' | 'expr' | 'str';
+type Slot = 'point' | 'line' | 'path' | 'val' | 'expr' | 'str' | 'data' | 'fn';
 const LINES: Kind[] = ['segment', 'line', 'ray', 'vector', 'perpendicular', 'parallel', 'bisector'];
 const POINTS: Kind[] = ['point', 'midpoint', 'intersect', 'glider'];
 const PATHS: Kind[] = [...LINES, 'circle', 'arc', 'ellipse', 'functiongraph', 'curve'];
-const KIND_OF: Record<string, Kind[]> = { point: POINTS, line: LINES, path: PATHS };
+const KIND_OF: Record<string, Kind[]> = { point: POINTS, line: LINES, path: PATHS, fn: ['functiongraph'] };
 
 /** Each command: what it makes, and what its arguments are (`more`: how many optional ones may follow; `rest`: any number of these). */
 const SPEC: Record<string, { kind: Kind; sig: Slot[]; more?: number; rest?: Slot; min?: number }> = {
@@ -42,7 +45,13 @@ const SPEC: Record<string, { kind: Kind; sig: Slot[]; more?: number; rest?: Slot
   Angle: { kind: 'angle', sig: ['point', 'point', 'point'] },
   Arc: { kind: 'arc', sig: ['point', 'point', 'point'] },
   Ellipse: { kind: 'ellipse', sig: ['point', 'point', 'point'] },
-  Glider: { kind: 'glider', sig: ['path'], more: 2 }
+  Glider: { kind: 'glider', sig: ['path'], more: 2 },
+  Scatter: { kind: 'scatter', sig: ['data'] },
+  Plot: { kind: 'plot', sig: ['data'] },
+  Bars: { kind: 'bars', sig: ['data'], more: 1 },
+  Histogram: { kind: 'bars', sig: ['data'], more: 1 },
+  Fill: { kind: 'fill', sig: ['fn', 'val', 'val'] },
+  Riemann: { kind: 'riemann', sig: ['fn', 'val', 'val', 'val'] }
 };
 export const COMMANDS = Object.keys(SPEC);
 
@@ -67,13 +76,56 @@ function lookOf(style: Record<string, string>, bad: (m: string) => void): Look {
     else if (k === 'label') look.label = flag(v) || v === 'show';
     else if (k === 'nolabel') look.label = false;
     else if (k === 'hidden') look.hidden = flag(v);
+    else if (k === 'name') look.name = v;
   }
   return look;
 }
 
+type Data = { pts: number[]; pairs: boolean };
+const PAIR = /^\(\s*([^,()]+?)\s*,\s*([^,()]+?)\s*\)$/;
+/** Data as typed in a list: numbers (plotted against 1, 2, 3 …) or (x, y) pairs; a message when it is neither. */
+export function parseData(items: string[]): Data | string {
+  if (!items.length) return 'the list is empty';
+  const pairs = items.map((i) => PAIR.exec(i));
+  if (pairs.every(Boolean)) {
+    const pts: number[] = [];
+    for (const m of pairs) { const x = numberOf(m![1]), y = numberOf(m![2]); if (x === null || y === null) return `${m![0]} is not a pair of numbers`; pts.push(x, y); }
+    return { pts, pairs: true };
+  }
+  const pts: number[] = [];
+  for (const [i, it] of items.entries()) { const v = numberOf(it); if (v === null) return `${it} is not a number or an (x, y) pair`; pts.push(i + 1, v); }
+  return { pts, pairs: false };
+}
+/** Counts of values in equal bins, as bars: the bin centres and counts, and the bin width. */
+export function histogram(values: number[], bins?: number): { pts: number[]; width: number } {
+  const n = values.length, lo = Math.min(...values), hi = Math.max(...values);
+  const k = Math.max(1, Math.min(200, Math.round(bins ?? Math.ceil(Math.log2(n)) + 1))), width = (hi - lo) / k || 1;
+  const counts = new Array<number>(k).fill(0);
+  for (const v of values) counts[Math.min(k - 1, Math.floor((v - lo) / width))]++;
+  return { pts: counts.flatMap((c, i) => [lo + width * (i + 0.5), c]), width };
+}
+
+/** The view, fitted to the data when the figure gave no ranges. */
+function fit(view: View, ops: Op[]): { view: View; origin: [number, number] | null } {
+  if (!view.auto) return { view, origin: null };
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  const add = (x: number, y: number, dx = 0) => { x0 = Math.min(x0, x - dx); x1 = Math.max(x1, x + dx); y0 = Math.min(y0, y); y1 = Math.max(y1, y); };
+  for (const o of ops) {
+    const d = o.args[0] && 'pts' in o.args[0] ? o.args[0].pts : null;
+    if (d) { const half = o.kind === 'bars' ? ((o.args[1] as { num: number } | undefined)?.num ?? 0.8) / 2 : 0; for (let i = 0; i < d.length; i += 2) { add(d[i], d[i + 1], half); if (o.kind === 'bars') add(d[i], 0); } }
+    else if (o.free) add((o.args[0] as { num: number }).num, (o.args[1] as { num: number }).num);
+  }
+  if (!Number.isFinite(x0) || !ops.some((o) => o.args[0] && 'pts' in o.args[0])) return { view, origin: null };
+  const px = (x1 - x0) * 0.08 || 1, py = (y1 - y0) * 0.1 || 1;
+  // (bars stand on the zero line)
+  const origin: [number, number] = [x0 - px * 0.5, ops.some((o) => o.kind === 'bars') ? 0 : y0 - py * 0.5];
+  return { view: { ...view, x0: x0 - px, x1: x1 + px, y0: y0 - py, y1: y1 + py }, origin };
+}
+
 /** Works out what a figure draws; lines that cannot be drawn are reported and skipped. */
 export function planFigure(fig: Figure): Plan {
-  const ops: Op[] = [], problems: Problem[] = [...fig.problems], made = new Map<string, Kind>();
+  const ops: Op[] = [], problems: Problem[] = [...fig.problems], made = new Map<string, Kind | 'list'>();
+  const lists = new Map<string, Data>(), formulas = new Map<string, string>();
   let auto = 0;
   for (const l of fig.lines) {
     const bad = (message: string) => problems.push({ n: l.n, message });
@@ -84,6 +136,11 @@ export function planFigure(fig: Figure): Plan {
       if (v === null || !l.name) { bad(`not understood: ${l.text}`); continue; }
       ops.push({ name: l.name, kind: 'slider', args: [{ num: v - 1 }, { num: v + 1 }, { num: v }], n: l.n, hidden: true, named: true, look });
       made.set(l.name, 'slider');
+      continue;
+    }
+    if (l.cmd === 'List') {
+      const d = parseData(l.args);
+      if (typeof d === 'string') bad(d); else if (!l.name) bad('a list needs a name'); else { lists.set(l.name, d); made.set(l.name, 'list'); }
       continue;
     }
     const spec = SPEC[l.cmd];
@@ -100,17 +157,28 @@ export function planFigure(fig: Figure): Plan {
       if (spec.kind === 'circle' && i === 1 && made.has(a)) slot = 'point';
       if (slot === 'str') { const m = /^"(.*)"$/s.exec(a); if (m) out.push({ str: m[1] }); else { bad(`text goes in quotes: ${a}`); failed = true; } }
       else if (slot === 'expr') out.push({ expr: normalise(a) });
-      else if (slot === 'point' || slot === 'line' || slot === 'path') {
-        const kind = made.get(a), word = { point: 'point', line: 'line', path: 'line, circle or curve' }[slot];
-        if (kind && KIND_OF[slot].includes(kind)) out.push({ ref: a });
+      else if (slot === 'data') {
+        const d = a.startsWith('[') && a.endsWith(']') ? parseData(splitArgs(a.slice(1, -1))) : lists.get(a) ?? `unknown list ${a}`;
+        if (typeof d === 'string') { bad(d); failed = true; } else out.push({ pts: d.pts });
+      }
+      else if (slot === 'point' || slot === 'line' || slot === 'path' || slot === 'fn') {
+        const kind = made.get(a), word = { point: 'point', line: 'line', path: 'line, circle or curve', fn: 'function' }[slot];
+        if (kind && kind !== 'list' && KIND_OF[slot].includes(kind)) out.push(spec.kind === 'riemann' && i === 0 ? { expr: formulas.get(a) ?? '' } : { ref: a });
         else { bad(kind ? `${a} is not a ${word}` : `unknown ${word} ${a}`); failed = true; }
       } else out.push(a ? val(a) : { num: NaN });
     });
     if (failed || out.some((a) => 'num' in a && Number.isNaN(a.num))) { if (!failed) bad('an argument is missing'); continue; }
     if (l.name && made.has(l.name)) { bad(`${l.name} is already used`); continue; }
+    // a histogram is bars of the counts
+    if (l.cmd === 'Histogram') {
+      const d = out[0] as { pts: number[] }, values = d.pts.filter((_, i) => i % 2 === 1);
+      const h = histogram(values, out[1] && 'num' in out[1] ? out[1].num : undefined);
+      out.splice(0, out.length, { pts: h.pts }, { num: h.width * 0.95 });
+    }
     const name = l.name ?? `_${++auto}`;
+    if (spec.kind === 'functiongraph' && l.name && 'expr' in out[0]) formulas.set(l.name, out[0].expr);
     ops.push({ name, kind: spec.kind, args: out, n: l.n, named: !!l.name, look, ...(spec.kind === 'point' && out.every((a) => 'num' in a) && { free: true }) });
     made.set(name, spec.kind);
   }
-  return { ops, problems };
+  return { ops, problems, ...fit(fig.view, ops) };
 }

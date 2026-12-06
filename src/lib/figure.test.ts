@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { findFigures, movePoint, newFigureText, parseFigure, splitArgs, tidy, withHeight } from './figure';
+import { findFigures, movePoint, newFigureText, niceStep, parseFigure, splitArgs, tidy, withHeight } from './figure';
 import { normalise } from './expr';
-import { planFigure } from './figurebuild';
+import { histogram, parseData, planFigure } from './figurebuild';
 
 describe('finding figures', () => {
   it('finds a block and its body', () => {
@@ -202,6 +202,74 @@ describe('looks', () => {
   });
   it('moving a point keeps its settings', () => {
     expect(movePoint('A = (1, 2) {color=red}', 'A', 3, 4)).toBe('A = (3, 4) {color=red}');
+  });
+});
+
+describe('data', () => {
+  const plan = (body: string) => planFigure(parseFigure(body));
+  it('reads numbers and pairs', () => {
+    expect(parseData(['3', '5', '4'])).toEqual({ pts: [1, 3, 2, 5, 3, 4], pairs: false });
+    expect(parseData(['(1, 2)', '(3.5, -1)'])).toEqual({ pts: [1, 2, 3.5, -1], pairs: true });
+    expect(parseData(['1', 'x'])).toMatch(/not a number/);
+    expect(parseData(['(1, a)'])).toMatch(/not a pair of numbers/);
+    expect(parseData([])).toMatch(/empty/);
+  });
+  it('takes a named list or one written in place', () => {
+    const { ops, problems } = plan('d = [(1, 2), (2, 4)]\nScatter(d)\nPlot([1, 4, 9])\nBars(d, 0.5)');
+    expect(problems).toEqual([]);
+    expect(ops.map((o) => o.kind)).toEqual(['scatter', 'plot', 'bars']);
+    expect(ops[2].args).toEqual([{ pts: [1, 2, 2, 4] }, { num: 0.5 }]);
+  });
+  it('reports a list that is not there or is not valid', () => {
+    const { problems } = plan('Scatter(nope)\nbad = [1, x]\n[1, 2]');
+    expect(problems.map((p) => p.n)).toEqual([1, 2, 3]);
+  });
+  it('counts values into bins', () => {
+    const h = histogram([1, 1, 2, 3, 3, 3, 4, 5], 4);
+    expect(h.width).toBe(1);
+    expect(h.pts.filter((_, i) => i % 2 === 1)).toEqual([2, 1, 3, 2]);
+    expect(histogram([5, 5, 5], 3).pts.filter((_, i) => i % 2 === 1).reduce((a, b) => a + b)).toBe(3);
+  });
+  it('makes a histogram into bars', () => {
+    const { ops } = plan('Histogram([1, 2, 2, 3, 3, 3], 3)');
+    expect(ops[0].kind).toBe('bars');
+    expect((ops[0].args[1] as { num: number }).num).toBeCloseTo(0.633, 2);
+  });
+  it('fits the view to the data unless ranges are given', () => {
+    const fitted = plan('Scatter([(0, 0), (10, 5)])').view;
+    expect(fitted.x0).toBeLessThan(0);
+    expect(fitted.x1).toBeGreaterThan(10);
+    expect(fitted.y1).toBeGreaterThan(5);
+    expect(plan('view: -1..1, -1..1\nScatter([(0, 0), (10, 5)])').view.x1).toBe(1);
+    expect(plan('f(x) = x').view.x1).toBe(6);
+  });
+  it('bars start from zero', () => {
+    const v = plan('Bars([3, 4])').view;
+    expect(v.y0).toBeLessThan(0);
+    expect(v.y1).toBeGreaterThan(4);
+  });
+  it('fills under a function and sums rectangles', () => {
+    const { ops, problems } = plan('f(x) = x^2\nFill(f, 0, 2)\nRiemann(f, 6, 0, 2)\nFill(g, 0, 1)');
+    expect(ops.map((o) => o.kind)).toEqual(['functiongraph', 'fill', 'riemann']);
+    expect(ops[1].args[0]).toEqual({ ref: 'f' });
+    expect(ops[2].args[0]).toEqual({ expr: 'x^2' });
+    expect(problems.map((p) => p.n)).toEqual([4]);
+  });
+  it('reads labels, a title and a name for the legend', () => {
+    const fig = parseFigure('view: xlabel="time (s)", ylabel="y, m", title="A, B", nolegend\nf(x) = x {name="speed, fast"}');
+    expect(fig.view).toMatchObject({ xlabel: 'time (s)', ylabel: 'y, m', title: 'A, B', legend: false });
+    expect(planFigure(fig).ops[0].look.name).toBe('speed, fast');
+  });
+});
+
+describe('tick spacing', () => {
+  it('picks 1, 2 or 5 times a power of ten', () => {
+    expect(niceStep(10)).toBe(2);
+    expect(niceStep(12)).toBe(2);
+    expect(niceStep(100)).toBe(20);
+    expect(niceStep(5.3, 5)).toBe(1);
+    expect(niceStep(0.8)).toBe(0.1);
+    expect(niceStep(0)).toBe(1);
   });
 });
 

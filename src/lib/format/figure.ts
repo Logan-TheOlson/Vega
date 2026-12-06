@@ -1,7 +1,7 @@
 import { StateField, type EditorState, type Range } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
 import katex from 'katex';
-import { findFigures, movePoint, parseFigure, withHeight, MAX_H, MIN_H, type Figure } from '../figure';
+import { findFigures, movePoint, niceStep, parseFigure, withHeight, MAX_H, MIN_H, type Figure } from '../figure';
 import { planFigure, type Arg, type Op } from '../figurebuild';
 import { focusState, touchesSelection } from './focus';
 import { addPinchTarget } from './pinch';
@@ -51,6 +51,7 @@ if (typeof document !== 'undefined') {
 class FigureBoard {
   readonly dom = el('div', 'cm-figure');
   private box = el('div', 'cm-figure-box', this.dom);
+  private key = el('div', 'cm-figure-key', this.dom);
   private note = el('div', 'cm-figure-problems', this.dom);
   private board: Any;
   private shown = '';        // the text the board was last made from
@@ -58,6 +59,7 @@ class FigureBoard {
   private later: ReturnType<typeof setTimeout> | undefined;
   private resizer: ResizeObserver;
   private gone = false;
+  private colour = ''; // the colour the object being made was given (for the legend)
 
   constructor(private view: EditorView, private body: string, readonly editing: boolean) {
     if (!editing) this.edit();
@@ -158,7 +160,7 @@ class FigureBoard {
   }
 
   private draw(JXG: Any, body: string, fig: Figure) {
-    const { view } = fig, plan = planFigure(fig);
+    const plan = planFigure(fig), view = plan.view;
     // the same view as before keeps where the user has zoomed and moved to
     const keep = this.board && this.shown && viewOf(this.shown) === viewOf(body) ? this.board.getBoundingBox() : null;
     this.free();
@@ -166,9 +168,23 @@ class FigureBoard {
     applyTheme(JXG);
     this.box.style.height = `${view.h}px`;
     const board = (this.board = JXG.JSXGraph.initBoard(this.box, {
-      boundingbox: keep ?? [view.x0, view.y1, view.x1, view.y0], axis: view.axes, grid: view.grid, keepAspectRatio: view.equal,
-      showCopyright: false, showNavigation: false, pan: { enabled: true, needTwoFingers: true }, zoom: { wheel: false, pinch: true }
+      boundingbox: keep ?? [view.x0, view.y1, view.x1, view.y0], axis: view.axes && !plan.origin, grid: view.grid, keepAspectRatio: view.equal,
+      showCopyright: false, showNavigation: false, pan: { enabled: true, needTwoFingers: true }, zoom: { wheel: false, pinch: true },
+      defaultAxes: {
+        x: { withLabel: !!view.xlabel, name: view.xlabel, label: { position: 'rt', offset: [-4, 14], anchorX: 'right', strokeColor: css('--muted', '#889') } },
+        y: { withLabel: !!view.ylabel, name: view.ylabel, label: { position: 'rt', offset: [10, -4], strokeColor: css('--muted', '#889') } }
+      }
     }));
+    if (view.axes && plan.origin) {
+      // axes at the left and bottom, with their labels, as on a plot of data
+      const [ox, oy] = plan.origin, sx = niceStep(view.x1 - view.x0), sy = niceStep(view.y1 - view.y0, 5);
+      const ticks = (d: number) => ({ ticksDistance: d, insertTicks: false, minorTicks: 0 });
+      board.create('axis', [[ox, oy], [ox + 1, oy]], { withLabel: !!view.xlabel, name: view.xlabel, label: { position: 'rt', offset: [-4, 14], anchorX: 'right', strokeColor: css('--muted', '#889') }, ticks: ticks(sx) });
+      board.create('axis', [[ox, oy], [ox, oy + 1]], { withLabel: !!view.ylabel, name: view.ylabel, label: { position: 'rt', offset: [10, -4], strokeColor: css('--muted', '#889') }, ticks: ticks(sy) });
+      for (const g of board.objectsList.filter((o: Any) => o.elType === 'grid')) g.setAttribute({ majorStep: [sx, sy], minorElements: 0 });
+    }
+    if (view.title) board.create('text', [(view.x0 + view.x1) / 2, view.y1 - (view.y1 - view.y0) * 0.05, view.title], { anchorX: 'middle', fontSize: 16, fixed: true, cssStyle: 'font-weight:600' });
+    const legend: [string, string][] = [];
     const made = new Map<string, Any>();
     let sliders = 0, series = 0;
     const num = (a: Arg): Any => ('num' in a ? a.num : 'expr' in a ? JXG.createFunction(a.expr, board, '') : 0);
@@ -178,11 +194,15 @@ class FigureBoard {
     const w = view.x1 - view.x0, h = view.y1 - view.y0;
     for (const op of plan.ops) {
       try {
+        this.colour = '';
         const e = this.create(JXG, board, op, { num, coord, ref, pick, slot: () => sliders++, w, h, view });
         if (e) made.set(op.name, e);
+        if (e && op.look.name) legend.push([op.look.name, this.colour || css('--accent', '#8ab4ff')]);
         if (op.free && e) this.moves(e, op.name);
       } catch (err) { plan.problems.push({ n: op.n, message: String((err as Error).message ?? err) }); }
     }
+    this.key.replaceChildren(...legend.map(([n, c]) => { const row = el('div', 'cm-figure-key-row'); el('span', 'cm-figure-swatch', row).style.background = c; row.append(n); return row; }));
+    this.key.hidden = !view.legend || !legend.length;
     this.note.textContent = plan.problems.sort((a, b) => a.n - b.n).map((p) => `line ${p.n}: ${p.message}`).join('\n');
     this.note.hidden = !plan.problems.length;
     this.fit();
@@ -195,13 +215,14 @@ class FigureBoard {
     // how it looks: its own colour, or the next in the series; then whatever the line asks for
     const style = (extra: Record<string, unknown> = {}, line = true) => {
       const col = look.color ? paint(look.color) : line ? c.pick() : undefined;
+      if (col) this.colour = col;
       return {
         ...(col && { strokeColor: col, highlightStrokeColor: col }), ...extra,
         ...(look.fill && { fillColor: paint(look.fill), fillOpacity: 0.25 }), ...(look.dash && { dash: 2 }),
         ...(look.width && { strokeWidth: look.width }), ...(look.hidden && { visible: false })
       };
     };
-    const pointStyle = () => { const col = look.color && paint(look.color); return { ...name, size: look.size ?? 3, ...(col && { strokeColor: col, fillColor: col, highlightStrokeColor: col, highlightFillColor: col }), ...(look.hidden && { visible: false }) }; };
+    const pointStyle = () => { const col = look.color && paint(look.color); if (col) this.colour = col; return { ...name, size: look.size ?? 3, ...(col && { strokeColor: col, fillColor: col, highlightStrokeColor: col, highlightFillColor: col }), ...(look.hidden && { visible: false }) }; };
     const first = <T,>(r: T): T => (Array.isArray(r) ? r[0] : r); // (some constructions return the line and its helpers)
     switch (op.kind) {
       case 'point': return board.create('point', [c.coord(a[0]), c.coord(a[1])], { ...pointStyle(), fixed: !op.free, face: 'o' });
@@ -222,6 +243,23 @@ class FigureBoard {
       case 'arc': return board.create('arc', [c.ref(a[0]), c.ref(a[1]), c.ref(a[2])], style({ strokeWidth: 2, withLabel: false }));
       case 'ellipse': return board.create('ellipse', [c.ref(a[0]), c.ref(a[1]), c.ref(a[2])], style({ strokeWidth: 2, withLabel: false }));
       case 'glider': return board.create('glider', [a[1] ? c.num(a[1]) : 0, a[2] ? c.num(a[2]) : 0, c.ref(a[0])], pointStyle());
+      case 'scatter': {
+        const d = (a[0] as { pts: number[] }).pts, col = look.color ? paint(look.color) : c.pick();
+        this.colour = col;
+        // one marker per point is fine for a few hundred; more than that is drawn as a single curve of dots
+        if (d.length <= 1000) { const g = d.map((_, i) => (i % 2 ? null : board.create('point', [d[i], d[i + 1]], { fixed: true, withLabel: false, size: look.size ?? 3, strokeColor: col, fillColor: col, highlightStrokeColor: col, highlightFillColor: col, ...(look.hidden && { visible: false }) }))).filter(Boolean); return g[0]; }
+        const xs = d.filter((_, i) => i % 2 === 0), ys = d.filter((_, i) => i % 2 === 1);
+        return board.create('curve', [xs, ys], { strokeColor: col, strokeWidth: (look.size ?? 3) * 2, lineCap: 'round', dash: 3 });
+      }
+      case 'plot': { const d = (a[0] as { pts: number[] }).pts; return board.create('curve', [d.filter((_, i) => i % 2 === 0), d.filter((_, i) => i % 2 === 1)], style({ strokeWidth: 2 })); }
+      case 'bars': {
+        const d = (a[0] as { pts: number[] }).pts, col = look.color ? paint(look.color) : c.pick();
+        this.colour = col;
+        const chart = board.create('chart', [d.filter((_, i) => i % 2 === 0), d.filter((_, i) => i % 2 === 1)], { chartStyle: 'bar', width: a[1] && 'num' in a[1] ? a[1].num : 0.8, colors: [col], fillOpacity: 0.55, strokeColor: col });
+        return Array.isArray(chart) ? chart[0] : chart;
+      }
+      case 'fill': return board.create('integral', [[c.num(a[1]), c.num(a[2])], c.ref(a[0])], { ...(look.color && { color: paint(look.color) }), label: { visible: false }, withLabel: false, curveLeft: { visible: false }, curveRight: { visible: false }, baseLeft: { visible: false }, baseRight: { visible: false }, ...(look.hidden && { visible: false }) });
+      case 'riemann': return board.create('riemannsum', [JXG.createFunction((a[0] as { expr: string }).expr, board, 'x'), c.num(a[1]), 'left', c.num(a[2]), c.num(a[3])], { ...style({}, false), fillOpacity: 0.3 });
       case 'slider': {
         const k = c.slot(), y = c.view.y1 - c.h * 0.07 * (k + 1), x = c.view.x0 + c.w * 0.06;
         const [lo, hi, at, step = 0] = a.map((v) => ('num' in v ? v.num : 0));
