@@ -1149,8 +1149,16 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .cm-figure-info[hidden] { display: none; }
 .cm-figure-dot.off { opacity: .35; }
 .cm-figure-drop:hover { color: #e5484d; }
+/* the list folds to a small button above it */
+.cm-figure-fold { position: absolute; top: 8px; left: 8px; z-index: 2; display: flex; align-items: center; gap: 5px; padding: 4px 9px; border: 1px solid var(--line); border-radius: 8px; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(10px); color: var(--muted); font: .72rem system-ui, sans-serif; cursor: pointer; }
+.cm-figure-fold:hover { color: var(--text); }
+.cm-figure-fold svg { transition: transform .15s var(--ease); }
+.cm-figure-side.folded .cm-figure-fold svg { transform: rotate(-90deg); }
+.cm-figure-side.folded .cm-figure-rows { display: none; }
+.cm-figure:is(.no-list, .locked) .cm-figure-fold { display: none; }
+.cm-figure:is(.no-list, .locked) .cm-figure-rows { top: 8px; max-height: calc(var(--h, 300px) - 16px); }
 /* the list: a floating card over the left of the board (its width and margins are counted in the board's own buttons and in fitAll, 346px in all) */
-.cm-figure-rows { position: absolute; top: 8px; left: 8px; z-index: 1; width: 330px; max-width: calc(60% - 8px); max-height: calc(var(--h, 300px) - 16px); overflow-y: auto; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(10px); box-shadow: 0 6px 24px rgba(0, 0, 0, .18); scrollbar-width: thin; }
+.cm-figure-rows { position: absolute; top: 38px; left: 8px; z-index: 1; width: 330px; max-width: calc(60% - 8px); max-height: calc(var(--h, 300px) - 46px); overflow-y: auto; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(10px); box-shadow: 0 6px 24px rgba(0, 0, 0, .18); scrollbar-width: thin; }
 .cm-figure-row { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; margin: 1px 0; padding: 5px 6px; border-radius: 8px; transition: background .12s var(--ease); }
 .cm-figure-row:hover { background: rgba(var(--accent-rgb), .07); }
 .cm-figure-row:focus-within { background: rgba(var(--accent-rgb), .1); }

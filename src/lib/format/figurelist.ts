@@ -115,6 +115,8 @@ export class FigureList {
     button('cm-figure-newgroup', 'New group', this.add.parentElement!, '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6M9 13h6"/></svg>')
       .addEventListener('mousedown', (e) => { e.preventDefault(); this.newGroup = true; this.change((b) => appendLine(b, '# Group')); });
     this.pick(this.add);
+    const fold = button('cm-figure-fold', 'Fold or unfold the list', this.dom, '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><span>Equations</span>');
+    fold.addEventListener('mousedown', (e) => { e.preventDefault(); this.dom.classList.toggle('folded'); });
   }
 
   /** The add box: focusing it lists what can be added; typing narrows the list; ↑ ↓ or Tab choose, Enter adds (a typed line with = or ( is added as it is). */
