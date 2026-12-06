@@ -1219,6 +1219,7 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .cm-figure.folded .cm-figure-rows > :not(.slider) { display: none; }
 .cm-figure.locked .cm-figure-bar .cm-figure-tool:not(.cm-figure-lock, .cm-figure-edit) { display: none; }
 .cm-figure.locked .cm-figure-foldall { display: none; }
+.cm-figure-tool { display: flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 4px; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
 .cm-figure-tool:hover { color: var(--text); background: rgba(var(--accent-rgb), .1); }
 .cm-figure-tool.on { color: var(--accent); background: rgba(var(--accent-rgb), .16); }
 .cm-figure-key { position: absolute; right: 10px; top: 38px; z-index: 2; display: flex; flex-direction: column; gap: 3px; padding: 5px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-size: .76rem; line-height: 1.2; pointer-events: none; }
