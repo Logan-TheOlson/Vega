@@ -273,3 +273,29 @@ describe('tick spacing', () => {
   });
 });
 
+describe('3D', () => {
+  const plan = (body: string) => planFigure(parseFigure(body));
+  it('reads the 3D view and its third range', () => {
+    const { view } = parseFigure('view: 3d, -1..1, -2..2, 0..5');
+    expect(view).toMatchObject({ d3: true, x0: -1, x1: 1, y0: -2, y1: 2, z0: 0, z1: 5 });
+    expect(parseFigure('view: -1..1').view.d3).toBe(false);
+  });
+  it('reads surfaces, and points with three coordinates', () => {
+    const { lines, problems } = parseFigure('view: 3d\nz = x^2 - y^2\nf(x, y) = sin(x)\nA = (1, 2, 3)');
+    expect(problems).toEqual([]);
+    expect(lines.map((l) => [l.name, l.cmd, l.args.length])).toEqual([[null, 'Surface', 1], ['f', 'Surface', 1], ['A', 'Point', 3]]);
+  });
+  it('plans solids', () => {
+    const { ops, problems } = plan('view: 3d\nA = (0, 0, 0)\nB = (1, 2, 3)\ns = Segment(A, B)\nSphere(A, 2)\nPlane(A, B, A)\nz = x*y\nCurve3(cos(t), sin(t), t, 0, 6)\nParamSurface(u, v, u*v, 0, 1, 0, 1)\nText(0, 0, 0, "o")');
+    expect(problems).toEqual([]);
+    expect(ops.map((o) => o.kind)).toEqual(['point', 'point', 'segment', 'sphere', 'plane', 'surface', 'curve3', 'psurface', 'text']);
+    expect(ops[0].free).toBeUndefined(); // (3D points are not written back)
+  });
+  it('keeps flat and solid commands apart', () => {
+    expect(plan('view: 3d\nA = (0, 0, 0)\nCircle(A, 1)').problems[0].message).toMatch(/flat figures/);
+    expect(plan('Sphere((0,0,0), 1)').problems[0].message).toMatch(/needs a 3D figure/);
+    expect(plan('A = (1, 2, 3)').problems.length).toBe(1);
+    expect(plan('view: 3d\nA = (1, 2)').problems[0].message).toMatch(/takes 3 arguments/);
+  });
+});
+

@@ -59,6 +59,7 @@ class FigureBoard {
   private later: ReturnType<typeof setTimeout> | undefined;
   private resizer: ResizeObserver;
   private gone = false;
+  private solid: Any = null;
   private colour = ''; // the colour the object being made was given (for the legend)
 
   constructor(private view: EditorView, private body: string, readonly editing: boolean) {
@@ -162,12 +163,19 @@ class FigureBoard {
   private draw(JXG: Any, body: string, fig: Figure) {
     const plan = planFigure(fig), view = plan.view;
     // the same view as before keeps where the user has zoomed and moved to
-    const keep = this.board && this.shown && viewOf(this.shown) === viewOf(body) ? this.board.getBoundingBox() : null;
+    const same = this.board && this.shown && viewOf(this.shown) === viewOf(body);
+    const keep = same && !view.d3 ? this.board.getBoundingBox() : null;
+    const turn = same && view.d3 && this.solid ? [this.solid.az_slide.Value(), this.solid.el_slide.Value()] : null; // (how a 3D figure was turned)
     this.free();
     this.shown = body;
     applyTheme(JXG);
     this.box.style.height = `${view.h}px`;
-    const board = (this.board = JXG.JSXGraph.initBoard(this.box, {
+    const asp = Math.max(0.4, (this.box.clientWidth || 640) / view.h);
+    const board = (this.board = JXG.JSXGraph.initBoard(this.box, view.d3 ? {
+      // a 3D figure: the board is only the page the 3D view is drawn on (drag to turn it)
+      boundingbox: [-7 * asp, 7, 7 * asp, -7], axis: false, grid: false, keepAspectRatio: true,
+      showCopyright: false, showNavigation: false, pan: { enabled: false }, zoom: { wheel: false, pinch: false }
+    } : {
       boundingbox: keep ?? [view.x0, view.y1, view.x1, view.y0], axis: view.axes && !plan.origin, grid: view.grid, keepAspectRatio: view.equal,
       showCopyright: false, showNavigation: false, pan: { enabled: true, needTwoFingers: true }, zoom: { wheel: false, pinch: true },
       defaultAxes: {
@@ -175,6 +183,10 @@ class FigureBoard {
         y: { withLabel: !!view.ylabel, name: view.ylabel, label: { position: 'rt', offset: [10, -4], strokeColor: css('--muted', '#889') } }
       }
     }));
+    const bb = board.getBoundingBox(), page = view.d3 ? { ...view, x0: bb[0], y1: bb[1], x1: bb[2], y0: bb[3] } : view; // (where things go on the board itself)
+    const solid = view.d3 ? board.create('view3d', [[-5.5, -5.5], [11, 11], [[view.x0, view.x1], [view.y0, view.y1], [view.z0, view.z1]]], this.look3()) : null;
+    this.solid = solid;
+    if (solid && turn) { solid.az_slide.setValue(turn[0]); solid.el_slide.setValue(turn[1]); }
     if (view.axes && plan.origin) {
       // axes at the left and bottom, with their labels, as on a plot of data
       const [ox, oy] = plan.origin, sx = niceStep(view.x1 - view.x0), sy = niceStep(view.y1 - view.y0, 5);
@@ -183,7 +195,7 @@ class FigureBoard {
       board.create('axis', [[ox, oy], [ox, oy + 1]], { withLabel: !!view.ylabel, name: view.ylabel, label: { position: 'rt', offset: [10, -4], strokeColor: css('--muted', '#889') }, ticks: ticks(sy) });
       for (const g of board.objectsList.filter((o: Any) => o.elType === 'grid')) g.setAttribute({ majorStep: [sx, sy], minorElements: 0 });
     }
-    if (view.title) board.create('text', [(view.x0 + view.x1) / 2, view.y1 - (view.y1 - view.y0) * 0.05, view.title], { anchorX: 'middle', fontSize: 16, fixed: true, cssStyle: 'font-weight:600' });
+    if (view.title) board.create('text', [(page.x0 + page.x1) / 2, page.y1 - (page.y1 - page.y0) * 0.05, view.title], { anchorX: 'middle', fontSize: 16, fixed: true, cssStyle: 'font-weight:600' });
     const legend: [string, string][] = [];
     const made = new Map<string, Any>();
     let sliders = 0, series = 0;
@@ -191,11 +203,12 @@ class FigureBoard {
     const coord = (a: Arg): Any => ('num' in a ? a.num : 'expr' in a ? a.expr : 0);
     const ref = (a: Arg) => made.get((a as { ref: string }).ref);
     const pick = () => SERIES[series++ % SERIES.length];
-    const w = view.x1 - view.x0, h = view.y1 - view.y0;
+    const w = page.x1 - page.x0, h = page.y1 - page.y0;
     for (const op of plan.ops) {
       try {
         this.colour = '';
-        const e = this.create(JXG, board, op, { num, coord, ref, pick, slot: () => sliders++, w, h, view });
+        const ctx = { num, coord, ref, pick, slot: () => sliders++, w, h, view: page, box: view };
+        const e = solid && op.kind !== 'slider' ? this.create3(JXG, solid, op, ctx) : this.create(JXG, board, op, ctx);
         if (e) made.set(op.name, e);
         if (e && op.look.name) legend.push([op.look.name, this.colour || css('--accent', '#8ab4ff')]);
         if (op.free && e) this.moves(e, op.name);
@@ -206,6 +219,42 @@ class FigureBoard {
     this.note.textContent = plan.problems.sort((a, b) => a.n - b.n).map((p) => `line ${p.n}: ${p.message}`).join('\n');
     this.note.hidden = !plan.problems.length;
     this.fit();
+  }
+
+  /** The look of the 3D box: no white walls, quiet grid, the theme's colours. */
+  private look3() {
+    const muted = css('--muted', '#889'), text = css('--text', '#ddd'), name = { strokeColor: muted };
+    const wall = { strokeColor: muted, fillColor: muted, polyhedron: { strokeColor: muted, strokeOpacity: 0.35, fillOpacity: 0.07, fillColorArray: [muted], shader: { enabled: false } } };
+    return {
+      projection: 'central', axesPosition: 'center',
+      xPlaneRear: wall, yPlaneRear: wall, zPlaneRear: wall, xPlaneFront: { visible: false }, yPlaneFront: { visible: false }, zPlaneFront: { visible: false },
+      xAxis: { strokeColor: muted, label: name }, yAxis: { strokeColor: muted, label: name }, zAxis: { strokeColor: muted, label: name }
+    };
+  }
+
+  /** The same, for what lives in the 3D view (`solid`). */
+  private create3(JXG: Any, solid: Any, op: Op, c: { num: (a: Arg) => Any; ref: (a: Arg) => Any; pick: () => string; /** the 3D box */ box: Figure['view'] }): Any {
+    const { look } = op, a = op.args, board = solid.board;
+    const paint = (col: string) => (col === 'text' ? css('--text', '#ddd') : col === 'accent' ? css('--accent', '#8ab4ff') : col);
+    const col = look.color ? paint(look.color) : c.pick();
+    this.colour = col;
+    const line = { strokeColor: col, highlightStrokeColor: col, strokeWidth: look.width ?? 2, ...(look.dash && { dash: 2 }), withLabel: false, ...(look.hidden && { visible: false }) };
+    const face = { ...line, fillColor: look.fill ? paint(look.fill) : col, fillOpacity: 0.35 };
+    const f = (i: number, vars: string) => JXG.createFunction((a[i] as { expr: string }).expr, board, vars);
+    const range = (i: number): [Any, Any] => [c.num(a[i]), c.num(a[i + 1])];
+    switch (op.kind) {
+      case 'point': return solid.create('point3d', [c.num(a[0]), c.num(a[1]), c.num(a[2])], { name: op.named ? op.name : '', withLabel: look.label ?? op.named, label: { strokeColor: css('--text', '#ddd') }, size: look.size ?? 3, fixed: true, strokeColor: col, fillColor: col, highlightStrokeColor: col, highlightFillColor: col, ...(look.hidden && { visible: false }) });
+      case 'segment': return solid.create('line3d', [c.ref(a[0]), c.ref(a[1])], { ...line, straightFirst: false, straightLast: false });
+      case 'vector': return solid.create('line3d', [c.ref(a[0]), c.ref(a[1])], { ...line, straightFirst: false, straightLast: false, lastArrow: { type: 2, size: 6 } });
+      case 'line': return solid.create('line3d', [c.ref(a[0]), c.ref(a[1])], line);
+      case 'polygon': return solid.create('polygon3d', a.map(c.ref), { ...face, borders: { strokeColor: col } });
+      case 'sphere': return solid.create('sphere3d', [c.ref(a[0]), c.num(a[1])], { ...line, strokeWidth: 1, fillColor: col, fillOpacity: 0.2 });
+      case 'plane': { const [p, q, r] = a.map(c.ref); return solid.create('plane3d', [p, q, r], { ...face, strokeWidth: 1 }); }
+      case 'surface': return solid.create('functiongraph3d', [f(0, 'x,y'), [c.box.x0, c.box.x1], [c.box.y0, c.box.y1]], { ...face, strokeWidth: 1, stepsU: 40, stepsV: 40 });
+      case 'curve3': return solid.create('curve3d', [f(0, 't'), f(1, 't'), f(2, 't'), [c.num(a[3]), c.num(a[4])]], { ...line, strokeWidth: look.width ?? 3 });
+      case 'psurface': return solid.create('parametricsurface3d', [f(0, 'u,v'), f(1, 'u,v'), f(2, 'u,v'), range(3), range(5)], { ...face, strokeWidth: 1, stepsU: 40, stepsV: 40 });
+      case 'text': return solid.create('text3d', [c.num(a[0]), c.num(a[1]), c.num(a[2]), (a[3] as { str: string }).str], { fontSize: 16, strokeColor: look.color ? paint(look.color) : css('--text', '#ddd') });
+    }
   }
 
   private create(JXG: Any, board: Any, op: Op, c: { num: (a: Arg) => Any; coord: (a: Arg) => Any; ref: (a: Arg) => Any; pick: () => string; slot: () => number; w: number; h: number; view: Figure['view'] }): Any {
@@ -288,7 +337,7 @@ class FigureBoard {
   }
 }
 /** What the view line asks for (a different one means the board starts from it again). */
-const viewOf = (body: string) => { const v = parseFigure(body).view; return JSON.stringify([v.x0, v.x1, v.y0, v.y1, v.grid, v.axes, v.equal]); };
+const viewOf = (body: string) => { const v = parseFigure(body).view; return JSON.stringify([v.x0, v.x1, v.y0, v.y1, v.z0, v.z1, v.d3, v.grid, v.axes, v.equal]); };
 
 class FigureWidget extends WidgetType {
   constructor(readonly body: string, readonly editing: boolean) { super(); }

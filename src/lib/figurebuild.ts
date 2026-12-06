@@ -8,7 +8,7 @@ import { numberOf, splitArgs, type Figure, type Problem, type View } from './fig
 export type Arg = { ref: string } | { num: number } | { expr: string } | { str: string } | { /** x, y, x, y … */ pts: number[] };
 export type Kind = 'point' | 'functiongraph' | 'curve' | 'segment' | 'line' | 'ray' | 'vector' | 'circle' | 'polygon' | 'midpoint' | 'slider' | 'text'
   | 'perpendicular' | 'parallel' | 'bisector' | 'intersect' | 'angle' | 'arc' | 'ellipse' | 'glider'
-  | 'scatter' | 'plot' | 'bars' | 'fill' | 'riemann';
+  | 'scatter' | 'plot' | 'bars' | 'fill' | 'riemann' | 'sphere' | 'plane' | 'surface' | 'curve3' | 'psurface';
 /** How an object looks, from the settings after its command. */
 export type Look = { /** the name in the legend */ name?: string; color?: string; dash?: boolean; width?: number; size?: number; fill?: string; label?: boolean; hidden?: boolean };
 export type Op = { name: string; kind: Kind; args: Arg[]; /** the line it came from */ n: number; look: Look;
@@ -53,7 +53,19 @@ const SPEC: Record<string, { kind: Kind; sig: Slot[]; more?: number; rest?: Slot
   Fill: { kind: 'fill', sig: ['fn', 'val', 'val'] },
   Riemann: { kind: 'riemann', sig: ['fn', 'val', 'val', 'val'] }
 };
-export const COMMANDS = Object.keys(SPEC);
+/** In a 3D figure these commands take different arguments, and there are more of them. */
+const SPEC3: Record<string, { kind: Kind; sig: Slot[]; more?: number; rest?: Slot; min?: number }> = {
+  Point: { kind: 'point', sig: ['val', 'val', 'val'] },
+  Text: { kind: 'text', sig: ['val', 'val', 'val', 'str'] },
+  Sphere: { kind: 'sphere', sig: ['point', 'val'] },
+  Plane: { kind: 'plane', sig: ['point', 'point', 'point'] },
+  Surface: { kind: 'surface', sig: ['expr'] },
+  Curve3: { kind: 'curve3', sig: ['expr', 'expr', 'expr', 'val', 'val'] },
+  ParamSurface: { kind: 'psurface', sig: ['expr', 'expr', 'expr', 'val', 'val', 'val', 'val'] }
+};
+/** What a 3D figure can hold of the usual commands (the rest are flat). */
+const IN_3D = new Set<Kind>(['point', 'segment', 'line', 'vector', 'polygon', 'slider', 'text']);
+export const COMMANDS = [...Object.keys(SPEC), ...Object.keys(SPEC3).filter((c) => !(c in SPEC))];
 
 export const COLORS: Record<string, string> = { red: '#e5484d', blue: '#3e63dd', green: '#30a46c', orange: '#f76b15', purple: '#a78bfa', yellow: '#e5c07b', pink: '#f783ac', gray: '#8b90c0', grey: '#8b90c0', text: 'text', accent: 'accent', black: 'text' };
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -143,8 +155,10 @@ export function planFigure(fig: Figure): Plan {
       if (typeof d === 'string') bad(d); else if (!l.name) bad('a list needs a name'); else { lists.set(l.name, d); made.set(l.name, 'list'); }
       continue;
     }
-    const spec = SPEC[l.cmd];
+    const d3 = fig.view.d3, spec = (d3 ? SPEC3[l.cmd] : undefined) ?? SPEC[l.cmd] ?? SPEC3[l.cmd];
     if (!spec) { bad(`unknown command ${l.cmd}`); continue; }
+    if (!d3 && SPEC3[l.cmd] && !SPEC[l.cmd]) { bad(`${l.cmd} needs a 3D figure: add 3d to the view line`); continue; }
+    if (d3 && !IN_3D.has(spec.kind) && !SPEC3[l.cmd]) { bad(`${l.cmd} is for flat figures, not 3D ones`); continue; }
     let args = l.args;
     if (spec.kind === 'curve' && args.length === 5 && IDENT.test(args[2])) args = [args[0], args[1], args[3], args[4]]; // Curve(x(t), y(t), t, a, b)
     const max = spec.sig.length + (spec.more ?? 0), min = spec.rest ? spec.min ?? 0 : spec.sig.length;
@@ -177,7 +191,7 @@ export function planFigure(fig: Figure): Plan {
     }
     const name = l.name ?? `_${++auto}`;
     if (spec.kind === 'functiongraph' && l.name && 'expr' in out[0]) formulas.set(l.name, out[0].expr);
-    ops.push({ name, kind: spec.kind, args: out, n: l.n, named: !!l.name, look, ...(spec.kind === 'point' && out.every((a) => 'num' in a) && { free: true }) });
+    ops.push({ name, kind: spec.kind, args: out, n: l.n, named: !!l.name, look, ...(spec.kind === 'point' && !d3 && out.every((a) => 'num' in a) && { free: true }) });
     made.set(name, spec.kind);
   }
   return { ops, problems, ...fit(fig.view, ops) };
