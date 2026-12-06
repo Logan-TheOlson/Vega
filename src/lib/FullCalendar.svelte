@@ -193,7 +193,9 @@
       if (scrollEl) scrollEl.scrollTop = d.top0 - dy;
       hold();
       const max = days.length * d.colW; // as far as there are days drawn
-      panX = Math.max(-max, Math.min(max, dx)); // stays exactly under the pointer
+      const px = Math.max(-max, Math.min(max, dx)); // stays exactly under the pointer
+      trackFlick(px - panX);
+      panX = px;
       paint();
     } else if (d.kind === 'mpan') {
       // Grab the month: it follows the pointer up and down, through as many weeks as are drawn.
@@ -203,7 +205,9 @@
       document.body.classList.add('cal-dragging');
       hold(EXTRA_ROWS);
       const max = EXTRA_ROWS * d.rowH;
-      panY = Math.max(-max, Math.min(max, dy));
+      const py = Math.max(-max, Math.min(max, dy));
+      trackFlick(py - panY);
+      panY = py;
       focus = monthAt(d.start0, -panY / d.rowH).slice(0, 7); // the month in the middle of the view
       paint();
     } else if (d.kind === 'move') {
@@ -243,12 +247,12 @@
       } else if (d.kind === 'pan') {
         if (d.moved) {
           // Land on the nearest day: move the view by whole days and keep what is left over as a slide that eases out.
-          landX(d.colW, d.cursor0);
+          fling(flickSpeed(), (px) => moveDays(px, d.colW), () => landX(d.colW, cursor));
         }
       } else if (d.kind === 'mpan') {
         if (d.moved) {
           // Land on the nearest month: the grid moves by whole weeks and the rest slides out.
-          landY(d.rowH, d.start0);
+          fling(flickSpeed(), (px) => moveMonth(px, d.rowH), () => landY(d.rowH, monthStart));
         }
       } else if (d.kind === 'move') {
         if (!d.moved) dialog = { eventId: d.ev.id, occurrence: d.occ, anchor: anchorFor(d.date, d.start, d.start + d.len) };
@@ -271,6 +275,56 @@
     }
   }
 
+  /**
+   * Momentum: the recent movement (in pixels, as the content moved) says how fast the fingers were going on letting go;
+   * the view then keeps going at that speed, slowing down gradually, so a harder flick goes proportionally further.
+   */
+  let flicks: { t: number; d: number }[] = [];
+  function trackFlick(d: number) {
+    const t = performance.now();
+    flicks.push({ t, d });
+    while (flicks.length > 1 && t - flicks[0].t > 100) flicks.shift();
+  }
+  /** Pixels per millisecond just before letting go; 0 if the fingers had already stopped. */
+  function flickSpeed(): number {
+    const recent = flicks;
+    flicks = [];
+    const last = recent[recent.length - 1];
+    if (!last || recent.length < 2 || performance.now() - last.t > 160) return 0;
+    return recent.slice(1).reduce((sum, f) => sum + f.d, 0) / Math.max(40, last.t - recent[0].t);
+  }
+  let flingFrame = 0;
+  const stopFling = () => { cancelAnimationFrame(flingFrame); flingFrame = 0; };
+  /** Keeps moving by `move(pixels)` at `v` px/ms, slowing down, then calls `land` (which snaps to a day or month). */
+  function fling(v: number, move: (px: number) => void, land: () => void) {
+    stopFling();
+    if (Math.abs(v) < 0.25) return land();
+    let last = performance.now();
+    const step = (t: number) => {
+      const dt = Math.min(32, t - last);
+      last = t;
+      move(v * dt);
+      v *= Math.exp(-dt / 220);
+      if (Math.abs(v) < 0.05) { flingFrame = 0; land(); } else flingFrame = requestAnimationFrame(step);
+    };
+    flingFrame = requestAnimationFrame(step);
+  }
+  /** Moves the month grid by `px`, rebasing by whole weeks so it can go on without a limit. */
+  function moveMonth(px: number, rowH: number) {
+    hold(EXTRA_ROWS);
+    panY = Math.max(-EXTRA_ROWS * rowH, Math.min(EXTRA_ROWS * rowH, panY + px));
+    const whole = Math.trunc(panY / rowH);
+    if (whole) { monthStart = addDays(monthStart, -whole * 7); cursor = monthOf(monthStart); refocus(); panY -= whole * rowH; }
+    focus = monthAt(monthStart, -panY / rowH).slice(0, 7);
+    paint();
+  }
+  function moveDays(px: number, colW: number) {
+    hold();
+    panX += px;
+    const whole = Math.trunc(panX / colW);
+    if (whole) { cursor = addDays(cursor, -whole); panX -= whole * colW; }
+    paint();
+  }
   /** Lands on the nearest day: the view moves by whole days from `base` and what is left over eases out. */
   function landX(colW: number, base: string) {
     const shift = Math.round(panX / colW);
@@ -307,27 +361,22 @@
       if (!d) return;
       e.preventDefault();
       const rowH = (gridEl?.querySelector<HTMLElement>('.mo-clip')?.getBoundingClientRect().height ?? 600) / 6;
-      hold(EXTRA_ROWS);
-      panY = Math.max(-EXTRA_ROWS * rowH, Math.min(EXTRA_ROWS * rowH, panY - d));
-      const whole = Math.trunc(panY / rowH); // keeps going week after week without a limit
-      if (whole) { monthStart = addDays(monthStart, -whole * 7); cursor = monthOf(monthStart); refocus(); panY -= whole * rowH; }
-      focus = monthAt(monthStart, -panY / rowH).slice(0, 7);
-      paint();
+      stopFling();
+      trackFlick(-d);
+      moveMonth(-d, rowH);
       clearTimeout(wheelTimer);
-      wheelTimer = setTimeout(() => landY(rowH, monthStart), 140);
+      wheelTimer = setTimeout(() => fling(flickSpeed(), (px) => moveMonth(px, rowH), () => landY(rowH, monthStart)), 100);
       return;
     }
     const d = e.shiftKey && !dx ? dy : dx;
     if (!d || (!e.shiftKey && Math.abs(dx) <= Math.abs(dy))) return; // mostly vertical: the hours scroll as usual
     e.preventDefault();
     const colW = gridEl?.querySelector<HTMLElement>('.wk-col')?.getBoundingClientRect().width || 100;
-    hold();
-    panX -= d;
-    const whole = Math.trunc(panX / colW);
-    if (whole) { cursor = addDays(cursor, -whole); panX -= whole * colW; }
-    paint();
+    stopFling();
+    trackFlick(-d);
+    moveDays(-d, colW);
     clearTimeout(wheelTimer);
-    wheelTimer = setTimeout(() => landX(colW, cursor), 140);
+    wheelTimer = setTimeout(() => fling(flickSpeed(), (px) => moveDays(px, colW), () => landX(colW, cursor)), 100);
   }
   /**
    * Pinching zooms like a map: the view grows under the fingers while the next one (month → week → 3 days, or back up)
@@ -503,6 +552,7 @@
     if (e.button !== 0 || e.target !== e.currentTarget) return;
     createFrom = null;
     const col = gridEl?.querySelector<HTMLElement>('.wk-col');
+    stopFling();
     drag = { kind: 'pan', x0: e.clientX, y0: e.clientY, top0: scrollEl?.scrollTop ?? 0, cursor0: cursor, colW: col?.getBoundingClientRect().width || 100, moved: false };
     e.preventDefault();
     listen();
@@ -536,6 +586,7 @@
   function monthPanDown(e: PointerEvent) {
     if (e.button !== 0 || e.target !== e.currentTarget) return;
     const clip = gridEl?.querySelector<HTMLElement>('.mo-clip');
+    stopFling();
     drag = { kind: 'mpan', x0: e.clientX, y0: e.clientY, start0: monthStart, rowH: (clip?.getBoundingClientRect().height ?? 600) / 6, moved: false };
     e.preventDefault();
     listen();
@@ -603,10 +654,13 @@
     });
   });
 
-  function newDate() { dialog = { date: view === 'month' ? (cursorMonth === today.slice(0, 7) ? today : cursor) : cursor, time: null, endTime: null }; }
+  let addBtn = $state<HTMLElement>();
+  /** Where the small window goes when nothing on screen was pointed at: the upper middle. */
+  const middle = (): Anchor => ({ left: innerWidth / 2 - 170, right: innerWidth / 2 + 170, top: innerHeight / 4, bottom: innerHeight / 4 });
+  function newDate() { dialog = { date: view === 'month' ? (cursorMonth === today.slice(0, 7) ? today : cursor) : cursor, time: null, endTime: null, anchor: addBtn ? rectAnchor(addBtn) : undefined }; }
   function cellClick(e: MouseEvent, date: string) {
     if (justDragged || (e.target as HTMLElement).closest('.chip, .mday, .more')) return;
-    dialog = { date, time: null, endTime: null };
+    dialog = { date, time: null, endTime: null, anchor: rectAnchor(e.currentTarget as HTMLElement) };
   }
   /** Opens a day from the month grid: three days starting there. */
   const goDay = (date: string) => { navigate(date); setView('3day'); };
@@ -655,7 +709,7 @@
         <button role="tab" class:on={view === v} aria-selected={view === v} onclick={() => setView(v)}>{label}</button>
       {/each}
     </div>
-    <button class="primary addbtn" onclick={newDate}>＋ Date</button>
+    <button class="primary addbtn" bind:this={addBtn} onclick={newDate}>＋ Date</button>
   </header>
 
   <div class="fc-stage" bind:this={stage}>
@@ -748,20 +802,10 @@
   <div class="drag-ghost" style:left="{drag.x + 12}px" style:top="{drag.y + 12}px" aria-hidden="true">{labelOf(drag.item)}</div>
 {/if}
 
-{#if dialog && !('eventId' in dialog) && dialog.anchor}
-  <QuickDate date={dialog.date} time={dialog.time} endTime={dialog.endTime} anchor={dialog.anchor} onclose={() => (dialog = null)} />
-{:else if dialog && 'eventId' in dialog && dialog.anchor}
-  <Popover anchor={dialog.anchor} width={340} label="Edit date" onclose={() => (dialog = null)}>
+{#if dialog && !('eventId' in dialog)}
+  <QuickDate date={dialog.date} time={dialog.time} endTime={dialog.endTime} anchor={dialog.anchor ?? middle()} onclose={() => (dialog = null)} />
+{:else if dialog}
+  <Popover anchor={dialog.anchor ?? middle()} width={340} label="Edit date" onclose={() => (dialog = null)}>
     <EventEditor eventId={dialog.eventId} occurrence={dialog.occurrence} proposed={dialog.proposed ?? null} onclose={() => (dialog = null)} />
   </Popover>
-{:else if dialog}
-  <div class="overlay" role="presentation" onmousedown={(e) => e.target === e.currentTarget && (dialog = null)}>
-    <div class="cal-dialog">
-      {#if 'eventId' in dialog}
-        <EventEditor eventId={dialog.eventId} occurrence={dialog.occurrence} proposed={dialog.proposed ?? null} onclose={() => (dialog = null)} />
-      {:else}
-        <EventEditor chooseSubject date={dialog.date} time={dialog.time} endTime={dialog.endTime} onclose={() => (dialog = null)} />
-      {/if}
-    </div>
-  </div>
 {/if}

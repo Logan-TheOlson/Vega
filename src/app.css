@@ -937,7 +937,6 @@ body.dock-resizing-x .dock-col, body.dock-resizing-y .dock-group { transition: n
 .wk-ev.ghost { transition: top .12s var(--ease), height .12s var(--ease); border: 1px dashed var(--accent); border-left-width: 3px; background: rgba(var(--accent-rgb), .14); pointer-events: none; z-index: 4; }
 .wk-now { position: absolute; left: 0; right: 0; height: 0; border-top: 2px solid var(--danger, #ff6b8a); pointer-events: none; z-index: 6; }
 .wk-now::before { content: ''; position: absolute; left: -4px; top: -5px; width: 8px; height: 8px; border-radius: 50%; background: var(--danger, #ff6b8a); }
-.cal-dialog { width: min(460px, 92vw); }
 body.cal-dragging, body.cal-dragging * { cursor: grabbing !important; user-select: none; }
 @media (max-width: 640px) { .fc { height: auto; } .mo-grid { grid-auto-rows: 80px; grid-template-rows: none; } .wk { --gut: 40px; } }
 
