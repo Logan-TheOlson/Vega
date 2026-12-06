@@ -10,7 +10,7 @@ export const TOOLS: { id: ToolId; title: string; picks: number; make: (names: st
   { id: 'point', title: 'Point', picks: 0, make: () => '' },
   { id: 'segment', title: 'Segment', picks: 2, make: (n) => `Segment(${n.join(', ')})` },
   { id: 'line', title: 'Line', picks: 2, make: (n) => `Line(${n.join(', ')})` },
-  { id: 'circle', title: 'Circle (centre, then a point on it)', picks: 2, make: (n) => `Circle(${n.join(', ')})` },
+  { id: 'circle', title: 'Circle (center, then a point on it)', picks: 2, make: (n) => `Circle(${n.join(', ')})` },
   { id: 'polygon', title: 'Polygon (click the first point again to close)', picks: Infinity, make: (n) => `Polygon(${n.join(', ')})` },
   { id: 'midpoint', title: 'Midpoint', picks: 2, make: (n) => `Midpoint(${n.join(', ')})`, named: true }
 ];

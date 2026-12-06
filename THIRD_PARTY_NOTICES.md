@@ -2,7 +2,7 @@
 
 ## Obsidian Latex Suite
 
-Vega's math editing in notes (the default snippet set, and the behaviour of auto-fractions, bracket
+Vega's math editing in notes (the default snippet set, and the behavior of auto-fractions, bracket
 sizing, Tab, and matrix shortcuts) is adapted from **Obsidian Latex Suite**:
 <https://github.com/artisticat1/obsidian-latex-suite>
 
@@ -11,7 +11,7 @@ Adapted from the project's source as of commit `84aad3191ad872fbe6dffdc0427de5e5
 matrix-shortcut features). It has been reimplemented for a different editor and renderer (CodeMirror 6 with
 KaTeX, outside Obsidian), so it is not a copy of that code, and any mistakes are Vega's.
 
-Its licence, which requires this notice to be kept with copies or substantial portions of the work:
+Its license, which requires this notice to be kept with copies or substantial portions of the work:
 
 ```
 MIT License
@@ -39,5 +39,5 @@ SOFTWARE.
 
 ## Libraries
 
-Vega also depends on open-source libraries, each under its own licence (see their packages):
+Vega also depends on open-source libraries, each under its own license (see their packages):
 CodeMirror 6 (MIT), KaTeX (MIT), JSXGraph (MIT or LGPL-3.0, used under MIT), Svelte (MIT), Tauri (MIT or Apache-2.0).

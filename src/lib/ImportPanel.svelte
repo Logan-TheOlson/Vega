@@ -28,7 +28,7 @@
   let keep = $state(true);
   let busy = $state(false);
   let done = $state(0);
-  let cancelled = false;
+  let canceled = false;
 
   const pages = $derived(pdf ? parseRange(range, pdf.pages) : null);
 
@@ -42,7 +42,7 @@
       failure = e instanceof Error ? e.message : String(e);
     }
   });
-  onDestroy(() => { cancelled = true; pdf?.close(); });
+  onDestroy(() => { canceled = true; pdf?.close(); });
 
   async function run() {
     if (!pdf || !pages?.length) return;
@@ -51,13 +51,13 @@
     const out: { alt: string; src: string }[] = [];
     try {
       for (const n of pages) {
-        if (cancelled) return;
+        if (canceled) return;
         const { blob, text } = await pdf.render(n, WIDTH);
         const src = await save(new File([blob], `page-${n}.jpg`, { type: 'image/jpeg' }));
         out.push({ alt: pageAlt(n, text), src });
         done++;
       }
-      if (cancelled) return;
+      if (canceled) return;
       oninsert(pagesMarkdown(out));
       if (keep && attach) await attach(path).catch(() => {}); // the pictures are in; a failed copy of the original is not worth stopping for
       onclose();

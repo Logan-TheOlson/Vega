@@ -2,7 +2,7 @@ import { withLocked } from './figure';
 import { rowsOf, setRow, toggleHidden, addFunction, addPoint, addShape } from './figuretools';
 import { describe, expect, it } from 'vitest';
 import { findFigures, movePoint, newFigureText, niceStep, parseFigure, splitArgs, tidy, withHeight } from './figure';
-import { normalise } from './expr';
+import { normalize } from './expr';
 import { histogram, parseData, planFigure } from './figurebuild';
 
 describe('finding figures', () => {
@@ -82,21 +82,21 @@ describe('writing', () => {
 
 describe('formulas', () => {
   it('adds the multiplication that was left out', () => {
-    expect(normalise('2x^2 - 3')).toBe('2*x^2 - 3');
-    expect(normalise('3(x+1)')).toBe('3*(x+1)');
-    expect(normalise('(x+1)(x-1)')).toBe('(x+1)*(x-1)');
-    expect(normalise('2sin(x)')).toBe('2*sin(x)');
-    expect(normalise('1.5x')).toBe('1.5*x');
+    expect(normalize('2x^2 - 3')).toBe('2*x^2 - 3');
+    expect(normalize('3(x+1)')).toBe('3*(x+1)');
+    expect(normalize('(x+1)(x-1)')).toBe('(x+1)*(x-1)');
+    expect(normalize('2sin(x)')).toBe('2*sin(x)');
+    expect(normalize('1.5x')).toBe('1.5*x');
   });
   it('leaves numbers, names with digits and exponents alone', () => {
-    expect(normalise('x1 + 2')).toBe('x1 + 2');
-    expect(normalise('f2(x)')).toBe('f2(x)');
-    expect(normalise('2e3 + 1')).toBe('2e3 + 1');
+    expect(normalize('x1 + 2')).toBe('x1 + 2');
+    expect(normalize('f2(x)')).toBe('f2(x)');
+    expect(normalize('2e3 + 1')).toBe('2e3 + 1');
   });
   it('spells constants and logarithms for the library', () => {
-    expect(normalise('sin(pi)')).toBe('sin(PI)');
-    expect(normalise('2π')).toBe('2*PI');
-    expect(normalise('ln(x)')).toBe('log(x)');
+    expect(normalize('sin(pi)')).toBe('sin(PI)');
+    expect(normalize('2π')).toBe('2*PI');
+    expect(normalize('ln(x)')).toBe('log(x)');
   });
 });
 

@@ -17,7 +17,7 @@
     options: Option[];
     onchange: (value: string | null) => void;
     label: string;
-    /** "pill" is the small rounded one with an optional colour dot; "field" fills its container like an input. */
+    /** "pill" is the small rounded one with an optional color dot; "field" fills its container like an input. */
     variant?: 'field' | 'pill';
     align?: 'left' | 'right';
     /** Place the list with fixed positioning so a scrolling or clipping parent cannot cut it off. */

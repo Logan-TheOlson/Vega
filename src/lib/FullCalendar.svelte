@@ -399,7 +399,7 @@
   const pinchTarget = (scale: number) => ZOOM[Math.max(0, Math.min(ZOOM.length - 1, ZOOM.indexOf(view) + (scale > 1 ? 1 : -1)))];
   const zoomIn = $derived(pinchScale >= 1);
   /** The views one pinch step away, kept drawn ahead of time. */
-  const neighbours = $derived(ZOOM.includes(view) ? ZOOM.filter((_, i) => Math.abs(i - ZOOM.indexOf(view)) === 1) : []);
+  const neighbors = $derived(ZOOM.includes(view) ? ZOOM.filter((_, i) => Math.abs(i - ZOOM.indexOf(view)) === 1) : []);
   /** 0 when the pinch has not started, 1 when the other view is at full size. */
   const progress = $derived(pinchTarget(pinchScale) === view ? 0 : Math.min(1, Math.abs(Math.log(pinchScale)) / Math.log(STEP)));
   /** The other view blends in over the middle of the zoom. */
@@ -796,8 +796,8 @@
   {/if}
   </div>
   {/key}
-  <!-- The neighbouring views are kept drawn (invisible) so a pinch has nothing to build when it starts. -->
-  {#each neighbours as v (v)}
+  <!-- The neighboring views are kept drawn (invisible) so a pinch has nothing to build when it starts. -->
+  {#each neighbors as v (v)}
     {@const shown = ghost === v}
     <div class="fc-ghost" class:pinching={fingers} style:transform-origin={origin} style:opacity={shown ? (landed ? 0 : blend) : 0} style:transform={shown ? `scale(${ghostScale})` : 'none'}><CalPreview view={v} {cursor} {today} chips={maxChips} /></div>
   {/each}

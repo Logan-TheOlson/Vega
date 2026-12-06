@@ -15,7 +15,7 @@ import { ownsScroll } from './scroll';
 const COLORS = ['text', 'accent', '#4169e1', '#2da36f'];
 const PEN_W = 2.2, ERASER = 9, NS = 'http://www.w3.org/2000/svg';
 const MIN_Z = 0.25, MAX_Z = 4;
-/** The tool and colour, shared by every sketch in the note. */
+/** The tool and color, shared by every sketch in the note. */
 const tool = { name: 'pen' as 'pen' | 'eraser' | 'hand', color: 'accent' };
 
 const ICON = {
@@ -157,7 +157,7 @@ class SketchCanvas {
     }
   }
   /** Brings the drawing into view: its middle at the middle of the canvas, shrunk to fit if it is bigger; with nothing drawn, back to the corner. */
-  private centre() {
+  private centerView() {
     const strokes = this.sketch.strokes;
     if (!strokes.length) { this.z = 1; this.px = 0; this.py = 0; this.apply(); return; }
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -248,9 +248,9 @@ class SketchCanvas {
         else this.live?.setAttribute('d', strokePath(this.pts));
       }
     });
-    const release = (e: PointerEvent, cancelled: boolean) => {
+    const release = (e: PointerEvent, canceled: boolean) => {
       if (!this.ptrs.delete(e.pointerId)) return;
-      if (this.mode === 'draw') { cancelled ? this.cancelStroke() : this.endStroke(); this.mode = null; }
+      if (this.mode === 'draw') { canceled ? this.cancelStroke() : this.endStroke(); this.mode = null; }
       else if (this.mode === 'pinch') this.mode = this.ptrs.size ? 'idle' : null; // a finger left over does not start a stroke
       else if (this.mode === 'pan' || this.mode === 'idle') { if (!this.ptrs.size) this.mode = null; }
     };
@@ -309,7 +309,7 @@ class SketchCanvas {
     }
     COLORS.forEach((c) => {
       const s = el('button', 'swatch', bar);
-      s.type = 'button'; s.setAttribute('aria-label', `Colour ${c}`);
+      s.type = 'button'; s.setAttribute('aria-label', `Color ${c}`);
       s.style.background = cssColor(c);
       s.addEventListener('pointerdown', (e) => e.preventDefault());
       s.addEventListener('click', () => { tool.color = c; if (tool.name !== 'eraser') tool.name = 'pen'; this.mark(); });
@@ -343,8 +343,8 @@ class SketchCanvas {
     const zoom = el('div', 'cm-sketch-zoom', this.dom);
     const mid = () => { const r = this.svg.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
     const plus = (t: string, f: () => void) => { const b = el('button', 'tb', zoom); b.type = 'button'; b.textContent = t; b.addEventListener('pointerdown', (e) => e.preventDefault()); b.addEventListener('click', f); return b; };
-    const mid0 = plus('', () => this.centre());
-    mid0.append(svgIcon('center') as unknown as Node); mid0.title = 'Centre the view on the drawing';
+    const mid0 = plus('', () => this.centerView());
+    mid0.append(svgIcon('center') as unknown as Node); mid0.title = 'Center the view on the drawing';
     plus('−', () => this.zoomAbout(this.z / 1.25, ...(mid() as [number, number]))).title = 'Zoom out';
     this.zoomLabel = plus('100%', () => { this.z = 1; this.px = 0; this.py = 0; this.apply(); });
     this.zoomLabel.title = 'Back to the actual size';

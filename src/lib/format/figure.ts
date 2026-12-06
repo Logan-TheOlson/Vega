@@ -26,7 +26,7 @@ const loadLibrary = () => (loaded ??= Promise.all([import('jsxgraph'), import('.
 
 const css = (name: string, fallback: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 const SERIES = ['#e5484d', '#30a46c', '#f76b15', '#a78bfa', '#e5c07b', '#3e63dd'];
-/** The theme's colours, set as the library's defaults before a board is made. */
+/** The theme's colors, set as the library's defaults before a board is made. */
 function applyTheme(JXG: Any) {
   const text = css('--text', '#ddd'), muted = css('--muted', '#889'), accent = css('--accent', '#8ab4ff');
   const O = JXG.Options, set = (o: Any, v: Any) => o && Object.assign(o, v);
@@ -47,7 +47,7 @@ const LOCK = ['<svg viewBox="0 0 24 24" width="15" height="15" fill="none" strok
 const boards = new Set<FigureBoard>();
 let listShown = true; // the list beside figures, for all of them
 if (typeof document !== 'undefined') {
-  // a new theme: the colours are chosen when a board is made, so make them again
+  // a new theme: the colors are chosen when a board is made, so make them again
   let wait: ReturnType<typeof setTimeout> | undefined;
   new MutationObserver(() => { clearTimeout(wait); wait = setTimeout(() => boards.forEach((b) => b.rebuild()), 100); }).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class', 'data-theme'] });
 }
@@ -59,7 +59,7 @@ class FigureBoard {
   private box = el('div', 'cm-figure-box', this.main);
   private key = el('div', 'cm-figure-key', this.main);
   private list = new FigureList((c) => this.write(c));
-  private colours = new Map<number, string>(); // each line's colour, for the list
+  private colors = new Map<number, string>(); // each line's color, for the list
   private note = el('div', 'cm-figure-problems', this.dom);
   private board: Any;
   private shown = '';        // the text the board was last made from
@@ -68,7 +68,7 @@ class FigureBoard {
   private resizer: ResizeObserver;
   private gone = false;
   private solid: Any = null;
-  private colour = ''; // the colour the object being made was given (for the legend)
+  private color = ''; // the color the object being made was given (for the legend)
   private tool: ToolId | null = null; // the palette's tool in use, and the points picked so far for it
   private picks: string[] = [];
   private named = new Map<Any, string>(); // the points on the board, by the name of their line
@@ -152,7 +152,7 @@ class FigureBoard {
       b.type = 'button'; b.title = title; b.setAttribute('aria-label', title); b.innerHTML = html;
       b.addEventListener('mousedown', (e) => { e.preventDefault(); if (this.board) run(); });
     };
-    add('Centre the view on the points', '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>', () => this.centre());
+    add('Center the view on the points', '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>', () => this.center());
     add('Zoom out', '−', () => this.board.zoomOut());
     add('Back to the original view', '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>', () => { const v = this.home; if (v) this.board.setBoundingBox([v.x0, v.y1, v.x1, v.y0], v.equal); });
     add('Zoom in', '+', () => this.board.zoomIn());
@@ -163,7 +163,7 @@ class FigureBoard {
   }
   private lockButton!: HTMLButtonElement;
   /** Moves the view (not the zoom) to the middle of the points; with none, back to the original view. */
-  private centre() {
+  private center() {
     const pts = [...this.named.keys()];
     if (!pts.length) { const v = this.home; if (v) this.board.setBoundingBox([v.x0, v.y1, v.x1, v.y0], v.equal); return; }
     const xs = pts.map((p) => p.X()), ys = pts.map((p) => p.Y()), [x0, y1, x1, y0] = this.board.getBoundingBox();
@@ -290,7 +290,7 @@ class FigureBoard {
     const turn = same && view.d3 && this.solid ? [this.solid.az_slide.Value(), this.solid.el_slide.Value()] : null; // (how a 3D figure was turned)
     this.free();
     this.named.clear();
-    this.colours.clear();
+    this.colors.clear();
     this.shown = body;
     applyTheme(JXG);
     this.box.style.height = `${view.h}px`;
@@ -340,11 +340,11 @@ class FigureBoard {
     const w = page.x1 - page.x0, h = page.y1 - page.y0;
     for (const op of plan.ops) {
       try {
-        this.colour = '';
+        this.color = '';
         const ctx = { num, coord, ref, pick, slot: () => sliders++, w, h, view: page, box: view };
         const e = solid && op.kind !== 'slider' ? this.create3(JXG, solid, op, ctx) : this.create(JXG, board, op, ctx);
-        if (e) { this.colours.set(op.n, this.colour || css('--accent', '#8ab4ff')); made.set(op.name, e); if (op.named && !view.d3 && ['point', 'midpoint', 'intersect', 'glider'].includes(op.kind)) this.named.set(e, op.name); }
-        if (e && op.look.name) legend.push([op.look.name, this.colour || css('--accent', '#8ab4ff')]);
+        if (e) { this.colors.set(op.n, this.color || css('--accent', '#8ab4ff')); made.set(op.name, e); if (op.named && !view.d3 && ['point', 'midpoint', 'intersect', 'glider'].includes(op.kind)) this.named.set(e, op.name); }
+        if (e && op.look.name) legend.push([op.look.name, this.color || css('--accent', '#8ab4ff')]);
         if (op.free && e && !this.locked) this.moves(e, op.name);
       } catch (err) { plan.problems.push({ n: op.n, message: String((err as Error).message ?? err) }); }
     }
@@ -352,11 +352,11 @@ class FigureBoard {
     this.key.hidden = !view.legend || !legend.length;
     this.note.textContent = plan.problems.sort((a, b) => a.n - b.n).map((p) => `line ${p.n}: ${p.message}`).join('\n');
     this.note.hidden = !plan.problems.length;
-    this.list.update(body, this.colours, plan.problems);
+    this.list.update(body, this.colors, plan.problems);
     this.fit();
   }
 
-  /** The look of the 3D box: no white walls, quiet grid, the theme's colours. */
+  /** The look of the 3D box: no white walls, quiet grid, the theme's colors. */
   private look3() {
     const muted = css('--muted', '#889'), text = css('--text', '#ddd'), name = { strokeColor: muted };
     const wall = { strokeColor: muted, fillColor: muted, polyhedron: { strokeColor: muted, strokeOpacity: 0.35, fillOpacity: 0.07, fillColorArray: [muted], shader: { enabled: false } } };
@@ -372,7 +372,7 @@ class FigureBoard {
     const { look } = op, a = op.args, board = solid.board;
     const paint = (col: string) => (col === 'text' ? css('--text', '#ddd') : col === 'accent' ? css('--accent', '#8ab4ff') : col);
     const col = look.color ? paint(look.color) : c.pick();
-    this.colour = col;
+    this.color = col;
     const line = { strokeColor: col, highlightStrokeColor: col, strokeWidth: look.width ?? 2, ...(look.dash && { dash: 2 }), withLabel: false, ...(look.hidden && { visible: false }) };
     const face = { ...line, fillColor: look.fill ? paint(look.fill) : col, fillOpacity: 0.35 };
     const f = (i: number, vars: string) => JXG.createFunction((a[i] as { expr: string }).expr, board, vars);
@@ -396,17 +396,17 @@ class FigureBoard {
     const { look } = op, a = op.args;
     const name = { name: op.named ? op.name : '', withLabel: look.label ?? op.named };
     const paint = (col: string) => (col === 'text' ? css('--text', '#ddd') : col === 'accent' ? css('--accent', '#8ab4ff') : col);
-    // how it looks: its own colour, or the next in the series; then whatever the line asks for
+    // how it looks: its own color, or the next in the series; then whatever the line asks for
     const style = (extra: Record<string, unknown> = {}, line = true) => {
       const col = look.color ? paint(look.color) : line ? c.pick() : undefined;
-      if (col) this.colour = col;
+      if (col) this.color = col;
       return {
         ...(col && { strokeColor: col, highlightStrokeColor: col }), ...extra,
         ...(look.fill && { fillColor: paint(look.fill), fillOpacity: 0.25 }), ...(look.dash && { dash: 2 }),
         ...(look.width && { strokeWidth: look.width }), ...(look.hidden && { visible: false })
       };
     };
-    const pointStyle = () => { const col = look.color && paint(look.color); if (col) this.colour = col; return { ...name, size: look.size ?? 3, ...(col && { strokeColor: col, fillColor: col, highlightStrokeColor: col, highlightFillColor: col }), ...(look.hidden && { visible: false }) }; };
+    const pointStyle = () => { const col = look.color && paint(look.color); if (col) this.color = col; return { ...name, size: look.size ?? 3, ...(col && { strokeColor: col, fillColor: col, highlightStrokeColor: col, highlightFillColor: col }), ...(look.hidden && { visible: false }) }; };
     const first = <T,>(r: T): T => (Array.isArray(r) ? r[0] : r); // (some constructions return the line and its helpers)
     switch (op.kind) {
       case 'point': return board.create('point', [c.coord(a[0]), c.coord(a[1])], { ...pointStyle(), fixed: !op.free || c.view.locked, face: 'o' });
@@ -429,7 +429,7 @@ class FigureBoard {
       case 'glider': return board.create('glider', [a[1] ? c.num(a[1]) : 0, a[2] ? c.num(a[2]) : 0, c.ref(a[0])], pointStyle());
       case 'scatter': {
         const d = (a[0] as { pts: number[] }).pts, col = look.color ? paint(look.color) : c.pick();
-        this.colour = col;
+        this.color = col;
         // one marker per point is fine for a few hundred; more than that is drawn as a single curve of dots
         if (d.length <= 1000) { const g = d.map((_, i) => (i % 2 ? null : board.create('point', [d[i], d[i + 1]], { fixed: true, withLabel: false, size: look.size ?? 3, strokeColor: col, fillColor: col, highlightStrokeColor: col, highlightFillColor: col, ...(look.hidden && { visible: false }) }))).filter(Boolean); return g[0]; }
         const xs = d.filter((_, i) => i % 2 === 0), ys = d.filter((_, i) => i % 2 === 1);
@@ -438,7 +438,7 @@ class FigureBoard {
       case 'plot': { const d = (a[0] as { pts: number[] }).pts; return board.create('curve', [d.filter((_, i) => i % 2 === 0), d.filter((_, i) => i % 2 === 1)], style({ strokeWidth: 2 })); }
       case 'bars': {
         const d = (a[0] as { pts: number[] }).pts, col = look.color ? paint(look.color) : c.pick();
-        this.colour = col;
+        this.color = col;
         const chart = board.create('chart', [d.filter((_, i) => i % 2 === 0), d.filter((_, i) => i % 2 === 1)], { chartStyle: 'bar', width: a[1] && 'num' in a[1] ? a[1].num : 0.8, colors: [col], fillOpacity: 0.55, strokeColor: col });
         return Array.isArray(chart) ? chart[0] : chart;
       }

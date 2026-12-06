@@ -122,7 +122,7 @@ describe('show and hide', () => {
 });
 
 describe('resizing', () => {
-  it('moves the boundary between two neighbours', () => {
+  it('moves the boundary between two neighbors', () => {
     expect(resizePair([2, 1], 0, 0.5, 0.2)).toEqual([2.5, 0.5]);
     expect(resizePair([1, 1, 1], 1, -0.25, 0.2)).toEqual([1, 0.75, 1.25]);
   });

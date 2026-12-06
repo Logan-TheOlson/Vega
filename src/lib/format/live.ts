@@ -1,5 +1,5 @@
 /**
- * Draws the formatting of a note as you type: underline, colours, fonts and sizes, alignment, checkboxes,
+ * Draws the formatting of a note as you type: underline, colors, fonts and sizes, alignment, checkboxes,
  * tables, images and links, and the Word keyboard shortcuts. Like the Markdown marks, the tags are hidden
  * except on the line you are editing.
  */
@@ -141,7 +141,7 @@ function build(view: EditorView, opts: RichTextOptions): DecorationSet {
       if (align !== 'left' || marked) out.push(Decoration.line({ attributes: { style: `text-align:${align}` } }).range(line.from));
       if (marked && !active) out.push(Decoration.replace({}).range(line.from + cFrom, line.to));
 
-      // underline, colour, highlight, font, size
+      // underline, color, highlight, font, size
       if (line.text.includes('<')) {
         for (const t of scanInline(line.text)) {
           const o0 = line.from + t.openFrom, o1 = line.from + t.openTo, c0 = line.from + t.closeFrom, c1 = line.from + t.closeTo;

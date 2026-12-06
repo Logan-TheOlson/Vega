@@ -35,10 +35,10 @@
     {/each}
   </div>
   {#if tool !== 'eraser'}
-    <div class="tb-group swatches" role="radiogroup" aria-label="Colour">
+    <div class="tb-group swatches" role="radiogroup" aria-label="Color">
       {#each tool === 'pen' ? PEN : HL as c (c)}
         {@const on = (tool === 'pen' ? penColor : hlColor) === c}
-        <button type="button" class="swatch" class:on style:background={paint(c)} role="radio" aria-checked={on} aria-label="Colour {c}" onclick={() => (tool === 'pen' ? (penColor = c) : (hlColor = c))}></button>
+        <button type="button" class="swatch" class:on style:background={paint(c)} role="radio" aria-checked={on} aria-label="Color {c}" onclick={() => (tool === 'pen' ? (penColor = c) : (hlColor = c))}></button>
       {/each}
     </div>
   {/if}

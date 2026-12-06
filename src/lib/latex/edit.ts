@@ -1,7 +1,7 @@
 /**
  * Small text rules used while typing math: auto-fractions, growing brackets, and where Tab goes.
  * All of them work on plain strings, so they are easy to test.
- * The behaviour follows Obsidian Latex Suite (MIT; see THIRD_PARTY_NOTICES.md).
+ * The behavior follows Obsidian Latex Suite (MIT; see THIRD_PARTY_NOTICES.md).
  */
 
 const OPENERS = '([{';

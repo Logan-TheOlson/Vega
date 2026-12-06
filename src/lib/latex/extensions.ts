@@ -193,7 +193,7 @@ const theme = EditorView.theme(
   { dark: true }
 );
 
-// ---------- typing behaviour ----------
+// ---------- typing behavior ----------
 
 function run(view: EditorView, a: Action) {
   if (a.kind === 'edit') {
@@ -215,7 +215,7 @@ const press = (handler: (state: EditorState) => Action | null) => (view: EditorV
   return true;
 };
 
-/** The Latex Suite behaviours: snippets, auto-fractions, growing brackets, Tab, and matrix rows. */
+/** The Latex Suite behaviors: snippets, auto-fractions, growing brackets, Tab, and matrix rows. */
 function latexSuite(snippets: () => Compiled[]): Extension {
   return Prec.highest([
     EditorView.inputHandler.of((view, from, to, text) => {
@@ -245,7 +245,7 @@ export type EditorOptions = {
   onUpdate?: (view: EditorView) => void;
 };
 
-/** Everything that makes the note editor: markdown, live math, and the Latex Suite behaviours. */
+/** Everything that makes the note editor: markdown, live math, and the Latex Suite behaviors. */
 export function noteExtensions(o: EditorOptions): Extension[] {
   return [
     latexSuite(o.snippets),

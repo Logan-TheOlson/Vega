@@ -1,4 +1,4 @@
-import { normalise } from './expr';
+import { normalize } from './expr';
 import { numberOf, splitArgs, type Figure, type Problem, type View } from './figure';
 
 /**
@@ -67,11 +67,11 @@ const SPEC3: Record<string, { kind: Kind; sig: Slot[]; more?: number; rest?: Slo
 const IN_3D = new Set<Kind>(['point', 'segment', 'line', 'vector', 'polygon', 'slider', 'text']);
 export const COMMANDS = [...Object.keys(SPEC), ...Object.keys(SPEC3).filter((c) => !(c in SPEC))];
 
-export const COLORS: Record<string, string> = { red: '#e5484d', blue: '#3e63dd', green: '#30a46c', orange: '#f76b15', purple: '#a78bfa', yellow: '#e5c07b', pink: '#f783ac', gray: '#8b90c0', grey: '#8b90c0', text: 'text', accent: 'accent', black: 'text' };
+export const COLORS: Record<string, string> = { red: '#e5484d', blue: '#3e63dd', green: '#30a46c', orange: '#f76b15', purple: '#a78bfa', yellow: '#e5c07b', pink: '#f783ac', gray: '#8b90c0', text: 'text', accent: 'accent', black: 'text' };
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
-const val = (s: string): Arg => { const n = numberOf(s); return n === null ? { expr: normalise(s) } : { num: n }; };
+const val = (s: string): Arg => { const n = numberOf(s); return n === null ? { expr: normalize(s) } : { num: n }; };
 const flag = (v: string | undefined) => v !== undefined && v !== 'false' && v !== '0';
 
 /** The settings after a command, checked: what is wrong with them is said, and the rest still applies. */
@@ -108,7 +108,7 @@ export function parseData(items: string[]): Data | string {
   for (const [i, it] of items.entries()) { const v = numberOf(it); if (v === null) return `${it} is not a number or an (x, y) pair`; pts.push(i + 1, v); }
   return { pts, pairs: false };
 }
-/** Counts of values in equal bins, as bars: the bin centres and counts, and the bin width. */
+/** Counts of values in equal bins, as bars: the bin centers and counts, and the bin width. */
 export function histogram(values: number[], bins?: number): { pts: number[]; width: number } {
   const n = values.length, lo = Math.min(...values), hi = Math.max(...values);
   const k = Math.max(1, Math.min(200, Math.round(bins ?? Math.ceil(Math.log2(n)) + 1))), width = (hi - lo) / k || 1;
@@ -170,7 +170,7 @@ export function planFigure(fig: Figure): Plan {
       // a circle's second argument is a point on it, or a radius
       if (spec.kind === 'circle' && i === 1 && made.has(a)) slot = 'point';
       if (slot === 'str') { const m = /^"(.*)"$/s.exec(a); if (m) out.push({ str: m[1] }); else { bad(`text goes in quotes: ${a}`); failed = true; } }
-      else if (slot === 'expr') out.push({ expr: normalise(a) });
+      else if (slot === 'expr') out.push({ expr: normalize(a) });
       else if (slot === 'data') {
         const d = a.startsWith('[') && a.endsWith(']') ? parseData(splitArgs(a.slice(1, -1))) : lists.get(a) ?? `unknown list ${a}`;
         if (typeof d === 'string') { bad(d); failed = true; } else out.push({ pts: d.pts });

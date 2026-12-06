@@ -2,7 +2,7 @@ import { appendLine, rowsOf, setRow as setLine, toggleHidden } from '../figureto
 import type { Problem } from '../figure';
 
 /**
- * The list beside a figure (a Desmos-style panel): one editable row for each command, with its colour, a hide/show toggle
+ * The list beside a figure (a Desmos-style panel): one editable row for each command, with its color, a hide/show toggle
  * and a remove button, and an empty row at the bottom to add one. It only shows and edits lines of the figure's text; what
  * a change means for the text is the owner's to say (`change`).
  */
@@ -30,7 +30,7 @@ export class FigureList {
   }
 
   /** Shows the figure's current lines; a row being typed in keeps what is typed. */
-  update(body: string, colours: Map<number, string>, problems: Problem[]) {
+  update(body: string, colors: Map<number, string>, problems: Problem[]) {
     const lines = body.split('\n'), items = rowsOf(body);
     while (this.rows.length > items.length) { const r = this.rows.pop()!; clearTimeout(r.timer); r.el.remove(); }
     items.forEach(({ n, text }, i) => {
@@ -38,7 +38,7 @@ export class FigureList {
       r.n = n;
       if (document.activeElement !== r.input) r.input.value = text;
       const hidden = /\{[^{}]*\bhidden\b[^{}]*\}\s*$/.test(lines[n - 1]), bad = problems.find((p) => p.n === n);
-      r.dot.style.setProperty('--c', colours.get(n) ?? 'var(--muted)');
+      r.dot.style.setProperty('--c', colors.get(n) ?? 'var(--muted)');
       r.dot.classList.toggle('off', hidden);
       r.el.classList.toggle('bad', !!bad);
       r.el.title = bad ? bad.message : '';

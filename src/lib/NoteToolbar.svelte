@@ -173,24 +173,24 @@
     <button type="button" class="tb" class:on={active.italic} title="Italic (Ctrl+I)" aria-label="Italic" aria-pressed={active.italic} onmousedown={keep} onclick={() => { run('italic'); focus(); }}><span class="g g-I">I</span></button>
 
     <span class="tb-pop-host">
-      <button type="button" class="tb tb-drop tb-color" title="Text colour" aria-label="Text colour" aria-haspopup="dialog" aria-expanded={pop === 'text'} onmousedown={keep} onclick={() => openMenu('text')}>
+      <button type="button" class="tb tb-drop tb-color" title="Text color" aria-label="Text color" aria-haspopup="dialog" aria-expanded={pop === 'text'} onmousedown={keep} onclick={() => openMenu('text')}>
         <span class="tb-color-a">A<span class="bar" style:background={active.color ?? 'var(--text)'}></span></span>{@render chev()}
       </button>
       {#if pop === 'text'}
-        <div class="tb-pop colors" use:floatBelow role="dialog" aria-label="Text colour">
-          {#each TEXT_COLORS as c}<button type="button" class="swatch" style:background={c} aria-label="Colour {c}" onmousedown={keep} onclick={() => setColor('color', c)}></button>{/each}
-          <label class="swatch custom" title="Pick any colour"><input type="color" bind:value={customColor} onchange={() => setColor('color', customColor)} />＋</label>
-          <button type="button" class="tb-none" onmousedown={keep} onclick={() => setColor('color', null)}>Default colour</button>
+        <div class="tb-pop colors" use:floatBelow role="dialog" aria-label="Text color">
+          {#each TEXT_COLORS as c}<button type="button" class="swatch" style:background={c} aria-label="Color {c}" onmousedown={keep} onclick={() => setColor('color', c)}></button>{/each}
+          <label class="swatch custom" title="Pick any color"><input type="color" bind:value={customColor} onchange={() => setColor('color', customColor)} />＋</label>
+          <button type="button" class="tb-none" onmousedown={keep} onclick={() => setColor('color', null)}>Default color</button>
         </div>
       {/if}
     </span>
 
     <span class="tb-pop-host">
-      <button type="button" class="tb tb-drop tb-color" title="Highlight colour" aria-label="Highlight colour" aria-haspopup="dialog" aria-expanded={pop === 'highlight'} onmousedown={keep} onclick={() => openMenu('highlight')}>
+      <button type="button" class="tb tb-drop tb-color" title="Highlight color" aria-label="Highlight color" aria-haspopup="dialog" aria-expanded={pop === 'highlight'} onmousedown={keep} onclick={() => openMenu('highlight')}>
         <span class="tb-color-a"><span class="hl">ab</span><span class="bar" style:background={active.background ?? 'rgba(255,224,102,.8)'}></span></span>{@render chev()}
       </button>
       {#if pop === 'highlight'}
-        <div class="tb-pop colors" use:floatBelow role="dialog" aria-label="Highlight colour">
+        <div class="tb-pop colors" use:floatBelow role="dialog" aria-label="Highlight color">
           {#each HIGHLIGHTS as c}<button type="button" class="swatch" style:background={c} aria-label="Highlight {c}" onmousedown={keep} onclick={() => setColor('background-color', c)}></button>{/each}
           <button type="button" class="tb-none" onmousedown={keep} onclick={() => setColor('background-color', null)}>No highlight</button>
         </div>

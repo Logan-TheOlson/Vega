@@ -73,7 +73,7 @@ export function resolveMark(body: string, m: Mark): { from: number; to: number }
 
 export const round1 = (n: number) => Math.round(n * 10) / 10;
 
-/** Ramer–Douglas–Peucker: drops points that are within `eps` of the line between their neighbours. */
+/** Ramer–Douglas–Peucker: drops points that are within `eps` of the line between their neighbors. */
 export function simplify(pts: number[], eps = 0.8): number[] {
   const n = pts.length / 2;
   if (n <= 2) return pts.slice();

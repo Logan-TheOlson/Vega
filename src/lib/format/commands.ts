@@ -1,5 +1,5 @@
 /**
- * Word-style editing commands for a Markdown note: bold, lists, colours, alignment, tables…
+ * Word-style editing commands for a Markdown note: bold, lists, colors, alignment, tables…
  * Each takes the editor state and returns the transaction to apply (or null when there is nothing to do),
  * so they can be tested without an editor on screen.
  */
@@ -139,7 +139,7 @@ export function toggleUnderline(state: EditorState): Spec {
   return withChanges(state, changes);
 }
 
-// ---------- colour, highlight, font, size ----------
+// ---------- color, highlight, font, size ----------
 
 const OPEN_SPAN = /<span style="([^"]*)">$/;
 
@@ -219,7 +219,7 @@ export function setAlign(state: EditorState, align: Align): Spec {
   return withChanges(state, changes);
 }
 
-/** Removes bold, italic, underline, strikethrough, colours, fonts and alignment from the selection (or the current line). */
+/** Removes bold, italic, underline, strikethrough, colors, fonts and alignment from the selection (or the current line). */
 export function clearFormatting(state: EditorState): Spec {
   const math = findMath(state.doc.toString());
   const changes: ChangeSpec[] = [];

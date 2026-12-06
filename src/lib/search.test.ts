@@ -30,7 +30,7 @@ describe('plainText', () => {
 });
 
 describe('snippet', () => {
-  it('returns short text as is and centres long text on the match', () => {
+  it('returns short text as is and centers long text on the match', () => {
     expect(snippet('short text', ['short'])).toBe('short text');
     const long = `${'a '.repeat(60)}needle ${'b '.repeat(60)}`;
     const s = snippet(long, ['needle']);

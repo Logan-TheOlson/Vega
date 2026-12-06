@@ -31,7 +31,7 @@ export function parseTable(lines: string[]): Table | null {
   return { head, align, rows };
 }
 
-/** Whether a table can be drawn from its text alone: cells with HTML tags (colours, underline) are left as source. */
+/** Whether a table can be drawn from its text alone: cells with HTML tags (colors, underline) are left as source. */
 export const drawable = (t: Table) => ![...t.head, ...t.rows.flat()].some((c) => c.includes('<'));
 
 export type Part = { text: string; style?: 'b' | 'i' | 's' | 'code' | 'math' };

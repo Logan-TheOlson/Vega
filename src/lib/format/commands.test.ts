@@ -64,7 +64,7 @@ describe('bold, italic, strike, underline', () => {
   });
 });
 
-describe('colour, size, font', () => {
+describe('color, size, font', () => {
   it('wraps in a styled span', () => {
     expect(run('a [bc] d', (s) => setStyle(s, 'color', '#e55'))).toBe('a <span style="color:#e55">[bc]</span> d');
   });
@@ -181,7 +181,7 @@ describe('activeFormats', () => {
     expect(at('a <u>b|c</u> d').underline).toBe(true);
     expect(at('a b|c d').bold).toBe(false);
   });
-  it('reports colour, size, font, block and alignment', () => {
+  it('reports color, size, font, block and alignment', () => {
     const a = at('<span style="color:#e55;font-size:20px">x|</span>');
     expect(a.color).toBe('#e55');
     expect(a.size).toBe('20px');

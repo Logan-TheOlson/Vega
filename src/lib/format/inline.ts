@@ -1,6 +1,6 @@
 /**
  * Inline formatting that Markdown has no syntax for is written as small HTML tags, which every Markdown tool
- * leaves alone: <u>…</u>, and <span style="color:#e55;font-size:18px">…</span> for colour, highlight, font and size.
+ * leaves alone: <u>…</u>, and <span style="color:#e55;font-size:18px">…</span> for color, highlight, font and size.
  * Alignment is a comment at the end of a line: <!--center-->. This file finds those tags in a line of text.
  */
 
@@ -81,7 +81,7 @@ export function effectiveAlign(line: string): Align {
 
 /** The line without its alignment comment. */
 
-/** What formatting applies at `offset` in a line: underline, and the colour/size/font set by the spans around it. */
+/** What formatting applies at `offset` in a line: underline, and the color/size/font set by the spans around it. */
 export function inlineAt(line: string, offset: number): { underline: boolean; style: Map<string, string> } {
   let underline = false;
   const style = new Map<string, string>();
