@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anchorAt, bounds, emptyInk, gesture, isLoop, joinInk, parseInk, resolveAnchor, resolveMark, serializeInk, simplify, splitInk, strokePath, touches, wobble, type InkDoc } from './ink';
+import { anchorAt, bounds, emptyInk, externalizeInk, gesture, groupBox, inkImageNames, inlineInk, shiftGroup, isLoop, joinInk, parseInk, resolveAnchor, resolveMark, serializeInk, simplify, splitInk, strokePath, touches, wobble, type InkDoc } from './ink';
 
 const doc = (): InkDoc => ({
   v: 1,
@@ -9,6 +9,14 @@ const doc = (): InkDoc => ({
 
 describe('saving', () => {
   it('round-trips', () => { expect(parseInk(serializeInk(doc()))).toEqual(doc()); });
+  it('keeps the word a group hangs from, and does without it for older ink', () => {
+    const d = doc();
+    d.groups[0].at = 7;
+    expect(parseInk(serializeInk(d)).groups[0].at).toBe(7);
+    expect(parseInk(serializeInk(doc())).groups[0].at).toBeUndefined();
+    d.groups[0].at = -3;
+    expect(parseInk(serializeInk(d)).groups[0].at).toBeUndefined();
+  });
   it('is empty when there is nothing', () => { expect(serializeInk(emptyInk())).toBe(''); expect(parseInk('')).toEqual(emptyInk()); });
   it('drops what does not make sense', () => {
     const bad = JSON.stringify({ groups: [{ id: 'a', strokes: [{ pts: [1] }, { pts: [1, 'x'] }, { pts: [1, 2, 3, 4], color: 'red' }] }, { id: 5 }], marks: [{ kind: 'x', text: 'a', from: 0, to: 1 }, { kind: 'ul', text: 't', from: 3, to: 3 }] });
@@ -107,4 +115,37 @@ describe('gestures', () => {
     expect(isLoop(circle(0, 0, 20).slice(0, 30))).toBe(false);
   });
   it('a loop is never a highlight', () => { expect(gesture(circle(100, 50, 12), lh, true)?.kind).toBe('sweep'); });
+});
+
+describe('wrapping and boxes', () => {
+  it('measures the box round strokes, widths included', () => {
+    expect(groupBox({ strokes: [{ color: 'text', w: 2, pts: [0, 0, 10, 20] }] })).toEqual({ x0: -1, y0: -1, x1: 11, y1: 21 });
+    expect(groupBox({ strokes: [] })).toEqual({ x0: 0, y0: 0, x1: 0, y1: 0 });
+  });
+  it('keeps a valid wrap through saving and drops a bad one', () => {
+    const g = (wrap: unknown) => ({ id: 'a', anchor: null, edge: 'l', y: 0, wrap, strokes: [{ color: 'text', w: 2, pts: [0, 0, 1, 1] }] });
+    const ok = parseInk(JSON.stringify({ v: 1, groups: [g({ side: 'r', w: 120.4, rows: 3 })], marks: [] }));
+    expect(ok.groups[0].wrap).toEqual({ side: 'r', w: 120, rows: 3 });
+    expect(parseInk(JSON.stringify({ v: 1, groups: [g({ side: 'x', w: 1, rows: 1 })], marks: [] })).groups[0].wrap).toBeUndefined();
+  });
+  it('keeps a floating picture, measures it, moves it, and finds its name', () => {
+    const img = { src: 'images/0123456789abcdef.png', x: 4, y: 6, w: 100, h: 50 };
+    const doc = parseInk(JSON.stringify({ v: 1, groups: [{ id: 'p', anchor: null, edge: 'l', y: 0, img, strokes: [] }, { id: 'bad', anchor: null, edge: 'l', y: 0, img: { ...img, src: '../x.png' }, strokes: [] }], marks: [] }));
+    expect(doc.groups.map((g) => g.id)).toEqual(['p']);
+    expect(groupBox(doc.groups[0])).toEqual({ x0: 4, y0: 6, x1: 104, y1: 56 });
+    expect(shiftGroup(doc.groups[0], 10, -2).img).toMatchObject({ x: 14, y: 4 });
+    expect(inkImageNames(serializeInk(doc))).toEqual(['0123456789abcdef.png']);
+    expect(inkImageNames(undefined)).toEqual([]);
+  });
+  it('puts floating pictures into a backup and takes them out again', async () => {
+    const ink = serializeInk({ v: 1, marks: [], groups: [{ id: 'p', anchor: null, edge: 'l', y: 0, strokes: [], img: { src: 'images/0123456789abcdef.png', x: 0, y: 0, w: 50, h: 50 } }] });
+    const inlined = await inlineInk(ink, async () => new Uint8Array([1, 2, 3]));
+    expect(inlined).toContain('data:image/png;base64,AQID');
+    expect(await inlineInk(ink, async () => null)).toBe(ink); // missing file: left alone
+    let saved: Uint8Array | null = null;
+    const back = await externalizeInk(inlined, async (mime, bytes) => { saved = bytes; return mime === 'image/png' ? 'fedcba9876543210.png' : null; });
+    expect([...saved!]).toEqual([1, 2, 3]);
+    expect(back).toContain('images/fedcba9876543210.png');
+    expect(back).not.toContain('data:');
+  });
 });

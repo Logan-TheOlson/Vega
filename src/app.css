@@ -336,8 +336,8 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 :root { color-scheme: var(--scheme); }
 *::-webkit-scrollbar { width: 12px; height: 12px; }
 *::-webkit-scrollbar-track, *::-webkit-scrollbar-corner { background: transparent; }
-*::-webkit-scrollbar-thumb { background: #2b3172; border: 3px solid transparent; border-radius: 99px; background-clip: content-box; }
-*::-webkit-scrollbar-thumb:hover { background: #3d46a0; border: 3px solid transparent; background-clip: content-box; }
+*::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--muted) 38%, transparent); border: 3px solid transparent; border-radius: 99px; background-clip: content-box; }
+*::-webkit-scrollbar-thumb:hover, *::-webkit-scrollbar-thumb:active { background: color-mix(in srgb, var(--accent) 65%, transparent); border: 3px solid transparent; background-clip: content-box; }
 
 /* End date row in the repeat menu */
 .rp-end { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
@@ -489,7 +489,10 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 /* Note editor (CodeMirror) and typeset math */
 .note-editor { flex: 1; min-height: 220px; overflow: hidden; background: var(--field); border: 1px solid var(--line); border-radius: 8px; }
 .note-editor:focus-within { border-color: var(--accent); }
-.note-editor .cm-editor { height: 100%; }
+.note-editor { display: flex; flex-direction: column; }
+/* The editor is as tall as its text, so the panel around it is what scrolls (and the toolbar stays put above the text). */
+.note-editor .cm-editor { flex: 1 0 auto; height: auto; }
+.note-editor .cm-scroller { flex: 1 0 auto; overflow-y: hidden; }
 .cm-math-rendered { border-radius: 4px; padding: 0 2px; cursor: text; }
 .cm-math-rendered:hover { background: rgba(var(--accent-rgb), .1); }
 .cm-math-rendered.cm-math-display { display: block; text-align: center; padding: 6px 0; }
@@ -551,8 +554,8 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 @media (max-width: 760px) { .snip-head { display: none; } .snip { grid-template-columns: 22px 1fr 26px; } .snip-repl, .snip-mode, .snip-flags { grid-column: 2 / -1; } }
 
 /* ---------- note formatting ---------- */
-.note-editor-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
-.note-editor-wrap .note-editor { flex: 1; min-height: 200px; }
+.note-editor-wrap { flex: 1 0 auto; display: flex; flex-direction: column; gap: 6px; }
+.note-editor-wrap .note-editor { flex: 1 0 auto; min-height: 200px; }
 .note-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 5px 8px; background: var(--field); border: 1px solid var(--line); border-radius: 8px; }
 .tb-group { display: flex; align-items: center; gap: 2px; }
 .tb-group + .tb-group { padding-left: 10px; border-left: 1px solid var(--hi); }
@@ -577,7 +580,14 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .tb-pop.table label { display: flex; flex-direction: column; gap: 3px; font-size: .78rem; color: var(--muted); }
 .tb-pop.table input { width: 60px; }
 
+.cm-img-wrap { position: relative; display: inline-block; max-width: 100%; line-height: 0; vertical-align: middle; }
 .cm-note-image { max-width: 100%; max-height: 420px; border-radius: 6px; vertical-align: middle; cursor: pointer; }
+/* a picture that was given a width is as wide as it was set, however tall that makes it */
+.cm-note-image.sized { max-height: none; height: auto; }
+.cm-img-handle { position: absolute; right: 4px; bottom: 4px; width: 14px; height: 14px; border-radius: 4px; cursor: ew-resize; touch-action: none; opacity: 0; transition: opacity .15s;
+  background: var(--accent); border: 2px solid var(--bg, #000); box-shadow: 0 0 0 1px var(--line); }
+.cm-img-wrap:hover .cm-img-handle, .cm-img-handle:active { opacity: .9; }
+@media (pointer: coarse) { .cm-img-handle { opacity: .6; width: 22px; height: 22px; } }
 .cm-task-box { width: 15px; height: 15px; margin: 0 6px 0 0; vertical-align: -2px; accent-color: var(--accent); cursor: pointer; }
 .cm-task-done { color: var(--muted); }
 .cm-task-done .cm-task-box + * { text-decoration: line-through; }
@@ -669,7 +679,8 @@ h2.thead .listtoggle { vertical-align: middle; margin-right: 6px; }
 .trashbtn:hover, .trashbtn:focus-visible { color: var(--danger); background: var(--surface); border-color: var(--line); }
 
 /* the note toolbar stays on one line; when it is narrow the Insert label goes first */
-.note-toolbar { flex-wrap: nowrap; gap: 4px 6px; overflow-x: auto; scrollbar-width: thin; }
+.note-toolbar { flex-wrap: nowrap; gap: 4px 6px; overflow-x: auto; }
+.note-toolbar::-webkit-scrollbar { height: 8px; }
 .tb-group { flex: none; }
 .tb-group + .tb-group { padding-left: 6px; }
 .tb-sel.w-style { width: 98px; }
@@ -1049,7 +1060,6 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .mcell.out.today { background: linear-gradient(rgba(var(--accent-rgb), .08), rgba(var(--accent-rgb), .08)), var(--shade, var(--deep)); }
 
 /* ---- Ink: pen drawings and marks on a note ---- */
-.note-editor { container-type: inline-size; }
 .ink-layer { position: absolute; top: 0; left: 0; right: 0; z-index: 3; pointer-events: none; overflow: hidden; touch-action: none; }
 .ink-layer.on { pointer-events: auto; cursor: crosshair; }
 .ink-layer.eraser.on { cursor: cell; }
@@ -1057,16 +1067,41 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .ink-layer path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .ink-layer path.hl { opacity: .35; mix-blend-mode: multiply; }
 .ink-layer g.orphan { opacity: .35; }
-.ink-rule { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 5; }
+.ink-layer path.hit { stroke: transparent; pointer-events: none; }
+.ink-layer:not(.on) path.hit { pointer-events: stroke; cursor: pointer; }
+.ink-layer rect.hit { fill: transparent; pointer-events: none; touch-action: none; }
+.ink-layer:not(.on) rect.hit { pointer-events: fill; cursor: grab; }
+.ink-layer .ink-missing { fill: rgba(var(--accent-rgb), .08); stroke: var(--line); }
+.ink-layer .ink-handle { fill: var(--accent); stroke: var(--bg); stroke-width: 2; cursor: nwse-resize; pointer-events: auto; touch-action: none; }
+.ink-layer .ink-sel { fill: none; stroke: var(--accent); stroke-width: 1; stroke-dasharray: 4 4; }
+.ink-pick { position: absolute; display: flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); box-shadow: 0 4px 14px rgba(0, 0, 0, .25); pointer-events: auto; }
+.ink-pick .tb.on { color: var(--accent); background: rgba(var(--accent-rgb), .12); }
+.ink-pick svg path { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .ink-bar .swatches { gap: 6px; padding: 0 4px; }
 .ink-bar .swatch { width: 18px; height: 18px; border-radius: 50%; border: 2px solid transparent; }
 .ink-bar .swatch.on { border-color: var(--text); }
 .ink-bar .ink-done { margin-left: auto; border-left: 0; }
 .ink-bar .ink-orphans { font-size: .78rem; padding: 0 10px; }
 .ink-bar .tb:disabled { opacity: .4; pointer-events: none; }
-/* the margin: room beside the text, only on wide windows */
-@container (min-width: 640px) { .note-editor.gutter .cm-content { margin-right: 220px; } }
 /* marks on words */
 .ink-hl { background: color-mix(in srgb, var(--ink) 38%, transparent); border-radius: 3px; }
 .ink-ul { text-decoration: underline; text-decoration-color: var(--ink); text-decoration-thickness: 2px; text-underline-offset: 3px; }
 .ink-circle { box-shadow: 0 0 0 2px var(--ink); border-radius: 999px / 60%; padding: 0 .3em; margin: 0 -.05em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+
+/* ---- Importing a PDF or slides into a note ---- */
+.imp { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
+.imp-head { display: flex; align-items: center; gap: 8px; }
+.imp-head strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.imp-note { margin: 0; color: var(--muted); font-size: .85rem; }
+.imp-err { margin: 0; color: var(--danger, #ff6b6b); font-size: .85rem; }
+.imp-range { display: flex; align-items: center; gap: 8px; font-size: .88rem; }
+.imp-range input { flex: 1; min-width: 0; }
+.imp-range input[aria-invalid='true'] { border-color: var(--danger, #ff6b6b); }
+.imp-keep { display: flex; align-items: center; gap: 8px; font-size: .85rem; color: var(--muted); }
+.imp-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.imp-foot .imp-note { margin-right: auto; }
+
+/* The toolbar stays at the top of the view while the note is scrolled. */
+.note-editor-wrap > .note-toolbar { position: sticky; top: 0; z-index: 8; box-shadow: 0 6px 10px -8px rgba(0, 0, 0, .45); }
+/* the panel has 12px of padding above its content, which sticky respects; this takes the toolbar most of the way up, leaving a little air under the tab bar */
+.dock-body .note-editor-wrap > .note-toolbar { top: -8px; }

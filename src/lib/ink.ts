@@ -6,6 +6,8 @@
  * Strokes are stored in groups. A group is anchored to the start of a line of the note, and its strokes are measured from
  * that line's top, so the ink follows its paragraph when the text above it changes or the window is resized.
  */
+import { IMAGE_SRC, base64ToBytes, bytesToBase64, mimeOf } from './images';
+
 export type Stroke = {
   /** `text` (follows the theme), `accent`, or a #rrggbb color. */
   color: string;
@@ -22,12 +24,20 @@ export type Group = {
   id: string;
   /** Null once the line it belonged to is gone: the ink is kept, dimmed, until it is attached to a line again or erased. */
   anchor: Anchor | null;
-  /** x is measured from the text column's left edge (`l`) or from its right edge (`r`, for the margin). */
+  /** The word the ink hangs from: its offset from the start of that line. The strokes are measured from that word, so the ink follows it when the text reflows. Missing in older ink, which hangs from the top of the line. */
+  at?: number;
+  /** x is measured from the text column's left edge (`l`) or from its right edge (`r`: only drawings from the old margin, new ones are always `l`). */
   edge: 'l' | 'r';
   /** Where the group's origin was last seen, from the top of the note; used to show it while it has no anchor. */
   y: number;
+  /** Text wraps around the drawing: for `rows` lines from the anchor line, `w` pixels are kept free on the `side` the drawing is on. */
+  wrap?: Wrap;
+  /** A floating picture (a stored one, `images/<name>`) with its top left corner at `x`, `y` from the group's origin. Such a group may have no strokes. */
+  img?: FloatImg;
   strokes: Stroke[];
 };
+export type FloatImg = { src: string; x: number; y: number; w: number; h: number };
+export type Wrap = { side: 'l' | 'r'; w: number; rows: number };
 export type MarkKind = 'hl' | 'ul' | 'circle';
 export type Mark = { kind: MarkKind; color: string; from: number; to: number; /** the marked text, to find it again */ text: string };
 export type InkDoc = { v: 1; groups: Group[]; marks: Mark[] };
@@ -41,6 +51,66 @@ const num = (v: unknown, d = 0) => (typeof v === 'number' && Number.isFinite(v) 
 const KINDS: MarkKind[] = ['hl', 'ul', 'circle'];
 const COLOR = /^(text|accent|#[0-9a-fA-F]{6})$/;
 
+function wrapOf(w: any): Wrap | undefined {
+  if (!w || (w.side !== 'l' && w.side !== 'r')) return undefined;
+  return { side: w.side, w: Math.min(4000, Math.max(0, Math.round(num(w.w)))), rows: Math.min(200, Math.max(1, Math.floor(num(w.rows, 1)))) };
+}
+
+function imgOf(i: any): FloatImg | undefined {
+  if (!i || typeof i.src !== 'string' || !IMAGE_SRC.test(i.src)) return undefined;
+  const w = num(i.w), h = num(i.h);
+  return w >= 8 && h >= 8 ? { src: i.src, x: num(i.x), y: num(i.y), w: Math.min(4000, w), h: Math.min(4000, h) } : undefined;
+}
+
+/** Moves everything in a group (strokes and picture) by the same amount, for when the point it is measured from changes. */
+export const shiftGroup = (g: Group, dx: number, dy: number): Group => ({
+  ...g,
+  strokes: g.strokes.map((s) => ({ ...s, pts: s.pts.map((v, i) => round1(v + (i % 2 ? dy : dx))) })),
+  ...(g.img && { img: { ...g.img, x: round1(g.img.x + dx), y: round1(g.img.y + dy) } })
+});
+
+/** The names of the stored pictures floating in some ink, so they are not taken for unused. */
+export const inkImageNames = (ink: string | undefined): string[] =>
+  ink ? [...ink.matchAll(/images\/([0-9a-f]{16}\.(?:png|jpg|gif|webp))/g)].map((m) => m[1]) : [];
+
+const INK_REF = /("src":")images\/([0-9a-f]{16}\.(?:png|jpg|gif|webp))(")/g;
+const INK_DATA = /("src":")(data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+)(")/g;
+/** For backups: puts the floating pictures into the ink itself, so a backup is one self-contained file. */
+export async function inlineInk(ink: string, read: (name: string) => Promise<Uint8Array | null>): Promise<string> {
+  const names = inkImageNames(ink);
+  if (!names.length) return ink;
+  const uris = new Map<string, string>();
+  for (const n of new Set(names)) {
+    const bytes = await read(n).catch(() => null);
+    if (bytes) uris.set(n, `data:${mimeOf(n)};base64,${bytesToBase64(bytes)}`);
+  }
+  return ink.replace(INK_REF, (whole, a, name, z) => (uris.has(name) ? `${a}${uris.get(name)}${z}` : whole));
+}
+/** The opposite: moves floating pictures kept inside the ink out into files (`save` returns the stored name). One that cannot be stored stays. */
+export async function externalizeInk(ink: string, save: (mime: string, bytes: Uint8Array) => Promise<string | null>): Promise<string> {
+  if (!ink.includes('data:image/')) return ink;
+  const names = new Map<string, string | null>();
+  for (const m of ink.matchAll(INK_DATA)) {
+    if (names.has(m[2])) continue;
+    try { names.set(m[2], await save(`image/${m[3]}`, base64ToBytes(m[2].slice(m[2].indexOf(',') + 1)))); } catch { names.set(m[2], null); }
+  }
+  return ink.replace(INK_DATA, (whole, a, uri, _t, z) => { const n = names.get(uri); return n ? `${a}images/${n}${z}` : whole; });
+}
+
+/** The box around a group's strokes and picture, from the group's origin (stroke widths included). */
+export function groupBox(g: Pick<Group, 'strokes' | 'img'>): { x0: number; y0: number; x1: number; y1: number } {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  if (g.img) { x0 = g.img.x; y0 = g.img.y; x1 = g.img.x + g.img.w; y1 = g.img.y + g.img.h; }
+  for (const s of g.strokes) {
+    const r = s.w / 2;
+    for (let i = 0; i + 1 < s.pts.length; i += 2) {
+      x0 = Math.min(x0, s.pts[i] - r); x1 = Math.max(x1, s.pts[i] + r);
+      y0 = Math.min(y0, s.pts[i + 1] - r); y1 = Math.max(y1, s.pts[i + 1] + r);
+    }
+  }
+  return x0 > x1 ? { x0: 0, y0: 0, x1: 0, y1: 0 } : { x0, y0, x1, y1 };
+}
+
 /** Reads saved ink; anything that does not make sense is left out, never thrown. */
 export function parseInk(json: string | undefined | null): InkDoc {
   if (!json) return emptyInk();
@@ -52,13 +122,16 @@ export function parseInk(json: string | undefined | null): InkDoc {
     .map((g: any): Group => ({
       id: g.id,
       anchor: g.anchor && typeof g.anchor.text === 'string' ? { pos: Math.max(0, num(g.anchor.pos)), text: g.anchor.text } : null,
+      ...(typeof g.at === 'number' && g.at >= 0 && { at: Math.floor(g.at) }),
       edge: g.edge === 'r' ? 'r' : 'l',
       y: num(g.y),
+      ...(wrapOf(g.wrap) && { wrap: wrapOf(g.wrap) }),
+      ...(imgOf(g.img) && { img: imgOf(g.img) }),
       strokes: g.strokes
         .filter((s: any) => s && Array.isArray(s.pts) && s.pts.length >= 2 && s.pts.every((n: unknown) => typeof n === 'number' && Number.isFinite(n)))
         .map((s: any): Stroke => ({ color: COLOR.test(s.color) ? s.color : 'text', w: Math.min(40, Math.max(1, num(s.w, 2))), ...(s.hl === true && { hl: true }), pts: s.pts.slice(0, s.pts.length - (s.pts.length % 2)) }))
     }))
-    .filter((g: Group) => g.strokes.length);
+    .filter((g: Group) => g.strokes.length || g.img);
   const marks: Mark[] = (Array.isArray(raw.marks) ? raw.marks : [])
     .filter((m: any) => m && KINDS.includes(m.kind) && typeof m.text === 'string' && m.text && num(m.to) > num(m.from))
     .map((m: any): Mark => ({ kind: m.kind, color: COLOR.test(m.color) ? m.color : 'text', from: Math.max(0, num(m.from)), to: num(m.to), text: m.text }));

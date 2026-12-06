@@ -77,3 +77,17 @@ export async function inline(body: string, read: (name: string) => Promise<Uint8
   }
   return body.replace(REF, (whole, a, name, z) => (uris.has(name) ? `${a}${uris.get(name)}${z}` : whole));
 }
+
+// ---- Picture size ----
+
+const SIZED = /^([\s\S]*?)\s*\|\s*(\d{2,4})$/;
+/** A picture's alt text may end in `|width` (pixels), the way other note apps write a size: `![caption|320](images/…)`. */
+export function splitAlt(alt: string): { text: string; width: number | null } {
+  const m = SIZED.exec(alt);
+  return m ? { text: m[1], width: Number(m[2]) } : { text: alt, width: null };
+}
+/** The alt text with its width set (or taken off when null). */
+export function withWidth(alt: string, width: number | null): string {
+  const { text } = splitAlt(alt);
+  return width === null ? text : `${text}|${Math.round(width)}`;
+}

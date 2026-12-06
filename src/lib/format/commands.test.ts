@@ -3,7 +3,7 @@ import { EditorSelection, EditorState } from '@codemirror/state';
 import { GFM } from '@lezer/markdown';
 import { describe, expect, it } from 'vitest';
 import {
-  activeFormats, blockOf, clearFormatting, indentList, insertLink, insertTable, moveInTable, setAlign, setBlock, setStyle,
+  activeFormats, blockOf, clearFormatting, indentList, insertBlocks, insertLink, insertTable, moveInTable, setAlign, setBlock, setStyle,
   toggleBold, toggleItalic, toggleStrike, toggleUnderline, type Spec
 } from './commands';
 
@@ -188,4 +188,15 @@ describe('activeFormats', () => {
     expect(at('## He|llo <!--center-->')).toMatchObject({ block: 'h2', align: 'center' });
     expect(at('- [ ] t|odo').block).toBe('check');
   });
+});
+
+describe('insertBlocks', () => {
+  const put = (marked: string, text: string) => { const s = make(marked); return s.update(insertBlocks(s, text)!).state.doc.toString(); };
+  it('goes after the line the cursor is on, as its own paragraphs', () => {
+    expect(put('Intro|', '![a](x)\n\n![b](y)\n\n')).toBe('Intro\n\n![a](x)\n\n![b](y)\n\n');
+  });
+  it('does not stack blank lines when the note goes on', () => {
+    expect(put('Intro|\n\nMore', '![a](x)\n\n')).toBe('Intro\n\n![a](x)\n\nMore');
+  });
+  it('goes on an empty line as it is', () => { expect(put('|', '![a](x)\n\n')).toBe('![a](x)\n\n'); });
 });

@@ -120,6 +120,7 @@
           <NoteEditor value={active.body} snippets={() => snippetStore.compiled}
             onchange={(doc) => { active.body = doc; store.touchNote(active); }}
             onerror={(m) => store.showToast(m)}
+            attachSource={active.subjectId ? async (p) => { await store.addFiles(active.subjectId!, [p]); } : undefined}
             ink={active.ink}
             oninkchange={(s) => { if (s) active.ink = s; else delete active.ink; store.touchNote(active); }}
             images={{

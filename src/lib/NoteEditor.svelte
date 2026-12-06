@@ -8,8 +8,11 @@
   import InkLayer from './InkLayer.svelte';
   import InkBar from './InkBar.svelte';
   import { inkExtension } from './format/inkmarks';
+  import ImportPanel from './ImportPanel.svelte';
+  import Popover from './Popover.svelte';
+  import { open } from '@tauri-apps/plugin-dialog';
   import {
-    activeFormats, clearFormatting, indentList, insertImage, insertLink, insertTable, setAlign, setBlock, setStyle, toggleBold, toggleItalic,
+    activeFormats, clearFormatting, indentList, insertBlocks, insertImage, insertLink, insertTable, setAlign, setBlock, setStyle, toggleBold, toggleItalic,
     toggleStrike, toggleUnderline, type Active, type Block, type Spec
   } from './format/commands';
   import type { NoteImages } from './format/image';
@@ -21,7 +24,7 @@
    * The note editor: Markdown that renders as you type, with Word-style formatting (toolbar and shortcuts),
    * LaTeX math typeset in place, and the Latex Suite shortcuts (snippets, auto-fractions, Tab to jump, matrices).
    */
-  let { value, snippets, onchange, onerror = () => {}, images, ink, oninkchange }: {
+  let { value, snippets, onchange, onerror = () => {}, images, ink, oninkchange, attachSource }: {
     value: string;
     snippets: () => Compiled[];
     onchange: (doc: string) => void;
@@ -31,6 +34,8 @@
     /** The note's drawings (see `ink.ts`), and where to put them when they change. */
     ink?: string;
     oninkchange?: (ink: string) => void;
+    /** Keeps a copy of an imported PDF or slide file among the subject's files; absent when the note has no subject. */
+    attachSource?: (path: string) => Promise<void>;
   } = $props();
 
   let host = $state<HTMLDivElement>();
@@ -103,6 +108,17 @@
     }
   }
 
+  /** The PDF or slide file being brought in, once chosen. */
+  let importing = $state<string | null>(null);
+  async function pickPdf() {
+    try {
+      const picked = await open({ title: 'Import a PDF or slides', multiple: false, directory: false, filters: [{ name: 'PDF and slides', extensions: ['pdf', 'pptx', 'ppt', 'ppsx', 'pps', 'odp'] }] });
+      if (typeof picked === 'string') importing = picked;
+    } catch (e) {
+      onerror(e instanceof Error ? e.message : String(e));
+    }
+  }
+
   async function addImage(file: File) {
     try {
       apply(insertImage(view!.state, await images!.save(file), file.name.replace(/\.[^.]+$/, '')));
@@ -117,14 +133,20 @@
     <InkBar bind:tool bind:penColor bind:hlColor canUndo={layer.undoable()} canRedo={layer.redoable()} orphans={layer.orphans()}
       onundo={() => layer?.undo()} onredo={() => layer?.redo()} onreattach={() => layer?.reattach()} ondone={() => (drawing = false)} />
   {:else}
-  <NoteToolbar {active} {run} focus={() => view?.focus()} bind:linkOpen ondraw={() => (drawing = true)}
+  <NoteToolbar {active} {run} focus={() => view?.focus()} bind:linkOpen ondraw={() => (drawing = true)} onpdf={images ? pickPdf : undefined} onfloat={images ? (f) => layer?.addImage(f).catch((e) => onerror(e instanceof Error ? e.message : String(e))) : undefined}
     onlink={(url) => apply(insertLink(view!.state, url))}
     onimage={addImage}
     ontable={(r, c) => apply(insertTable(view!.state, r, c))}
     onundo={() => view && undo(view)} onredo={() => view && redo(view)} />
   {/if}
-  <div class="note-editor" class:gutter={drawing || layer?.hasMargin()} bind:this={host}></div>
+  <div class="note-editor" bind:this={host}></div>
+  {#if importing && images}
+    <Popover anchor={{ left: innerWidth / 2 - 190, right: innerWidth / 2 + 190, top: innerHeight / 5, bottom: innerHeight / 5 }} width={380} label="Import pages" onclose={() => (importing = null)}>
+      <ImportPanel path={importing} save={images.save} attach={attachSource} onclose={() => (importing = null)}
+        oninsert={(md) => view && apply(insertBlocks(view.state, md))} />
+    </Popover>
+  {/if}
   {#if inkView}
-    <InkLayer bind:this={layer} view={inkView} {ink} active={drawing} {tool} {penColor} {hlColor} onsave={(s) => oninkchange?.(s)} />
+    <InkLayer bind:this={layer} view={inkView} {ink} active={drawing} {tool} {penColor} {hlColor} {images} onsave={(s) => oninkchange?.(s)} />
   {/if}
 </div>

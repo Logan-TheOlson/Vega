@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bytesToBase64, externalize, fromDiskBody, imageName, imageNames, inline, toDiskBody } from './images';
+import { splitAlt, withWidth, bytesToBase64, externalize, fromDiskBody, imageName, imageNames, inline, toDiskBody } from './images';
 
 const png = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
 const uri = `data:image/png;base64,${bytesToBase64(png)}`;
@@ -44,5 +44,22 @@ describe('moving pictures out of and back into the text', () => {
   it('puts them back for a backup', async () => {
     const out = await inline('![a](images/aaaaaaaaaaaaaaaa.png) ![b](images/bbbbbbbbbbbbbbbb.png)', async (n) => (n.startsWith('a') ? png : null));
     expect(out).toBe(`![a](${uri}) ![b](images/bbbbbbbbbbbbbbbb.png)`);
+  });
+});
+
+describe('picture size', () => {
+  it('reads a width off the end of the alt text', () => {
+    expect(splitAlt('Page 2: Mitosis|420')).toEqual({ text: 'Page 2: Mitosis', width: 420 });
+    expect(splitAlt('a | 300')).toEqual({ text: 'a', width: 300 });
+    expect(splitAlt('plain')).toEqual({ text: 'plain', width: null });
+    expect(splitAlt('')).toEqual({ text: '', width: null });
+    expect(splitAlt('|250')).toEqual({ text: '', width: 250 });
+  });
+  it('does not take other bars or tiny numbers as a size', () => { expect(splitAlt('a|b')).toEqual({ text: 'a|b', width: null }); expect(splitAlt('a|5')).toEqual({ text: 'a|5', width: null }); });
+  it('sets and clears it', () => {
+    expect(withWidth('cap', 321.6)).toBe('cap|322');
+    expect(withWidth('cap|100', 200)).toBe('cap|200');
+    expect(withWidth('cap|100', null)).toBe('cap');
+    expect(withWidth('', 200)).toBe('|200');
   });
 });

@@ -15,7 +15,7 @@ import {
 } from './commands';
 import { touchesSelection } from './focus';
 import { imageFiles, type NoteImages } from './image';
-import { IMAGE_SRC } from '../images';
+import { IMAGE_SRC, splitAlt, withWidth } from '../images';
 import { effectiveAlign, lineAlign, scanInline, styleString } from './inline';
 
 export type RichTextOptions = {
@@ -54,24 +54,57 @@ class ImageWidget extends WidgetType {
   constructor(readonly src: string, readonly alt: string, readonly images?: NoteImages) { super(); }
   eq(o: ImageWidget) { return o.src === this.src && o.alt === this.alt; }
   toDOM(view: EditorView) {
+    const { text, width } = splitAlt(this.alt);
+    const wrap = document.createElement('span');
+    wrap.className = 'cm-img-wrap';
     const img = document.createElement('img');
     if (IMAGE_SRC.test(this.src)) {
       // a stored picture: fetched from its file
       this.images?.url(this.src).then((u) => { if (u) img.src = u; else img.title = 'Picture not found'; }).catch(() => (img.title = 'Picture not found'));
     } else img.src = this.src;
-    img.alt = this.alt;
+    img.alt = text;
     img.className = 'cm-note-image';
     img.draggable = false;
+    if (width) { img.style.width = `${width}px`; img.classList.add('sized'); }
+    /** The picture's link in the note, starting where this widget is. */
+    const link = () => {
+      const from = view.posAtDOM(wrap);
+      const line = view.state.doc.lineAt(from);
+      const m = /^!\[([^\]]*)\]\([^)]*\)/.exec(line.text.slice(from - line.from));
+      return m ? { from, alt: m[1], length: m[0].length } : null;
+    };
     // Clicking selects the whole picture, so Backspace removes it.
     img.addEventListener('mousedown', (e) => {
       e.preventDefault();
-      const from = view.posAtDOM(img);
-      const line = view.state.doc.lineAt(from);
-      const m = /!\[[^\]]*\]\([^)]*\)/.exec(line.text.slice(from - line.from));
-      if (m) view.dispatch({ selection: { anchor: from, head: from + m[0].length } });
+      const l = link();
+      if (l) view.dispatch({ selection: { anchor: l.from, head: l.from + l.length } });
       view.focus();
     });
-    return img;
+    // The corner handle sets the width: dragging it follows the pointer, and the note is changed when it is let go.
+    const handle = document.createElement('span');
+    handle.className = 'cm-img-handle';
+    handle.title = 'Drag to resize (double-click for the original size)';
+    const resize = (w: number | null) => {
+      const l = link();
+      if (l) view.dispatch({ changes: { from: l.from + 2, to: l.from + 2 + l.alt.length, insert: withWidth(l.alt, w) } });
+    };
+    handle.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const x0 = e.clientX, w0 = img.getBoundingClientRect().width;
+      const max = Math.max(80, (view.contentDOM.clientWidth || 800) - 8);
+      let w = w0;
+      handle.setPointerCapture(e.pointerId);
+      const move = (m: PointerEvent) => { w = Math.max(48, Math.min(max, w0 + m.clientX - x0)); img.style.width = `${w}px`; img.classList.add('sized'); };
+      const up = () => { handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', up); handle.removeEventListener('pointercancel', up); resize(w); };
+      handle.addEventListener('pointermove', move);
+      handle.addEventListener('pointerup', up);
+      handle.addEventListener('pointercancel', up);
+    });
+    handle.addEventListener('dblclick', (e) => { e.preventDefault(); e.stopPropagation(); resize(null); });
+    handle.addEventListener('mousedown', (e) => { e.preventDefault(); e.stopPropagation(); });
+    wrap.append(img, handle);
+    return wrap;
   }
   ignoreEvent() { return true; }
 }

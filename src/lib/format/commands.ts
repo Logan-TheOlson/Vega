@@ -249,6 +249,15 @@ export function insertImage(state: EditorState, src: string, alt = 'image'): Spe
   return { changes: { from: r.from, to: r.to, insert }, selection: { anchor: r.from + insert.length }, userEvent: 'input.paste' };
 }
 
+/** Several blocks of text (such as the pictures of an imported PDF) as their own paragraphs, after the line the cursor is on. */
+export function insertBlocks(state: EditorState, text: string): Spec {
+  const line = state.doc.lineAt(state.selection.main.to);
+  const at = line.text.trim() ? line.to : line.from;
+  // one blank line before and after: the text ends in its own, unless the note already goes on with a line break
+  const insert = (line.text.trim() ? '\n\n' : '') + text.trimEnd() + (state.doc.sliceString(at, at + 1) === '\n' ? '' : '\n\n');
+  return { changes: { from: at, to: at, insert }, selection: { anchor: at + insert.length }, userEvent: 'input.paste' };
+}
+
 /** A Markdown table with a header row; the cursor lands in the first header cell. */
 export function insertTable(state: EditorState, rows: number, cols: number): Spec {
   const r = state.selection.main;
