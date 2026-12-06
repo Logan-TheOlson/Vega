@@ -210,6 +210,10 @@
       {#if pop === 'align'}{@render menu(alignItems)}{/if}
     </span>
 
+  </div>
+
+  <div class="tb-group tb-end">
+    {#if ondraw}<button type="button" class="tb" title="Mark up the text" aria-label="Mark up the text" onclick={ondraw}>{@render icon('pen')}</button>{/if}
     <span class="tb-pop-host">
       <button type="button" class="tb tb-drop" title="Insert: link, picture, table" aria-label="Insert" aria-haspopup="menu" aria-expanded={pop === 'insert'} onmousedown={keep} onclick={() => openMenu('insert')}>
         <span class="tb-insert">＋</span><span class="tb-label">Insert</span>{@render chev()}
@@ -249,7 +253,6 @@
         {/if}
       {/if}
     </span>
-    {#if ondraw}<button type="button" class="tb" title="Mark up the text" aria-label="Mark up the text" onclick={ondraw}>{@render icon('pen')}</button>{/if}
     <input bind:this={fileInput} type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden onchange={pickImage} />
   </div>
 </div>

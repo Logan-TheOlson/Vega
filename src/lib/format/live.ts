@@ -65,7 +65,9 @@ class ImageWidget extends WidgetType {
     img.alt = text;
     img.className = 'cm-note-image';
     img.draggable = false;
-    if (width) { img.style.width = `${width}px`; img.classList.add('sized'); }
+    // The wrapper sets the size: three quarters of the note's width (never bigger than the picture itself), or the width it was given.
+    if (width) wrap.style.width = `${width}px`;
+    else img.addEventListener('load', () => wrap.style.setProperty('--nat', `${img.naturalWidth}px`));
     /** The picture's link in the note, starting where this widget is. */
     const link = () => {
       const from = view.posAtDOM(wrap);
@@ -83,7 +85,7 @@ class ImageWidget extends WidgetType {
     // The corner handle sets the width: dragging it follows the pointer, and the note is changed when it is let go.
     const handle = document.createElement('span');
     handle.className = 'cm-img-handle';
-    handle.title = 'Drag to resize (double-click for the original size)';
+    handle.title = 'Drag to resize (double-click for the default size)';
     const resize = (w: number | null) => {
       const l = link();
       if (l) view.dispatch({ changes: { from: l.from + 2, to: l.from + 2 + l.alt.length, insert: withWidth(l.alt, w) } });
@@ -91,12 +93,21 @@ class ImageWidget extends WidgetType {
     handle.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      const x0 = e.clientX, w0 = img.getBoundingClientRect().width;
+      const x0 = e.clientX, w0 = wrap.getBoundingClientRect().width;
       const max = Math.max(80, (view.contentDOM.clientWidth || 800) - 8);
-      let w = w0;
+      let w = w0, frame = 0;
       handle.setPointerCapture(e.pointerId);
-      const move = (m: PointerEvent) => { w = Math.max(48, Math.min(max, w0 + m.clientX - x0)); img.style.width = `${w}px`; img.classList.add('sized'); };
-      const up = () => { handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', up); handle.removeEventListener('pointercancel', up); resize(w); };
+      wrap.classList.add('resizing');
+      // follows the pointer once per frame, from the pointer's latest position
+      const show = () => { frame = 0; wrap.style.width = `${w}px`; };
+      const move = (m: PointerEvent) => { w = Math.max(48, Math.min(max, w0 + m.clientX - x0)); if (!frame) frame = requestAnimationFrame(show); };
+      const up = () => {
+        handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', up); handle.removeEventListener('pointercancel', up);
+        cancelAnimationFrame(frame);
+        wrap.classList.remove('resizing');
+        wrap.style.width = `${w}px`;
+        resize(Math.round(w));
+      };
       handle.addEventListener('pointermove', move);
       handle.addEventListener('pointerup', up);
       handle.addEventListener('pointercancel', up);

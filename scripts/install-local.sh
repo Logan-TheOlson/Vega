@@ -39,4 +39,13 @@ Categories=Office;
 DESKTOP
 update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
 
+# AppImageLauncher notices the replaced file a moment later and adds its own "Vega (1)" entry beside ours; take it away again.
+(
+  for _ in 1 2 3 4 5 6 7 8; do
+    sleep 4
+    rm -f "$HOME"/.local/share/applications/appimagekit_*-Vega.desktop "$HOME"/.local/share/icons/hicolor/*/apps/appimagekit_*_vega.png
+  done
+  update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
+) >/dev/null 2>&1 &
+
 echo "Installed $DEST/Vega.AppImage ($(du -h "$DEST/Vega.AppImage" | cut -f1))"
