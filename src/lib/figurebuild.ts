@@ -162,6 +162,10 @@ export function planFigure(fig: Figure): Plan {
     let args = l.args;
     if (spec.kind === 'curve' && args.length === 5 && IDENT.test(args[2])) args = [args[0], args[1], args[3], args[4]]; // Curve(x(t), y(t), t, a, b)
     if (spec.kind === 'circle' && args.length === 3) args = [`(${args[0]}, ${args[1]})`, args[2]]; // Circle(x, y, r)
+    // coordinates in place of points: Segment(0, 0, 1, 1), Polygon(0, 0, 4, 0, 0, 3)
+    if (spec.sig.length ? spec.sig.every((t) => t === 'point') && args.length === spec.sig.length * 2 : spec.rest === 'point' && args.length >= 6 && args.length % 2 === 0) {
+      if (args.every((x) => 'num' in val(x))) args = args.flatMap((_, i) => (i % 2 ? [] : [`(${args[i]}, ${args[i + 1]})`]));
+    }
     const max = spec.sig.length + (spec.more ?? 0), min = spec.rest ? spec.min ?? 0 : spec.sig.length;
     if (args.length < min || (!spec.rest && args.length > max)) { bad(`${l.cmd} takes ${spec.rest ? `at least ${min}` : min === max ? min : `${min} to ${max}`} arguments`); continue; }
     const out: Arg[] = [];

@@ -1,7 +1,7 @@
 import katex from 'katex';
 import { findSnippet, type Compiled } from '../latex/snippets';
 import { rowTex } from '../figuretex';
-import { appendLine, fieldsOf, fromFields, helpFor, hintsOf, isHeader, isPointPart, moveBlock, rowsOf, setRow as setLine, suggest, template, toggleHidden, type Fields } from '../figuretools';
+import { appendLine, fieldsOf, fromFields, helpFor, hintsOf, isHeader, isPointPart, layoutOf, moveBlock, rowsOf, setRow as setLine, suggest, template, toggleHidden, type Fields } from '../figuretools';
 import type { Problem } from '../figure';
 
 /**
@@ -24,7 +24,7 @@ const ICONS: Record<string, string> = {
 };
 /** A slider's filled part runs up to its thumb (the page's own styles read this). */
 const fillRange = (i: HTMLInputElement) => { const lo = Number(i.min), hi = Number(i.max); i.style.setProperty('--p', String(hi > lo ? (Number(i.value) - lo) / (hi - lo) : 0)); };
-const size = (a: HTMLInputElement) => { a.style.width = `calc(${Math.max(1, (a.value || a.placeholder).length)}ch + 10px)`; };
+const size = (a: HTMLInputElement) => { a.style.width = `calc(${Math.max(1, Math.min(a.value.length || a.placeholder.length, 12))}ch + 10px)`; };
 const OTHER = D('<rect x="6" y="6" width="12" height="12" rx="2"/>');
 
 /** Where the note's snippets come from (set by the note editor), so an equation typed in the list expands them too. */
@@ -92,7 +92,7 @@ const field = (parent: HTMLElement, done: (templated: boolean) => void = () => {
 export class FigureList {
   readonly dom = document.createElement('div'); // the list at the left of the figure
   private body = row('cm-figure-rows', this.dom);
-  private rows: { el: HTMLElement; input: HTMLInputElement; dot: HTMLButtonElement; n: number; shown?: string; fields?: Fields; kind?: string; math: HTMLElement; info: HTMLElement; help: HTMLElement; timer?: ReturnType<typeof setTimeout> }[] = [];
+  private rows: { el: HTMLElement; input: HTMLInputElement; dot: HTMLButtonElement; n: number; shown?: string; fields?: Fields; kind?: string; math: HTMLElement; info: HTMLElement; warn: HTMLElement; help: HTMLElement; timer?: ReturnType<typeof setTimeout> }[] = [];
   private add: HTMLInputElement;
   private names = document.createElement('datalist'); // the figure's points, offered in the fields that take one
   private static count = 0;
@@ -164,7 +164,8 @@ export class FigureList {
       r.dot.classList.toggle('off', hidden);
       r.el.classList.toggle('bad', !!bad);
       const head = /(?:^|=)\s*([A-Za-z]\w*)\s*\(/.exec(text)?.[1];
-      r.help.textContent = [bad?.message, head && helpFor(head)].filter(Boolean).join('\n');
+      r.warn.textContent = bad?.message ?? '';
+      r.help.textContent = head ? helpFor(head) : '';
     });
     this.arrange((this.shown = { all, heads }).all, heads);
     this.focusBox?.focus();
@@ -261,26 +262,33 @@ export class FigureList {
     if (r.shown !== key) {
       r.shown = key;
       const wrap = document.createElement('div'); wrap.className = 'cm-figure-args';
-      const label = document.createElement('span'); label.textContent = `${f.pre.trim()}${/=$/.test(f.pre.trim()) ? ' ' : ''}(`;
-      wrap.append(label);
-      f.args.forEach((_, i) => {
-        const a = document.createElement('input'); a.className = 'cm-figure-arg'; a.spellcheck = false; a.autocomplete = 'off';
-        const hint = hintsOf(f.pre.replace(/^.*?([A-Za-z]\w*)$/, '$1'))[i] ?? '';
-        a.placeholder = hint; a.title = hint;
-        if (isPointPart(hint)) a.setAttribute('list', this.names.id);
-        a.addEventListener('input', () => { size(a); clearTimeout(timer); timer = setTimeout(save, 250); });
-        a.addEventListener('blur', () => { if (timer) save(); });
-        a.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter') a.blur();
-          else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && Number.isFinite(Number(a.value)) && a.value.trim()) { // (a number steps)
-            e.preventDefault();
-            a.value = String(Number((Number(a.value) + (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 0.1 : 1)).toFixed(6)));
-            size(a); clearTimeout(timer); timer = setTimeout(save, 250);
-          }
+      const word = /(?:^|=)\s*([A-Za-z]\w*)\s*$/.exec(f.pre.trim())?.[1] ?? '', named = /^\s*([A-Za-z][\w']*)\s*=/.exec(f.pre)?.[1];
+      const title = document.createElement('span'); title.className = 'cm-figure-title'; title.textContent = word ? (named && named !== word ? `${named} · ${word}` : word) : (named ?? '');
+      wrap.append(title);
+      const layout = layoutOf(word, f.args.length) ?? [['', ...f.args.map(() => '')]]; // (no known layout: the fields alone)
+      for (const [label, ...hints] of layout) {
+        const group = document.createElement('span'); group.className = 'cm-figure-field';
+        if (label) { const l = document.createElement('span'); l.className = 'cm-figure-label'; l.textContent = label; group.append(l); }
+        if (hints.length > 1) group.append('(');
+        hints.forEach((hint, k) => {
+          const a = document.createElement('input'); a.className = 'cm-figure-arg'; a.spellcheck = false; a.autocomplete = 'off';
+          a.placeholder = hint; a.title = [label, hint].filter(Boolean).join(': ');
+          if (isPointPart(hint)) a.setAttribute('list', this.names.id);
+          a.addEventListener('input', () => { size(a); clearTimeout(timer); timer = setTimeout(save, 250); });
+          a.addEventListener('blur', () => { if (timer) save(); });
+          a.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') a.blur();
+            else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && Number.isFinite(Number(a.value)) && a.value.trim()) { // (a number steps)
+              e.preventDefault();
+              a.value = String(Number((Number(a.value) + (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 0.1 : 1)).toFixed(6)));
+              size(a); clearTimeout(timer); timer = setTimeout(save, 250);
+            }
+          });
+          group.append(k ? ', ' : '', a);
         });
-        wrap.append(i ? ', ' : '', a);
-      });
-      wrap.append(')');
+        if (hints.length > 1) group.append(')');
+        wrap.append(group);
+      }
       let timer: ReturnType<typeof setTimeout> | undefined;
       const save = () => { clearTimeout(timer); timer = undefined; const n = r.n, line = fromFields(r.fields!, [...wrap.querySelectorAll('input')].map((a) => a.value.trim())); this.change((b) => setLine(b, n, line)); };
       r.math.replaceChildren(wrap);
@@ -298,8 +306,9 @@ export class FigureList {
     el.insertBefore(math, input);
     const info = row('cm-figure-info', el); // what the object works out to (see figureinfo.ts)
     info.hidden = true;
-    const help = row('cm-figure-help', el); // how the command is written (shown while it is being edited, or when it is wrong)
-    const r = { el, input, dot, math, info, help, n: 0 } as FigureList['rows'][number];
+    const warn = row('cm-figure-warn', el); // what is wrong with the line
+    const help = row('cm-figure-help', el); // how the command is written (a note beside the row while it is being edited)
+    const r = { el, input, dot, math, info, warn, help, n: 0 } as FigureList['rows'][number];
     math.addEventListener('mousedown', (e) => { if ((e.target as HTMLElement).closest('input')) return; e.preventDefault(); el.classList.add('editing'); input.focus(); });
     input.addEventListener('blur', () => el.classList.remove('editing'));
     input.addEventListener('input', () => { expandSnippet(input); clearTimeout(r.timer); r.timer = setTimeout(save, 300); });

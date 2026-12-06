@@ -124,24 +124,59 @@ export function suggest(text: string, cursor: number): { from: number; items: ty
 }
 /** What a command's arguments are called (as a hint in its empty fields). */
 export const hintsOf = (head: string): string[] => COMMANDS.find((c) => c.name.toLowerCase() === head.toLowerCase())?.sig.split(', ') ?? [];
-/** A command with its arguments left empty, for a command that shows its arguments as fields (`Circle(, )`); null for the others. */
-export function template(name: string): string | null {
-  const n = hintsOf(name).length;
-  return n && FIELD_KINDS.has(name.toLowerCase()) ? `${name}(${', '.repeat(n - 1)})` : null;
+
+// ---- how a row lays its fields out: `Circle: Position (x, y)  Radius (r)` ----
+
+const PT = 'A or (x, y)';
+type Group = [label: string, ...hints: string[]];
+/** For each command, the ways its arguments can be grouped (the first is what completing a command starts with). A group has a label and a hint for each field in it. */
+const LAYOUTS: Record<string, Group[][]> = {
+  '': [[['Position', 'x', 'y']], [['Position', 'x', 'y', 'z']]],
+  Circle: [[['Position', 'x', 'y'], ['Radius', 'r']], [['Center', PT], ['Radius', 'r or point']]],
+  Sphere: [[['Center', PT], ['Radius', 'r']]],
+  Segment: [[['From', PT], ['To', PT]], [['From', 'x', 'y'], ['To', 'x', 'y']]],
+  Vector: [[['From', PT], ['To', PT]], [['From', 'x', 'y'], ['To', 'x', 'y']]],
+  Line: [[['Through', PT], ['and', PT]], [['Through', 'x', 'y'], ['and', 'x', 'y']]],
+  Ray: [[['Start', PT], ['Through', PT]], [['Start', 'x', 'y'], ['Through', 'x', 'y']]],
+  Midpoint: [[['Of', PT], ['and', PT]], [['Of', 'x', 'y'], ['and', 'x', 'y']]],
+  Perpendicular: [[['Through', PT], ['To line', 'line']]],
+  Parallel: [[['Through', PT], ['To line', 'line']]],
+  Intersect: [[['Of', 'a'], ['and', 'b']]],
+  Angle: [[['From', PT], ['Vertex', PT], ['To', PT]]],
+  Arc: [[['Center', PT], ['From', PT], ['To', PT]]],
+  Bisector: [[['From', PT], ['Vertex', PT], ['To', PT]]],
+  Ellipse: [[['Focus', PT], ['Focus', PT], ['Through', PT]]],
+  Plane: [[['Through', PT], ['', PT], ['', PT]]],
+  Glider: [[['On', 'object']]]
+};
+/** The groups of fields for a command (`head` is empty for a bare point) with this many arguments, or null when there is no such layout. */
+export function layoutOf(head: string, n: number): Group[] | null {
+  const key = Object.keys(LAYOUTS).find((k) => k.toLowerCase() === head.toLowerCase());
+  if (key === undefined) return head.toLowerCase() === 'polygon' && n >= 3 ? [['Corners', ...Array<string>(n).fill(PT)]] : null;
+  return LAYOUTS[key].find((l) => l.reduce((t, g) => t + g.length - 1, 0) === n) ?? null;
 }
-/** Whether an argument is a point (so a name from the figure, or coordinates, fit in it). */
-export const isPointPart = (hint: string) => /^(center|point|object|[A-Z]\d?$)/.test(hint);
+/** A command with its arguments left empty, for a command that shows its arguments as fields (`Circle(, , )`); null for the others. */
+export function template(name: string): string | null {
+  if (!FIELD_KINDS.has(name.toLowerCase())) return null;
+  const first = LAYOUTS[Object.keys(LAYOUTS).find((k) => k.toLowerCase() === name.toLowerCase()) ?? '']?.[0];
+  const n = first ? first.reduce((t, g) => t + g.length - 1, 0) : hintsOf(name).length;
+  return n ? `${name}(${', '.repeat(n - 1)})` : null;
+}
+/** Whether a field takes a point (so the figure's point names are offered in it). */
+export const isPointPart = (hint: string) => hint === PT || /^(center|point|object)/.test(hint);
 const TIPS: Record<string, string> = {
   Slider: 'start is where it begins; step is optional',
-  Circle: 'give a point on it, or a radius (a number)',
+  Circle: 'give a radius, or a point it passes through',
   Curve: 'x(t) and y(t) are formulas in t',
   Fill: 'f is the name of a function, a and b where to fill between',
   Riemann: 'f is the name of a function, n how many bars'
 };
-/** How to write a command, as one line: its arguments, and what goes in them. */
+/** How to write a command: what goes in its fields, and a word on points. */
 export function helpFor(head: string): string {
   const c = COMMANDS.find((x) => x.name.toLowerCase() === head.toLowerCase());
   if (!c) return '';
-  const tip = [c.sig.split(', ').some(isPointPart) ? 'a point is a name (A) or coordinates like (1, 2)' : '', TIPS[c.name] ?? ''].filter(Boolean).join('; ');
-  return `${c.name}(${c.sig})${tip ? ` — ${tip}` : ''}`;
+  const layouts = LAYOUTS[c.name] ?? [];
+  const shape = layouts.length ? layouts.map((l) => l.map((g) => `${g[0] ? `${g[0]} ` : ''}(${g.slice(1).join(', ')})`).join(' · ')).join('\nor ') : `${c.name}(${c.sig})`;
+  const tip = [layouts.some((l) => l.some((g) => g.includes(PT))) ? 'a point is a name (A) or coordinates like (1, 2)' : '', TIPS[c.name] ?? ''].filter(Boolean).join('; ');
+  return `${c.name}: ${shape}${tip ? `\n${tip}` : ''}`;
 }

@@ -1,7 +1,7 @@
 import { withLocked } from './figure';
 import { ellipseStats, polygonStats } from './format/figureinfo';
 import { fromLatex, rowTex, toTex } from './figuretex';
-import { isHeader, moveBlock, fieldsOf, fromFields, suggest, template } from './figuretools';
+import { isHeader, moveBlock, fieldsOf, fromFields, suggest, template, layoutOf, helpFor } from './figuretools';
 import { rowsOf, setRow, toggleHidden, addDragged, addPoint } from './figuretools';
 import { describe, expect, it } from 'vitest';
 import { findFigures, movePoint, newFigureText, niceStep, parseFigure, splitArgs, tidy } from './figure';
@@ -419,6 +419,25 @@ describe('points written where they are used', () => {
   });
 });
 
+describe('row layouts', () => {
+  it('groups a command\'s fields by what they mean', () => {
+    expect(layoutOf('Circle', 3)).toEqual([['Position', 'x', 'y'], ['Radius', 'r']]);
+    expect(layoutOf('circle', 2)?.[0][0]).toBe('Center');
+    expect(layoutOf('', 2)).toEqual([['Position', 'x', 'y']]);
+    expect(layoutOf('Polygon', 4)).toHaveLength(1);
+    expect(layoutOf('Circle', 5)).toBeNull();
+    expect(layoutOf('Fill', 3)).toBeNull();
+  });
+  it('says how a command is written', () => {
+    expect(helpFor('Circle')).toMatch(/Position \(x, y\) · Radius \(r\)\nor Center/);
+  });
+  it('takes coordinates in place of points', () => {
+    const { ops, problems } = planFigure(parseFigure('s = Segment(0, 0, 1, 1)\np = Polygon(0, 0, 4, 0, 0, 3)'));
+    expect(problems).toEqual([]);
+    expect(ops.filter((o) => o.kind === 'point')).toHaveLength(5);
+  });
+});
+
 describe('row fields and completion', () => {
   it('splits a row into its arguments and keeps the rest', () => {
     expect(fieldsOf('A = (1, -2.5)', 'point')).toEqual({ pre: 'A = ', args: ['1', '-2.5'], post: '' });
@@ -430,7 +449,8 @@ describe('row fields and completion', () => {
     expect(fieldsOf('Circle(A, )', 'circle')?.args).toEqual(['A', '']);
     expect(fieldsOf('q = Circle(, )')?.pre).toBe('q = Circle');
     expect(fieldsOf('q = Slider(, )')).toBeNull();
-    expect(template('Circle')).toBe('Circle(, )');
+    expect(template('Circle')).toBe('Circle(, , )');
+    expect(template('Segment')).toBe('Segment(, )');
     expect(template('Slider')).toBeNull();
     expect(fieldsOf('A = Point(1)', 'point')).toBeNull();
     expect(fieldsOf('A = (1, 2) + 3', 'point')).toBeNull();
