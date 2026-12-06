@@ -974,14 +974,15 @@ body.sub-dragging, body.sub-dragging * { cursor: grabbing !important; user-selec
 .chip.completing .cbox { background: var(--c); }
 
 /* Theme picker in Settings */
-.themes { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 0; }
-.theme-wrap { position: relative; display: inline-flex; }
+.themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(112px, calc((100% - 56px) / 8)), 1fr)); gap: 8px; margin: 6px 0 0; }
+.theme-wrap { position: relative; display: flex; min-width: 0; }
 .theme-x { position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; padding: 0; border-radius: 50%; line-height: 1; font-size: .9rem; color: var(--muted); background: transparent; border-color: transparent; opacity: 0; }
 .theme-wrap:hover .theme-x, .theme-x:focus-visible { opacity: 1; }
 .theme-x:hover { color: var(--danger); }
 .theme-save { display: flex; gap: 8px; margin-top: 10px; }
 .theme-save input { flex: 1; max-width: 280px; }
-.theme-card { display: grid; gap: 6px; justify-items: center; padding: 8px 10px; border-radius: 10px; font-size: .85rem; min-width: 84px; }
+.theme-card { display: grid; gap: 6px; justify-items: center; padding: 8px 10px; border-radius: 10px; font-size: .85rem; width: 100%; min-width: 0; white-space: nowrap; }
+.theme-card > .theme-dots { max-width: 100%; }
 .theme-card.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .theme-dots { display: flex; align-items: center; gap: 4px; padding: 6px 8px; border: 1px solid; border-radius: 8px; }
 .theme-dots i { width: 12px; height: 12px; border-radius: 50%; display: block; }
