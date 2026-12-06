@@ -1,3 +1,5 @@
+import { withLocked } from './figure';
+import { rowsOf, setRow, toggleHidden, addFunction, addPoint, addShape } from './figuretools';
 import { describe, expect, it } from 'vitest';
 import { findFigures, movePoint, newFigureText, niceStep, parseFigure, splitArgs, tidy, withHeight } from './figure';
 import { normalise } from './expr';
@@ -299,3 +301,48 @@ describe('3D', () => {
   });
 });
 
+
+describe('figure tools', () => {
+  it('adds points with the next free name, rounded', () => {
+    const r = addPoint('view: -6..6, -4..4\nA = (1, 2)\nC = (0, 0)', 3.14159, -0.5, 0.1);
+    expect(r.name).toBe('B');
+    expect(r.body.split('\n').pop()).toBe('B = (3.14, -0.5)');
+    expect(addPoint('', 1, 2, 0.1).body).toBe('A = (1, 2)');
+  });
+  it('runs out of letters into numbered names', () => {
+    const body = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((c) => `${c} = (0, 0)`).join('\n');
+    expect(addPoint(body, 1, 1, 1).name).toBe('A1');
+  });
+  it('adds shapes, midpoints (named) and functions', () => {
+    expect(addShape('A = (0, 0)\nB = (1, 1)', 'segment', ['A', 'B']).split('\n').pop()).toBe('Segment(A, B)');
+    expect(addShape('A = (0, 0)\nB = (1, 1)', 'polygon', ['A', 'B', 'C']).split('\n').pop()).toBe('Polygon(A, B, C)');
+    expect(addShape('A = (0, 0)\nB = (1, 1)', 'midpoint', ['A', 'B']).split('\n').pop()).toBe('C = Midpoint(A, B)');
+    expect(addFunction('f(x) = x', ' sin(x) ').split('\n').pop()).toBe('g(x) = sin(x)');
+  });
+});
+
+describe('figure list rows', () => {
+  const body = 'view: -6..6, -4..4\nA = (1, 2)\n\nf(x) = x^2';
+  it('lists the commands, not the view or blanks', () => expect(rowsOf(body)).toEqual([{ n: 2, text: 'A = (1, 2)' }, { n: 4, text: 'f(x) = x^2' }]));
+  it('replaces or removes a line', () => {
+    expect(setRow(body, 2, 'A = (3, 3)').split('\n')[1]).toBe('A = (3, 3)');
+    expect(setRow(body, 2, '  ').split('\n')).toEqual(['view: -6..6, -4..4', '', 'f(x) = x^2']);
+  });
+  it('hides and shows with the braces', () => {
+    expect(toggleHidden('f(x) = x')).toBe('f(x) = x {hidden}');
+    expect(toggleHidden('f(x) = x {color=red}')).toBe('f(x) = x {color=red, hidden}');
+    expect(toggleHidden('f(x) = x {color=red, hidden}')).toBe('f(x) = x {color=red}');
+    expect(toggleHidden('f(x) = x {hidden}')).toBe('f(x) = x');
+  });
+});
+
+describe('lock', () => {
+  it('reads the flag and writes it on the view line', () => {
+    expect(parseFigure('view: locked').view.locked).toBe(true);
+    expect(parseFigure('view: -3..3, -2..2').view.locked).toBe(false);
+    expect(withLocked('view: -3..3, -2..2\nA = (1, 1)', true)).toBe('view: -3..3, -2..2, locked\nA = (1, 1)');
+    expect(withLocked('view: -3..3, -2..2, locked\nA = (1, 1)', false)).toBe('view: -3..3, -2..2\nA = (1, 1)');
+    expect(withLocked('A = (1, 1)', true)).toBe('view: locked\nA = (1, 1)');
+    expect(withLocked('view: locked\nA = (1, 1)', false)).toBe('A = (1, 1)');
+  });
+});

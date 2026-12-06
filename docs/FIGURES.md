@@ -1,6 +1,8 @@
 # Figures
 
-Vega draws figures from a fenced `figure` block (Insert → Figure). Each line is a GeoGebra-style command; the text is the source of truth. Click out of the block to see the drawing, click in to edit. Drag free points and the line in the text follows; drag the grip under a figure to resize it; in 3D, drag to turn it.
+Vega draws figures from a fenced `figure` block (Insert → Figure). Each line is a GeoGebra-style command; the text is the source of truth. Scroll with two fingers (or the wheel) over a figure to pan it, Ctrl+wheel or pinch to zoom, or use the buttons at its bottom right (centre on the points, zoom, back to the original view, and a lock that holds the figure still so the page scrolls over it; the lock is written as `locked` on the view line). Click out of the block to see the drawing, click in to edit. Drag free points and the line in the text follows; drag the grip under a figure to resize it; in 3D, drag to turn it.
+
+Beside each figure is a list with one row per command: edit a row to change the figure, click its coloured dot to hide or show it, press × to remove it, or type in the empty row at the bottom to add one (the list icon in the tools hides it). The tools along the top of a figure (hover to see them) write the commands for you: pick Point, Segment, Line, Circle, Polygon or Midpoint and click the board (click an existing point to use it; for a polygon click the first point again to close), or press f(x) and type a formula. Ctrl+Z undoes what a tool added.
 
 Settings go after a command in braces: `{color=red, dashed, width=3, size=5, fill=blue, nolabel, hidden, name="legend text"}`. A line with a mistake shows a note under the figure and the rest still draws. The first line may be `view: -6..6, -4..4, h=320, equal, title="…", xlabel="…", ylabel="…", legend`.
 

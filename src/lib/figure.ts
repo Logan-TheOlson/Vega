@@ -13,7 +13,7 @@
  * Pure: it knows nothing about the editor or the drawing library (see `figurebuild.ts` and `format/figure.ts`).
  */
 export type View = { x0: number; x1: number; y0: number; y1: number; h: number; grid: boolean; axes: boolean; equal: boolean;
-  /** No ranges were given, so a figure with data fits itself to the data. */ auto: boolean; title: string; xlabel: string; ylabel: string; legend: boolean;
+  /** No ranges were given, so a figure with data fits itself to the data. */ auto: boolean; title: string; xlabel: string; ylabel: string; legend: boolean; /** Held still: no moving or zooming, points stay put, the page scrolls over it. */ locked: boolean;
   /** A 3D figure (`view: 3d`): a third range, z, is read after x and y. */ d3: boolean; z0: number; z1: number };
 /** One line: `Name = Command(args)`; `cmd` is the command (a bare `(x, y)` is a `Point`, `f(x) = …` a `Function`). */
 export type Line = { n: number; name: string | null; cmd: string; args: string[]; text: string; /** Settings in braces after the command: `{color=red, dashed}`. */ style: Record<string, string> };
@@ -21,7 +21,7 @@ export type Problem = { n: number; message: string };
 export type Figure = { view: View; lines: Line[]; problems: Problem[] };
 
 export const MIN_H = 120, MAX_H = 1000;
-export const DEFAULT_VIEW: View = { x0: -6, x1: 6, y0: -4, y1: 4, h: 300, grid: true, axes: true, equal: false, auto: true, title: '', xlabel: '', ylabel: '', legend: true, d3: false, z0: -3, z1: 3 };
+export const DEFAULT_VIEW: View = { x0: -6, x1: 6, y0: -4, y1: 4, h: 300, grid: true, axes: true, equal: false, auto: true, title: '', xlabel: '', ylabel: '', legend: true, locked: false, d3: false, z0: -3, z1: 3 };
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
 // ---- finding the blocks ----
@@ -85,8 +85,8 @@ function readView(rest: string, view: View, seen: { ranges: number }): string | 
     const text = /^(title|xlabel|ylabel)\s*=\s*"(.*)"$/i.exec(part);
     if (text) { view[text[1].toLowerCase() as 'title' | 'xlabel' | 'ylabel'] = text[2]; continue; }
     const range = /^(-?[\d.]+)\s*\.\.\s*(-?[\d.]+)$/.exec(part);
-    const set = /^(h|grid|axes|equal|legend)\s*(?:=\s*(\S+))?$/i.exec(part);
-    const flag = /^(no)?(grid|axes|equal|legend)$/i.exec(part);
+    const set = /^(h|grid|axes|equal|legend|locked)\s*(?:=\s*(\S+))?$/i.exec(part);
+    const flag = /^(no)?(grid|axes|equal|legend|locked)$/i.exec(part);
     if (/^3d$/i.test(part)) { view.d3 = true; continue; }
     if (range) {
       const [a, b] = [Number(range[1]), Number(range[2])];
@@ -98,8 +98,8 @@ function readView(rest: string, view: View, seen: { ranges: number }): string | 
       const h = Number(set[2]);
       if (!Number.isFinite(h)) return `h needs a number (${part})`;
       view.h = clamp(Math.round(h), MIN_H, MAX_H);
-    } else if (flag) view[flag[2].toLowerCase() as 'grid' | 'axes' | 'equal' | 'legend'] = !flag[1];
-    else if (set) view[set[1].toLowerCase() as 'grid' | 'axes' | 'equal' | 'legend'] = set[2] !== 'false' && set[2] !== '0';
+    } else if (flag) view[flag[2].toLowerCase() as 'grid' | 'axes' | 'equal' | 'legend' | 'locked'] = !flag[1];
+    else if (set) view[set[1].toLowerCase() as 'grid' | 'axes' | 'equal' | 'legend' | 'locked'] = set[2] !== 'false' && set[2] !== '0';
     else return `not understood: ${part}`;
   }
   return null;
@@ -166,4 +166,14 @@ export function niceStep(range: number, count = 6): number {
   if (!(raw > 0) || !Number.isFinite(raw)) return 1;
   const pow = 10 ** Math.floor(Math.log10(raw)), f = raw / pow;
   return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * pow;
+}
+
+/** The text with `locked` set or cleared on the view line. */
+export function withLocked(body: string, on: boolean): string {
+  const lines = body.split('\n'), v = lines.findIndex((l) => /^\s*view\s*:/i.test(l));
+  if (v < 0) return on ? `view: locked\n${body}` : body;
+  const rest = lines[v].replace(/^\s*view\s*:/i, '').split(',').map((x) => x.trim()).filter((x) => x && !/^(no)?locked$/i.test(x));
+  lines[v] = `view: ${[...rest, ...(on ? ['locked'] : [])].join(', ')}`.trimEnd();
+  if (!rest.length && !on) lines.splice(v, 1);
+  return lines.join('\n');
 }

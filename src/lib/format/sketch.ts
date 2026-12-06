@@ -5,6 +5,7 @@ import { round1, simplify, strokePath, touches, type Stroke } from '../ink';
 import { MAX_H, MIN_H, SPACINGS, findSketches, serializeSketch, type Backdrop, type Sketch } from '../sketch';
 import { cssColor } from './inkmarks';
 import { addPinchTarget } from './pinch';
+import { ownsScroll } from './scroll';
 
 /**
  * Sketch blocks (see `sketch.ts`) drawn as a canvas in the note. The canvas is as wide as the column, and what is drawn on
@@ -70,19 +71,6 @@ function preview(bg?: Backdrop) {
   return svg;
 }
 const clampZ = (z: number) => Math.min(MAX_Z, Math.max(MIN_Z, z));
-
-/**
- * Who a scroll belongs to is decided where it starts: a scroll that began on the note keeps scrolling the note when the pointer
- * moves over a sketch, and one that began on a sketch keeps moving that sketch. A new scroll is one after a short pause.
- */
-let scrollOwner: SketchCanvas | null = null, lastWheel = 0;
-if (typeof window !== 'undefined') {
-  window.addEventListener('wheel', (e) => {
-    const now = performance.now();
-    if (now - lastWheel > 250) scrollOwner = ((e.target as Element | null)?.closest?.('.cm-sketch') as (HTMLElement & { _sketch?: SketchCanvas }) | null)?._sketch ?? null;
-    lastWheel = now;
-  }, { capture: true, passive: true });
-}
 
 /** One sketch on screen. The widget keeps it (and its zoom and position) alive while the sketch's strokes change. */
 class SketchCanvas {
@@ -271,7 +259,7 @@ class SketchCanvas {
     // Ctrl and the wheel zoom; plain scrolling (two fingers on a touchpad) moves the view while the pointer is over the sketch
     // (Shift turns a mouse wheel sideways). Lock the sketch to scroll the page over it instead.
     svg.addEventListener('wheel', (e) => {
-      if (this.sketch.locked || scrollOwner !== this) return; // not this one's scroll: the page goes on scrolling
+      if (this.sketch.locked || !ownsScroll(this.dom)) return; // not this one's scroll: the page goes on scrolling
       e.preventDefault();
       if (e.ctrlKey) { this.zoomAbout(this.z * Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY); return; }
       const dx = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX, dy = e.shiftKey && !e.deltaX ? 0 : e.deltaY;

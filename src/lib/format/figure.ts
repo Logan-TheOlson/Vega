@@ -1,10 +1,13 @@
 import { StateField, type EditorState, type Range } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
 import katex from 'katex';
-import { findFigures, movePoint, niceStep, parseFigure, withHeight, MAX_H, MIN_H, type Figure } from '../figure';
+import { findFigures, movePoint, niceStep, parseFigure, withHeight, withLocked, MAX_H, MIN_H, type Figure } from '../figure';
+import { FigureList } from './figurelist';
+import { addFunction, addPoint, addShape, TOOLS, type ToolId } from '../figuretools';
 import { planFigure, type Arg, type Op } from '../figurebuild';
-import { focusState, touchesSelection } from './focus';
+import { focusState } from './focus';
 import { addPinchTarget } from './pinch';
+import { ownsScroll } from './scroll';
 
 /**
  * Figure blocks (see `figure.ts`) drawn as a board in the note: graphs, geometry, things to move. Points with plain numbers
@@ -40,7 +43,9 @@ function applyTheme(JXG: Any) {
 }
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?: HTMLElement) => { const e = document.createElement(tag); e.className = cls; parent?.append(e); return e; };
+const LOCK = ['<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg>', '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>'];
 const boards = new Set<FigureBoard>();
+let listShown = true; // the list beside figures, for all of them
 if (typeof document !== 'undefined') {
   // a new theme: the colours are chosen when a board is made, so make them again
   let wait: ReturnType<typeof setTimeout> | undefined;
@@ -50,8 +55,11 @@ if (typeof document !== 'undefined') {
 /** One figure on screen. The widget keeps it (and its zoom and position) alive while the text changes. */
 class FigureBoard {
   readonly dom = el('div', 'cm-figure');
-  private box = el('div', 'cm-figure-box', this.dom);
-  private key = el('div', 'cm-figure-key', this.dom);
+  private main = el('div', 'cm-figure-main', this.dom);
+  private box = el('div', 'cm-figure-box', this.main);
+  private key = el('div', 'cm-figure-key', this.main);
+  private list = new FigureList((c) => this.write(c));
+  private colours = new Map<number, string>(); // each line's colour, for the list
   private note = el('div', 'cm-figure-problems', this.dom);
   private board: Any;
   private shown = '';        // the text the board was last made from
@@ -61,19 +69,36 @@ class FigureBoard {
   private gone = false;
   private solid: Any = null;
   private colour = ''; // the colour the object being made was given (for the legend)
+  private tool: ToolId | null = null; // the palette's tool in use, and the points picked so far for it
+  private picks: string[] = [];
+  private named = new Map<Any, string>(); // the points on the board, by the name of their line
+  private bar!: HTMLElement;
+  private hint!: HTMLElement;
 
   constructor(private view: EditorView, private body: string, readonly editing: boolean) {
+    this.dom.append(this.list.dom);
+    this.dom.append(this.note); // (below the board and the list)
+    this.dom.classList.toggle('no-list', !listShown);
     if (!editing) this.edit();
     this.resizer = new ResizeObserver(() => requestAnimationFrame(() => this.fit()));
     this.resizer.observe(this.dom);
-    // Ctrl (or Shift) and the wheel zoom about the pointer; the wheel alone scrolls the note
-    this.dom.addEventListener('wheel', (e) => {
-      if (!this.board || !(e.ctrlKey || e.shiftKey || e.metaKey)) return;
+    this.resizer.observe(this.box);
+    // Ctrl and the wheel zoom about the pointer; plain scrolling (two fingers on a touchpad) moves the view while the pointer is over
+    // the figure that scroll began on, and the note goes on scrolling otherwise (Shift turns a mouse wheel sideways)
+    this.main.addEventListener('wheel', (e) => {
+      if (!this.board || this.solid || this.locked || !ownsScroll(this.main)) return;
       e.preventDefault();
-      const [x, y] = this.board.getUsrCoordsOfMouse(e);
-      if (e.deltaY < 0) this.board.zoomIn(x, y); else this.board.zoomOut(x, y);
+      if (e.ctrlKey || e.metaKey) {
+        const [x, y] = this.board.getUsrCoordsOfMouse(e);
+        if (e.deltaY < 0) this.board.zoomIn(x, y); else this.board.zoomOut(x, y);
+        return;
+      }
+      const side = e.shiftKey && !e.deltaX, dx = side ? e.deltaY : e.deltaX, dy = side ? 0 : e.deltaY, o = this.board.origin.scrCoords;
+      this.board.moveOrigin(o[1] - dx, o[2] - dy);
     }, { passive: false });
     this.grip();
+    this.palette();
+    this.zoomBar();
     this.unpinch = addPinchTarget(this);
     boards.add(this);
     this.rebuild();
@@ -81,9 +106,105 @@ class FigureBoard {
   private unpinch: () => void;
   destroy() { this.gone = true; clearTimeout(this.later); this.resizer.disconnect(); this.unpinch(); boards.delete(this); this.free(); }
 
+  /** The tools along the top: pick one, then click the board; what you draw is written into the figure's text. */
+  private palette() {
+    const bar = (this.bar = el('div', 'cm-figure-tools', this.main));
+    const icon = (d: string) => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+    const PATHS: Record<ToolId, string> = {
+      point: '<circle cx="12" cy="12" r="2.5" fill="currentColor"/>', segment: '<circle cx="5" cy="18" r="1.6"/><circle cx="19" cy="6" r="1.6"/><path d="M6.2 16.8L17.8 7.2"/>',
+      line: '<path d="M3 19L21 5"/>', circle: '<circle cx="12" cy="12" r="8"/>', polygon: '<path d="M5 18l3-12 11 4-3 9z"/>',
+      midpoint: '<path d="M4 18L20 6"/><circle cx="12" cy="12" r="2" fill="currentColor"/>'
+    };
+    const buttons = new Map<string, HTMLButtonElement>();
+    const button = (id: string, title: string, svg: string, run: () => void) => {
+      const b = el('button', 'cm-figure-tool', bar);
+      b.type = 'button'; b.title = title; b.setAttribute('aria-label', title); b.innerHTML = svg;
+      b.addEventListener('mousedown', (e) => { e.preventDefault(); run(); });
+      buttons.set(id, b);
+    };
+    const show = () => { for (const [id, b] of buttons) b.classList.toggle('on', id === (this.tool ?? (formula.hidden ? '' : 'fx'))); };
+    for (const t of TOOLS) button(t.id, t.title, icon(PATHS[t.id]), () => { this.use(this.tool === t.id ? null : t.id); formula.hidden = true; show(); });
+    const formula = el('input', 'cm-figure-formula', bar);
+    button('fx', 'Function', '<span class="cm-figure-fx">f(x)</span>', () => { this.use(null); formula.hidden = !formula.hidden; show(); if (!formula.hidden) formula.focus(); });
+    bar.insertBefore(buttons.get('fx')!, formula);
+    formula.hidden = true; formula.placeholder = 'sin(x)'; formula.spellcheck = false;
+    formula.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Escape') { formula.hidden = true; show(); }
+      else if (e.key === 'Enter' && formula.value.trim()) { this.write((b) => addFunction(b, formula.value)); formula.value = ''; formula.hidden = true; show(); }
+    });
+    this.hint = el('span', 'cm-figure-hint', bar);
+    button('list', 'Show or hide the list', icon('<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>'), () => { listShown = !listShown; boards.forEach((b) => b.dom.classList.toggle('no-list', !listShown)); });
+    this.useShown = show;
+  }
+  private useShown: () => void = () => {};
+  private use(tool: ToolId | null) {
+    this.tool = tool; this.picks = [];
+    this.useShown();
+    this.hint.textContent = tool ? (tool === 'point' ? 'click to place' : 'pick a point') : '';
+    this.box.style.cursor = tool ? 'crosshair' : '';
+  }
+  /** The zoom, bottom right: in, out, and back to the view the text asks for. */
+  private zoomBar() {
+    const bar = (this.zoom = el('div', 'cm-figure-zoom', this.main));
+    const add = (title: string, html: string, run: () => void) => {
+      const b = el('button', 'cm-figure-tool', bar);
+      b.type = 'button'; b.title = title; b.setAttribute('aria-label', title); b.innerHTML = html;
+      b.addEventListener('mousedown', (e) => { e.preventDefault(); if (this.board) run(); });
+    };
+    add('Centre the view on the points', '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>', () => this.centre());
+    add('Zoom out', '−', () => this.board.zoomOut());
+    add('Back to the original view', '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>', () => { const v = this.home; if (v) this.board.setBoundingBox([v.x0, v.y1, v.x1, v.y0], v.equal); });
+    add('Zoom in', '+', () => this.board.zoomIn());
+    const lock = el('button', 'cm-figure-tool cm-figure-lock', bar);
+    lock.type = 'button'; lock.title = 'Lock the figure';
+    lock.addEventListener('mousedown', (e) => { e.preventDefault(); this.write((b) => withLocked(b, !this.locked)); });
+    this.lockButton = lock;
+  }
+  private lockButton!: HTMLButtonElement;
+  /** Moves the view (not the zoom) to the middle of the points; with none, back to the original view. */
+  private centre() {
+    const pts = [...this.named.keys()];
+    if (!pts.length) { const v = this.home; if (v) this.board.setBoundingBox([v.x0, v.y1, v.x1, v.y0], v.equal); return; }
+    const xs = pts.map((p) => p.X()), ys = pts.map((p) => p.Y()), [x0, y1, x1, y0] = this.board.getBoundingBox();
+    const dx = (Math.min(...xs) + Math.max(...xs) - x0 - x1) / 2, dy = (Math.min(...ys) + Math.max(...ys) - y0 - y1) / 2;
+    this.board.setBoundingBox([x0 + dx, y1 + dy, x1 + dx, y0 + dy], false);
+  }
+  private zoom!: HTMLElement;
+  private locked = false;
+  private home: Figure['view'] | null = null; // the view the text asks for
+
+  /** Changes the figure's text (the board is then drawn again from it). */
+  private write(change: (body: string) => string) {
+    const f = this.found();
+    if (!f) return;
+    const next = change(f.body);
+    this.view.dispatch({ changes: { from: f.bodyFrom, to: f.bodyTo, insert: next }, userEvent: 'input.figure' });
+  }
+  /** A click on the board with a tool in hand: it picks a point (making one where there is none) and finishes a shape when it has enough. */
+  private click(e: Any) {
+    const tool = TOOLS.find((t) => t.id === this.tool);
+    if (!tool || !this.board || e.button > 0) return;
+    const under = this.board.getAllObjectsUnderMouse(e).find((o: Any) => this.named.has(o)), hit = under && this.named.get(under);
+    if (hit && !tool.picks) return; // (a point tool does not put a point on a point)
+    const [x, y] = new this.JXG.Coords(this.JXG.COORDS_BY_SCREEN, this.board.getMousePosition(e, 0), this.board).usrCoords.slice(1);
+    const step = 10 / this.board.unitX;
+    let name = hit as string | undefined;
+    this.write((body) => {
+      if (!name) { const r = addPoint(body, x, y, step); body = r.body; name = r.name; }
+      if (!tool.picks) return body;
+      if (tool.id === 'polygon' && this.picks.length >= 3 && name === this.picks[0]) { const done = addShape(body, tool.id, this.picks); this.picks = []; return done; }
+      if (name === this.picks[this.picks.length - 1]) return body;
+      this.picks.push(name);
+      if (this.picks.length === tool.picks) { const done = addShape(body, tool.id, this.picks); this.picks = []; return done; }
+      return body;
+    });
+    this.hint.textContent = tool.id === 'point' ? 'click to place' : this.picks.length ? (tool.id === 'polygon' && this.picks.length >= 3 ? 'pick more, or the first again' : 'pick the next point') : 'pick a point';
+  }
+
   /** The strip along the bottom that drags the figure taller or shorter (written into its `view:` line). */
   private grip() {
-    const g = el('div', 'cm-figure-grip', this.dom);
+    const g = el('div', 'cm-figure-grip', this.main);
     g.title = 'Drag to change the height';
     let from: { y: number; h: number } | null = null, h = 0;
     g.addEventListener('pointerdown', (e) => { e.preventDefault(); g.setPointerCapture(e.pointerId); from = { y: e.clientY, h: this.box.clientHeight }; h = from.h; });
@@ -91,6 +212,7 @@ class FigureBoard {
       if (!from || !this.board) return;
       h = Math.min(MAX_H, Math.max(MIN_H, Math.round(from.h + e.clientY - from.y)));
       this.box.style.height = `${h}px`;
+      this.dom.style.setProperty('--h', `${h}px`);
       this.board.resizeContainer(this.box.clientWidth, h, false, false);
     });
     g.addEventListener('pointerup', () => {
@@ -126,7 +248,7 @@ class FigureBoard {
   }
 
   private edit() {
-    const b = el('button', 'cm-figure-edit', this.dom);
+    const b = el('button', 'cm-figure-edit', this.main);
     b.type = 'button'; b.title = 'Edit the figure'; b.setAttribute('aria-label', 'Edit the figure');
     b.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7l-5 5 5 5 M16 7l5 5-5 5 M14 4l-4 16"/></svg>';
     b.addEventListener('mousedown', (e) => {
@@ -167,9 +289,12 @@ class FigureBoard {
     const keep = same && !view.d3 ? this.board.getBoundingBox() : null;
     const turn = same && view.d3 && this.solid ? [this.solid.az_slide.Value(), this.solid.el_slide.Value()] : null; // (how a 3D figure was turned)
     this.free();
+    this.named.clear();
+    this.colours.clear();
     this.shown = body;
     applyTheme(JXG);
     this.box.style.height = `${view.h}px`;
+    this.dom.style.setProperty('--h', `${view.h}px`);
     const asp = Math.max(0.4, (this.box.clientWidth || 640) / view.h);
     const board = (this.board = JXG.JSXGraph.initBoard(this.box, view.d3 ? {
       // a 3D figure: the board is only the page the 3D view is drawn on (drag to turn it)
@@ -183,6 +308,15 @@ class FigureBoard {
         y: { withLabel: !!view.ylabel, name: view.ylabel, label: { position: 'rt', offset: [10, -4], strokeColor: css('--muted', '#889') } }
       }
     }));
+    this.bar.hidden = view.d3; this.zoom.hidden = view.d3;
+    this.home = view;
+    this.locked = view.locked && !view.d3;
+    this.dom.classList.toggle('locked', this.locked);
+    this.lockButton.classList.toggle('on', this.locked);
+    this.lockButton.title = this.locked ? 'Unlock the figure' : 'Lock the figure';
+    this.lockButton.innerHTML = LOCK[this.locked ? 1 : 0];
+    if (this.locked) board.setAttribute({ pan: { enabled: false }, zoom: { wheel: false, pinch: false } });
+    if (!view.d3) board.on('down', (e: Any) => this.click(e));
     const bb = board.getBoundingBox(), page = view.d3 ? { ...view, x0: bb[0], y1: bb[1], x1: bb[2], y0: bb[3] } : view; // (where things go on the board itself)
     const solid = view.d3 ? board.create('view3d', [[-5.5, -5.5], [11, 11], [[view.x0, view.x1], [view.y0, view.y1], [view.z0, view.z1]]], this.look3()) : null;
     this.solid = solid;
@@ -209,15 +343,16 @@ class FigureBoard {
         this.colour = '';
         const ctx = { num, coord, ref, pick, slot: () => sliders++, w, h, view: page, box: view };
         const e = solid && op.kind !== 'slider' ? this.create3(JXG, solid, op, ctx) : this.create(JXG, board, op, ctx);
-        if (e) made.set(op.name, e);
+        if (e) { this.colours.set(op.n, this.colour || css('--accent', '#8ab4ff')); made.set(op.name, e); if (op.named && !view.d3 && ['point', 'midpoint', 'intersect', 'glider'].includes(op.kind)) this.named.set(e, op.name); }
         if (e && op.look.name) legend.push([op.look.name, this.colour || css('--accent', '#8ab4ff')]);
-        if (op.free && e) this.moves(e, op.name);
+        if (op.free && e && !this.locked) this.moves(e, op.name);
       } catch (err) { plan.problems.push({ n: op.n, message: String((err as Error).message ?? err) }); }
     }
     this.key.replaceChildren(...legend.map(([n, c]) => { const row = el('div', 'cm-figure-key-row'); el('span', 'cm-figure-swatch', row).style.background = c; row.append(n); return row; }));
     this.key.hidden = !view.legend || !legend.length;
     this.note.textContent = plan.problems.sort((a, b) => a.n - b.n).map((p) => `line ${p.n}: ${p.message}`).join('\n');
     this.note.hidden = !plan.problems.length;
+    this.list.update(body, this.colours, plan.problems);
     this.fit();
   }
 
@@ -274,7 +409,7 @@ class FigureBoard {
     const pointStyle = () => { const col = look.color && paint(look.color); if (col) this.colour = col; return { ...name, size: look.size ?? 3, ...(col && { strokeColor: col, fillColor: col, highlightStrokeColor: col, highlightFillColor: col }), ...(look.hidden && { visible: false }) }; };
     const first = <T,>(r: T): T => (Array.isArray(r) ? r[0] : r); // (some constructions return the line and its helpers)
     switch (op.kind) {
-      case 'point': return board.create('point', [c.coord(a[0]), c.coord(a[1])], { ...pointStyle(), fixed: !op.free, face: 'o' });
+      case 'point': return board.create('point', [c.coord(a[0]), c.coord(a[1])], { ...pointStyle(), fixed: !op.free || c.view.locked, face: 'o' });
       case 'functiongraph': return board.create('functiongraph', [a[0] && 'expr' in a[0] ? a[0].expr : '', ...a.slice(1).map(c.num)], style({ strokeWidth: 2 }));
       case 'curve': return board.create('curve', [JXG.createFunction((a[0] as { expr: string }).expr, board, 't'), JXG.createFunction((a[1] as { expr: string }).expr, board, 't'), c.num(a[2]), c.num(a[3])], style({ strokeWidth: 2 }));
       case 'segment': return board.create('segment', [c.ref(a[0]), c.ref(a[1])], style({ strokeWidth: 2, withLabel: false }));
@@ -358,10 +493,14 @@ class FigureWidget extends WidgetType {
   destroy(dom: HTMLElement) { ((dom as Any)._figure as FigureBoard | undefined)?.destroy(); }
 }
 
+/** The code shows only while the cursor (or a selection) is inside the block; selecting across a figure leaves it drawn. */
+const editingIn = (state: EditorState, from: number, to: number) =>
+  state.field(focusState, false) !== false && state.selection.ranges.some((r) => r.from >= from && r.to <= to);
+
 const build = (state: EditorState): DecorationSet => {
   const out: Range<Decoration>[] = [];
   for (const f of findFigures(state.doc.toString())) {
-    if (touchesSelection(state, f.from, f.to)) out.push(Decoration.widget({ widget: new FigureWidget(f.body, true), block: true, side: 1 }).range(f.to));
+    if (editingIn(state, f.from, f.to)) out.push(Decoration.widget({ widget: new FigureWidget(f.body, true), block: true, side: 1 }).range(f.to));
     else out.push(Decoration.replace({ widget: new FigureWidget(f.body, false), block: true }).range(f.from, f.to));
   }
   return Decoration.set(out, true);
