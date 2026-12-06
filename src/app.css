@@ -491,6 +491,11 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .cm-tooltip { border: 0 !important; background: transparent !important; z-index: 120 !important; }
 .cm-math-popup { max-width: min(70vw, 640px); max-height: 40vh; overflow: auto; padding: 8px 14px; background: #10143a; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); color: var(--text); }
 .cm-math-popup .katex-display { margin: .2em 0; }
+/* KaTeX numbers equations with a counter that only restarts at <body>, so every formula on the page counted on from the last
+   one ((3), (4)… in the preview). Restart it for each formula and for the preview. */
+.cm-math-rendered, .cm-math-popup { counter-reset: katexEqnNo mmlEqnNo; }
+/* wide enough that the equation numbers at the right edge don't land on top of the equation */
+.cm-math-popup { min-width: min(280px, 70vw); }
 .cm-tooltip:has(.cm-math-popup) { margin-top: 10px; }
 .cm-hr { background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat; }
 
