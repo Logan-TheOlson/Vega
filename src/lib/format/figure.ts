@@ -411,12 +411,13 @@ class FigureBoard {
     this.key.hidden = !view.legend || !legend.length;
     this.note.textContent = plan.problems.sort((a, b) => a.n - b.n).map((p) => `line ${p.n}: ${p.message}`).join('\n');
     this.note.hidden = !plan.problems.length;
+    let moving = false;
     this.list.setSliders(this.sliderDefs, (name, v) => {
       const d = this.sliderDefs.find((x) => x.name === name);
       if (!d || this.board !== board) return;
       this.sliderValues.set(name, v);
       d.sl.setValue(v);
-      board.update();
+      if (!moving) { moving = true; requestAnimationFrame(() => { moving = false; if (this.board === board) board.update(); }); } // (once a frame, however fast the slider is moved)
     });
     const info = () => this.list.setInfo(new Map(lines.map(({ op, el }) => [op.n, describe(op, el, made)])));
     let pending = false;
