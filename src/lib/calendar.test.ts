@@ -16,7 +16,11 @@ describe('dates', () => {
     expect(startOfWeek('2026-12-04', 0)).toBe('2026-11-29'); // a Friday
     expect(startOfWeek('2026-12-04', 1)).toBe('2026-11-30');
     expect(startOfWeek('2026-11-29', 0)).toBe('2026-11-29');
-    expect(weekDays('2026-12-04')).toHaveLength(7);
+  });
+  it('shows the week from yesterday: the day before through five days after', () => {
+    expect(weekDays('2026-12-05')).toEqual(['2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10']);
+    expect(weekDays('2027-01-01')[0]).toBe('2026-12-31'); // across a year
+    expect(weekDays('2026-03-01')[0]).toBe('2026-02-28');
   });
   it('builds six full weeks around the month', () => {
     const g = monthGrid('2026-12-04');
@@ -81,6 +85,10 @@ describe('itemsByDay', () => {
 });
 
 describe('rangeTitle', () => {
+  it('titles the week from yesterday', () => {
+    expect(rangeTitle('week', '2026-12-05', 0, 'en-US')).toBe('Dec 4 – 10, 2026');
+    expect(rangeTitle('week', '2026-12-28', 0, 'en-US')).toBe('Dec 27 – Jan 2, 2027');
+  });
   it('spans three days from the start day', () => {
     expect(rangeTitle('3day', '2026-12-04', 0, 'en-US')).toBe('Dec 4 – 6, 2026');
     expect(rangeTitle('3day', '2026-12-30', 0, 'en-US')).toBe('Dec 30 – Jan 1, 2027');

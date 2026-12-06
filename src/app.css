@@ -867,7 +867,7 @@ body.dock-resizing-x .dock-col, body.dock-resizing-y .dock-group { transition: n
 .wk-scroll { flex: 1; min-height: 0; overflow-y: auto; }
 .wk-body { position: relative; }
 .wk-hour { position: absolute; right: 8px; transform: translateY(-50%); white-space: nowrap; }
-.wk-col { position: relative; border-left: 1px solid rgba(38, 43, 90, .5); cursor: crosshair; touch-action: none;
+.wk-col { position: relative; border-left: 1px solid rgba(38, 43, 90, .5); cursor: grab; touch-action: none;
   background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--hp) - 1px), rgba(38, 43, 90, .5) calc(var(--hp) - 1px), rgba(38, 43, 90, .5) var(--hp)); }
 .wk-col.today { background-color: rgba(138, 180, 255, .04); }
 .wk-ev { --c: var(--accent); position: absolute; display: flex; flex-direction: column; gap: 0; padding: 3px 6px 3px 8px; overflow: hidden; border-radius: 7px; font-size: .76rem; line-height: 1.25; cursor: grab; user-select: none;

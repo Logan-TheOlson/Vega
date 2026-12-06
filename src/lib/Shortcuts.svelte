@@ -31,6 +31,8 @@
         [['T'], 'Jump to today'],
         [['M'], 'Month view (also W for week, 3 for 3 days)'],
         [['N'], 'New date'],
+        [['Drag'], 'Pan the week or 3-day view (drag a date to move it)'],
+        [['Double-click'], 'New date at that time'],
         [['X'], 'Mark the focused task or step done']
       ]
     },

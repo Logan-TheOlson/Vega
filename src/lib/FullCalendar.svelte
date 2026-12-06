@@ -18,6 +18,9 @@
   const today = ymd(new Date());
   let view = $state<View>((() => { try { const v = localStorage.getItem(VIEW_KEY); return v === 'week' || v === '3day' ? v : 'month'; } catch { return 'month'; } })());
   let cursor = $state(today);
+  /** What the body is keyed on. Navigating moves both; panning moves only `cursor`, so dragging does not redraw or rescroll the grid. */
+  let anchor = $state(today);
+  function navigate(c: string) { cursor = c; anchor = c; }
   let now = $state(new Date());
   /** Which way the last move went (1 = later), so the grid slides the right way; 0 = just fade. */
   let dir = $state(0);
@@ -26,6 +29,7 @@
   function setView(v: View) {
     dir = 0;
     view = v;
+    anchor = cursor;
     try { localStorage.setItem(VIEW_KEY, v); } catch { /* not remembered */ }
   }
   const step = $derived(view === 'month' ? (n: number) => addMonths(cursor, n) : (n: number) => addDays(cursor, n * (view === 'week' ? 7 : 3)));
@@ -41,7 +45,7 @@
 
   // ---------- dragging ----------
   type Drag =
-    | { kind: 'create'; date: string; anchor: number; from: number; to: number; moved: boolean }
+    | { kind: 'pan'; x0: number; y0: number; top0: number; cursor0: string; colW: number; moved: boolean }
     | { kind: 'move'; ev: SubjectEvent; date: string; occ: string; start: number; len: number; offY: number; x0: number; y0: number; moved: boolean }
     | { kind: 'resize'; ev: SubjectEvent; date: string; start: number; end: number; moved: boolean }
     | { kind: 'chip'; item: CalItem; x: number; y: number; x0: number; y0: number; moved: boolean; over: string | null };
@@ -81,18 +85,24 @@
     window.removeEventListener('pointercancel', endDrag);
     window.removeEventListener('keydown', onEsc);
   }
-  const onEsc = (e: KeyboardEvent) => { if (e.key === 'Escape') endDrag(); };
+  const onEsc = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape') return;
+    if (drag?.kind === 'pan') { cursor = drag.cursor0; if (scrollEl) scrollEl.scrollTop = drag.top0; } // put the view back
+    endDrag();
+  };
 
   function onMove(e: PointerEvent) {
     const d = drag;
     if (!d) return;
     if (e.buttons === 0) return onUp(e);
-    if (d.kind === 'create') {
-      const c = colAt(e.clientX);
-      if (!c || c.date !== d.date) return;
-      const m = snap(minutesAt(c.rect, e.clientY));
-      d.to = Math.max(0, Math.min(24 * 60, m));
-      d.moved = d.moved || Math.abs(d.to - d.anchor) >= STEP_MIN;
+    if (d.kind === 'pan') {
+      // Grab the calendar: up and down scrolls the hours, left and right slides through the days.
+      const dx = e.clientX - d.x0, dy = e.clientY - d.y0;
+      if (!d.moved && Math.hypot(dx, dy) < 4) return;
+      d.moved = true;
+      document.body.classList.add('cal-dragging');
+      if (scrollEl) scrollEl.scrollTop = d.top0 - dy;
+      cursor = addDays(d.cursor0, -Math.round(dx / d.colW));
     } else if (d.kind === 'move') {
       if (!d.moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 5) return;
       d.moved = true;
@@ -122,10 +132,8 @@
     if (!d) return endDrag();
     try {
       if (d.moved) { justDragged = true; setTimeout(() => (justDragged = false), 0); }
-      if (d.kind === 'create') {
-        let a = Math.min(d.anchor, d.to), b = Math.max(d.anchor, d.to);
-        if (b - a < STEP_MIN) { a = Math.min(d.anchor, 24 * 60 - 60); b = a + 60; }
-        dialog = { date: d.date, time: fromMinutes(a), endTime: endOf(b) };
+      if (d.kind === 'pan') {
+        // nothing to apply: the view is already where it was dragged to
       } else if (d.kind === 'move') {
         if (!d.moved) dialog = { eventId: d.ev.id, occurrence: d.occ };
         else {
@@ -243,13 +251,19 @@
     drag = { kind: 'resize', ev, date, start, end, moved: false };
     listen();
   }
-  function colDown(e: PointerEvent, date: string) {
+  /** Left-drag on empty space grabs the calendar and pans it; a double-click on a day adds a date there. */
+  function panDown(e: PointerEvent) {
     if (e.button !== 0 || e.target !== e.currentTarget) return;
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const m = Math.max(0, Math.min(24 * 60 - STEP_MIN, Math.floor(minutesAt(r, e.clientY) / STEP_MIN) * STEP_MIN));
-    drag = { kind: 'create', date, anchor: m, from: m, to: m + STEP_MIN, moved: false };
+    const col = gridEl?.querySelector<HTMLElement>('.wk-col');
+    drag = { kind: 'pan', x0: e.clientX, y0: e.clientY, top0: scrollEl?.scrollTop ?? 0, cursor0: cursor, colW: col?.getBoundingClientRect().width || 100, moved: false };
     e.preventDefault();
     listen();
+  }
+  function colDouble(e: MouseEvent, date: string) {
+    if (e.target !== e.currentTarget) return;
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const a = Math.max(0, Math.min(24 * 60 - 60, Math.floor(minutesAt(r, e.clientY) / STEP_MIN) * STEP_MIN));
+    dialog = { date, time: fromMinutes(a), endTime: endOf(a + 60) };
   }
 
   // ---------- the time grid ----------
@@ -277,7 +291,6 @@
     }
     return byDay;
   });
-  const createGhost = $derived(drag?.kind === 'create' && drag.moved ? { date: drag.date, a: Math.min(drag.anchor, drag.to), b: Math.max(drag.anchor, drag.to) } : null);
 
   const nowMin = $derived(now.getHours() * 60 + now.getMinutes());
   const hours = Array.from({ length: 24 }, (_, h) => h);
@@ -287,7 +300,7 @@
     return () => { clearInterval(id); endDrag(); };
   });
   $effect(() => {
-    view; cursor; // scroll the time grid to the working day (or to now) whenever it appears
+    view; anchor; // scroll the time grid to the working day (or to now) whenever it appears
     void tick().then(() => {
       if (!scrollEl) return;
       const target = days.includes(today) ? Math.max(0, nowMin - 90) : 7 * 60;
@@ -297,13 +310,13 @@
 
   function newDate() { dialog = { date: view === 'month' ? (cursorMonth === today.slice(0, 7) ? today : cursor) : cursor, time: null, endTime: null }; }
   function cellClick(e: MouseEvent, date: string) {
-    if ((e.target as HTMLElement).closest('.chip, .mday, .more')) return;
+    if (justDragged || (e.target as HTMLElement).closest('.chip, .mday, .more')) return;
     dialog = { date, time: null, endTime: null };
   }
   /** Opens a day from the month grid: three days starting there. */
-  const goDay = (date: string) => { cursor = date; setView('3day'); };
-  function go(n: number) { dir = n; cursor = step(n); }
-  function goToday() { dir = today === cursor ? 0 : today > cursor ? 1 : -1; cursor = today; }
+  const goDay = (date: string) => { navigate(date); setView('3day'); };
+  function go(n: number) { dir = n; navigate(step(n)); }
+  function goToday() { dir = today === cursor ? 0 : today > cursor ? 1 : -1; navigate(today); }
   const MAX_CHIPS = 3;
   const tip = (it: CalItem) => `${labelOf(it)}${it.kind === 'event' && it.event.time ? ` · ${formatTime(it.event.time)}` : ''}${it.kind === 'event' && it.event.description ? `\n${it.event.description}` : ''}`;
 </script>
@@ -337,7 +350,7 @@
     <button class="primary addbtn" onclick={newDate}>＋ Date</button>
   </header>
 
-  {#key `${view}:${cursor}`}
+  {#key `${view}:${anchor}`}
   <div class="fc-body" class:fwd={dir > 0} class:back={dir < 0}>
   {#if view === 'month'}
     <div class="mo" bind:this={gridEl}>
@@ -370,7 +383,7 @@
         <div class="wk-gutter"><span>all-day</span></div>
         {#each days as d (d)}
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-          <div class="wk-ad" class:over={drag?.kind === 'chip' && drag.moved && drag.over === d} data-date={d} onclick={(e) => cellClick(e, d)}>
+          <div class="wk-ad" class:over={drag?.kind === 'chip' && drag.moved && drag.over === d} data-date={d} onpointerdown={panDown} onclick={(e) => cellClick(e, d)}>
             {#each items.get(d)?.allDay ?? [] as it (it.key)}{@render chip(it)}{/each}
           </div>
         {/each}
@@ -382,7 +395,7 @@
           </div>
           {#each days as d (d)}
             <!-- svelte-ignore a11y_no_static_element_interactions -->
-            <div class="wk-col" class:today={d === today} data-date={d} onpointerdown={(e) => colDown(e, d)}>
+            <div class="wk-col" class:today={d === today} data-date={d} onpointerdown={panDown} ondblclick={(e) => colDouble(e, d)}>
               {#each blocks.get(d) ?? [] as b (b.item.key)}
                 {@const ev = b.item.event}
                 <div class="wk-ev" class:active={b.active} class:short={b.end - b.start <= 30} role="button" tabindex="0" style:--c={colorOf(b.item)}
@@ -397,11 +410,6 @@
                   <span class="wk-grip" onpointerdown={(e) => resizeDown(e, ev, d, b.start, b.end)}></span>
                 </div>
               {/each}
-              {#if createGhost && createGhost.date === d}
-                <div class="wk-ev ghost" style:top="{(createGhost.a / 60) * HOUR_PX}px" style:height="{((createGhost.b - createGhost.a) / 60) * HOUR_PX}px" style:left="2px" style:right="2px">
-                  <span class="wk-etime">{formatTime(fromMinutes(createGhost.a))} – {formatTime(fromMinutes(Math.min(createGhost.b, 24 * 60 - 1)))}</span>
-                </div>
-              {/if}
               {#if d === today}<div class="wk-now" style:top="{(nowMin / 60) * HOUR_PX}px"></div>{/if}
             </div>
           {/each}

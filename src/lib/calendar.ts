@@ -20,7 +20,8 @@ export function monthGrid(key: string, first = 0): string[] {
   const start = startOfWeek(`${key.slice(0, 7)}-01`, first);
   return Array.from({ length: 42 }, (_, i) => addDays(start, i));
 }
-export const weekDays = (key: string, first = 0): string[] => Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(key, first), i));
+/** The seven days of the week view: the day before `key` through five days after it, so today sits second and the view rolls on with it. */
+export const weekDays = (key: string): string[] => Array.from({ length: 7 }, (_, i) => addDays(key, i - 1));
 
 export const toMinutes = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 export function fromMinutes(m: number): string {
@@ -92,7 +93,7 @@ export function itemsByDay(tasks: Task[], events: SubjectEvent[], from: string, 
 export function rangeTitle(view: 'month' | 'week' | '3day', key: string, first = 0, locale?: string): string {
   const d = parseKey(key);
   if (view === 'month') return d.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
-  const from = view === 'week' ? startOfWeek(key, first) : key;
+  const from = view === 'week' ? addDays(key, -1) : key;
   const a = parseKey(from), b = parseKey(addDays(from, view === 'week' ? 6 : 2));
   const md = (x: Date) => x.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
   const end = a.getMonth() === b.getMonth() ? String(b.getDate()) : md(b);
