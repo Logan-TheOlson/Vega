@@ -89,10 +89,8 @@ input[type='checkbox']:focus-visible { outline: 2px solid var(--accent); outline
 .notes-body { display: flex; min-height: 240px; }
 .notes-body > .editor { flex: 1; min-width: 0; }
 .nlist li { padding: 0; border: 0; }
-.nitem { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border-color: transparent; overflow: hidden; white-space: nowrap; }
 .nhead { display: flex; align-items: center; gap: 8px; }
 .nhead .ntitle { flex: 1; min-width: 0; }
-.nitem.on { background: var(--surface); border-color: var(--line); }
 .editor { display: flex; flex-direction: column; gap: 8px; }
 .editor.empty { color: var(--muted); align-items: center; justify-content: center; }
 .editor textarea { flex: 1; resize: none; min-height: 300px; }
@@ -275,7 +273,6 @@ kbd {
 .rp-row { display: flex; align-items: center; gap: 8px; }
 .rp-title { font-size: .85rem; color: var(--muted); white-space: nowrap; }
 .rp-num { width: 100%; padding: 6px 26px 6px 8px; text-align: center; }
-.rp-unit { flex: 1; min-width: 0; }
 .rp-sub { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
 .rp-sub .rp-days, .rp-sub .rp-mdays { margin-top: 10px; }
 .rp-presets { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -285,7 +282,6 @@ kbd {
 .rp-seg { display: inline-flex; flex: 1; min-width: 0; padding: 2px; border: 1px solid var(--line); border-radius: 10px; }
 .rp-seg button { flex: 1; padding: 3px 8px; border: 0; border-radius: 8px; font-size: .8rem; color: var(--muted); }
 .rp-seg button.on { background: var(--chip); color: var(--text); }
-.rp-head { margin-bottom: 8px; font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
 .rp-days { display: flex; justify-content: space-between; }
 .wd { width: 30px; height: 30px; padding: 0; border-radius: 50%; font-size: .8rem; color: var(--muted); }
 .wd.on { color: var(--deep); border: 0; background: linear-gradient(135deg, var(--accent), var(--accent2)); font-weight: 500; }
@@ -298,7 +294,6 @@ kbd {
 
 /* Themed dropdown (replaces the browser's own list) */
 .selwrap { position: relative; display: inline-block; min-width: 0; }
-.selwrap.sel-field { display: block; }
 .sel {
   display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; cursor: pointer;
   background: var(--field); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit;
@@ -307,8 +302,6 @@ kbd {
 .sel-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sel-chev { flex: none; color: var(--muted); transition: transform .15s; }
 .sel[aria-expanded='true'] .sel-chev { transform: rotate(180deg); }
-.selwrap.sel-pill .sel { width: auto; padding: 5px 12px; border-radius: 99px; font-size: .85rem; color: var(--muted); }
-.selwrap.sel-pill .sel:hover { color: var(--text); }
 .selwrap .dot { width: 9px; height: 9px; }
 .sel-list {
   position: absolute; z-index: 40; top: calc(100% + 6px); min-width: 100%; width: max-content; max-width: 260px; max-height: 260px;
@@ -484,7 +477,6 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .dock.locked .vdiv, .dock.locked .hdiv { pointer-events: none; cursor: default; }
 .dock.locked .vdiv::after, .dock.locked .hdiv::after { display: none; }
 .lrow:has(input:disabled) { opacity: .5; cursor: default; }
-.lreset:disabled { opacity: .4; }
 
 /* Note editor (CodeMirror) and typeset math */
 .note-editor { flex: 1; min-height: 220px; overflow: hidden; background: var(--field); border: 1px solid var(--line); border-radius: 8px; }
@@ -548,8 +540,6 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .snip-flags input { width: 14px; height: 14px; }
 .snip-problem { grid-column: 2 / -1; font-size: .78rem; color: var(--danger); }
 .snip-desc { grid-column: 2 / -1; font-size: .74rem; color: var(--muted); }
-.snip-credit { margin-top: -6px; font-size: .78rem; }
-.snip-credit a { color: var(--accent); }
 .snip-flags .snip-prio input { width: 44px; height: auto; padding: 1px 4px; font-size: .76rem; }
 @media (max-width: 760px) { .snip-head { display: none; } .snip { grid-template-columns: 22px 1fr 26px; } .snip-repl, .snip-mode, .snip-flags { grid-column: 2 / -1; } }
 
@@ -563,7 +553,6 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .tb { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; padding: 0 6px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
 .tb:hover { color: var(--text); background: var(--surface); }
 .tb.on { color: var(--text); background: var(--hi); border-color: var(--line); }
-.tb-text { font-size: .92rem; font-family: Georgia, serif; }
 .tb-color { position: relative; flex-direction: column; gap: 0; padding-top: 2px; }
 .tb-color .bar { display: block; width: 16px; height: 3px; border-radius: 2px; margin-top: -2px; }
 .tb-sel .sel { padding: 3px 8px; font-size: .8rem; height: 28px; }
@@ -847,8 +836,8 @@ button:active:not(:disabled) { transform: scale(.97); }
 .dock-col, .dock-group { transition: flex .22s var(--ease); }
 body.dock-resizing-x .dock-col, body.dock-resizing-y .dock-group { transition: none; }
 .sbtoggle svg, .collapse-btn svg { transition: transform .2s var(--ease); }
-.modal, .overlay, .qa-card, .search-box, .snip-card { animation: pop-in .18s var(--ease); }
-.backdrop, .qa-overlay, .overlay { animation: fade-in .15s ease-out; }
+.modal, .overlay { animation: pop-in .18s var(--ease); }
+.backdrop, .overlay { animation: fade-in .15s ease-out; }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes pop-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
 .sidebar .lbl, .sidebar .sname, .sidebar .brandname { transition: opacity .15s; }
@@ -908,7 +897,6 @@ body.dock-resizing-x .dock-col, body.dock-resizing-y .dock-group { transition: n
 .chip.task:hover, .chip.step:hover { background: color-mix(in srgb, var(--c) 14%, transparent); }
 .cdot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
 .cbox { flex: none; width: 9px; height: 9px; border: 1.5px solid var(--c); border-radius: 3px; }
-.cstep { flex: none; color: var(--c); }
 .ctime { flex: none; color: var(--muted); }
 .ctext { overflow: hidden; text-overflow: ellipsis; }
 

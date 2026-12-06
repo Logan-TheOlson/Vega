@@ -21,8 +21,8 @@ export function plainText(body: string): string {
 }
 
 /** A short piece of `text` around the first match of any term, with "…" where it was cut. */
-export function snippet(text: string, terms: string[], width = 90): string {
-  const hay = fold(text);
+export function snippet(text: string, terms: string[], width = 90, folded?: string): string {
+  const hay = folded ?? fold(text);
   let at = -1;
   for (const t of terms) { const i = hay.indexOf(t); if (i >= 0 && (at < 0 || i < at)) at = i; }
   if (at < 0 || text.length <= width) return text.length > width ? text.slice(0, width).trimEnd() + '…' : text;
@@ -31,15 +31,29 @@ export function snippet(text: string, terms: string[], width = 90): string {
   return `${start > 0 ? '…' : ''}${text.slice(start, end).trim()}${end < text.length ? '…' : ''}`;
 }
 
-type Field = { text: string; weight: number };
+/** `folded` is `fold(text)` when it is already known (a note's body is long, and is looked at on every keystroke). */
+type Field = { text: string; weight: number; folded?: string };
+
+/** A note's body as searched, kept for the next keystroke. */
+const bodies = new Map<string, { plain: string; folded: string }>();
+function searchable(body: string) {
+  let b = bodies.get(body);
+  if (!b) {
+    const plain = plainText(body);
+    if (bodies.size > 800) bodies.clear();
+    bodies.set(body, (b = { plain, folded: fold(plain) }));
+  }
+  return b;
+}
 
 /** Every term must appear somewhere; a term in the title counts most, a title that starts with it more still. */
 function scoreFields(fields: Field[], terms: string[]): number {
   let total = 0;
+  const folded = fields.map((f) => f.folded ?? fold(f.text));
   for (const term of terms) {
     let best = 0;
-    for (const f of fields) {
-      const i = fold(f.text).indexOf(term);
+    for (let k = 0; k < fields.length; k++) {
+      const f = fields[k], i = folded[k].indexOf(term);
       if (i < 0) continue;
       best = Math.max(best, f.weight * (i === 0 ? 1.5 : 1));
     }
@@ -64,10 +78,10 @@ export function searchAll(d: Searchable, query: string, limit = 40): Hit[] {
     add({ kind: 'task', id: t.id, title: t.title || 'Untitled task', detail: [t.done ? 'Done' : t.due ? `Due ${t.due}` : 'Task', subjectName(t.subjectId)].filter(Boolean).join(' · '), subjectId: t.subjectId }, score, t.done ? -3 : 0.5);
   }
   for (const n of d.notes) {
-    const body = plainText(n.body);
-    const score = scoreFields([{ text: n.title, weight: 10 }, { text: body, weight: 3 }, { text: subjectName(n.subjectId), weight: 2 }], terms);
+    const { plain: body, folded } = searchable(n.body);
+    const score = scoreFields([{ text: n.title, weight: 10 }, { text: body, weight: 3, folded }, { text: subjectName(n.subjectId), weight: 2 }], terms);
     const inBody = !terms.every((t) => fold(n.title).includes(t));
-    add({ kind: 'note', id: n.id, title: n.title || 'Untitled', detail: inBody ? snippet(body, terms) : [ 'Note', subjectName(n.subjectId)].filter(Boolean).join(' · '), subjectId: n.subjectId }, score);
+    add({ kind: 'note', id: n.id, title: n.title || 'Untitled', detail: inBody ? snippet(body, terms, 90, folded) : [ 'Note', subjectName(n.subjectId)].filter(Boolean).join(' · '), subjectId: n.subjectId }, score);
   }
   for (const e of d.events) {
     add({ kind: 'date', id: e.id, title: e.title, detail: `${e.date}${e.time ? ' ' + e.time : ''} · ${subjectName(e.subjectId)}`, subjectId: e.subjectId },

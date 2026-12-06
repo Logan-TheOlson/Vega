@@ -6,7 +6,15 @@ const host = process.env.TAURI_DEV_HOST;
 
 // https://vite.dev/config/
 export default defineConfig(() => ({
-  plugins: [sveltekit()],
+  plugins: [
+    // KaTeX ships each font three times (woff2, woff, ttf). The app's webview reads woff2, so only that one is bundled.
+    {
+      name: 'katex-woff2-only',
+      enforce: 'pre',
+      transform: (code, id) => (id.endsWith('katex.min.css') ? code.replace(/,url\([^)]*\.woff\) format\("woff"\),url\([^)]*\.ttf\) format\("truetype"\)/g, '') : null)
+    },
+    sveltekit()
+  ],
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //
