@@ -1,7 +1,10 @@
 import { withLocked } from './figure';
-import { rowsOf, setRow, toggleHidden, addFunction, addPoint, addShape } from './figuretools';
+import { ellipseStats, polygonStats } from './format/figureinfo';
+import { fromLatex, rowTex, toTex } from './figuretex';
+import { isHeader, moveBlock, fieldsOf, fromFields, suggest, template } from './figuretools';
+import { rowsOf, setRow, toggleHidden, addDragged, addPoint } from './figuretools';
 import { describe, expect, it } from 'vitest';
-import { findFigures, movePoint, newFigureText, niceStep, parseFigure, splitArgs, tidy, withHeight } from './figure';
+import { findFigures, movePoint, newFigureText, niceStep, parseFigure, splitArgs, tidy } from './figure';
 import { normalize } from './expr';
 import { histogram, parseData, planFigure } from './figurebuild';
 
@@ -74,9 +77,6 @@ describe('writing', () => {
     expect(tidy(100.4, 10)).toBe('100');
   });
   it('sets the height', () => {
-    expect(withHeight('A = (1,2)', 400)).toBe('view: h=400\nA = (1,2)');
-    expect(withHeight('view: -6..6, h=200\nA = (1,2)', 400)).toBe('view: -6..6, h=400\nA = (1,2)');
-    expect(withHeight('view: -6..6\nA = (1,2)', 400)).toBe('view: -6..6, h=400\nA = (1,2)');
   });
 });
 
@@ -313,11 +313,12 @@ describe('figure tools', () => {
     const body = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((c) => `${c} = (0, 0)`).join('\n');
     expect(addPoint(body, 1, 1, 1).name).toBe('A1');
   });
-  it('adds shapes, midpoints (named) and functions', () => {
-    expect(addShape('A = (0, 0)\nB = (1, 1)', 'segment', ['A', 'B']).split('\n').pop()).toBe('Segment(A, B)');
-    expect(addShape('A = (0, 0)\nB = (1, 1)', 'polygon', ['A', 'B', 'C']).split('\n').pop()).toBe('Polygon(A, B, C)');
-    expect(addShape('A = (0, 0)\nB = (1, 1)', 'midpoint', ['A', 'B']).split('\n').pop()).toBe('C = Midpoint(A, B)');
-    expect(addFunction('f(x) = x', ' sin(x) ').split('\n').pop()).toBe('g(x) = sin(x)');
+  it('adds dragged shapes, reusing points that were hit', () => {
+    const body = 'A = (0, 0)';
+    expect(addDragged(body, 'segment', { x: 0, y: 0, hit: 'A' }, { x: 3, y: 4 }, 0.1)).toBe('A = (0, 0)\nB = (3, 4)\nSegment(A, B)');
+    expect(addDragged('', 'circle', { x: 1, y: 1 }, { x: 2, y: 1 }, 0.1)).toBe('A = (1, 1)\nB = (2, 1)\nCircle(A, B)');
+    expect(addDragged('', 'midpoint', { x: 0, y: 0 }, { x: 2, y: 2 }, 0.1).split('\n').pop()).toBe('C = Midpoint(A, B)');
+    expect(addDragged('', 'polygon', { x: 0, y: 0 }, { x: 2, y: 1 }, 0.1)).toBe('A = (0, 0)\nB = (2, 0)\nC = (2, 1)\nD = (0, 1)\nPolygon(A, B, C, D)');
   });
 });
 
@@ -344,5 +345,89 @@ describe('lock', () => {
     expect(withLocked('view: -3..3, -2..2, locked\nA = (1, 1)', false)).toBe('view: -3..3, -2..2\nA = (1, 1)');
     expect(withLocked('A = (1, 1)', true)).toBe('view: locked\nA = (1, 1)');
     expect(withLocked('view: locked\nA = (1, 1)', false)).toBe('A = (1, 1)');
+  });
+});
+
+describe('list groups', () => {
+  const body = 'A = (1, 1)\n# Shapes\nc = Circle(A, 2)\ns = Segment(A, B)\n# More\nB = (2, 2)';
+  it('knows a heading', () => { expect(isHeader('# Shapes')).toBe(true); expect(isHeader('A = (1, 1)')).toBe(false); });
+  it('moves a row to before another line', () => {
+    expect(moveBlock(body, 1, 4)).toBe('# Shapes\nc = Circle(A, 2)\nA = (1, 1)\ns = Segment(A, B)\n# More\nB = (2, 2)');
+    expect(moveBlock(body, 6, 3)).toBe('A = (1, 1)\n# Shapes\nB = (2, 2)\nc = Circle(A, 2)\ns = Segment(A, B)\n# More');
+  });
+  it('moves a row to the end, and leaves a move to its own place alone', () => {
+    expect(moveBlock('a\nb\nc\n', 1, 5)).toBe('b\nc\na\n');
+    expect(moveBlock(body, 3, 3)).toBe(body);
+    expect(moveBlock(body, 3, 4)).toBe(body);
+  });
+  it('moves a heading with the lines under it', () => {
+    expect(moveBlock(body, 2, 7)).toBe('A = (1, 1)\n# More\nB = (2, 2)\n# Shapes\nc = Circle(A, 2)\ns = Segment(A, B)');
+    expect(moveBlock(body, 5, 2)).toBe('A = (1, 1)\n# More\nB = (2, 2)\n# Shapes\nc = Circle(A, 2)\ns = Segment(A, B)');
+  });
+});
+
+describe('figure info', () => {
+  it('works out area and perimeter', () => expect(polygonStats([[0, 0], [4, 0], [4, 3], [0, 3]])).toEqual({ area: 12, perimeter: 14 }));
+  it('works out an ellipse from its foci and a point', () => {
+    const s = ellipseStats([-3, 0], [3, 0], [0, 4])!;
+    expect(s).toMatchObject({ center: [0, 0], a: 5, b: 4 });
+    expect(s.e).toBeCloseTo(0.6);
+    expect(ellipseStats([-3, 0], [3, 0], [0, 0])).toBeNull();
+  });
+});
+
+describe('formulas as math', () => {
+  it('shows a formula as LaTeX', () => {
+    expect(toTex('x^2/4 - 2')).toBe('\\frac{x^{2}}{4} - 2');
+    expect(toTex('sin(pi x)')).toBe('\\sin\\left(\\pi x\\right)');
+    expect(toTex('sqrt(x+1)')).toBe('\\sqrt{x + 1}');
+    expect(toTex('2*x')).toBe('2\\cdot x');
+    expect(toTex('2x')).toBe('2 x');
+    expect(toTex('oops(')).toBeNull();
+    expect(toTex('\\frac{1}{x}')).toBe('\\frac{1}{x}');
+  });
+  it('shows an equation row, without its settings', () => {
+    expect(rowTex('f(x) = x^2/4 {color=red}')).toBe('f(x) = \\frac{x^{2}}{4}');
+    expect(rowTex('y = 2x + 1')).toBe('y = 2 x + 1');
+    expect(rowTex('A = (1, 2)')).toBeNull();
+  });
+  it('reads LaTeX as a formula', () => {
+    expect(fromLatex('\\frac{x^{2}}{4}')).toBe('((x^(2))/(4))');
+    expect(fromLatex('\\sqrt{x+1}')).toBe('sqrt(x+1)');
+    expect(fromLatex('\\sqrt[3]{x}')).toBe('((x)^(1/(3)))');
+    expect(fromLatex('2\\sin\\left(\\pi x\\right)')).toBe('2sin(pi x)');
+    expect(fromLatex('a\\cdot b')).toBe('a*b');
+  });
+  it('draws a LaTeX formula', () => {
+    expect(planFigure(parseFigure('f(x) = \\frac{x^{2}}{4}')).ops[0].args[0]).toEqual({ expr: '((x^(2))/(4))' });
+  });
+});
+
+describe('row fields and completion', () => {
+  it('splits a row into its arguments and keeps the rest', () => {
+    expect(fieldsOf('A = (1, -2.5)', 'point')).toEqual({ pre: 'A = ', args: ['1', '-2.5'], post: '' });
+    expect(fieldsOf('c = Circle(A, 2) {color=red}', 'circle')).toEqual({ pre: 'c = Circle', args: ['A', '2'], post: ' {color=red}' });
+    expect(fieldsOf('B = (f(1, 2), 3)', 'point')?.args).toEqual(['f(1, 2)', '3']);
+  });
+  it('leaves other rows alone', () => {
+    expect(fieldsOf('f(x) = sin(x)', 'functiongraph')).toBeNull();
+    expect(fieldsOf('Circle(A, )', 'circle')?.args).toEqual(['A', '']);
+    expect(fieldsOf('q = Circle(, )')?.pre).toBe('q = Circle');
+    expect(fieldsOf('q = Slider(, )')).toBeNull();
+    expect(template('Circle')).toBe('Circle(, )');
+    expect(template('Slider')).toBeNull();
+    expect(fieldsOf('A = Point(1)', 'point')).toBeNull();
+    expect(fieldsOf('A = (1, 2) + 3', 'point')).toBeNull();
+  });
+  it('writes the line back with new values', () => {
+    const f = fieldsOf('c = Circle(A, 2) {dashed}', 'circle')!;
+    expect(fromFields(f, ['A', '3'])).toBe('c = Circle(A, 3) {dashed}');
+  });
+  it('suggests commands after = or at a line start', () => {
+    expect(suggest('c = Cir', 7)?.items.map((i) => i.name)).toEqual(['Circle']);
+    expect(suggest('c = Cir', 7)?.from).toBe(4);
+    expect(suggest('Seg', 3)?.items[0].name).toBe('Segment');
+    expect(suggest('A', 1)).toBeNull(); // (a point's name)
+    expect(suggest('f(x) = s', 8)).toBeNull();
   });
 });

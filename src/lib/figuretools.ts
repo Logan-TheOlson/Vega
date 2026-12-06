@@ -1,18 +1,17 @@
 import { parseFigure, tidy } from './figure';
 
 /**
- * The drawing tools on a figure (the palette): each one adds lines to the figure's text from clicks on the board, so the
- * text stays the figure. Pure: the widget (`format/figure.ts`) does the clicking, this says what to write.
+ * The drawing tools on a figure (the palette): a point is a click, the shapes are dragged out; each adds lines to the figure's
+ * text, so the text stays the figure. Pure: the widget (`format/figure.ts`) does the clicking, this says what to write.
  */
 export type ToolId = 'point' | 'segment' | 'line' | 'circle' | 'polygon' | 'midpoint';
-/** What a tool needs: points to pick (polygon: as many as you like, closed by picking the first again) and the command it writes. */
-export const TOOLS: { id: ToolId; title: string; picks: number; make: (names: string[]) => string; /** the result is a point, so it gets a name */ named?: boolean }[] = [
-  { id: 'point', title: 'Point', picks: 0, make: () => '' },
-  { id: 'segment', title: 'Segment', picks: 2, make: (n) => `Segment(${n.join(', ')})` },
-  { id: 'line', title: 'Line', picks: 2, make: (n) => `Line(${n.join(', ')})` },
-  { id: 'circle', title: 'Circle (center, then a point on it)', picks: 2, make: (n) => `Circle(${n.join(', ')})` },
-  { id: 'polygon', title: 'Polygon (click the first point again to close)', picks: Infinity, make: (n) => `Polygon(${n.join(', ')})` },
-  { id: 'midpoint', title: 'Midpoint', picks: 2, make: (n) => `Midpoint(${n.join(', ')})`, named: true }
+export const TOOLS: { id: ToolId; title: string }[] = [
+  { id: 'point', title: 'Point (click)' },
+  { id: 'segment', title: 'Segment (drag)' },
+  { id: 'line', title: 'Line (drag)' },
+  { id: 'circle', title: 'Circle (drag from the center out)' },
+  { id: 'polygon', title: 'Rectangle (drag corner to corner)' },
+  { id: 'midpoint', title: 'Midpoint (drag between two points)' }
 ];
 
 const used = (body: string) => new Set(parseFigure(body).lines.map((l) => l.name).filter(Boolean) as string[]);
@@ -22,7 +21,6 @@ function free(body: string, letters: string): string {
   for (let round = 0; ; round++) for (const c of letters) { const n = round ? `${c}${round}` : c; if (!taken.has(n)) return n; }
 }
 export const nextPointName = (body: string) => free(body, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ');
-export const nextFunctionName = (body: string) => free(body, 'fgh');
 
 /** The text with one more line at the end. */
 export const appendLine = (body: string, line: string) => (body.trim() ? `${body.replace(/\s+$/, '')}\n${line}` : line);
@@ -33,13 +31,19 @@ export function addPoint(body: string, x: number, y: number, step: number): { bo
   return { body: appendLine(body, `${name} = (${tidy(x, step)}, ${tidy(y, step)})`), name };
 }
 
-/** The text with the finished shape added, from the names of the points picked. */
-export function addShape(body: string, id: ToolId, names: string[]): string {
-  const tool = TOOLS.find((t) => t.id === id)!, line = tool.make(names);
-  return appendLine(body, tool.named ? `${nextPointName(body)} = ${line}` : line);
+type End = { x: number; y: number; hit?: string };
+/** The text with a shape dragged from one end to the other: each end is an existing point (`hit`) or gets a new one; a rectangle has four new corners. */
+export function addDragged(body: string, tool: ToolId, from: End, to: End, step: number): string {
+  if (tool === 'point') return addPoint(body, to.x, to.y, step).body;
+  if (tool === 'polygon') {
+    const names: string[] = [];
+    for (const [x, y] of [[from.x, from.y], [to.x, from.y], [to.x, to.y], [from.x, to.y]]) { const r = addPoint(body, x, y, step); body = r.body; names.push(r.name); }
+    return appendLine(body, `Polygon(${names.join(', ')})`);
+  }
+  const names = [from, to].map((e) => { if (e.hit) return e.hit; const r = addPoint(body, e.x, e.y, step); body = r.body; return r.name; });
+  const line = { segment: 'Segment', line: 'Line', circle: 'Circle', midpoint: 'Midpoint' }[tool];
+  return appendLine(body, `${tool === 'midpoint' ? `${nextPointName(body)} = ` : ''}${line}(${names.join(', ')})`);
 }
-/** The text with a function added, from what was typed after `f(x) =`. */
-export const addFunction = (body: string, formula: string) => appendLine(body, `${nextFunctionName(body)}(x) = ${formula.trim()}`);
 
 // ---- the list beside a figure: one editable row for each command ----
 
@@ -59,4 +63,83 @@ export function toggleHidden(text: string): string {
   const items = m[1].split(',').map((s) => s.trim()).filter(Boolean), had = items.includes('hidden');
   const next = had ? items.filter((s) => s !== 'hidden') : [...items, 'hidden'];
   return text.slice(0, m.index) + (next.length ? ` {${next.join(', ')}}` : '');
+}
+
+// ---- groups in the list: a line `# Name` begins a group, which holds the lines under it ----
+
+/** Whether a row is a group's heading. */
+export const isHeader = (text: string) => /^\s*#/.test(text);
+const isView = (text: string) => /^\s*view\s*:/i.test(text);
+/**
+ * The text with line `from` (1-based) moved to just before line `before` (past the end for the very end). A group's heading
+ * takes the lines under it along. Moving a row just below a heading puts it in that group.
+ */
+export function moveBlock(body: string, from: number, before: number): string {
+  const lines = body.split('\n');
+  let end = from;
+  if (isHeader(lines[from - 1] ?? '')) while (end < lines.length && !isHeader(lines[end]) && !isView(lines[end])) end++;
+  if (before > lines.length) while (before > 1 && !lines[before - 2].trim()) before--; // (the end: before any blank lines left there)
+  if (before >= from && before <= end + 1) return body;
+  const block = lines.splice(from - 1, end - from + 1);
+  lines.splice(before - 1 - (before > from ? block.length : 0), 0, ...block);
+  return lines.join('\n');
+}
+
+// ---- rows that show their arguments as fields ----
+
+/** The kinds whose rows show their arguments as little editable fields (a point's x and y, a circle's center and radius…). */
+const FIELD_KINDS = new Set('point segment line ray vector midpoint circle ellipse polygon perpendicular parallel intersect angle arc bisector glider sphere plane'.split(' '));
+/** A line cut into what comes before its arguments, the arguments, and its style braces: `A = (1, 2) {color=red}` → `A = `, `1`, `2`, ` {color=red}`. */
+export type Fields = { pre: string; args: string[]; post: string };
+/** The pieces of a line at its top-level commas (commas inside brackets or quotes stay). */
+function splitArgs(s: string): string[] {
+  const out: string[] = [];
+  let depth = 0, quote = '', from = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (quote) { if (c === quote) quote = ''; }
+    else if (c === '"' || c === "'") quote = c;
+    else if ('([{'.includes(c)) depth++;
+    else if (')]}'.includes(c)) depth--;
+    else if (c === ',' && depth === 0) { out.push(s.slice(from, i).trim()); from = i + 1; }
+  }
+  out.push(s.slice(from).trim());
+  return out;
+}
+/** The fields of a row, or null when its line is not a plain `Name = Command(args)` / `(x, y)` of a kind that has them. */
+export function fieldsOf(text: string, kind?: string): Fields | null {
+  if (kind && !FIELD_KINDS.has(kind)) return null;
+  const m = /^(\s*(?:[A-Za-z][\w']*\s*=\s*)?(?:[A-Za-z]\w*)?)\((.*)\)(\s*\{[^{}]*\})?\s*$/.exec(text);
+  if (!m) return null;
+  const word = /(?:^|=)\s*([A-Za-z]\w*)$/.exec(m[1])?.[1], head = !!word, args = splitArgs(m[2]);
+  if (!kind && !(word && FIELD_KINDS.has(word.toLowerCase()))) return null; // (a line just typed, not made into anything yet, goes by its command)
+  if (kind === 'point' && (head || args.length < 2 || args.length > 3)) return null;
+  return { pre: m[1], args, post: m[3] ?? '' };
+}
+/** The line for a row's fields with new values in them. */
+export const fromFields = (f: Fields, args: string[]): string => `${f.pre}(${args.join(', ')})${f.post}`;
+
+// ---- completing commands as they are typed ----
+
+/** The commands that can be typed, with what goes in them. */
+export const COMMANDS: { name: string; sig: string }[] = [
+  ['Slider', 'min, max, step'], ['Segment', 'A, B'], ['Line', 'A, B'], ['Ray', 'A, B'], ['Vector', 'A, B'], ['Circle', 'center, point or radius'], ['Ellipse', 'F1, F2, point'],
+  ['Polygon', 'A, B, C'], ['Midpoint', 'A, B'], ['Perpendicular', 'point, line'], ['Parallel', 'point, line'], ['Intersect', 'a, b'], ['Angle', 'A, B, C'], ['Arc', 'center, A, B'], ['Bisector', 'A, B, C'],
+  ['Glider', 'object'], ['Curve', 'x(t), y(t), t0, t1'], ['Text', 'x, y, "text"'], ['Scatter', 'list'], ['Plot', 'list'], ['Bars', 'list'], ['Histogram', 'list'], ['Fill', 'f, a, b'],
+  ['Riemann', 'f, n, a, b'], ['Surface', 'f(x, y)'], ['ParamSurface', 'x(u, v), y(u, v), z(u, v)'], ['Curve3', 'x(t), y(t), z(t), t0, t1'], ['Sphere', 'center, radius'], ['Plane', 'A, B, C']
+].map(([name, sig]) => ({ name, sig }));
+/** The commands that begin like the word being typed at `cursor` (a command goes after `=` or at the start of a line), and where that word starts. */
+export function suggest(text: string, cursor: number): { from: number; items: typeof COMMANDS } | null {
+  if (/^\s*([A-Za-z]\w*\s*\(\s*x(?:\s*,\s*y)?\s*\)|[yz])\s*=/.test(text)) return null; // (an equation, not a command)
+  const m = /(^\s*|=\s*)([A-Za-z]+)$/.exec(text.slice(0, cursor));
+  if (!m || (!m[1].includes('=') && m[2].length < 3)) return null;
+  const word = m[2].toLowerCase(), items = COMMANDS.filter((c) => c.name.toLowerCase().startsWith(word)).slice(0, 5);
+  return items.length ? { from: cursor - m[2].length, items } : null;
+}
+/** What a command's arguments are called (as a hint in its empty fields). */
+export const hintsOf = (head: string): string[] => COMMANDS.find((c) => c.name.toLowerCase() === head.toLowerCase())?.sig.split(', ') ?? [];
+/** A command with its arguments left empty, for a command that shows its arguments as fields (`Circle(, )`); null for the others. */
+export function template(name: string): string | null {
+  const n = hintsOf(name).length;
+  return n && FIELD_KINDS.has(name.toLowerCase()) ? `${name}(${', '.repeat(n - 1)})` : null;
 }

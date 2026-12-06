@@ -1,10 +1,10 @@
 # Figures
 
-Vega draws figures from a fenced `figure` block (Insert → Figure). Each line is a GeoGebra-style command; the text is the source of truth. Scroll with two fingers (or the wheel) over a figure to pan it, Ctrl+wheel or pinch to zoom, or use the buttons at its bottom right (center on the points, zoom, back to the original view, and a lock that holds the figure still so the page scrolls over it; the lock is written as `locked` on the view line). Click out of the block to see the drawing, click in to edit. Drag free points and the line in the text follows; drag the grip under a figure to resize it; in 3D, drag to turn it.
+Vega draws figures from a fenced `figure` block (Insert → Figure). Each line is a GeoGebra-style command; the text is the source of truth. Scroll with two fingers (or the wheel) over a figure to pan it, Ctrl+wheel or pinch to zoom, or use the buttons at its bottom right (center on the origin, zoom, fit everything but functions in the view, back to the original view, and a lock that holds the figure still so the page scrolls over it; the lock is written as `locked` on the view line). Click out of the block to see the drawing, click in to edit. Drag free points and the line in the text follows; in 3D, drag to turn it.
 
-Beside each figure is a list with one row per command: edit a row to change the figure, click its colored dot to hide or show it, press × to remove it, or type in the empty row at the bottom to add one (the list icon in the tools hides it). The tools along the top of a figure (hover to see them) write the commands for you: pick Point, Segment, Line, Circle, Polygon or Midpoint and click the board (click an existing point to use it; for a polygon click the first point again to close), or press f(x) and type a formula. Ctrl+Z undoes what a tool added.
+Over the left of each figure is a list with one row per command: edit a row to change the figure, click its colored dot to hide or show it, press × to remove it, or type in the empty row at the bottom to add one (the list icon in the tools hides it; each row has a little picture in the object's color and, under its text, what it works out to (a point's position, a segment's length, a circle's center, radius and area, an ellipse's axes and eccentricity, a polygon's area and perimeter), following the object as you drag it; equations show as math until you click them (and may be typed as LaTeX: `f(x) = \frac{x^{2}}{4}`; your snippets expand as you type in an equation); a slider line (`a = Slider(0, 3, 1)`) turns into a draggable slider in the list (click its name to edit the line); points, segments, circles and the other shapes show their arguments as little fields you can edit (a point's x and y, a circle's center and radius; ↑ ↓ step a number) and click the name for the raw line; typing a command name in a row suggests the matching commands, and Tab fills it in with empty fields (their names shown lighter, commas already there) that Tab moves between; rows stay in the order you wrote them; make your own groups with the folder button (or a `# Name` line), rename a group by typing in its heading, fold it with its arrow, and drag rows by their grip onto a heading, or between rows, to move them in; dragging a heading takes its group along). The tools along the top of a figure (hover to see them) write the commands for you: Point is a click; Segment, Line, Circle, Rectangle and Midpoint are dragged out on the board (start or end on an existing point to use it). Ctrl+Z undoes what a tool added. A figure is as wide as the note and as tall as the note is wide, but never taller than what shows of the app; the grid is always uniform (one scale for both axes), the ranges on the `view:` line set where it starts, and a bigger area just shows more of the plane.
 
-Settings go after a command in braces: `{color=red, dashed, width=3, size=5, fill=blue, nolabel, hidden, name="legend text"}`. A line with a mistake shows a note under the figure and the rest still draws. The first line may be `view: -6..6, -4..4, h=320, equal, title="…", xlabel="…", ylabel="…", legend`.
+Settings go after a command in braces: `{color=red, dashed, width=3, size=5, fill=blue, nolabel, hidden, name="legend text"}`. A line with a mistake shows a note under the figure and the rest still draws. The first line may be `view: -6..6, -6..6, equal, title="…", xlabel="…", ylabel="…", legend`.
 
 **Commands:** `f(x) = …`, `y = …`, `(x, y)`, `Slider`, `Segment`, `Line`, `Ray`, `Vector`, `Circle`, `Polygon`, `Midpoint`, `Perpendicular`, `Parallel`, `Intersect`, `Angle`, `Bisector`, `Glider`, `Curve`, `Text`, `Scatter`, `Plot`, `Bars`, `Histogram`, `Fill`, `Riemann`; in 3D also `z = f(x, y)`, `Surface`, `ParamSurface`, `Curve3`, `Sphere`, `Plane`.
 
@@ -13,7 +13,7 @@ Examples:
 A graph with two functions, a slider and a curve:
 
 ```figure
-view: -6..6, -4..4, h=320
+view: -6..6, -6..6
 a = Slider(0, 3, 1)
 f(x) = a*sin(x)
 g(x) = x^2/4 - 2
@@ -23,7 +23,7 @@ Curve(2cos(t), 1.5sin(t), 0, 2pi)
 Geometry you can drag (move A or B, the line in the file follows):
 
 ```figure
-view: -2..8, -2..6, h=300, equal
+view: -2..8, -2..6, equal
 A = (1, 1)
 B = (6, 1)
 C = (3, 4.5)
@@ -45,7 +45,7 @@ f(x) = x^2
 Constructions, with colors and styles in braces (drag A, B or C; the glider slides round the circle):
 
 ```figure
-view: -2..8, -2..6, h=320, equal
+view: -2..8, -2..6, equal
 A = (0, 0) {color=red}
 B = (6, 0)
 C = (2, 4)
@@ -63,7 +63,7 @@ t = Polygon(A, B, C) {color=blue}
 Plotting data, with labels, a legend and a title (no ranges given, so it fits itself to the data):
 
 ```figure
-view: xlabel="time (s)", ylabel="height (m)", title="Measurements", h=320
+view: xlabel="time (s)", ylabel="height (m)", title="Measurements"
 d = [(1, 2.1), (2, 3.9), (3, 6.2), (4, 7.8), (5, 10.1)]
 Scatter(d) {name="data", color=red}
 Plot(d) {name="line", color=blue, dashed}
@@ -72,12 +72,12 @@ Plot(d) {name="line", color=blue, dashed}
 A histogram, and bars from plain numbers:
 
 ```figure
-view: title="Scores", h=260
+view: title="Scores"
 Histogram([1, 2, 2, 3, 3, 3, 4, 4, 5, 6, 6, 7, 7, 7, 7, 8], 5) {name="counts"}
 ```
 
 ```figure
-view: -1..5, -1..5, h=280
+view: -1..5, -1..5
 f(x) = x^2/2 {name="f"}
 Fill(f, 0, 2) {color=green}
 Riemann(f, 6, 2, 3.8)
@@ -86,7 +86,7 @@ Riemann(f, 6, 2, 3.8)
 3D: add `3d` and a third range to the view, then drag the figure to turn it.
 
 ```figure
-view: 3d, -3..3, -3..3, -2..2, h=380
+view: 3d, -3..3, -3..3, -2..2
 z = sin(x)*cos(y) {color=blue}
 A = (1, 1, 1)
 B = (-2, 1, 0.5)
@@ -95,7 +95,7 @@ c = Sphere(A, 0.6) {color=green}
 ```
 
 ```figure
-view: 3d, -3..3, -3..3, -3..3, h=340
+view: 3d, -3..3, -3..3, -3..3
 ParamSurface(2cos(u)sin(v), 2sin(u)sin(v), 2cos(v), 0, 2pi, 0, pi) {color=orange}
 Curve3(cos(t)*2.5, sin(t)*2.5, t/3, -6, 6) {color=red, width=4}
 ```

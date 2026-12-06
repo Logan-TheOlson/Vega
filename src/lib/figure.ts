@@ -2,7 +2,7 @@
  * Figures in a note: a fenced `figure` block of GeoGebra-style commands, one per line.
  *
  *   ```figure
- *   view: -6..6, -4..4, h=320
+ *   view: -6..6, -6..6
  *   A = (1, 2)
  *   B = Point(4, 0)
  *   s = Segment(A, B)
@@ -21,7 +21,7 @@ export type Problem = { n: number; message: string };
 export type Figure = { view: View; lines: Line[]; problems: Problem[] };
 
 export const MIN_H = 120, MAX_H = 1000;
-export const DEFAULT_VIEW: View = { x0: -6, x1: 6, y0: -4, y1: 4, h: 300, grid: true, axes: true, equal: false, auto: true, title: '', xlabel: '', ylabel: '', legend: true, locked: false, d3: false, z0: -3, z1: 3 };
+export const DEFAULT_VIEW: View = { x0: -6, x1: 6, y0: -6, y1: 6, h: 300, grid: true, axes: true, equal: false, auto: true, title: '', xlabel: '', ylabel: '', legend: true, locked: false, d3: false, z0: -3, z1: 3 };
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
 // ---- finding the blocks ----
@@ -38,7 +38,7 @@ export function findFigures(text: string): FoundFigure[] {
 }
 
 /** The text of a starter figure: a graph and a couple of points to move. */
-export const newFigureText = () => '```figure\nview: -6..6, -4..4\nf(x) = sin(x)\nA = (1, 2)\nB = (4, 0)\ns = Segment(A, B)\n```';
+export const newFigureText = () => '```figure\nview: -6..6, -6..6\nf(x) = sin(x)\nA = (1, 2)\nB = (4, 0)\ns = Segment(A, B)\n```';
 
 // ---- reading ----
 
@@ -149,14 +149,6 @@ export function movePoint(body: string, name: string, x: number, y: number, step
   const parts = splitArgs((head as RegExpExecArray)[3]);
   if (parts.length !== 2 || parts.some((p) => numberOf(p) === null)) return null;
   lines[at] = `${(head as RegExpExecArray)[1]}(${tidy(x, step)}, ${tidy(y, step)})${(head as RegExpExecArray)[4] ?? ''}`;
-  return lines.join('\n');
-}
-
-/** The view line of a figure with a new height (adding the line when there is none). */
-export function withHeight(body: string, h: number): string {
-  const lines = body.split('\n'), v = lines.findIndex((l) => /^\s*view\s*:/i.test(l)), hh = `h=${clamp(Math.round(h), MIN_H, MAX_H)}`;
-  if (v < 0) return `view: ${hh}\n${body}`;
-  lines[v] = /\bh\s*=/.test(lines[v]) ? lines[v].replace(/\bh\s*=\s*[^,\s]+/, hh) : `${lines[v].trimEnd()}, ${hh}`;
   return lines.join('\n');
 }
 

@@ -1,4 +1,5 @@
 // Adapted from Obsidian Latex Suite (MIT, Copyright (c) 2022 artisticat1). See THIRD_PARTY_NOTICES.md.
+import { rowSnippets } from '../format/figurelist';
 import { closeBrackets, closeBracketsKeymap, hasNextSnippetField, snippet } from '@codemirror/autocomplete';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { markdown } from '@codemirror/lang-markdown';
@@ -247,6 +248,7 @@ export type EditorOptions = {
 
 /** Everything that makes the note editor: markdown, live math, and the Latex Suite behaviors. */
 export function noteExtensions(o: EditorOptions): Extension[] {
+  rowSnippets.get = o.snippets; // (equations in a figure's list use the same snippets)
   return [
     latexSuite(o.snippets),
     mathRanges,
