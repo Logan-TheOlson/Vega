@@ -18,13 +18,17 @@
    * The note editor: Markdown that renders as you type, with Word-style formatting (toolbar and shortcuts),
    * LaTeX math typeset in place, and the Latex Suite shortcuts (snippets, auto-fractions, Tab to jump, matrices).
    */
-  let { value, snippets, onchange, onerror = () => {}, images }: {
+  let { value, snippets, onchange, onerror = () => {}, images, ontag, tags }: {
     value: string;
     snippets: () => Compiled[];
     onchange: (doc: string) => void;
     onerror?: (message: string) => void;
     /** Where this note's pictures are kept. */
     images?: NoteImages;
+    /** Ctrl+click on a #tag. */
+    ontag?: (tag: string) => void;
+    /** The tags used across the notes, for suggestions. */
+    tags?: () => { tag: string; count: number }[];
   } = $props();
 
   let host = $state<HTMLDivElement>();
@@ -45,6 +49,8 @@
           doc: value, snippets, onChange: (doc) => onchange(doc), placeholderText: 'Write something…  (try $x^2$, or type mk)',
           onRequestLink: () => (linkOpen = true),
           onError: (m) => onerror(m),
+          onTag: (t) => ontag?.(t),
+          tags: () => tags?.() ?? [],
           images: { save: (f) => images ? images.save(f) : Promise.reject(new Error('Pictures can’t be added here.')), url: (s) => images ? images.url(s) : Promise.resolve(null) },
           onUpdate: (v) => (active = activeFormats(v.state))
         })

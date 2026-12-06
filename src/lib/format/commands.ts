@@ -6,7 +6,7 @@
 import { syntaxTree } from '@codemirror/language';
 import { ChangeSet, EditorSelection, type ChangeSpec, type EditorState, type TransactionSpec } from '@codemirror/state';
 import { findMath } from '../latex/mathmode';
-import { inlineAt, lineAlign, parseStyle, stripAlign, styleString, type Align } from './inline';
+import { effectiveAlign, inlineAt, isImageLine, lineAlign, parseStyle, stripAlign, styleString, type Align } from './inline';
 
 export type Spec = TransactionSpec | null;
 type Piece = { from: number; to: number };
@@ -208,9 +208,10 @@ export function setAlign(state: EditorState, align: Align): Spec {
   const lines = linesOf(state);
   for (const l of lines) {
     if (!l.text.trim() && lines.length > 1) continue;
-    const { from, align: current } = lineAlign(l.text);
-    if (current === align) continue;
-    const comment = align === 'left' ? '' : `${l.text.slice(0, from).trim() ? ' ' : ''}<!--${align}-->`;
+    const { from } = lineAlign(l.text);
+    if (effectiveAlign(l.text) === align) continue;
+    // left is the default, except for a line of pictures, which is centered unless it says left
+    const comment = align === 'left' && !isImageLine(l.text) ? '' : `${l.text.slice(0, from).trim() ? ' ' : ''}<!--${align}-->`;
     changes.push({ from: l.from + from, to: l.to, insert: comment });
   }
   return withChanges(state, changes);
@@ -223,7 +224,7 @@ export function clearFormatting(state: EditorState): Spec {
   const ranges = state.selection.ranges.map((r) => (r.empty ? { from: state.doc.lineAt(r.head).from, to: state.doc.lineAt(r.head).to } : { from: r.from, to: r.to }));
   for (const r of ranges) {
     const text = state.doc.sliceString(r.from, r.to);
-    for (const m of text.matchAll(/<\/?u>|<\/?span[^>]*>|\*{1,3}|~~|\s*<!--(?:center|right|justify)-->/g)) {
+    for (const m of text.matchAll(/<\/?u>|<\/?span[^>]*>|\*{1,3}|~~|\s*<!--(?:left|center|right|justify)-->/g)) {
       const at = r.from + m.index!;
       if (math.some((x) => at >= x.from && at < x.to)) continue; // a * inside a formula is a multiplication
       if (changes.some((c) => (c as { from: number }).from === at)) continue;
@@ -324,7 +325,7 @@ export function activeFormats(state: EditorState): Active {
     strike: names.has('Strikethrough'),
     underline: here.underline,
     block: blockOf(line.text).kind,
-    align: lineAlign(line.text).align,
+    align: effectiveAlign(line.text),
     color: here.style.get('color') ?? null,
     background: here.style.get('background-color') ?? null,
     size: here.style.get('font-size') ?? null,

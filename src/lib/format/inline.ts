@@ -58,12 +58,25 @@ export function scanInline(line: string): InlineTag[] {
 }
 
 export type Align = 'left' | 'center' | 'right' | 'justify';
-const ALIGN = /\s*<!--(center|right|justify)-->\s*$/;
+const ALIGN = /\s*<!--(left|center|right|justify)-->\s*$/;
+const IMAGE = /!\[[^\]]*\]\([^)\s]+\)/g;
 
-/** How a line is aligned, and where its alignment comment starts (the comment is not part of its text). */
-export function lineAlign(line: string): { align: Align; from: number } {
+/** How a line is aligned, and where its alignment comment starts (the comment is not part of its text). `marked` says there is one. */
+export function lineAlign(line: string): { align: Align; from: number; marked: boolean } {
   const m = ALIGN.exec(line);
-  return m ? { align: m[1] as Align, from: m.index } : { align: 'left', from: line.length };
+  return m ? { align: m[1] as Align, from: m.index, marked: true } : { align: 'left', from: line.length, marked: false };
+}
+
+/** A line with nothing on it but pictures. */
+export function isImageLine(line: string): boolean {
+  const text = line.replace(ALIGN, '');
+  return text.includes('![') && text.replace(IMAGE, '').trim() === '' && text.trim() !== '';
+}
+
+/** The alignment a line shows: what its comment says, or else centered for a line of pictures and left for anything else. */
+export function effectiveAlign(line: string): Align {
+  const { align, marked } = lineAlign(line);
+  return marked ? align : isImageLine(line) ? 'center' : 'left';
 }
 
 /** The line without its alignment comment. */

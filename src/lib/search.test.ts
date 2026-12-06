@@ -80,3 +80,27 @@ describe('searchAll', () => {
     expect(searchAll(data, 'e', 3)).toHaveLength(3);
   });
 });
+
+describe('searching by tag', () => {
+  const tagged: Searchable = {
+    ...data,
+    notes: [
+      { id: 'a', title: 'Old', body: 'review #exam/final and #chem', updated: 1, subjectId: 's1', folderId: null },
+      { id: 'b', title: 'New', body: 'plan #Exam', updated: 5, subjectId: 's2', folderId: null },
+      { id: 'c', title: 'Other', body: 'no tags # here, item #1', updated: 9, subjectId: 's1', folderId: null }
+    ]
+  };
+  it('lists the notes with a tag, newest first, from #tag or tag:', () => {
+    expect(searchAll(tagged, '#exam').map((h) => h.id)).toEqual(['b', 'a']);
+    expect(searchAll(tagged, 'tag:EXAM').map((h) => h.id)).toEqual(['b', 'a']);
+    expect(searchAll(tagged, '#exam/final').map((h) => h.id)).toEqual(['a']);
+  });
+  it('needs every tag, and any other words narrow it further', () => {
+    expect(searchAll(tagged, '#exam #chem').map((h) => h.id)).toEqual(['a']);
+    expect(searchAll(tagged, '#exam plan').map((h) => h.id)).toEqual(['b']);
+    expect(searchAll(tagged, '#nothing')).toEqual([]);
+  });
+  it('shows the tags a note has', () => {
+    expect(searchAll(tagged, '#chem')[0].detail).toContain('#exam/final #chem');
+  });
+});

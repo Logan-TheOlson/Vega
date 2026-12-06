@@ -24,6 +24,8 @@ export type Files = Map<string, string>;
 export const FORMAT = 7;
 
 const INDEX = 'vega.json';
+/** The folder where pictures that no note uses are kept (see images.rs); no subject can have this name. */
+export const UNUSED_DIR = 'Unused images';
 const uid = () => crypto.randomUUID();
 const json = (x: unknown) => JSON.stringify(x, null, 2) + '\n';
 
@@ -55,7 +57,7 @@ const matchesBase = (dir: string, base: string) => dir === base || new RegExp(`^
  * so nothing shuffles when others are added or removed; a renamed subject gets a folder of its new name.
  */
 export function assignDirs(subjects: Subject[], prev: Map<string, string>): Map<string, string> {
-  const taken = new Set<string>([INDEX]);
+  const taken = new Set<string>([INDEX, UNUSED_DIR.toLowerCase()]);
   const out = new Map<string, string>();
   for (const s of subjects) {
     const p = prev.get(s.id);

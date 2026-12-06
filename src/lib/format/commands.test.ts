@@ -130,6 +130,9 @@ describe('alignment', () => {
   it('changes and removes it', () => {
     expect(run('T|itle <!--center-->', (s) => setAlign(s, 'right'))).toBe('T|itle <!--right-->');
     expect(run('T|itle <!--center-->', (s) => setAlign(s, 'left'))).toBe('T|itle');
+    // a line of pictures is centered already; choosing left has to say so
+    expect(run('|![a](images/0123456789abcdef.png)', (s) => setAlign(s, 'center'))).toBeNull(); // nothing to change
+    expect(run('|![a](images/0123456789abcdef.png)', (s) => setAlign(s, 'left'))).toBe('|![a](images/0123456789abcdef.png) <!--left-->');
   });
   it('formatting does not reach into the comment', () => {
     expect(run('[Title <!--center-->]', toggleBold)).toBe('**[Title** <!--center-->]');

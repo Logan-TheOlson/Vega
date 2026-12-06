@@ -954,3 +954,12 @@ body.sub-dragging, body.sub-dragging * { cursor: grabbing !important; user-selec
 input[type='color'] { width: 36px; height: 24px; padding: 2px; border-radius: 6px; cursor: pointer; flex: none; }
 input[type='color']::-webkit-color-swatch-wrapper { padding: 0; }
 input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
+
+/* Tags in notes */
+.cm-tag { color: var(--accent2); background: rgba(var(--accent2-rgb), .12); border-radius: 4px; padding: 0 3px; }
+.tagchip { cursor: pointer; color: var(--accent2); border-color: rgba(var(--accent2-rgb), .35); background: rgba(var(--accent2-rgb), .08); }
+.tagchip:hover { background: rgba(var(--accent2-rgb), .18); }
+.cm-tag-suggest { display: flex; align-items: center; gap: 4px; padding: 4px 6px; background: var(--raise); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px rgba(0, 0, 0, .4); font-size: .85rem; }
+.cm-tag-suggest span { padding: 1px 7px; border-radius: 5px; color: var(--accent2); }
+.cm-tag-suggest span.on { background: rgba(var(--accent2-rgb), .25); }
+.cm-tag-suggest kbd { margin-left: 4px; font-size: .7rem; color: var(--muted); }

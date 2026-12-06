@@ -1,5 +1,6 @@
 /** Search across everything in Vega: tasks, notes, dates, files, links and subjects. Pure, so it is easy to test. */
 import type { Attachment, Note, Subject, SubjectEvent, Task } from './model';
+import { hasTag, tagsIn } from './tags';
 
 export type HitKind = 'task' | 'note' | 'date' | 'file' | 'link' | 'subject';
 export type Hit = { kind: HitKind; id: string; title: string; detail: string; subjectId: string | null; score: number };
@@ -49,8 +50,19 @@ function scoreFields(fields: Field[], terms: string[]): number {
   return total;
 }
 
+/** `#exam` or `tag:exam` in a search asks for notes with that tag; whatever else is typed narrows them further. */
+export function parseQuery(query: string): { terms: string[]; tags: string[] } {
+  const terms: string[] = [], tags: string[] = [];
+  for (const word of query.trim().split(/\s+/).filter(Boolean)) {
+    const m = /^(?:#|tag:)(.+)$/i.exec(word);
+    if (m) tags.push(m[1]); else terms.push(fold(word));
+  }
+  return { terms, tags };
+}
+
 export function searchAll(d: Searchable, query: string, limit = 40): Hit[] {
-  const terms = fold(query).split(/\s+/).filter(Boolean);
+  const { terms, tags } = parseQuery(query);
+  if (tags.length) return searchTags(d, terms, tags, limit);
   if (!terms.length) return [];
   const subjectName = (id: string | null) => d.subjects.find((s) => s.id === id)?.name ?? '';
   const out: Hit[] = [];
@@ -78,4 +90,19 @@ export function searchAll(d: Searchable, query: string, limit = 40): Hit[] {
       scoreFields([{ text: a.name, weight: 10 }, { text: a.kind === 'link' ? a.url : '', weight: 3 }, { text: subjectName(a.subjectId), weight: 2 }], terms));
   }
   return out.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title)).slice(0, limit);
+}
+
+/** Notes that have every wanted tag (and match the other words, if any), most recently edited first. */
+function searchTags(d: Searchable, terms: string[], tags: string[], limit: number): Hit[] {
+  const subjectName = (id: string | null) => d.subjects.find((s) => s.id === id)?.name ?? '';
+  const out: (Hit & { updated: number })[] = [];
+  for (const n of d.notes) {
+    const have = tagsIn(n.body);
+    if (!tags.every((t) => hasTag(have, t))) continue;
+    const body = plainText(n.body);
+    const score = terms.length ? scoreFields([{ text: n.title, weight: 10 }, { text: body, weight: 3 }], terms) : 1;
+    if (!score) continue;
+    out.push({ kind: 'note', id: n.id, title: n.title || 'Untitled', detail: ['Note', subjectName(n.subjectId), have.map((t) => `#${t}`).join(' ')].filter(Boolean).join(' · '), subjectId: n.subjectId, score, updated: n.updated });
+  }
+  return out.sort((a, b) => b.score - a.score || b.updated - a.updated).slice(0, limit).map(({ updated: _u, ...hit }) => hit);
 }

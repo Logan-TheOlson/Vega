@@ -1,7 +1,8 @@
 //! Pictures pasted into notes. Each is a file in its subject's hidden folder, `<Subject>/.images/<name>`, where the name
 //! is made from the picture's content (16 hex digits and the type), so the same picture is only ever stored once.
-//! The folder is Vega's own: pictures no note links to any more are moved to `.trash/<Subject>/.images/` (and are
-//! brought back if something asks for them again, which is what Undo does), and the trash is emptied at startup.
+//! The folder is Vega's own: pictures no note links to any more are moved to `Unused images/<Subject>/` in the
+//! workspace, where they stay until they are deleted from Settings. They are brought back if something asks for
+//! them again, which is what Undo does.
 //! The bytes travel as a raw request body and a raw response, not as text.
 
 use std::{collections::{HashMap, HashSet}, fs, io, path::{Path, PathBuf}};
@@ -24,7 +25,10 @@ fn path_of(ws: &Path, dir: &str, name: &str) -> io::Result<PathBuf> {
     Ok(ws.join(dir).join(".images").join(name))
 }
 
-fn trashed(ws: &Path, dir: &str, name: &str) -> PathBuf { ws.join(".trash").join(dir).join(".images").join(name) }
+/// Where pictures that no note uses are kept. Subjects cannot be given this folder name (see `assignDirs`).
+pub const UNUSED: &str = "Unused images";
+
+fn trashed(ws: &Path, dir: &str, name: &str) -> PathBuf { ws.join(UNUSED).join(dir).join(name) }
 
 /// Brings a picture back from the trash, if it is there.
 fn restore(ws: &Path, dir: &str, name: &str) -> io::Result<bool> {
@@ -59,7 +63,7 @@ fn stored(ws: &Path) -> io::Result<Vec<(String, Vec<String>)>> {
         let e = e?;
         let dir = e.file_name().to_string_lossy().into_owned();
         let images = e.path().join(".images");
-        if dir.starts_with('.') || !images.is_dir() { continue; }
+        if dir.starts_with('.') || dir == UNUSED || !images.is_dir() { continue; }
         let names = fs::read_dir(&images)?.filter_map(|f| f.ok()).map(|f| f.file_name().to_string_lossy().into_owned()).filter(|n| valid_image(n)).collect();
         out.push((dir, names));
     }
@@ -123,7 +127,46 @@ pub fn save_image(app: AppHandle, request: Request<'_>) -> Result<(), String> {
     save(&workspace_dir(&app)?, &dir, &header("x-name")?, bytes).map_err(|e| e.to_string())
 }
 
-/// Moves pictures that no note links to into the trash. `keep` maps a subject folder to the pictures still in use.
+/// How many pictures sit in the unused folder, and how many bytes they take.
+fn unused_stats(ws: &Path) -> (usize, u64) {
+    let (mut count, mut bytes) = (0, 0);
+    let Ok(subjects) = fs::read_dir(ws.join(UNUSED)) else { return (0, 0) };
+    for s in subjects.flatten() {
+        let Ok(files) = fs::read_dir(s.path()) else { continue };
+        for f in files.flatten() {
+            if let Ok(m) = f.metadata() { if m.is_file() { count += 1; bytes += m.len(); } }
+        }
+    }
+    (count, bytes)
+}
+
+#[derive(serde::Serialize)]
+pub struct UnusedInfo { count: usize, bytes: u64 }
+
+#[tauri::command]
+pub fn unused_images(app: AppHandle) -> Result<UnusedInfo, String> {
+    let (count, bytes) = unused_stats(&workspace_dir(&app)?);
+    Ok(UnusedInfo { count, bytes })
+}
+
+/// Opens the folder of unused pictures in the file manager.
+#[tauri::command]
+pub fn open_unused_images(app: AppHandle) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let dir = workspace_dir(&app)?.join(UNUSED);
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    app.opener().open_path(dir.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
+}
+
+/// Deletes every unused picture for good.
+#[tauri::command]
+pub fn delete_unused_images(app: AppHandle) -> Result<usize, String> {
+    let ws = workspace_dir(&app)?;
+    let (count, _) = unused_stats(&ws);
+    match fs::remove_dir_all(ws.join(UNUSED)) { Ok(()) => Ok(count), Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(0), Err(e) => Err(e.to_string()) }
+}
+
+/// Moves pictures that no note links to into the unused folder. `keep` maps a subject folder to the pictures still in use.
 #[tauri::command]
 pub fn prune_images(app: AppHandle, keep: HashMap<String, Vec<String>>) -> Result<usize, String> {
     let keep = keep.into_iter().map(|(k, v)| (k, v.into_iter().collect())).collect();
@@ -181,7 +224,8 @@ mod tests {
         assert!(ws.join("Math/.images/aaaaaaaaaaaaaaaa.png").is_file());
         assert!(!ws.join("Math/.images/bbbbbbbbbbbbbbbb.png").exists());
         assert!(!ws.join("Old/.images").exists()); // emptied folders go
-        assert!(ws.join(".trash/Math/.images/bbbbbbbbbbbbbbbb.png").is_file());
+        assert!(ws.join("Unused images/Math/bbbbbbbbbbbbbbbb.png").is_file());
+        assert_eq!(unused_stats(&ws), (2, 2));
         // asking for it again (Undo) brings it back
         assert_eq!(read(&ws, "Math", "bbbbbbbbbbbbbbbb.png").unwrap(), b"b");
         assert!(ws.join("Math/.images/bbbbbbbbbbbbbbbb.png").is_file());

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inlineAt, lineAlign, parseStyle, scanInline, stripAlign, styleString } from './inline';
+import { inlineAt, effectiveAlign, isImageLine, lineAlign, parseStyle, scanInline, stripAlign, styleString } from './inline';
 
 describe('parseStyle', () => {
   it('keeps the allowed properties', () => {
@@ -45,8 +45,20 @@ describe('inlineAt', () => {
 
 describe('alignment comments', () => {
   it('reads and strips them', () => {
-    expect(lineAlign('Title <!--center-->')).toEqual({ align: 'center', from: 5 });
+    expect(lineAlign('Title <!--center-->')).toEqual({ align: 'center', from: 5, marked: true });
     expect(lineAlign('plain').align).toBe('left');
     expect(stripAlign('x <!--right-->')).toBe('x');
+  });
+  it('centers a line of pictures unless it says otherwise', () => {
+    const img = '![a](images/0123456789abcdef.png)';
+    expect(isImageLine(img)).toBe(true);
+    expect(isImageLine(`${img} ${img}`)).toBe(true);
+    expect(isImageLine(`${img} <!--right-->`)).toBe(true);
+    expect(isImageLine(`look ${img}`)).toBe(false);
+    expect(isImageLine('plain')).toBe(false);
+    expect(effectiveAlign(img)).toBe('center');
+    expect(effectiveAlign(`${img} <!--left-->`)).toBe('left');
+    expect(effectiveAlign(`${img} <!--right-->`)).toBe('right');
+    expect(effectiveAlign(`text ${img}`)).toBe('left');
   });
 });

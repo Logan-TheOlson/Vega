@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
-  import { open } from '@tauri-apps/plugin-dialog';
+  import { ask, open } from '@tauri-apps/plugin-dialog';
   import { store } from './store.svelte';
   import { layoutStore } from './layout.svelte';
   import { PANELS, PANEL_LABELS } from './layout';
@@ -14,12 +14,28 @@
 
   let showSnippets = $state(false);
 
+  /** Pictures no note links to any more are kept in a folder until they are deleted here. */
+  let unused = $state<{ count: number; bytes: number } | null>(null);
+  const loadUnused = async () => { try { unused = await invoke<{ count: number; bytes: number }>('unused_images'); } catch { unused = null; } };
+  const size = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`);
+  async function openUnused() {
+    try { await invoke('open_unused_images'); } catch (e) { store.showToast(`${e}`, undefined, 10000); }
+  }
+  async function deleteUnused() {
+    if (!unused?.count) return;
+    const ok = await ask(`Delete ${unused.count} unused picture${unused.count === 1 ? '' : 's'} (${size(unused.bytes)}) for good? This cannot be undone.`, { title: 'Delete unused pictures', kind: 'warning', okLabel: 'Delete', cancelLabel: 'Cancel' });
+    if (!ok) return;
+    try { await invoke('delete_unused_images'); store.showToast('Unused pictures deleted'); } catch (e) { store.showToast(`${e}`, undefined, 10000); }
+    await loadUnused();
+  }
+
   /** Everything you set up rather than use: how subject pages are laid out, backups, and the keyboard shortcuts. */
   let backupPath = $state('');
   let backupFolder = $state<string | null>(null);
   onMount(async () => {
     try { backupPath = await invoke<string>('backup_dir'); } catch { /* shown without the path */ }
     try { backupFolder = await invoke<string | null>('get_backup_folder'); } catch { /* none set */ }
+    await loadUnused();
   });
 
   async function chooseFolder() {
@@ -104,6 +120,15 @@
       </label>
     {/each}
     <div class="set-actions"><button onclick={() => headingColors.reset()}>Reset colors</button></div>
+  </div>
+
+  <div class="set-block">
+    <h3>Pictures</h3>
+    <p class="muted set-note">Pictures live in each subject's hidden <code>.images</code> folder. When no note uses a picture any more it is moved to the <b>Unused images</b> folder, where it stays until you delete it. Undo still brings a picture back.{unused ? ` Unused now: ${unused.count} (${size(unused.bytes)}).` : ''}</p>
+    <div class="set-actions">
+      <button onclick={openUnused}>Open the unused images folder</button>
+      <button onclick={deleteUnused} disabled={!unused?.count}>Delete unused pictures…</button>
+    </div>
   </div>
 
   <div class="set-block">

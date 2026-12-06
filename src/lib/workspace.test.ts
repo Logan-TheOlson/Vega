@@ -26,6 +26,11 @@ describe('names', () => {
     expect(renamed.get('a')).toBe('Algebra');
     expect(renamesFor(dirs, renamed)).toEqual([['Math', 'Algebra']]);
   });
+  it('never uses the folder of unused pictures either', () => {
+    const subjects = [subject('a', 'Unused images'), subject('b', 'unused IMAGES')];
+    expect([...assignDirs(subjects, new Map()).values()]).toEqual(['Unused images (2)', 'unused IMAGES (3)']);
+  });
+
   it('never uses the index file name', () => {
     expect(assignDirs([subject('a', 'vega.json')], new Map()).get('a')).toBe('vega.json (2)');
   });

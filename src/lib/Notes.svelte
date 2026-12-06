@@ -3,12 +3,28 @@
   import { hasModifier, isTyping } from './keys';
   import Select from './Select.svelte';
   import NoteEditor from './NoteEditor.svelte';
+  import { tagCounts, tagsIn } from './tags';
   import { prepareImage } from './format/image';
   import NotesTree from './NotesTree.svelte';
   import { snippetStore } from './latex/snippetStore.svelte';
   import { tick } from 'svelte';
   import { toTabBar } from './tabbar';
   import { nav } from './nav.svelte';
+
+  /**
+   * Tags used across the notes, for suggestions while typing one. The other notes are counted once and kept until one
+   * of them changes; the note being written is read fresh each time, since it changes with every key.
+   */
+  let othersKey = '';
+  let others: { tag: string; count: number }[] = [];
+  function knownTags() {
+    const id = active?.id;
+    const key = store.notes.reduce((k, n) => (n.id === id ? k : `${k}${n.id}:${n.updated};`), '');
+    if (key !== othersKey) { othersKey = key; others = tagCounts(store.notes.filter((n) => n.id !== id).map((n) => n.body)); }
+    const merged = new Map(others.map((o) => [o.tag.toLowerCase(), { ...o }]));
+    for (const t of tagsIn(active?.body ?? '')) { const e = merged.get(t.toLowerCase()); if (e) e.count++; else merged.set(t.toLowerCase(), { tag: t, count: 1 }); }
+    return [...merged.values()].sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+  }
 
   /** With a subject, only that subject's notes are listed and new notes belong to it (used inside a subject hub). */
   let { subjectId = null, keys = true }: { subjectId?: string | null; keys?: boolean } = $props();
@@ -88,12 +104,17 @@
             {@const sub = store.subject(subjectId)}
             {#if sub}<span class="chip"><span class="dot" style:background={sub.color}></span>{sub.name}</span>{/if}
           {/if}
+          {#each tagsIn(active.body) as t (t.toLowerCase())}
+            <button class="chip tagchip" title="Find notes with #{t}" onclick={() => nav.openSearch(`#${t}`)}>#{t}</button>
+          {/each}
           <span class="chip muted" title={new Date(active.updated).toLocaleString()}>Edited {new Date(active.updated).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span>
         </div>
         {#key active.id}
           <NoteEditor value={active.body} snippets={() => snippetStore.compiled}
             onchange={(doc) => { active.body = doc; store.touchNote(active); }}
             onerror={(m) => store.showToast(m)}
+            ontag={(t) => nav.openSearch(`#${t}`)}
+            tags={knownTags}
             images={{
               save: async (file) => {
                 if (!active?.subjectId) throw new Error('Put this note in a subject to add pictures.');
