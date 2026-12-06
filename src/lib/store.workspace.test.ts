@@ -1,0 +1,178 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+// A stand-in for the Rust side: a map of paths to text, with the same rules for renames, deletes and writes.
+const disk = new Map<string, string>();
+let legacy = '';
+const calls: string[] = [];
+const invokeMock = vi.fn(async (cmd: string, args?: any): Promise<any> => {
+  calls.push(cmd);
+  switch (cmd) {
+    case 'read_workspace': return [...disk].map(([path, content]) => ({ path, content }));
+    case 'read_legacy': return legacy;
+    case 'finish_migration': legacy = ''; return;
+    case 'migrate_files': return args.items.map((i: any) => [i.id, `moved-${i.id}.pdf`]);
+    case 'write_workspace': {
+      for (const [from, to] of args.renames) for (const [k, v] of [...disk]) if (k.startsWith(`${from}/`)) { disk.delete(k); disk.set(`${to}/${k.slice(from.length + 1)}`, v); }
+      for (const c of args.changes) { if (c.content === null) disk.delete(c.path); else disk.set(c.path, c.content); }
+      return;
+    }
+    default: return '';
+  }
+});
+vi.mock('@tauri-apps/api/core', () => ({ invoke: (cmd: string, args?: any) => invokeMock(cmd, args) }));
+vi.mock('@tauri-apps/plugin-dialog', () => ({ ask: vi.fn(), open: vi.fn(), save: vi.fn() }));
+
+const { store } = await import('./store.svelte');
+
+const reset = () => { store.subjects = []; store.tasks = []; store.notes = []; store.folders = []; store.events = []; store.attachments = []; };
+const keys = () => [...disk.keys()].sort();
+
+beforeEach(() => {
+  disk.clear();
+  legacy = '';
+  calls.length = 0;
+  invokeMock.mockClear();
+  store.dismissToast();
+  reset();
+});
+
+describe('the workspace folder', () => {
+  it('starts empty, then saves each subject into its own folder', async () => {
+    await store.init();
+    expect(store.error).toBe('');
+    const s = store.addSubject('Chemistry');
+    store.addTask('Read ch 4', null, s);
+    const n = store.addNote(s);
+    store.notes.find((x) => x.id === n)!.title = 'Lab 3';
+    store.notes.find((x) => x.id === n)!.body = 'hello';
+    store.addEvent(s, 'Exam', '2026-12-10');
+    expect(await store.flush()).toBe(true);
+    expect(keys()).toEqual(['Chemistry/dates.json', 'Chemistry/notes/Lab 3.md', 'Chemistry/subject.json', 'Chemistry/tasks.json', 'Miscellaneous/subject.json', 'vega.json']);
+    expect(disk.get('Chemistry/notes/Lab 3.md')).toContain('hello');
+  });
+
+  it('writes only what changed', async () => {
+    await store.init();
+    const s = store.addSubject('Math');
+    store.addTask('a', null, s);
+    await store.flush();
+    invokeMock.mockClear();
+    store.addTask('b', null, s);
+    await store.flush();
+    const write = invokeMock.mock.calls.find((c) => c[0] === 'write_workspace')![1];
+    expect(write.changes.map((c: any) => c.path)).toEqual(['Math/tasks.json']);
+    invokeMock.mockClear();
+    store.save();
+    await store.flush();
+    expect(invokeMock.mock.calls.some((c) => c[0] === 'write_workspace')).toBe(false); // nothing to write
+  });
+
+  it('renames a subject\'s folder and removes the files of what is deleted', async () => {
+    await store.init();
+    const s = store.addSubject('Math');
+    const n = store.addNote(s);
+    store.notes.find((x) => x.id === n)!.title = 'Algebra';
+    await store.flush();
+    store.updateSubject(store.subjects.find((x) => x.id === s)!, { name: 'Maths' });
+    await store.flush();
+    expect(keys().filter((k) => k.startsWith('Math'))).toEqual(['Maths/notes/Algebra.md', 'Maths/subject.json']);
+    store.removeNote(n);
+    await store.flush();
+    expect(keys().filter((k) => k.startsWith('Math'))).toEqual(['Maths/subject.json']);
+  });
+
+  it('loads what is on disk at launch, keeping the order', async () => {
+    await store.init();
+    store.addSubject('Zed');
+    store.addSubject('Alpha');
+    await store.flush();
+    reset();
+    await store.init();
+    expect(store.subjects.map((s) => s.name)).toEqual(['Miscellaneous', 'Zed', 'Alpha']);
+  });
+
+  it('refresh picks up changes made outside, and says when nothing changed', async () => {
+    await store.init();
+    const s = store.addSubject('Math');
+    await store.flush();
+    expect(await store.refresh()).toBe('same');
+
+    disk.set('Math/notes/From elsewhere.md', 'written in another editor\n');
+    disk.set('Math/tasks.json', JSON.stringify([{ id: 't1', title: 'Added outside', due: null, done: false, created: 1, description: '', repeat: null }]));
+    expect(await store.refresh()).toBe('updated');
+    expect(store.tasks.map((t) => t.title)).toEqual(['Added outside']);
+    expect(store.notes.map((n) => n.title)).toEqual(['From elsewhere']);
+    expect(store.notes[0].subjectId).toBe(s);
+    expect(await store.flush()).toBe(true); // the new note got an id, which is saved back
+    expect(disk.get('Math/notes/From elsewhere.md')).toContain('id: "');
+
+    disk.delete('Math/tasks.json');
+    expect(await store.refresh()).toBe('updated');
+    expect(store.tasks).toEqual([]);
+  });
+
+  it('refresh saves pending edits first instead of losing them', async () => {
+    await store.init();
+    const s = store.addSubject('Math');
+    await store.flush();
+    store.addTask('typed just now', null, s); // saved by refresh, not yet by the timer
+    expect(await store.refresh()).toBe('same');
+    expect(disk.get('Math/tasks.json')).toContain('typed just now');
+    expect(store.tasks.map((t) => t.title)).toEqual(['typed just now']);
+  });
+
+  it('refuses to guess when a file is damaged, and does not write over it', async () => {
+    disk.set('vega.json', JSON.stringify({ version: 7, subjects: [{ id: 'a', dir: 'Math' }] }));
+    disk.set('Math/subject.json', JSON.stringify({ id: 'a', name: 'Math' }));
+    disk.set('Math/tasks.json', '{broken');
+    await store.init();
+    expect(store.error).toMatch(/Math\/tasks.json/);
+    store.addTask('x', null, 'a');
+    expect(await store.flush()).toBe(true);
+    expect(disk.get('Math/tasks.json')).toBe('{broken');
+    expect(await store.refresh()).toBe('failed');
+  });
+
+  it('moves the old single file into folders, and keeps going if it is run twice', async () => {
+    legacy = JSON.stringify({
+      version: 6,
+      subjects: [{ id: 's1', name: 'History', color: '#8ab4ff', created: 1 }],
+      tasks: [{ id: 't1', title: 'Essay', due: null, done: false, created: 1, subjectId: 's1', description: '', repeat: null }, { id: 't2', title: 'Loose', due: null, done: false, created: 1, subjectId: null, description: '', repeat: null }],
+      notes: [{ id: 'n1', title: 'Rome', body: 'SPQR', updated: 5, subjectId: 's1', folderId: null }],
+      folders: [], events: [],
+      attachments: [{ id: 'a1', subjectId: 's1', kind: 'file', name: 'old.pdf', size: 3, added: 1 }]
+    });
+    await store.init();
+    expect(store.error).toBe('');
+    expect(keys()).toEqual([
+      'History/attachments.json', 'History/notes/Rome.md', 'History/subject.json', 'History/tasks.json',
+      'Miscellaneous/subject.json', 'Miscellaneous/tasks.json', 'vega.json'
+    ]);
+    expect(JSON.parse(disk.get('History/attachments.json')!)[0].name).toBe('moved-a1.pdf');
+    expect(calls.indexOf('finish_migration')).toBeGreaterThan(calls.lastIndexOf('write_workspace'));
+    expect(legacy).toBe(''); // set aside only after everything was written
+    // the next launch reads the folders
+    reset();
+    await store.init();
+    expect(store.subjects.map((s) => s.name)).toEqual(['History', 'Miscellaneous']);
+    expect(store.tasks.map((t) => t.title).sort()).toEqual(['Essay', 'Loose']);
+  });
+
+  it('leaves the old file alone if writing the folders fails', async () => {
+    legacy = JSON.stringify({ version: 6, subjects: [{ id: 's1', name: 'History', color: '#fff', created: 1 }], tasks: [], notes: [], folders: [], events: [], attachments: [] });
+    const real = invokeMock.getMockImplementation()!;
+    invokeMock.mockImplementation(async (cmd, args) => { if (cmd === 'write_workspace') throw new Error('disk full'); return real(cmd, args); });
+    await store.init();
+    expect(store.error).toMatch(/disk full/);
+    expect(legacy).not.toBe('');
+    invokeMock.mockImplementation(real);
+  });
+
+  it('backs up nothing when the data failed to load', async () => {
+    disk.set('Math/subject.json', '{nope');
+    await store.init();
+    invokeMock.mockClear();
+    await store.dailyBackup();
+    expect(invokeMock).not.toHaveBeenCalled();
+  });
+});

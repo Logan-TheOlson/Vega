@@ -26,6 +26,7 @@
       await store.flush();
       await invoke('set_backup_folder', { folder: picked });
       backupFolder = picked;
+      await store.dailyBackup();
       store.showToast('Daily backups will also go to that folder');
     } catch (e) { store.showToast(`${e}`, undefined, 10000); }
   }

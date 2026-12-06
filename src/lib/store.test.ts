@@ -13,6 +13,8 @@ vi.mock('@tauri-apps/plugin-dialog', () => ({ ask: vi.fn(), open: vi.fn(), save:
 const { store, MISC_ID } = await import('./store.svelte');
 import type { Repeat } from './model';
 
+/** Lets the queued disk calls run. */
+const settle = () => vi.advanceTimersByTimeAsync(0);
 const titles = () => store.tasks.map((t) => t.title);
 
 beforeEach(() => {
@@ -244,11 +246,13 @@ describe('subject hubs', () => {
     const id = store.attachments[0].id;
     invokeMock.mockClear();
     store.removeAttachment(id);
+    await settle();
     expect(store.attachments).toHaveLength(0);
-    expect(invokeMock).toHaveBeenCalledWith('trash_file', { id });
+    expect(invokeMock).toHaveBeenCalledWith('trash_file', { dir: 'Math', name: 'a.pdf' });
     store.undo();
+    await settle();
     expect(store.attachments).toHaveLength(1);
-    expect(invokeMock).toHaveBeenCalledWith('restore_file', { id });
+    expect(invokeMock).toHaveBeenCalledWith('restore_file', { dir: 'Math', name: 'a.pdf' });
   });
 
   it('removing a link needs no file call', () => {
@@ -270,7 +274,7 @@ describe('subject hubs', () => {
     await store.openAttachment(link);
     await store.openAttachment(file);
     expect(invokeMock).toHaveBeenCalledWith('open_link', { url: 'https://example.com' });
-    expect(invokeMock).toHaveBeenCalledWith('open_file', { id: file.id });
+    expect(invokeMock).toHaveBeenCalledWith('open_file', { dir: 'Math', name: 'a.pdf' });
     invokeMock.mockRejectedValueOnce(new Error('the file is missing'));
     await store.openAttachment(file);
     expect(store.toast?.message).toContain('missing');
@@ -283,7 +287,6 @@ describe('subject hubs', () => {
     store.addEvent(s, 'Exam', '2026-12-10');
     store.addLink(s, 'Canvas', 'https://example.com');
     await store.addFiles(s, ['/x/a.pdf']);
-    const fileId = store.attachments.find((a) => a.kind === 'file')!.id;
     invokeMock.mockClear();
 
     store.removeSubject(s);
@@ -292,15 +295,17 @@ describe('subject hubs', () => {
     expect(store.notes.find((n) => n.id === note)?.subjectId).toBe(MISC_ID);
     expect(store.events).toHaveLength(0);
     expect(store.attachments).toHaveLength(0);
-    expect(invokeMock).toHaveBeenCalledWith('trash_file', { id: fileId });
+    await settle();
+    expect(invokeMock).toHaveBeenCalledWith('trash_file', { dir: 'Math', name: 'a.pdf' });
 
     store.undo();
+    await settle();
     expect(store.subjects.map((x) => x.name)).toEqual(['Miscellaneous', 'Math']);
     expect(store.tasks[0].subjectId).toBe(s);
     expect(store.notes.find((n) => n.id === note)?.subjectId).toBe(s);
     expect(store.events).toHaveLength(1);
     expect(store.attachments).toHaveLength(2);
-    expect(invokeMock).toHaveBeenCalledWith('restore_file', { id: fileId });
+    expect(invokeMock).toHaveBeenCalledWith('restore_file', { dir: 'Math', name: 'a.pdf' });
   });
 });
 

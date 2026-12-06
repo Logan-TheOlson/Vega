@@ -1,21 +1,8 @@
 mod files;
+mod workspace;
 
 use std::{fs, io, path::{Path, PathBuf}, sync::Mutex};
 use tauri::{AppHandle, Manager};
-
-fn data_file(app: &AppHandle) -> Result<PathBuf, String> {
-    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
-    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    Ok(dir.join("vega.json"))
-}
-
-/// Reads the file, treating "doesn't exist yet" as an empty workspace.
-fn read_data(path: &Path) -> io::Result<String> {
-    match fs::read_to_string(path) {
-        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(String::new()),
-        other => other,
-    }
-}
 
 /// Validates the JSON, then writes atomically (temp file + rename) so a crash can't corrupt data.
 fn write_data(path: &Path, json: &str) -> Result<(), String> {
@@ -28,17 +15,6 @@ fn write_data(path: &Path, json: &str) -> Result<(), String> {
     let tmp = path.with_file_name(name);
     fs::write(&tmp, json).map_err(|e| e.to_string())?;
     fs::rename(&tmp, path).map_err(|e| { let _ = fs::remove_file(&tmp); e.to_string() })
-}
-
-/// Returns the saved workspace JSON, or an empty string on first run.
-#[tauri::command]
-fn load_data(app: AppHandle) -> Result<String, String> {
-    read_data(&data_file(&app)?).map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-fn save_data(app: AppHandle, json: String) -> Result<(), String> {
-    write_data(&data_file(&app)?, &json)
 }
 
 pub(crate) fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
@@ -70,20 +46,18 @@ fn read_backup(path: String) -> Result<String, String> {
     fs::read_to_string(p).map_err(|e| e.to_string())
 }
 
-/// Keeps a copy of the current data next to it before an import replaces it. Each import gets its own
+/// Keeps a copy of the current data (as a backup file) before an import replaces it. Each import gets its own
 /// copy (the newest few are kept), so a second import can't destroy the safety copy of the first.
 #[tauri::command]
-fn copy_pre_import(app: AppHandle) -> Result<(), String> {
-    let file = data_file(&app)?;
-    if !file.exists() { return Ok(()); }
+fn save_pre_import(app: AppHandle, json: String) -> Result<(), String> {
+    let dir = data_dir(&app)?;
     let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-    fs::copy(&file, file.with_file_name(format!("vega.pre-import-{secs:012}.json"))).map_err(|e| e.to_string())?;
-    prune_pre_import(&file, 5);
+    write_data(&dir.join(format!("vega.pre-import-{secs:012}.json")), &json)?;
+    prune_pre_import(&dir, 5);
     Ok(())
 }
 
-fn prune_pre_import(data: &Path, keep: usize) {
-    let Some(dir) = data.parent() else { return };
+fn prune_pre_import(dir: &Path, keep: usize) {
     let Ok(rd) = fs::read_dir(dir) else { return };
     let mut copies: Vec<_> = rd.filter_map(|e| e.ok())
         .filter(|e| { let n = e.file_name().to_string_lossy().into_owned(); n.starts_with("vega.pre-import-") && n.ends_with(".json") })
@@ -114,17 +88,17 @@ fn today_utc() -> String {
     format!("{y:04}-{m:02}-{d:02}")
 }
 
-/// Copies the data file to `dir/vega-<date>.json` once per day and keeps only the newest `keep`.
-fn backup_into(data: &Path, dir: &Path, today: &str, keep: usize) -> io::Result<()> {
-    if fs::metadata(data).map(|m| m.len()).unwrap_or(0) == 0 {
+/// Writes `json` to `dir/vega-<date>.json` once per day and keeps only the newest `keep`.
+fn backup_into(json: &str, dir: &Path, today: &str, keep: usize) -> io::Result<()> {
+    if json.trim().is_empty() {
         return Ok(());
     }
     fs::create_dir_all(dir)?;
     let target = dir.join(format!("vega-{today}.json"));
     if !target.exists() {
-        // Copy under a temporary name first, so a half-written file is never mistaken for a backup.
+        // Write under a temporary name first, so a half-written file is never mistaken for a backup.
         let tmp = dir.join(format!("vega-{today}.json.tmp"));
-        fs::copy(data, &tmp)?;
+        fs::write(&tmp, json)?;
         fs::rename(&tmp, &target)?;
     }
     let mut files: Vec<_> = fs::read_dir(dir)?
@@ -141,9 +115,9 @@ fn backup_into(data: &Path, dir: &Path, today: &str, keep: usize) -> io::Result<
     Ok(())
 }
 
-/// The built-in backups, kept next to the data file.
-fn auto_backup(data: &Path, today: &str, keep: usize) -> io::Result<()> {
-    backup_into(data, &data.with_file_name("backups"), today, keep)
+/// The built-in backups, kept in the data folder.
+fn auto_backup(data_dir: &Path, json: &str, today: &str, keep: usize) -> io::Result<()> {
+    backup_into(json, &data_dir.join("backups"), today, keep)
 }
 
 const EXTERNAL_KEEP: usize = 30;
@@ -169,24 +143,23 @@ fn get_backup_folder(app: AppHandle) -> Result<Option<String>, String> {
     Ok(read_backup_folder(&settings_file(&app)?))
 }
 
-/// Chooses (or with `None` stops using) the extra backup folder. A chosen folder gets today's backup right away.
+/// Chooses (or with `None` stops using) the extra backup folder. The app then makes today's backup there.
 #[tauri::command]
 fn set_backup_folder(app: AppHandle, folder: Option<String>) -> Result<(), String> {
     if let Some(f) = &folder {
         fs::create_dir_all(f).map_err(|e| format!("Could not use that folder: {e}"))?;
     }
-    write_backup_folder(&settings_file(&app)?, folder.as_deref())?;
-    run_daily_backup(app)
+    write_backup_folder(&settings_file(&app)?, folder.as_deref())
 }
 
-/// Makes today's backups (the built-in ones and the chosen folder) if they are not there yet. Safe to call often.
+/// Makes today's backups (the built-in ones and the chosen folder) from `json`, the app's current data, if they
+/// are not there yet. Safe to call often.
 #[tauri::command]
-fn run_daily_backup(app: AppHandle) -> Result<(), String> {
-    let file = data_file(&app)?;
+fn run_daily_backup(app: AppHandle, json: String) -> Result<(), String> {
     let today = today_utc();
-    auto_backup(&file, &today, 7).map_err(|e| format!("Automatic backup failed: {e}"))?;
+    auto_backup(&data_dir(&app)?, &json, &today, 7).map_err(|e| format!("Automatic backup failed: {e}"))?;
     if let Some(folder) = read_backup_folder(&settings_file(&app)?) {
-        backup_into(&file, Path::new(&folder), &today, EXTERNAL_KEEP)
+        backup_into(&json, Path::new(&folder), &today, EXTERNAL_KEEP)
             .map_err(|e| format!("Could not back up to {folder}: {e}"))?;
     }
     Ok(())
@@ -199,18 +172,15 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             // Files deleted last session are gone for good now (their Undo has long expired).
-            if let Ok(dir) = data_dir(app.handle()) {
-                files::purge_trash(&dir);
-            }
-            // A failed backup must never stop the app from starting.
-            if let Err(e) = run_daily_backup(app.handle().clone()) {
-                eprintln!("{e}");
+            if let Ok(ws) = workspace::workspace_dir(app.handle()) {
+                files::purge_trash(&ws);
             }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            load_data, save_data, backup_dir, get_backup_folder, set_backup_folder, run_daily_backup, export_backup, read_backup, copy_pre_import,
-            files::add_file, files::export_backup_files, files::import_backup_files, files::trash_file, files::restore_file, files::open_file, files::open_link
+            workspace::read_workspace, workspace::write_workspace, workspace::read_legacy, workspace::finish_migration,
+            backup_dir, get_backup_folder, set_backup_folder, run_daily_backup, export_backup, read_backup, save_pre_import,
+            files::add_file, files::export_backup_files, files::import_backup_files, files::migrate_files, files::trash_file, files::restore_file, files::open_file, files::open_link
         ])
         .run(tauri::generate_context!())
         .expect("error while running Vega");
@@ -224,9 +194,8 @@ mod tests {
         std::env::temp_dir().join(format!("vega-test-{}-{name}", std::process::id()))
     }
 
-    #[test]
-    fn missing_file_is_empty() {
-        assert_eq!(read_data(&temp_path("missing.json")).unwrap(), "");
+    fn read_data(path: &Path) -> io::Result<String> {
+        fs::read_to_string(path)
     }
 
     #[test]
@@ -247,20 +216,16 @@ mod tests {
     }
 
     #[test]
-    fn auto_backup_copies_once_and_prunes() {
+    fn auto_backup_writes_once_and_prunes() {
         let dir = temp_path("auto");
         fs::create_dir_all(&dir).unwrap();
-        let data = dir.join("vega.json");
-        fs::write(&data, r#"{"version":3}"#).unwrap();
 
-        auto_backup(&data, "2026-01-01", 3).unwrap();
-        fs::write(&data, r#"{"version":3,"changed":true}"#).unwrap();
-        auto_backup(&data, "2026-01-01", 3).unwrap(); // same day: keeps the first copy
-        let first = fs::read_to_string(dir.join("backups/vega-2026-01-01.json")).unwrap();
-        assert_eq!(first, r#"{"version":3}"#);
+        auto_backup(&dir, r#"{"version":6}"#, "2026-01-01", 3).unwrap();
+        auto_backup(&dir, r#"{"version":6,"changed":true}"#, "2026-01-01", 3).unwrap(); // same day: keeps the first copy
+        assert_eq!(fs::read_to_string(dir.join("backups/vega-2026-01-01.json")).unwrap(), r#"{"version":6}"#);
 
         for day in ["2026-01-02", "2026-01-03", "2026-01-04", "2026-01-05"] {
-            auto_backup(&data, day, 3).unwrap();
+            auto_backup(&dir, r#"{"version":6}"#, day, 3).unwrap();
         }
         let mut names: Vec<_> = fs::read_dir(dir.join("backups")).unwrap()
             .map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
@@ -272,18 +237,15 @@ mod tests {
     #[test]
     fn backs_up_into_a_chosen_folder_and_prunes_only_backups() {
         let dir = temp_path("ext");
-        let out = dir.join("sync");
-        fs::create_dir_all(&out).unwrap();
-        fs::write(out.join("notes.txt"), "mine").unwrap();
-        let data = dir.join("vega.json");
-        fs::write(&data, r#"{"version":6}"#).unwrap();
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("notes.txt"), "mine").unwrap();
         for day in ["2026-01-01", "2026-01-02", "2026-01-03"] {
-            backup_into(&data, &out, day, 2).unwrap();
+            backup_into(r#"{"version":6}"#, &dir, day, 2).unwrap();
         }
-        let mut names: Vec<_> = fs::read_dir(&out).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        let mut names: Vec<_> = fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
         names.sort();
         assert_eq!(names, ["notes.txt", "vega-2026-01-02.json", "vega-2026-01-03.json"]);
-        assert!(!out.join("vega-2026-01-03.json.tmp").exists());
+        assert!(!dir.join("vega-2026-01-03.json.tmp").exists());
         fs::remove_dir_all(dir).unwrap();
     }
 
@@ -301,11 +263,10 @@ mod tests {
     }
 
     #[test]
-    fn auto_backup_skips_missing_or_empty_data() {
+    fn auto_backup_skips_empty_data() {
         let dir = temp_path("auto-empty");
         fs::create_dir_all(&dir).unwrap();
-        let data = dir.join("vega.json");
-        auto_backup(&data, "2026-01-01", 3).unwrap();
+        auto_backup(&dir, "  ", "2026-01-01", 3).unwrap();
         assert!(!dir.join("backups").exists());
         fs::remove_dir_all(dir).unwrap();
     }

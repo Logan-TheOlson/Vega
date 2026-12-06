@@ -1,26 +1,35 @@
-//! Files attached to subjects. Each attachment is copied into the app's data folder under
-//! `files/<id>/<name>`, so it keeps working if the original is moved or deleted. Deleted files
-//! go to `files/.trash/<id>` first so that an Undo can bring them back; the trash is emptied at startup.
+//! Files attached to subjects. Each one is copied into its subject's folder, `<Subject>/files/<name>`, so it keeps
+//! working if the original is moved or deleted and sits beside the subject's notes. Deleted files go to
+//! `.trash/<Subject>/<name>` first so that an Undo can bring them back; the trash is emptied at startup.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::{fs, io, path::{Path, PathBuf}};
 use tauri::AppHandle;
 use tauri_plugin_opener::OpenerExt;
 
+use crate::workspace::{valid_name, workspace_dir};
+
 const MAX_BYTES: u64 = 512 * 1024 * 1024;
 
-/// Ids come from the app (UUIDs); anything else could be an attempt to reach outside the files folder.
+/// Ids come from the app (UUIDs); they name folders inside a backup, so anything else is refused.
 fn valid_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
 }
 
-fn files_root(base: &Path) -> PathBuf { base.join("files") }
-fn file_dir(base: &Path, id: &str) -> PathBuf { files_root(base).join(id) }
-fn trash_dir(base: &Path, id: &str) -> PathBuf { files_root(base).join(".trash").join(id) }
+/// Where a file lives: the subject's folder (as named on disk) and the file's name in it.
+#[derive(Deserialize)]
+pub struct FileRef { id: String, dir: String, name: String }
 
+fn check(dir: &str, name: &str) -> io::Result<()> {
+    if valid_name(dir) && valid_name(name) { Ok(()) } else { Err(io::Error::new(io::ErrorKind::InvalidInput, "invalid file location")) }
+}
 fn check_id(id: &str) -> io::Result<()> {
     if valid_id(id) { Ok(()) } else { Err(io::Error::new(io::ErrorKind::InvalidInput, "invalid file id")) }
 }
+
+fn files_dir(ws: &Path, dir: &str) -> PathBuf { ws.join(dir).join("files") }
+fn stored(ws: &Path, dir: &str, name: &str) -> PathBuf { files_dir(ws, dir).join(name) }
+fn trashed(ws: &Path, dir: &str, name: &str) -> PathBuf { ws.join(".trash").join(dir).join(name) }
 
 /// A file name that cannot point outside its folder or be hidden.
 fn safe_name(name: &str) -> String {
@@ -40,9 +49,16 @@ fn safe_name(name: &str) -> String {
     format!("{}{ext}", &stem[..end])
 }
 
-/// Copies `source` into the attachment folder for `id`; returns the stored name and size.
-fn copy_in(base: &Path, id: &str, source: &Path) -> io::Result<(String, u64)> {
-    check_id(id)?;
+/// `name`, or `name (2).ext`, `name (3).ext` … the first that does not exist in `folder`.
+fn unique_in(folder: &Path, name: &str) -> String {
+    if !folder.join(name).exists() { return name.to_string(); }
+    let (stem, ext) = match name.rfind('.') { Some(i) if i > 0 => name.split_at(i), _ => (name, "") };
+    (2..).map(|n| format!("{stem} ({n}){ext}")).find(|c| !folder.join(c).exists()).unwrap()
+}
+
+/// Copies `source` into the subject's files folder; returns the stored name and size.
+fn copy_in(ws: &Path, dir: &str, source: &Path) -> io::Result<(String, u64)> {
+    check(dir, "x")?;
     let meta = fs::metadata(source)?;
     if !meta.is_file() {
         return Err(io::Error::new(io::ErrorKind::InvalidInput, "that is not a file"));
@@ -50,67 +66,114 @@ fn copy_in(base: &Path, id: &str, source: &Path) -> io::Result<(String, u64)> {
     if meta.len() > MAX_BYTES {
         return Err(io::Error::new(io::ErrorKind::InvalidInput, "that file is larger than 512 MB"));
     }
-    let name = safe_name(&source.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
-    let dir = file_dir(base, id);
-    fs::create_dir_all(&dir)?;
-    fs::copy(source, dir.join(&name))?;
+    let folder = files_dir(ws, dir);
+    fs::create_dir_all(&folder)?;
+    let name = unique_in(&folder, &safe_name(&source.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()));
+    fs::copy(source, folder.join(&name))?;
     Ok((name, meta.len()))
 }
 
-/// The stored file for `id`.
-fn find_file(base: &Path, id: &str) -> io::Result<PathBuf> {
-    check_id(id)?;
-    for entry in fs::read_dir(file_dir(base, id))? {
-        let p = entry?.path();
-        if p.is_file() { return Ok(p); }
-    }
-    Err(io::Error::new(io::ErrorKind::NotFound, "the file is missing from Vega's folder"))
+/// The stored file.
+fn find_file(ws: &Path, dir: &str, name: &str) -> io::Result<PathBuf> {
+    check(dir, name)?;
+    let p = stored(ws, dir, name);
+    if p.is_file() { Ok(p) } else { Err(io::Error::new(io::ErrorKind::NotFound, "the file is missing from the subject's folder")) }
 }
 
-fn move_to_trash(base: &Path, id: &str) -> io::Result<()> {
-    check_id(id)?;
-    let from = file_dir(base, id);
+fn move_to_trash(ws: &Path, dir: &str, name: &str) -> io::Result<()> {
+    check(dir, name)?;
+    let from = stored(ws, dir, name);
     if !from.exists() { return Ok(()); }
-    let to = trash_dir(base, id);
+    let to = trashed(ws, dir, name);
     if let Some(parent) = to.parent() { fs::create_dir_all(parent)?; }
-    if to.exists() { fs::remove_dir_all(&to)?; }
     fs::rename(from, to)
 }
 
-fn restore(base: &Path, id: &str) -> io::Result<()> {
-    check_id(id)?;
-    let from = trash_dir(base, id);
+fn restore(ws: &Path, dir: &str, name: &str) -> io::Result<()> {
+    check(dir, name)?;
+    let from = trashed(ws, dir, name);
     if !from.exists() { return Ok(()); }
-    fs::create_dir_all(files_root(base))?;
-    fs::rename(from, file_dir(base, id))
+    fs::create_dir_all(files_dir(ws, dir))?;
+    fs::rename(from, stored(ws, dir, name))
 }
 
-/// Copies the stored files for `ids` into `dest/<id>/<name>`. Ids with no stored file are skipped.
-fn export_files(base: &Path, ids: &[String], dest: &Path) -> io::Result<()> {
-    for id in ids {
-        check_id(id)?;
-        let Ok(src) = find_file(base, id) else { continue };
-        let dir = dest.join(id);
-        fs::create_dir_all(&dir)?;
-        fs::copy(&src, dir.join(src.file_name().unwrap_or_default()))?;
+/// Copies the stored files into `dest/<id>/<name>`. Files that are missing are skipped.
+fn export_files(ws: &Path, items: &[FileRef], dest: &Path) -> io::Result<()> {
+    for it in items {
+        check_id(&it.id)?;
+        let Ok(src) = find_file(ws, &it.dir, &it.name) else { continue };
+        let folder = dest.join(&it.id);
+        fs::create_dir_all(&folder)?;
+        fs::copy(&src, folder.join(&it.name))?;
     }
     Ok(())
 }
 
-/// Copies files for `ids` from a backup's `src/<id>/` folders into the app's folder; returns the ids that had none.
-fn import_files(base: &Path, ids: &[String], src: &Path) -> io::Result<Vec<String>> {
+/// Copies files from a backup's `src/<id>/` folders into their subject folders; returns the ids that had none.
+fn import_files(ws: &Path, items: &[FileRef], src: &Path) -> io::Result<Vec<String>> {
     let mut missing = Vec::new();
-    for id in ids {
-        check_id(id)?;
-        let from = src.join(id);
-        let found = fs::read_dir(&from).ok().and_then(|rd| rd.filter_map(|e| e.ok()).map(|e| e.path()).find(|p| p.is_file()));
+    for it in items {
+        check_id(&it.id)?;
+        check(&it.dir, &it.name)?;
+        let found = fs::read_dir(src.join(&it.id)).ok().and_then(|rd| rd.filter_map(|e| e.ok()).map(|e| e.path()).find(|p| p.is_file()));
         match found {
-            Some(p) => { copy_in(base, id, &p)?; }
-            None if find_file(base, id).is_ok() => {}
-            None => missing.push(id.clone()),
+            Some(p) => {
+                let target = stored(ws, &it.dir, &it.name);
+                if !target.exists() {
+                    fs::create_dir_all(files_dir(ws, &it.dir))?;
+                    fs::copy(&p, &target)?;
+                }
+            }
+            None if find_file(ws, &it.dir, &it.name).is_ok() => {}
+            None => missing.push(it.id.clone()),
         }
     }
     Ok(missing)
+}
+
+/// Moves files from the old layout (`<data>/files/<id>/<name>`) into their subject folders. Returns each moved
+/// file's id and its new name; a file that is already moved, or is missing, is left out.
+fn migrate(data: &Path, ws: &Path, items: &[FileRef]) -> io::Result<Vec<(String, String)>> {
+    let mut moved = Vec::new();
+    for it in items {
+        check_id(&it.id)?;
+        check(&it.dir, "x")?;
+        let old = data.join("files").join(&it.id);
+        let Some(src) = fs::read_dir(&old).ok().and_then(|rd| rd.filter_map(|e| e.ok()).map(|e| e.path()).find(|p| p.is_file())) else { continue };
+        let folder = files_dir(ws, &it.dir);
+        fs::create_dir_all(&folder)?;
+        let name = unique_in(&folder, &safe_name(&src.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()));
+        if fs::rename(&src, folder.join(&name)).is_err() {
+            fs::copy(&src, folder.join(&name))?;
+            fs::remove_file(&src)?;
+        }
+        let _ = fs::remove_dir(&old);
+        moved.push((it.id.clone(), name));
+    }
+    let _ = fs::remove_dir(data.join("files")); // only succeeds once nothing is left
+    Ok(moved)
+}
+
+pub fn purge_trash(ws: &Path) {
+    let _ = fs::remove_dir_all(ws.join(".trash"));
+}
+
+#[derive(Serialize)]
+pub struct FileInfo { name: String, size: u64 }
+
+#[tauri::command]
+pub fn add_file(app: AppHandle, dir: String, source: String) -> Result<FileInfo, String> {
+    copy_in(&workspace_dir(&app)?, &dir, Path::new(&source)).map(|(name, size)| FileInfo { name, size }).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn trash_file(app: AppHandle, dir: String, name: String) -> Result<(), String> {
+    move_to_trash(&workspace_dir(&app)?, &dir, &name).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn restore_file(app: AppHandle, dir: String, name: String) -> Result<(), String> {
+    restore(&workspace_dir(&app)?, &dir, &name).map_err(|e| e.to_string())
 }
 
 /// The folder that sits beside a backup file and holds its attached files: `name.json` → `name-files`.
@@ -119,46 +182,29 @@ fn files_folder_for(backup: &Path) -> PathBuf {
     backup.with_file_name(format!("{stem}-files"))
 }
 
-pub fn purge_trash(base: &Path) {
-    let _ = fs::remove_dir_all(files_root(base).join(".trash"));
-}
-
-#[derive(Serialize)]
-pub struct FileInfo { name: String, size: u64 }
-
+/// Copies the stored files next to a backup file (see `files_folder_for`).
 #[tauri::command]
-pub fn add_file(app: AppHandle, id: String, source: String) -> Result<FileInfo, String> {
-    let base = crate::data_dir(&app)?;
-    copy_in(&base, &id, Path::new(&source)).map(|(name, size)| FileInfo { name, size }).map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-pub fn trash_file(app: AppHandle, id: String) -> Result<(), String> {
-    move_to_trash(&crate::data_dir(&app)?, &id).map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-pub fn restore_file(app: AppHandle, id: String) -> Result<(), String> {
-    restore(&crate::data_dir(&app)?, &id).map_err(|e| e.to_string())
-}
-
-/// Copies the stored files for `ids` next to a backup file (see `files_folder_for`).
-#[tauri::command]
-pub fn export_backup_files(app: AppHandle, path: String, ids: Vec<String>) -> Result<(), String> {
-    if ids.is_empty() { return Ok(()); }
-    export_files(&crate::data_dir(&app)?, &ids, &files_folder_for(Path::new(&path))).map_err(|e| e.to_string())
+pub fn export_backup_files(app: AppHandle, path: String, items: Vec<FileRef>) -> Result<(), String> {
+    if items.is_empty() { return Ok(()); }
+    export_files(&workspace_dir(&app)?, &items, &files_folder_for(Path::new(&path))).map_err(|e| e.to_string())
 }
 
 /// Brings in the files that sit beside a backup; returns the ids whose file was not in the backup.
 #[tauri::command]
-pub fn import_backup_files(app: AppHandle, path: String, ids: Vec<String>) -> Result<Vec<String>, String> {
-    import_files(&crate::data_dir(&app)?, &ids, &files_folder_for(Path::new(&path))).map_err(|e| e.to_string())
+pub fn import_backup_files(app: AppHandle, path: String, items: Vec<FileRef>) -> Result<Vec<String>, String> {
+    import_files(&workspace_dir(&app)?, &items, &files_folder_for(Path::new(&path))).map_err(|e| e.to_string())
+}
+
+/// Moves files from the single-file layout into the subject folders; see `migrate`.
+#[tauri::command]
+pub fn migrate_files(app: AppHandle, items: Vec<FileRef>) -> Result<Vec<(String, String)>, String> {
+    migrate(&crate::data_dir(&app)?, &workspace_dir(&app)?, &items).map_err(|e| e.to_string())
 }
 
 /// Opens a stored file with the system's default app.
 #[tauri::command]
-pub fn open_file(app: AppHandle, id: String) -> Result<(), String> {
-    let path = find_file(&crate::data_dir(&app)?, &id).map_err(|e| e.to_string())?;
+pub fn open_file(app: AppHandle, dir: String, name: String) -> Result<(), String> {
+    let path = find_file(&workspace_dir(&app)?, &dir, &name).map_err(|e| e.to_string())?;
     app.opener().open_path(path.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
 }
 
@@ -182,6 +228,7 @@ mod tests {
         fs::create_dir_all(&p).unwrap();
         p
     }
+    fn item(id: &str, dir: &str, name: &str) -> FileRef { FileRef { id: id.into(), dir: dir.into(), name: name.into() } }
 
     #[test]
     fn ids_must_be_plain() {
@@ -210,80 +257,101 @@ mod tests {
     }
 
     #[test]
-    fn backup_files_round_trip() {
-        let base = temp("bk");
-        let src = base.join("a.txt");
-        fs::write(&src, b"data").unwrap();
-        copy_in(&base, "id-1", &src).unwrap();
-        let dest = base.join("out-files");
-        export_files(&base, &["id-1".into(), "ghost".into()], &dest).unwrap();
-        let other = temp("bk2");
-        let missing = import_files(&other, &["id-1".into(), "ghost".into()], &dest).unwrap();
-        assert_eq!(missing, ["ghost"]);
-        assert_eq!(fs::read(find_file(&other, "id-1").unwrap()).unwrap(), b"data");
-        assert!(export_files(&base, &["../x".into()], &dest).is_err());
-        fs::remove_dir_all(base).unwrap();
-        fs::remove_dir_all(other).unwrap();
-    }
-
-    #[test]
-    fn copies_a_file_in_and_finds_it() {
-        let base = temp("copy");
-        let src = base.join("syllabus.pdf");
+    fn copies_a_file_into_its_subject_and_numbers_repeats() {
+        let ws = temp("copy");
+        let src = ws.join("syllabus.pdf");
         fs::write(&src, b"hello").unwrap();
-        let (name, size) = copy_in(&base, "abc-123", &src).unwrap();
+        let (name, size) = copy_in(&ws, "Math", &src).unwrap();
         assert_eq!((name.as_str(), size), ("syllabus.pdf", 5));
-        let stored = find_file(&base, "abc-123").unwrap();
-        assert_eq!(fs::read(&stored).unwrap(), b"hello");
-        assert!(stored.starts_with(base.join("files").join("abc-123")));
-        // the original is untouched
-        assert!(src.exists());
-        fs::remove_dir_all(base).unwrap();
+        assert_eq!(fs::read(find_file(&ws, "Math", "syllabus.pdf").unwrap()).unwrap(), b"hello");
+        assert!(ws.join("Math/files/syllabus.pdf").exists());
+        assert_eq!(copy_in(&ws, "Math", &src).unwrap().0, "syllabus (2).pdf");
+        assert_eq!(copy_in(&ws, "Math", &src).unwrap().0, "syllabus (3).pdf");
+        assert_eq!(copy_in(&ws, "Other", &src).unwrap().0, "syllabus.pdf");
+        assert!(src.exists()); // the original is untouched
+        fs::remove_dir_all(ws).unwrap();
     }
 
     #[test]
-    fn refuses_bad_ids_and_directories() {
-        let base = temp("refuse");
-        let src = base.join("a.txt");
+    fn refuses_bad_locations_and_directories() {
+        let ws = temp("refuse");
+        let src = ws.join("a.txt");
         fs::write(&src, b"x").unwrap();
-        assert!(copy_in(&base, "../escape", &src).is_err());
-        assert!(copy_in(&base, "ok-id", &base).is_err()); // a directory
-        assert!(copy_in(&base, "ok-id", &base.join("missing.txt")).is_err());
-        assert!(find_file(&base, "..").is_err());
-        assert!(!base.join("escape").exists());
-        fs::remove_dir_all(base).unwrap();
+        assert!(copy_in(&ws, "../escape", &src).is_err());
+        assert!(copy_in(&ws, "a/b", &src).is_err());
+        assert!(copy_in(&ws, "Ok", &ws).is_err()); // a directory
+        assert!(copy_in(&ws, "Ok", &ws.join("missing.txt")).is_err());
+        assert!(find_file(&ws, "Ok", "..").is_err());
+        assert!(find_file(&ws, "..", "x").is_err());
+        fs::remove_dir_all(ws).unwrap();
     }
 
     #[test]
     fn missing_file_is_a_clear_error() {
-        let base = temp("missing");
-        assert_eq!(find_file(&base, "nope").unwrap_err().kind(), io::ErrorKind::NotFound);
-        fs::remove_dir_all(base).unwrap();
+        let ws = temp("missing");
+        assert_eq!(find_file(&ws, "Math", "nope.txt").unwrap_err().kind(), io::ErrorKind::NotFound);
+        fs::remove_dir_all(ws).unwrap();
     }
 
     #[test]
     fn trash_and_restore_round_trip() {
-        let base = temp("trash");
-        let src = base.join("a.txt");
+        let ws = temp("trash");
+        let src = ws.join("a.txt");
         fs::write(&src, b"data").unwrap();
-        copy_in(&base, "id-1", &src).unwrap();
+        copy_in(&ws, "Math", &src).unwrap();
 
-        move_to_trash(&base, "id-1").unwrap();
-        assert!(find_file(&base, "id-1").is_err());
-        assert!(trash_dir(&base, "id-1").exists());
-
-        restore(&base, "id-1").unwrap();
-        assert_eq!(fs::read(find_file(&base, "id-1").unwrap()).unwrap(), b"data");
+        move_to_trash(&ws, "Math", "a.txt").unwrap();
+        assert!(find_file(&ws, "Math", "a.txt").is_err());
+        assert!(trashed(&ws, "Math", "a.txt").exists());
+        restore(&ws, "Math", "a.txt").unwrap();
+        assert_eq!(fs::read(find_file(&ws, "Math", "a.txt").unwrap()).unwrap(), b"data");
 
         // trashing something that isn't there, or restoring what isn't trashed, is harmless
-        move_to_trash(&base, "unknown").unwrap();
-        restore(&base, "unknown").unwrap();
+        move_to_trash(&ws, "Math", "unknown").unwrap();
+        restore(&ws, "Math", "unknown").unwrap();
 
-        move_to_trash(&base, "id-1").unwrap();
-        purge_trash(&base);
-        assert!(!trash_dir(&base, "id-1").exists());
-        assert!(restore(&base, "id-1").is_ok()); // nothing left to restore
-        assert!(find_file(&base, "id-1").is_err());
+        move_to_trash(&ws, "Math", "a.txt").unwrap();
+        purge_trash(&ws);
+        assert!(!trashed(&ws, "Math", "a.txt").exists());
+        assert!(restore(&ws, "Math", "a.txt").is_ok()); // nothing left to restore
+        assert!(find_file(&ws, "Math", "a.txt").is_err());
+        fs::remove_dir_all(ws).unwrap();
+    }
+
+    #[test]
+    fn backup_files_round_trip() {
+        let ws = temp("bk");
+        let src = ws.join("a.txt");
+        fs::write(&src, b"data").unwrap();
+        copy_in(&ws, "Math", &src).unwrap();
+        let dest = ws.join("out-files");
+        export_files(&ws, &[item("id-1", "Math", "a.txt"), item("ghost", "Math", "nope.txt")], &dest).unwrap();
+        assert_eq!(fs::read(dest.join("id-1/a.txt")).unwrap(), b"data");
+
+        // into another workspace, and under a different name
+        let other = temp("bk2");
+        let missing = import_files(&other, &[item("id-1", "Algebra", "b.txt"), item("ghost", "Algebra", "c.txt")], &dest).unwrap();
+        assert_eq!(missing, ["ghost"]);
+        assert_eq!(fs::read(find_file(&other, "Algebra", "b.txt").unwrap()).unwrap(), b"data");
+        assert!(export_files(&ws, &[item("../x", "Math", "a.txt")], &dest).is_err());
+        fs::remove_dir_all(ws).unwrap();
+        fs::remove_dir_all(other).unwrap();
+    }
+
+    #[test]
+    fn moves_old_files_into_subject_folders() {
+        let base = temp("migrate");
+        let ws = base.join("workspace");
+        for (id, name) in [("id-1", "syllabus.pdf"), ("id-2", "syllabus.pdf")] {
+            fs::create_dir_all(base.join("files").join(id)).unwrap();
+            fs::write(base.join("files").join(id).join(name), id).unwrap();
+        }
+        let moved = migrate(&base, &ws, &[item("id-1", "Math", ""), item("id-2", "Math", ""), item("gone", "Math", "")]).unwrap();
+        assert_eq!(moved, [("id-1".to_string(), "syllabus.pdf".to_string()), ("id-2".to_string(), "syllabus (2).pdf".to_string())]);
+        assert_eq!(fs::read(ws.join("Math/files/syllabus (2).pdf")).unwrap(), b"id-2");
+        assert!(!base.join("files").exists());
+        // running it again changes nothing
+        assert!(migrate(&base, &ws, &[item("id-1", "Math", "")]).unwrap().is_empty());
         fs::remove_dir_all(base).unwrap();
     }
 }

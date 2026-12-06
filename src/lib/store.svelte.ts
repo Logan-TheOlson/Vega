@@ -3,6 +3,7 @@ import { folderContents, moveFolder, moveNote, type Target } from './folders';
 import { ask, open, save } from '@tauri-apps/plugin-dialog';
 import { moveBefore } from './reorder';
 import { applyScope, type Draft, type Scope } from './eventedit';
+import { applyRenames, assignDirs, diffTree, fromTree, owned, renamesFor, sameTree, toTree, uniqueAttachmentNames, type Files } from './workspace';
 import { CURRENT_VERSION, SUBJECT_COLORS, firstOccurrence, formatDue, nextOccurrence, parseData, ymd, type Attachment, type Data, type Folder, type Note, type Repeat, type Step, type Subject, type SubjectEvent, type Task } from './model';
 
 export { ymd };
@@ -34,24 +35,85 @@ class Store {
   /** Set when loading failed on a file we must not overwrite. */
   #readOnly = false;
 
+  /** The text on disk as last read or written, keyed by path (see workspace.ts). */
+  #disk: Files = new Map();
+  /** The folder of each subject that exists on disk. */
+  #diskDirs = new Map<string, string>();
+  /** Folders chosen for subjects not on disk yet (files can be added to them before they are saved). */
+  #dirs = new Map<string, string>();
+  #io: Promise<unknown> = Promise.resolve();
+
+  /** Runs disk work one piece at a time, so a save, a refresh and a file copy never overlap. */
+  #serial<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.#io.then(fn, fn);
+    this.#io = run.catch(() => {});
+    return run;
+  }
+
+  /** The folder a subject's files live in. */
+  #dirFor(subjectId: string): string {
+    const d = this.#diskDirs.get(subjectId);
+    if (d) return d;
+    this.#dirs = assignDirs(this.subjects, this.#dirs);
+    return this.#dirs.get(subjectId)!;
+  }
+
+  async #readDisk(): Promise<Files> {
+    const entries = await invoke<{ path: string; content: string }[]>('read_workspace');
+    return new Map(entries.filter((e) => owned(e.path)).map((e) => [e.path, e.content]));
+  }
+
+  #install(d: Data) {
+    this.subjects = d.subjects;
+    this.tasks = d.tasks;
+    this.notes = d.notes;
+    this.folders = d.folders;
+    this.events = d.events;
+    this.attachments = d.attachments;
+  }
+
+  /** Reads everything from the workspace folder. Runs at every launch, so changes made outside the app show up. */
   async init() {
     let adopted = false;
+    this.#readOnly = false;
+    this.error = '';
     try {
-      const d = parseData(await invoke<string>('load_data'));
-      this.subjects = d.subjects;
-      this.tasks = d.tasks;
-      this.notes = d.notes;
-      this.folders = d.folders;
-      this.events = d.events;
-      this.attachments = d.attachments;
-      adopted = this.adoptStrays(true);
+      const files = await this.#readDisk();
+      const legacy = files.has('vega.json') ? '' : await invoke<string>('read_legacy');
+      if (legacy.trim()) {
+        // First launch since notes, dates and files moved into one folder per subject: bring the old data across.
+        this.#install(parseData(legacy));
+        this.#disk = files;
+        adopted = this.adoptStrays(true);
+        await this.#migrate();
+      } else {
+        const r = fromTree(files);
+        this.#install(r.data);
+        this.#disk = files;
+        this.#diskDirs = r.dirs;
+        this.#dirs = new Map(r.dirs);
+        adopted = this.adoptStrays(true) || r.adopted;
+      }
     } catch (e) {
-      // Never overwrite a file we couldn't understand.
+      // Never overwrite what we couldn't understand.
       this.#readOnly = true;
       this.error = `Could not load data (changes won't be saved): ${e}`;
     }
     this.loaded = true;
     if (adopted) this.save();
+  }
+
+  /** Moves the single-file data into the workspace. The old file is kept aside, so nothing is lost if this stops halfway. */
+  async #migrate() {
+    this.#dirs = assignDirs(this.subjects, new Map());
+    const items = this.attachments.filter((a) => a.kind === 'file').map((a) => ({ id: a.id, dir: this.#dirs.get(a.subjectId)!, name: a.name }));
+    for (const [id, name] of await invoke<[string, string][]>('migrate_files', { items })) {
+      const a = this.attachments.find((x) => x.id === id);
+      if (a) a.name = name;
+    }
+    this.#dirty = true;
+    if (!(await this.flush())) throw new Error(this.error || 'could not write the new folders');
+    await invoke('finish_migration');
   }
 
   /** A plain copy of everything, in the saved shape. */
@@ -82,7 +144,25 @@ class Store {
     if (!this.#dirty || this.#readOnly) return true;
     this.#dirty = false;
     try {
-      await invoke('save_data', { json: JSON.stringify(this.#snapshot()) });
+      await this.#serial(async () => {
+        const snap = this.#snapshot();
+        const was = new Map([...this.#dirs, ...this.#diskDirs]);
+        const dirs = assignDirs(snap.subjects, was);
+        const renames = renamesFor(was, dirs);
+        const next = toTree(snap, dirs);
+        const { writes, deletes } = diffTree(applyRenames(this.#disk, renames), next);
+        if (writes.length || deletes.length || renames.length) {
+          // The index goes last, so a save that stops halfway never points at things that are not there.
+          writes.sort(([a], [b]) => Number(a === 'vega.json') - Number(b === 'vega.json'));
+          await invoke('write_workspace', {
+            renames,
+            changes: [...deletes.map((path) => ({ path, content: null })), ...writes.map(([path, content]) => ({ path, content }))]
+          });
+        }
+        this.#disk = next;
+        this.#diskDirs = dirs;
+        this.#dirs = new Map(dirs);
+      });
       this.error = '';
       return true;
     } catch (e) {
@@ -90,6 +170,41 @@ class Store {
       this.error = `Could not save: ${e}`;
       return false;
     }
+  }
+
+  /**
+   * Looks at the workspace folder again and picks up changes made outside the app (a synced folder, another
+   * editor). Pending edits are saved first. Resolves to what happened.
+   */
+  async refresh(): Promise<'same' | 'updated' | 'busy' | 'failed'> {
+    if (this.#readOnly) return 'failed';
+    if (!(await this.flush())) return 'failed';
+    try {
+      return await this.#serial(async () => {
+        const files = await this.#readDisk();
+        if (sameTree(files, this.#disk)) return 'same' as const;
+        if (this.#dirty) return 'busy' as const; // edited while reading: those edits win, and will be saved
+        const r = fromTree(files);
+        this.#install(r.data);
+        this.#disk = files;
+        this.#diskDirs = r.dirs;
+        this.#dirs = new Map(r.dirs);
+        this.#undoStack = []; // they point at things that were just replaced
+        this.dismissToast();
+        if (this.adoptStrays(true) || r.adopted) this.save();
+        return 'updated' as const;
+      });
+    } catch (e) {
+      this.showToast(`Could not read the folder: ${e}`, undefined, 10000);
+      return 'failed';
+    }
+  }
+
+  /** Makes today's backups from the current data, if they are not there yet. */
+  async dailyBackup() {
+    // Never back up what failed to load, or an empty workspace: that would push real backups out.
+    if (!this.loaded || this.#readOnly || !this.subjects.length) return;
+    await invoke('run_daily_backup', { json: JSON.stringify(this.#snapshot()) });
   }
 
   // ---- Toasts and undo ----
@@ -129,12 +244,7 @@ class Store {
 
   /** Replaces everything with `d`; the previous data is kept for undo. */
   #replaceAll(d: Data) {
-    this.subjects = d.subjects;
-    this.tasks = d.tasks;
-    this.notes = d.notes;
-    this.folders = d.folders;
-    this.events = d.events;
-    this.attachments = d.attachments;
+    this.#install(d);
     this.save();
   }
 
@@ -150,8 +260,9 @@ class Store {
       const snap = this.#snapshot();
       await invoke('export_backup', { path, json: JSON.stringify(snap, null, 2) });
       // Attached files go in a folder beside the backup (name.json → name-files), which must be kept with it.
-      const ids = snap.attachments.filter((a) => a.kind === 'file').map((a) => a.id);
-      if (ids.length) await invoke('export_backup_files', { path, ids });
+      const items = snap.attachments.filter((a) => a.kind === 'file').map((a) => ({ id: a.id, dir: this.#dirFor(a.subjectId), name: a.name }));
+      const ids = items.map((i) => i.id);
+      if (items.length) await this.#serial(() => invoke('export_backup_files', { path, items }));
       this.showToast(ids.length ? `Backup saved, with ${plural(ids.length, 'file')} in a folder beside it` : 'Backup saved', undefined, ids.length ? 10000 : 6000);
     } catch (e) {
       this.showToast(`Could not save backup: ${e}`, undefined, 10000);
@@ -173,11 +284,15 @@ class Store {
       });
       if (!ok) return;
       await this.flush();
-      await invoke('copy_pre_import');
       const prev = this.#snapshot();
-      const fileIds = incoming.attachments.filter((a) => a.kind === 'file').map((a) => a.id);
+      await invoke('save_pre_import', { json: JSON.stringify(prev) });
+      // The files of a subject share one folder, so their names must not clash.
+      uniqueAttachmentNames(incoming);
+      const dirs = assignDirs(incoming.subjects, new Map([...this.#dirs, ...this.#diskDirs]));
+      const items = incoming.attachments.filter((a) => a.kind === 'file').map((a) => ({ id: a.id, dir: dirs.get(a.subjectId)!, name: a.name }));
       let missing: string[] = [];
-      if (fileIds.length) missing = await invoke<string[]>('import_backup_files', { path, ids: fileIds });
+      if (items.length) missing = await this.#serial(() => invoke<string[]>('import_backup_files', { path, items }));
+      this.#dirs = dirs;
       // Files that came with neither the backup nor this computer can't be opened, so their entries are dropped.
       if (missing.length) incoming.attachments = incoming.attachments.filter((a) => !missing.includes(a.id));
       this.#replaceAll(incoming);
@@ -244,6 +359,7 @@ class Store {
     const folders = this.folders.filter((f) => f.subjectId === id).map((f) => f.id);
     const events = $state.snapshot(this.events.filter((e) => e.subjectId === id)) as SubjectEvent[];
     const attachments = $state.snapshot(this.attachments.filter((a) => a.subjectId === id)) as Attachment[];
+    const dir = this.#dirFor(id);
 
     for (const t of this.tasks) if (t.subjectId === id) t.subjectId = null;
     for (const n of this.notes) if (n.subjectId === id) n.subjectId = null;
@@ -251,7 +367,7 @@ class Store {
     this.events = this.events.filter((e) => e.subjectId !== id);
     this.attachments = this.attachments.filter((a) => a.subjectId !== id);
     this.subjects = this.subjects.filter((s) => s.id !== id);
-    for (const a of attachments) if (a.kind === 'file') this.#fileCall('trash_file', a.id);
+    for (const a of attachments) if (a.kind === 'file') this.#fileCall('trash_file', dir, a.name);
     this.save();
 
     this.showToast(`Subject “${removed.name}” deleted`, {
@@ -263,7 +379,7 @@ class Store {
         for (const f of this.folders) if (folders.includes(f.id) && f.subjectId === MISC_ID) f.subjectId = removed.id;
         this.events.push(...events);
         this.attachments.push(...attachments);
-        for (const a of attachments) if (a.kind === 'file') this.#fileCall('restore_file', a.id);
+        for (const a of attachments) if (a.kind === 'file') this.#fileCall('restore_file', dir, a.name);
         this.save();
       }
     });
@@ -310,8 +426,8 @@ class Store {
   // ---- Files and links ----
 
   /** Fire-and-forget call to the file commands; failures are reported but never block the UI. */
-  #fileCall(cmd: 'trash_file' | 'restore_file', id: string) {
-    invoke(cmd, { id }).catch((e) => this.showToast(`Could not update a file: ${e}`, undefined, 8000));
+  #fileCall(cmd: 'trash_file' | 'restore_file', dir: string, name: string) {
+    this.#serial(() => invoke(cmd, { dir, name })).catch((e) => this.showToast(`Could not update a file: ${e}`, undefined, 8000));
   }
 
   /** Adds a web or mail link. A bare address like "example.com" gets https:// in front. Returns false if it isn't a usable link. */
@@ -333,7 +449,7 @@ class Store {
     for (const source of paths) {
       const id = uid();
       try {
-        const info = await invoke<{ name: string; size: number }>('add_file', { id, source });
+        const info = await this.#serial(() => invoke<{ name: string; size: number }>('add_file', { dir: this.#dirFor(subjectId), source }));
         this.attachments.push({ id, subjectId, kind: 'file', name: info.name, size: info.size, added: Date.now() });
         added++;
       } catch (e) {
@@ -358,7 +474,7 @@ class Store {
 
   async openAttachment(a: Attachment) {
     try {
-      if (a.kind === 'file') await invoke('open_file', { id: a.id });
+      if (a.kind === 'file') await this.#serial(() => invoke('open_file', { dir: this.#dirFor(a.subjectId), name: a.name }));
       else await invoke('open_link', { url: a.url });
     } catch (e) {
       this.showToast(String(e), undefined, 8000);
@@ -369,14 +485,15 @@ class Store {
     const index = this.attachments.findIndex((a) => a.id === id);
     if (index < 0) return;
     const removed = $state.snapshot(this.attachments[index]) as Attachment;
+    const dir = this.#dirFor(removed.subjectId);
     this.attachments.splice(index, 1);
-    if (removed.kind === 'file') this.#fileCall('trash_file', removed.id);
+    if (removed.kind === 'file') this.#fileCall('trash_file', dir, removed.name);
     this.save();
     this.showToast(removed.kind === 'file' ? 'File removed' : 'Link removed', {
       label: 'Undo',
       run: () => {
         this.attachments.splice(Math.min(index, this.attachments.length), 0, removed);
-        if (removed.kind === 'file') this.#fileCall('restore_file', removed.id);
+        if (removed.kind === 'file') this.#fileCall('restore_file', dir, removed.name);
         this.save();
       }
     });

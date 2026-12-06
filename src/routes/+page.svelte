@@ -154,7 +154,17 @@
 
   /** Daily backups are made at startup; this covers a window left open past midnight. */
   async function dailyBackup() {
-    try { await store.flush(); await invoke('run_daily_backup'); } catch (e) { store.showToast(`${e}`, undefined, 10000); }
+    try { await store.flush(); await store.dailyBackup(); } catch (e) { store.showToast(`${e}`, undefined, 10000); }
+  }
+  let refreshing = $state(false);
+  /** Reads the workspace folder again, for changes made outside the app. */
+  async function refreshNow() {
+    if (refreshing) return;
+    refreshing = true;
+    const [result] = await Promise.all([store.refresh(), new Promise((r) => setTimeout(r, 600))]);
+    refreshing = false;
+    const say = { same: 'Already up to date', updated: 'Updated from the folder', busy: 'You were editing, so nothing was replaced. Try again', failed: store.error || '' }[result];
+    if (say) store.showToast(say, undefined, result === 'same' ? 1800 : 3500);
   }
   const openTotal = $derived(store.tasks.filter((t) => !t.done).length);
   const openIn = (id: string) => store.tasks.filter((t) => !t.done && t.subjectId === id).length;
@@ -176,7 +186,7 @@
     document.getElementById(`tab-${next}`)?.focus();
   }
   onMount(() => {
-    store.init();
+    store.init().then(dailyBackup);
 
     // Flush pending edits when the window is closed or hidden.
     let unlisten: (() => void) | undefined;
@@ -275,7 +285,12 @@
           {/if}
         </div>
       </div>
-      <button class="navitem helpbtn" title="Search" onclick={() => (searching = true)} aria-label="Search everything">
+      <button class="navitem helpbtn" class:spinning={refreshing} title="Reload from the folder (picks up changes made outside Vega)" onclick={refreshNow} aria-label="Refresh from the folder" disabled={refreshing}>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3M4 5v4h4" /><path d="M4 13a8 8 0 0 0 14.9 3M20 19v-4h-4" /></svg>
+        <span class="lbl">Refresh</span>
+      </button>
+      <button class="navitem" title="Search" onclick={() => (searching = true)} aria-label="Search everything">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
         <span class="lbl">Search</span> <kbd class="hint">Ctrl+Shift+F</kbd>

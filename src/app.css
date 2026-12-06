@@ -232,6 +232,9 @@ button:disabled { opacity: .45; cursor: default; }
 
 /* Backup menu */
 .helpbtn { margin-top: auto; }
+.navitem:disabled { opacity: 1; cursor: default; }
+.navitem.spinning svg { animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
 
 /* Toast (Undo) */
 .toast {
