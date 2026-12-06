@@ -8,7 +8,7 @@
   import CalPreview from './CalPreview.svelte';
   import QuickDate from './QuickDate.svelte';
   import Popover, { type Anchor } from './Popover.svelte';
-  import { settingsSync } from './settings.svelte';
+  import { settingsSync } from './settingsSync.svelte';
   import {
     HOUR_PX, STEP_MIN, addDays, addMonths, fromMinutes, itemsByDay, layoutColumns, monthOf, monthStartFor, inkOn, monthAt, nearestMonthStart, parseKey, rangeTitle, snap, toMinutes, weekDays, weeksFrom,
     type CalItem

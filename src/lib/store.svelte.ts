@@ -4,7 +4,7 @@ import { ask, open, save } from '@tauri-apps/plugin-dialog';
 import { moveBefore } from './reorder';
 import { applyScope, type Draft, type Scope } from './eventedit';
 import { applyRenames, assignDirs, diffTree, fromTree, owned, renamesFor, sameTree, toTree, uniqueAttachmentNames, type Files } from './workspace';
-import { settingsSync } from './settings.svelte';
+import { settingsSync } from './settingsSync.svelte';
 import { IMAGE_SRC, externalize, imageName, imageNames, inline } from './images';
 import { CURRENT_VERSION, SUBJECT_COLORS, firstOccurrence, formatDue, nextOccurrence, parseData, ymd, type Attachment, type Data, type Folder, type Note, type Repeat, type Step, type Subject, type SubjectEvent, type Task } from './model';
 

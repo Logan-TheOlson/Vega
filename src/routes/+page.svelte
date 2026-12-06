@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import { MISC_ID, store } from '$lib/store.svelte';
-  import { settingsSync } from '$lib/settings.svelte';
+  import { settingsSync } from '$lib/settingsSync.svelte';
   import '$lib/autosave.svelte';
   import FullCalendar from '$lib/FullCalendar.svelte';
   import SubjectPage from '$lib/SubjectPage.svelte';

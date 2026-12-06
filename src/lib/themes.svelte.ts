@@ -1,6 +1,6 @@
 import { CUSTOM_ID, THEMES, DEFAULT_THEME, cssVars, normalizeColors, normalizeSaved, type Colors, type MyTheme, type ThemeKey } from './themes';
 
-import { settingsSync } from './settings.svelte';
+import { settingsSync } from './settingsSync.svelte';
 
 const KEY = 'vega.theme';
 

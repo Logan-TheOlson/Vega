@@ -1,5 +1,5 @@
 import { normalizeMinutes } from './autosave';
-import { settingsSync } from './settings.svelte';
+import { settingsSync } from './settingsSync.svelte';
 import { store } from './store.svelte';
 
 const KEY = 'vega.autosave';

@@ -1,5 +1,5 @@
 import { DEFAULT_SNIPPETS, REVISIONS } from './defaultSnippets';
-import { settingsSync } from '../settings.svelte';
+import { settingsSync } from '../settingsSync.svelte';
 import { applyDelta, snippetDelta } from '../settings';
 import { compileSnippets, newSnippetId, normalizeSnippets, type Compiled, type Snippet } from './snippets';
 

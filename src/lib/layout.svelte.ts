@@ -3,7 +3,7 @@ import {
   type DropTarget, type Layout, type PanelId
 } from './layout';
 
-import { settingsSync } from './settings.svelte';
+import { settingsSync } from './settingsSync.svelte';
 
 const KEY = 'vega.layout.v1';
 const LOCK_KEY = 'vega.layout.locked';
