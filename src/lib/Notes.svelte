@@ -66,14 +66,19 @@
     </span>
   </h2>
   <div class="notes-body" class:list-closed={!listOpen}>
-    <div class="nlist-wrap" hidden={!listOpen}>
+    <div class="nlist-wrap" inert={!listOpen}>
       <div class="nlist-body">
         <NotesTree bind:this={tree} scope={subjectId} activeId={activeId} onopen={(id) => (activeId = id)} />
       </div>
     </div>
     {#if active}
       <div class="editor">
-        <input class="ntitle" placeholder="Untitled" aria-label="Title" bind:value={active.title} oninput={() => store.touchNote(active)} />
+        <div class="nhead">
+          <input class="ntitle" placeholder="Untitled" aria-label="Title" bind:value={active.title} oninput={() => store.touchNote(active)} />
+          <button class="trashbtn" onclick={remove} aria-label="Delete note" title="Delete note">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+          </button>
+        </div>
         <div class="nmeta">
           {#if !subjectId}
             <Select variant="pill" align="left" label="Subject" value={active.subjectId} options={subjectOptions}
@@ -89,7 +94,6 @@
             onchange={(doc) => { active.body = doc; store.touchNote(active); }}
             onerror={(m) => store.showToast(m)} />
         {/key}
-        <button class="danger" onclick={remove}>Delete note</button>
       </div>
     {:else}
       <div class="editor empty">Select or create a note</div>
