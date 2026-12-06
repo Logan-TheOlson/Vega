@@ -4,6 +4,7 @@ import { ask, open, save } from '@tauri-apps/plugin-dialog';
 import { moveBefore } from './reorder';
 import { applyScope, type Draft, type Scope } from './eventedit';
 import { applyRenames, assignDirs, diffTree, fromTree, owned, renamesFor, sameTree, toTree, uniqueAttachmentNames, type Files } from './workspace';
+import { settingsSync } from './settings.svelte';
 import { IMAGE_SRC, externalize, imageName, imageNames, inline } from './images';
 import { CURRENT_VERSION, SUBJECT_COLORS, firstOccurrence, formatDue, nextOccurrence, parseData, ymd, type Attachment, type Data, type Folder, type Note, type Repeat, type Step, type Subject, type SubjectEvent, type Task } from './model';
 
@@ -103,6 +104,21 @@ class Store {
     this.loaded = true;
     if (adopted) this.save();
     if (!this.#readOnly) void this.#moveImagesOut();
+  }
+
+  /**
+   * Points the app at another workspace folder (`open` an existing one or start in an empty one, or `move` a copy of
+   * this one into an empty folder) and loads it, settings included. Throws if the folder is not usable.
+   */
+  async useWorkspace(how: 'open' | 'move', path: string) {
+    if (!(await this.flush())) throw new Error(this.error || 'could not save first');
+    await settingsSync.flush();
+    await this.#serial(() => invoke(how === 'open' ? 'set_workspace_location' : 'move_workspace', { path }));
+    this.#undoStack = [];
+    this.#imageUrls.clear();
+    this.dismissToast();
+    await this.init();
+    await settingsSync.load(false);
   }
 
   /** Moves the single-file data into the workspace. The old file is kept aside, so nothing is lost if this stops halfway. */

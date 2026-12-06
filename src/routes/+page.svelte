@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import { MISC_ID, store } from '$lib/store.svelte';
+  import { settingsSync } from '$lib/settings.svelte';
   import FullCalendar from '$lib/FullCalendar.svelte';
   import SubjectPage from '$lib/SubjectPage.svelte';
   import Settings from '$lib/Settings.svelte';
@@ -169,7 +170,7 @@
   async function refreshNow() {
     if (refreshing) return;
     refreshing = true;
-    const [result] = await Promise.all([store.refresh(), new Promise((r) => setTimeout(r, 600))]);
+    const [result] = await Promise.all([store.refresh().then(async (r) => { await settingsSync.load(true); return r; }), new Promise((r) => setTimeout(r, 600))]);
     refreshing = false;
     const say = { same: 'Already up to date', updated: 'Updated from the folder', busy: 'You were editing, so nothing was replaced. Try again', failed: store.error || '' }[result];
     if (say) store.showToast(say, undefined, result === 'same' ? 1800 : 3500);
@@ -194,13 +195,14 @@
     document.getElementById(`tab-${next}`)?.focus();
   }
   onMount(() => {
-    store.init().then(dailyBackup);
+    store.init().then(() => settingsSync.load(true)).then(dailyBackup);
 
     // Flush pending edits when the window is closed or hidden.
     let unlisten: (() => void) | undefined;
     getCurrentWindow()
       .onCloseRequested(async (e) => {
         e.preventDefault();
+        await settingsSync.flush();
         if (!(await store.flush())) {
           const quit = await ask(`Vega couldn't save your latest changes (${store.error}).\n\nClose anyway and lose them?`, {
             title: 'Unsaved changes', kind: 'warning', okLabel: 'Close anyway', cancelLabel: 'Keep open'

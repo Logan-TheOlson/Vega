@@ -1,5 +1,7 @@
 import { CUSTOM_ID, THEMES, DEFAULT_THEME, cssVars, normalizeColors, normalizeSaved, type Colors, type ThemeKey } from './themes';
 
+import { settingsSync } from './settings.svelte';
+
 const KEY = 'vega.theme';
 
 function load() {
@@ -10,7 +12,13 @@ function load() {
 class ThemeStore {
   #saved = $state(load());
 
-  constructor() { this.#apply(); }
+  constructor() {
+    this.#apply();
+    settingsSync.register('theme', {
+      get: () => this.#saved,
+      apply: (v) => { this.#saved = normalizeSaved(v); this.#save(false); }
+    });
+  }
 
   get id() { return this.#saved.id; }
   get custom() { return this.#saved.custom; }
@@ -40,9 +48,10 @@ class ThemeStore {
   #toCustom() {
     this.#saved = { id: CUSTOM_ID, custom: { ...this.colors }, customLight: this.light };
   }
-  #save() {
+  #save(sync = true) {
     this.#apply();
     try { localStorage.setItem(KEY, JSON.stringify(this.#saved)); } catch { /* not remembered */ }
+    if (sync) settingsSync.changed();
   }
   #apply() {
     const root = document.documentElement;

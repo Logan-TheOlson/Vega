@@ -29,6 +29,27 @@
     await loadUnused();
   }
 
+  /** Where the workspace folder is, and switching it. The folder holds the notes, files and these settings, so it can be a synced cloud folder. */
+  let workspace = $state('');
+  let switching = $state(false);
+  onMount(async () => { try { workspace = await invoke<string>('workspace_location'); } catch { /* shown without the path */ } });
+  async function useFolder(how: 'open' | 'move') {
+    if (switching) return;
+    try {
+      const picked = await open({
+        title: how === 'open' ? 'Open a workspace folder (or choose an empty one to start fresh)' : 'Choose an empty folder to move the workspace into',
+        directory: true, multiple: false
+      });
+      if (!picked || Array.isArray(picked) || picked === workspace) return;
+      switching = true;
+      await store.useWorkspace(how, picked);
+      workspace = picked;
+      store.showToast(how === 'open' ? 'Workspace opened' : 'Workspace moved. The old folder was left as it was');
+    } catch (e) {
+      store.showToast(`${e}`, undefined, 10000);
+    } finally { switching = false; }
+  }
+
   /** Everything you set up rather than use: how subject pages are laid out, backups, and the keyboard shortcuts. */
   let backupPath = $state('');
   let backupFolder = $state<string | null>(null);
@@ -120,6 +141,16 @@
       </label>
     {/each}
     <div class="set-actions"><button onclick={() => headingColors.reset()}>Reset colors</button></div>
+  </div>
+
+  <div class="set-block">
+    <h3>Workspace</h3>
+    <p class="muted set-note">Everything lives in one folder: your subjects with their notes, dates, tasks, files and pictures, plus your settings (theme, layout, snippets). Open that folder from any Vega, or from a synced cloud folder, and it comes up exactly as you left it.</p>
+    <div class="set-actions">
+      <button onclick={() => useFolder('open')} disabled={switching}>Open another folder…</button>
+      <button onclick={() => useFolder('move')} disabled={switching}>Move the workspace to a new folder…</button>
+    </div>
+    {#if workspace}<p class="muted set-path">Folder: {workspace}</p>{/if}
   </div>
 
   <div class="set-block">

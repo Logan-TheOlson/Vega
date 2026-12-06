@@ -1,4 +1,6 @@
 import { DEFAULT_SNIPPETS, REVISIONS } from './defaultSnippets';
+import { settingsSync } from '../settings.svelte';
+import { applyDelta, snippetDelta } from '../settings';
 import { compileSnippets, newSnippetId, normalizeSnippets, type Compiled, type Snippet } from './snippets';
 
 const KEY = 'vega.snippets.v3';
@@ -61,9 +63,15 @@ class SnippetStore {
     const { list, upgraded } = loadSnippets();
     this.snippets = $state(list);
     if (upgraded) this.#save();
+    settingsSync.register('snippets', {
+      get: () => snippetDelta($state.snapshot(this.snippets), DEFAULT_SNIPPETS),
+      // Built-ins are offered afresh to a workspace's saved list, so the bookkeeping about what was offered is not needed.
+      apply: (v) => { this.snippets = v === undefined ? defaults() : applyDelta(v, defaults()); this.#save(false); }
+    });
   }
 
-  #save() {
+  #save(sync = true) {
+    if (sync) settingsSync.changed();
     try {
       localStorage.setItem(KEY, JSON.stringify($state.snapshot(this.snippets)));
       localStorage.setItem(SEEN_KEY, JSON.stringify(DEFAULT_SNIPPETS.map((d) => d.id)));

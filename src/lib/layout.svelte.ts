@@ -3,6 +3,8 @@ import {
   type DropTarget, type Layout, type PanelId
 } from './layout';
 
+import { settingsSync } from './settings.svelte';
+
 const KEY = 'vega.layout.v1';
 const LOCK_KEY = 'vega.layout.locked';
 const COLLAPSED_KEY = 'vega.layout.collapsed';
@@ -36,6 +38,28 @@ class LayoutStore {
   /** Groups folded down to just their tab bar (or, if a whole column is folded, to a thin rail). Works even while locked. */
   collapsed = $state<string[]>(loadCollapsed());
 
+  constructor() {
+    settingsSync.register('layout', {
+      get: () => ({ layout: $state.snapshot(this.layout), locked: this.locked, collapsed: $state.snapshot(this.collapsed) }),
+      apply: (v) => {
+        const r = v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
+        this.layout = r.layout ? normalizeLayout(r.layout) : defaultLayout();
+        this.locked = r.locked === true;
+        this.collapsed = Array.isArray(r.collapsed) ? r.collapsed.filter((x): x is string => typeof x === 'string') : [];
+        this.#remember();
+      }
+    });
+  }
+
+  /** Keeps this computer's copy up to date, so the next launch looks right before the workspace has been read. */
+  #remember() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify($state.snapshot(this.layout)));
+      localStorage.setItem(LOCK_KEY, this.locked ? '1' : '0');
+      localStorage.setItem(COLLAPSED_KEY, JSON.stringify($state.snapshot(this.collapsed)));
+    } catch { /* not remembered */ }
+  }
+
   isCollapsed(groupId: string) { return this.collapsed.includes(groupId); }
   toggleCollapse(groupId: string) {
     this.collapsed = this.isCollapsed(groupId) ? this.collapsed.filter((x) => x !== groupId) : [...this.collapsed, groupId];
@@ -43,15 +67,18 @@ class LayoutStore {
   }
   #saveCollapsed() {
     try { localStorage.setItem(COLLAPSED_KEY, JSON.stringify($state.snapshot(this.collapsed))); } catch { /* not remembered */ }
+    settingsSync.changed();
   }
 
   toggleLock() {
     this.locked = !this.locked;
     try { localStorage.setItem(LOCK_KEY, this.locked ? '1' : '0'); } catch { /* the lock just won't be remembered */ }
+    settingsSync.changed();
   }
 
   #save() {
     try { localStorage.setItem(KEY, JSON.stringify($state.snapshot(this.layout))); } catch { /* the layout just won't be remembered */ }
+    settingsSync.changed();
     const ids = new Set(this.layout.columns.flatMap((c) => c.groups.map((g) => g.id)));
     if (this.collapsed.some((id) => !ids.has(id))) { this.collapsed = this.collapsed.filter((id) => ids.has(id)); this.#saveCollapsed(); }
   }

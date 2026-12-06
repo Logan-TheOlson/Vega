@@ -4,6 +4,7 @@
   import { formatTime, type SubjectEvent } from './model';
   import { hasModifier, isTyping } from './keys';
   import EventEditor from './EventEditor.svelte';
+  import { settingsSync } from './settings.svelte';
   import {
     HOUR_PX, STEP_MIN, addDays, addMonths, fromMinutes, itemsByDay, layoutColumns, monthOf, monthStartFor, parseKey, rangeTitle, snap, toMinutes, weekDays, weeksFrom,
     type CalItem
@@ -16,7 +17,8 @@
   const VIEWS: [View, string][] = [['month', 'Month'], ['week', 'Week'], ['3day', '3 days']];
   const VIEW_KEY = 'vega.calendar.view';
   const today = ymd(new Date());
-  let view = $state<View>((() => { try { const v = localStorage.getItem(VIEW_KEY); return v === 'week' || v === '3day' ? v : 'month'; } catch { return 'month'; } })());
+  const asView = (v: unknown): View => (v === 'week' || v === '3day' ? v : 'month');
+  let view = $state<View>((() => { try { return asView(localStorage.getItem(VIEW_KEY)); } catch { return 'month'; } })());
   let cursor = $state(today);
   /** What the body is keyed on. Navigating moves both; panning moves only `cursor`, so dragging does not redraw or rescroll the grid. */
   let anchor = $state(today);
@@ -38,7 +40,12 @@
     anchor = cursor;
     monthStart = monthStartFor(cursor);
     try { localStorage.setItem(VIEW_KEY, v); } catch { /* not remembered */ }
+    settingsSync.changed();
   }
+  settingsSync.register('calendarView', {
+    get: () => view,
+    apply: (v) => { view = asView(v); anchor = cursor; monthStart = monthStartFor(cursor); }
+  });
   const step = $derived(view === 'month' ? (n: number) => addMonths(cursor, n) : (n: number) => addDays(cursor, n * (view === 'week' ? 7 : 3)));
   const days = $derived(view === 'month' ? weeksFrom(monthStart, 6) : view === 'week' ? weekDays(cursor) : [cursor, addDays(cursor, 1), addDays(cursor, 2)]);
   const title = $derived(rangeTitle(view, cursor));
