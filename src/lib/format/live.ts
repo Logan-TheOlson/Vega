@@ -150,7 +150,8 @@ function build(view: EditorView, opts: RichTextOptions): DecorationSet {
           if (node === 'InlineCode' || node === 'CodeText' || node === 'FencedCode' || node === 'CodeBlock') continue;
           const css = t.tag === 'u' ? 'text-decoration:underline' : styleString(t.style);
           if (css && o1 < c0) out.push(Decoration.mark({ attributes: { style: css } }).range(o1, c0));
-          if (!active) out.push(Decoration.replace({}).range(o0, o1), Decoration.replace({}).range(c0, c1));
+          // only the tag the cursor is in (or on) shows its markup, not the whole line
+          if (!touches(state, o0, c1)) out.push(Decoration.replace({}).range(o0, o1), Decoration.replace({}).range(c0, c1));
         }
       }
 
@@ -201,8 +202,7 @@ function build(view: EditorView, opts: RichTextOptions): DecorationSet {
         } else if (n.name === 'LinkMark' || n.name === 'URL') {
           const parent = n.node.parent;
           if (!parent || parent.name !== 'Link') return;
-          const line = state.doc.lineAt(n.from);
-          if (touches(state, line.from, line.to) || inMath(math, n.from, n.to)) return;
+          if (touches(state, parent.from, parent.to) || inMath(math, n.from, n.to)) return;
           out.push(Decoration.replace({}).range(n.from, n.to));
         }
       }

@@ -137,7 +137,7 @@ const markdownStyle = HighlightStyle.define([
 
 const HIDDEN_MARKS = new Set(['HeaderMark', 'EmphasisMark', 'StrikethroughMark']);
 
-/** Hides the # and * markers of headings and emphasis, except on the line you are editing. */
+/** Hides the # and * markers of headings and emphasis, except where you are editing. */
 const hideMarks = ViewPlugin.fromClass(
   class {
     decorations: DecorationSet;
@@ -162,8 +162,9 @@ const hideMarks = ViewPlugin.fromClass(
             }
             if (!HIDDEN_MARKS.has(node.name) && !(node.name === 'CodeMark' && node.node.parent?.name === 'InlineCode')) return;
             if (math.some((m) => node.from >= m.from && node.to <= m.to)) return; // an underscore inside math is not emphasis
-            const line = state.doc.lineAt(node.from);
-            if (touchesSelection(state, line.from, line.to)) return;
+            // a heading's marker shows with its line; emphasis, strikethrough and code show only while the cursor is in that one
+            const line = state.doc.lineAt(node.from), owner = node.name === 'HeaderMark' ? null : node.node.parent;
+            if (owner ? touchesSelection(state, owner.from, owner.to) : touchesSelection(state, line.from, line.to)) return;
             const end = node.name === 'HeaderMark' && state.doc.sliceString(node.to, node.to + 1) === ' ' ? node.to + 1 : node.to;
             out.push(Decoration.replace({}).range(node.from, end));
           }
