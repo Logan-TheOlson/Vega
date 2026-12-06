@@ -5,7 +5,7 @@
   import { emptyInk, gesture, parseInk, resolveMark, serializeInk, simplify, strokePath, round1, type MarkKind } from './ink';
 
   /**
-   * Marking up the note with the pen: a stroke that is plainly an underline, a circle or a highlighter sweep over words
+   * Marking up the note with the pen: a stroke that is plainly an underline, a loop (a box) or a highlighter sweep over words
    * becomes a mark on those words (the editor keeps them in place as the text changes, see `format/inkmarks`); anything
    * else fades away. Free drawing is done in sketch blocks.
    */
@@ -93,7 +93,7 @@
     if ((ink ?? '') !== saved) onsave(saved);
     const size = () => (height = view.contentDOM.offsetTop + view.contentDOM.offsetHeight + 40);
     size();
-    const watch = new ResizeObserver(size);
+    const watch = new ResizeObserver(() => requestAnimationFrame(size));
     watch.observe(view.contentDOM);
     return () => { watch.disconnect(); flush(); };
   });
@@ -207,7 +207,7 @@
     } else if (g.kind === 'loop') {
       const mid = (y0 + y1) / 2, a = lineAt(x0 + 4, mid), b = lineAt(x1 - 4, mid);
       if (!a || !b || Math.abs(a.top - b.top) > 2 || mid < a.top - lh * 0.3 || mid > a.bottom + lh * 0.3) return null;
-      from = a.pos; to = b.pos; kind = 'circle';
+      from = a.pos; to = b.pos; kind = 'box';
     } else {
       const a = lineAt(pts[0], pts[1]), b = lineAt(pts[pts.length - 2], pts[pts.length - 1]);
       if (!a || !b || pts[1] < a.top - lh * 0.4 || pts[1] > a.bottom + lh * 0.4) return null;

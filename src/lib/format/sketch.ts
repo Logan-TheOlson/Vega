@@ -54,6 +54,18 @@ const clampZ = (z: number) => Math.min(MAX_Z, Math.max(MIN_Z, z));
 const canvases = new Set<SketchCanvas>();
 let pinching: SketchCanvas | undefined;
 let listening = false;
+/**
+ * Who a scroll belongs to is decided where it starts: a scroll that began on the note keeps scrolling the note when the pointer
+ * moves over a sketch, and one that began on a sketch keeps moving that sketch. A new scroll is one after a short pause.
+ */
+let scrollOwner: SketchCanvas | null = null, lastWheel = 0;
+if (typeof window !== 'undefined') {
+  window.addEventListener('wheel', (e) => {
+    const now = performance.now();
+    if (now - lastWheel > 250) scrollOwner = ((e.target as Element | null)?.closest?.('.cm-sketch') as (HTMLElement & { _sketch?: SketchCanvas }) | null)?._sketch ?? null;
+    lastWheel = now;
+  }, { capture: true, passive: true });
+}
 function listenForPinch() {
   if (listening) return;
   listening = true;
@@ -87,7 +99,8 @@ class SketchCanvas {
     const grip = el('div', 'cm-sketch-grip', dom);
     grip.title = 'Drag to change the height';
     this.gripEvents(grip);
-    this.resizer = new ResizeObserver(() => { this.w = dom.clientWidth || this.w; this.apply(); });
+    // (done a frame later: changing things while the size is being reported makes the browser complain)
+    this.resizer = new ResizeObserver(() => requestAnimationFrame(() => { this.w = dom.clientWidth || this.w; this.apply(); }));
     this.resizer.observe(dom);
     this.set(sketch);
     canvases.add(this);
@@ -211,7 +224,7 @@ class SketchCanvas {
     // Ctrl and the wheel zoom; plain scrolling (two fingers on a touchpad) moves the view while the pointer is over the sketch
     // (Shift turns a mouse wheel sideways). Lock the sketch to scroll the page over it instead.
     svg.addEventListener('wheel', (e) => {
-      if (this.sketch.locked) return;
+      if (this.sketch.locked || scrollOwner !== this) return; // not this one's scroll: the page goes on scrolling
       e.preventDefault();
       if (e.ctrlKey) { this.zoomAbout(this.z * Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY); return; }
       const dx = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX, dy = e.shiftKey && !e.deltaX ? 0 : e.deltaY;

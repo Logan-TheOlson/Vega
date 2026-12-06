@@ -14,6 +14,10 @@ describe('saving', () => {
     expect(d.marks).toEqual([{ kind: 'ul', color: 'text', from: 3, to: 5, text: 'ok' }]);
     expect(parseInk('{not json')).toEqual(emptyInk());
   });
+  it('keeps box marks, and reads the old circle marks as boxes', () => {
+    const m = (kind: string) => ({ kind, color: 'text', from: 0, to: 2, text: 'ab' });
+    expect(parseInk(JSON.stringify({ marks: [m('circle'), m('box'), m('star')] })).marks.map((x) => x.kind)).toEqual(['box', 'box']);
+  });
   it('lets go of the free drawings older notes held', () => {
     expect(parseInk(JSON.stringify({ v: 1, groups: [{ id: 'a', strokes: [{ pts: [1, 2, 3, 4] }] }], marks: [] }))).toEqual(emptyInk());
   });

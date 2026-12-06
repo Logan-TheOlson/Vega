@@ -1,5 +1,5 @@
 /**
- * Marks on a note's text (highlight, underline, circle), drawn with the pen over the words, and the strokes the pen makes.
+ * Marks on a note's text (highlight, underline, box), drawn with the pen over the words, and the strokes the pen makes.
  * Pure: it knows nothing about the editor. The marks are kept in the note itself (see `splitInk`), so they move, rename
  * and back up with the note. Free-hand drawing lives in sketch blocks instead (see `sketch.ts`).
  */
@@ -13,7 +13,8 @@ export type Stroke = {
   /** x, y, x, y … in pixels. */
   pts: number[];
 };
-export type MarkKind = 'hl' | 'ul' | 'circle';
+/** `box` is a rounded box round the words. */
+export type MarkKind = 'hl' | 'ul' | 'box';
 export type Mark = { kind: MarkKind; color: string; from: number; to: number; /** the marked text, to find it again */ text: string };
 export type InkDoc = { v: 1; marks: Mark[] };
 
@@ -23,7 +24,9 @@ export const isEmptyInk = (d: InkDoc) => !d.marks.length;
 // ---- Saving ----
 
 const num = (v: unknown, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
-const KINDS: MarkKind[] = ['hl', 'ul', 'circle'];
+const KINDS: MarkKind[] = ['hl', 'ul', 'box'];
+/** Marks saved as `circle` (an oval, which was dropped) are boxes now. */
+const kindOf = (k: unknown) => (k === 'circle' ? 'box' : k);
 const COLOR = /^(text|accent|#[0-9a-fA-F]{6})$/;
 
 /** A stroke read from saved data; null when it makes no sense. */
@@ -39,8 +42,8 @@ export function parseInk(json: string | undefined | null): InkDoc {
   try { raw = JSON.parse(json); } catch { return emptyInk(); }
   if (!raw || typeof raw !== 'object') return emptyInk();
   const marks: Mark[] = (Array.isArray(raw.marks) ? raw.marks : [])
-    .filter((m: any) => m && KINDS.includes(m.kind) && typeof m.text === 'string' && m.text && num(m.to) > num(m.from))
-    .map((m: any): Mark => ({ kind: m.kind, color: COLOR.test(m.color) ? m.color : 'text', from: Math.max(0, num(m.from)), to: num(m.to), text: m.text }));
+    .filter((m: any) => m && KINDS.includes(kindOf(m.kind) as MarkKind) && typeof m.text === 'string' && m.text && num(m.to) > num(m.from))
+    .map((m: any): Mark => ({ kind: kindOf(m.kind) as MarkKind, color: COLOR.test(m.color) ? m.color : 'text', from: Math.max(0, num(m.from)), to: num(m.to), text: m.text }));
   return { v: 1, marks };
 }
 

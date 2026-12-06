@@ -1074,7 +1074,7 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 /* marks on words */
 .ink-hl { background: color-mix(in srgb, var(--ink) 38%, transparent); border-radius: 3px; }
 .ink-ul { text-decoration: underline; text-decoration-color: var(--ink); text-decoration-thickness: 2px; text-underline-offset: 3px; }
-.ink-circle { box-shadow: 0 0 0 2px var(--ink); border-radius: 999px / 60%; padding: 0 .3em; margin: 0 -.05em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.ink-box { box-shadow: 0 0 0 2px var(--ink); border-radius: 6px; padding: 0 .2em; margin: 0 -.05em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 
 /* ---- Importing a PDF or slides into a note ---- */
 .imp { display: flex; flex-direction: column; gap: 10px; padding: 12px; }

@@ -3,7 +3,7 @@ import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
 import type { MarkKind } from '../ink';
 
 /**
- * The editor's side of ink: the marks drawn on the text (highlight, underline, circle). They are positions in the note, so
+ * The editor's side of ink: the marks drawn on the text (highlight, underline, box). They are positions in the note, so
  * the editor moves them along as the text changes.
  */
 export const cssColor = (c: string) => (c === 'text' ? 'var(--text)' : c === 'accent' ? 'var(--accent)' : c);
@@ -16,7 +16,7 @@ export const addMark = StateEffect.define<PlacedMark>();
 /** Takes off every mark covering this position. */
 export const eraseMarksAt = StateEffect.define<number>();
 
-const CLASS: Record<MarkKind, string> = { hl: 'ink-hl', ul: 'ink-ul', circle: 'ink-circle' };
+const CLASS: Record<MarkKind, string> = { hl: 'ink-hl', ul: 'ink-ul', box: 'ink-box' };
 const deco = (m: PlacedMark) => Decoration.mark({ class: CLASS[m.kind], attributes: { style: `--ink:${cssColor(m.color)}` }, ink: m }).range(m.from, m.to);
 
 export const markField = StateField.define<DecorationSet>({
