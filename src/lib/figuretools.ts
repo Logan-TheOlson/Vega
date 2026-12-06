@@ -1,4 +1,4 @@
-import { parseFigure, tidy } from './figure';
+import { parseFigure, splitArgs, tidy } from './figure';
 
 /**
  * The drawing tools on a figure (the palette): a point is a click, the shapes are dragged out; each adds lines to the figure's
@@ -91,27 +91,13 @@ export function moveBlock(body: string, from: number, before: number): string {
 const FIELD_KINDS = new Set('point segment line ray vector midpoint circle ellipse polygon perpendicular parallel intersect angle arc bisector glider sphere plane'.split(' '));
 /** A line cut into what comes before its arguments, the arguments, and its style braces: `A = (1, 2) {color=red}` → `A = `, `1`, `2`, ` {color=red}`. */
 export type Fields = { pre: string; args: string[]; post: string };
-/** The pieces of a line at its top-level commas (commas inside brackets or quotes stay). */
-function splitArgs(s: string): string[] {
-  const out: string[] = [];
-  let depth = 0, quote = '', from = 0;
-  for (let i = 0; i < s.length; i++) {
-    const c = s[i];
-    if (quote) { if (c === quote) quote = ''; }
-    else if (c === '"' || c === "'") quote = c;
-    else if ('([{'.includes(c)) depth++;
-    else if (')]}'.includes(c)) depth--;
-    else if (c === ',' && depth === 0) { out.push(s.slice(from, i).trim()); from = i + 1; }
-  }
-  out.push(s.slice(from).trim());
-  return out;
-}
 /** The fields of a row, or null when its line is not a plain `Name = Command(args)` / `(x, y)` of a kind that has them. */
 export function fieldsOf(text: string, kind?: string): Fields | null {
   if (kind && !FIELD_KINDS.has(kind)) return null;
   const m = /^(\s*(?:[A-Za-z][\w']*\s*=\s*)?(?:[A-Za-z]\w*)?)\((.*)\)(\s*\{[^{}]*\})?\s*$/.exec(text);
   if (!m) return null;
   const word = /(?:^|=)\s*([A-Za-z]\w*)$/.exec(m[1])?.[1], head = !!word, args = splitArgs(m[2]);
+  if (!args.length) return null;
   if (!kind && !(word && FIELD_KINDS.has(word.toLowerCase()))) return null; // (a line just typed, not made into anything yet, goes by its command)
   if (kind === 'point' && (head || args.length < 2 || args.length > 3)) return null;
   return { pre: m[1], args, post: m[3] ?? '' };

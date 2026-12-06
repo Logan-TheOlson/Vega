@@ -180,6 +180,10 @@ export function parseData(raw: string): Data {
 /** yyyy-mm-dd in local time */
 export const ymd = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+/** A yyyy-mm-dd key as a local date. */
+export const parseKey = (key: string) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d); };
+/** A key plus `n` days, in local time. */
+export const addDays = (key: string, n: number) => { const d = parseKey(key); d.setDate(d.getDate() + n); return ymd(d); };
 
 /**
  * Friendly due-date label: "Today, Nov 20", "Tomorrow, Nov 21", "Tuesday, Nov 24" for the next 6 days,

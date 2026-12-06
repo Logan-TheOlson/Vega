@@ -1,4 +1,4 @@
-import { firstOccurrence, formatDue, formatTime, ymd, type Repeat } from './model';
+import { addDays, firstOccurrence, formatDue, formatTime, parseKey, ymd, type Repeat } from './model';
 
 /** `project` is only ever picked by hand, never guessed from the text. */
 export type QuickKind = 'task' | 'project' | 'date' | 'link' | 'note';
@@ -25,8 +25,6 @@ const MON = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?
 /** A title that starts like this is a dated event (an exam, a class), not something to do. */
 const EVENT_START = /^(?:exam|midterm|final|quiz|test|lecture|lab|class|seminar|office hours|meeting|presentation|discussion|review session)\b/i;
 
-const parseKey = (key: string) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d); };
-const addDays = (key: string, n: number) => { const d = parseKey(key); d.setDate(d.getDate() + n); return ymd(d); };
 const wdIndex = (word: string) => WEEKDAYS.indexOf(word.slice(0, 3).toLowerCase());
 const monIndex = (word: string) => MONTHS.indexOf(word.slice(0, 3).toLowerCase());
 const validDay = (y: number, m: number, d: number) => { const t = new Date(y, m, d); return t.getFullYear() === y && t.getMonth() === m && t.getDate() === d; };

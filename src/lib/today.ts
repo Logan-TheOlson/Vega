@@ -1,5 +1,5 @@
 /** What needs attention today and in the next few days, across every subject. Pure, so it is easy to test. */
-import { eventOccurrences, type SubjectEvent, type Task } from './model';
+import { addDays, eventOccurrences, type SubjectEvent, type Task } from './model';
 import { datedSteps, type StepRef } from './project';
 
 export type DayPlan = { date: string; events: SubjectEvent[]; tasks: Task[]; /** Project steps with this date. */ steps: StepRef[] };
@@ -12,12 +12,7 @@ export type TodayView = {
   upcoming: DayPlan[];
 };
 
-/** yyyy-mm-dd plus `n` days, in local time. */
-export function addDays(date: string, n: number): string {
-  const [y, m, d] = date.split('-').map(Number);
-  const x = new Date(y, m - 1, d + n);
-  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
-}
+export { addDays };
 
 const byTime = (a: SubjectEvent, b: SubjectEvent) => (a.time ?? '').localeCompare(b.time ?? '') || a.title.localeCompare(b.title);
 const byDue = (a: Task, b: Task) => (a.due ?? '').localeCompare(b.due ?? '') || b.created - a.created;

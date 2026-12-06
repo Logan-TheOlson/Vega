@@ -1,4 +1,4 @@
-import { eventOccurrences, type SubjectEvent, type Task } from './model';
+import { addDays, eventOccurrences, type SubjectEvent, type Task } from './model';
 
 export type TimelineItem =
   | { kind: 'task'; task: Task; date: string }
@@ -9,12 +9,6 @@ export type TimelineGroup = {
   key: string;
   overdue: boolean;
   items: TimelineItem[];
-};
-
-const addDays = (key: string, n: number) => {
-  const [y, m, d] = key.split('-').map(Number);
-  const t = new Date(y, m - 1, d + n);
-  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
 };
 
 /**

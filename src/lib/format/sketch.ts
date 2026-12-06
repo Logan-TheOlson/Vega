@@ -6,6 +6,7 @@ import { MAX_H, MIN_H, SPACINGS, findSketches, serializeSketch, type Backdrop, t
 import { cssColor } from './inkmarks';
 import { addPinchTarget } from './pinch';
 import { ownsScroll } from './scroll';
+import { el } from './dom';
 
 /**
  * Sketch blocks (see `sketch.ts`) drawn as a canvas in the note. The canvas is as wide as the column, and what is drawn on
@@ -29,12 +30,6 @@ const ICON = {
   grid: 'M4 4h16v16H4z M4 9.3h16 M4 14.7h16 M9.3 4v16 M14.7 4v16',
   center: 'M12 3v4 M12 17v4 M3 12h4 M17 12h4 M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z'
 };
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?: HTMLElement): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  e.className = cls;
-  parent?.append(e);
-  return e;
-}
 const svgIcon = (name: keyof typeof ICON) => {
   const s = document.createElementNS(NS, 'svg');
   s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', '16'); s.setAttribute('height', '16');

@@ -9,6 +9,7 @@ import { planFigure, type Arg, type Op } from '../figurebuild';
 import { focusState } from './focus';
 import { addPinchTarget } from './pinch';
 import { ownsScroll } from './scroll';
+import { el } from './dom';
 
 /**
  * Figure blocks (see `figure.ts`) drawn as a board in the note: graphs, geometry, things to move. Points with plain numbers
@@ -44,7 +45,6 @@ function applyTheme(JXG: Any) {
   set(O.slider, { strokeColor: muted, fillColor: accent, highlightStrokeColor: muted });
 }
 
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?: HTMLElement) => { const e = document.createElement(tag); e.className = cls; parent?.append(e); return e; };
 const LOCK = ['<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg>', '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>'];
 /** What the fit-to-everything button leaves out: functions (they go on forever) and what is made from them, and the sliders. */
 const SKIP_FIT = new Set(['functiongraph', 'surface', 'fill', 'riemann', 'slider', 'perpendicular', 'parallel', 'bisector', 'arc', 'ellipse', 'angle']);

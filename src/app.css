@@ -88,7 +88,6 @@ input[type='checkbox']:focus-visible { outline: 2px solid var(--accent); outline
 
 .notes-body { display: flex; min-height: 240px; }
 .notes-body > .editor { flex: 1; min-width: 0; }
-.nlist li { padding: 0; border: 0; }
 .nhead { display: flex; align-items: center; gap: 8px; }
 .nhead .ntitle { flex: 1; min-width: 0; }
 .editor { display: flex; flex-direction: column; gap: 8px; }
