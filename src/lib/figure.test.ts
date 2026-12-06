@@ -171,7 +171,7 @@ describe('constructions', () => {
   });
   it('puts a point on something that it can slide along', () => {
     const { ops, problems } = plan('c = Circle((0,0), 1)\nf(x) = x^2\nA = (0,0)\nd = Circle(A, 2)\nG = Glider(d)\nH = Glider(d, 1, 1)');
-    expect(problems.map((p) => p.n)).toEqual([1]);
+    expect(problems).toEqual([]); // (a center written as coordinates is fine)
     expect(ops.at(-1)!.args).toHaveLength(3);
     expect(ops.at(-2)!.args).toEqual([{ ref: 'd' }]);
   });
@@ -400,6 +400,22 @@ describe('formulas as math', () => {
   });
   it('draws a LaTeX formula', () => {
     expect(planFigure(parseFigure('f(x) = \\frac{x^{2}}{4}')).ops[0].args[0]).toEqual({ expr: '((x^(2))/(4))' });
+  });
+});
+
+describe('points written where they are used', () => {
+  const plan = (body: string) => planFigure(parseFigure(body));
+  it('makes an unseen point for (x, y) and takes Circle(x, y, r)', () => {
+    const { ops, problems } = plan('c = Circle((1, 2), 3)\nd = Circle(0, 0, 1)\ns = Segment((0, 0), (1, 1))');
+    expect(problems).toEqual([]);
+    const hidden = ops.filter((o) => o.kind === 'point');
+    expect(hidden).toHaveLength(4);
+    expect(hidden.every((o) => o.look.hidden && !o.named)).toBe(true);
+    expect(ops.find((o) => o.name === 'd')!.args).toHaveLength(2);
+  });
+  it('says how to write a point, and what a command takes', () => {
+    expect(plan('c = Circle(Q, 1)').problems[0].message).toMatch(/\(x, y\)/);
+    expect(plan('c = Circle(A)').problems[0].message).toMatch(/Circle takes 2 arguments/);
   });
 });
 

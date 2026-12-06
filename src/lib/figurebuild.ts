@@ -161,6 +161,7 @@ export function planFigure(fig: Figure): Plan {
     if (d3 && !IN_3D.has(spec.kind) && !SPEC3[l.cmd]) { bad(`${l.cmd} is for flat figures, not 3D ones`); continue; }
     let args = l.args;
     if (spec.kind === 'curve' && args.length === 5 && IDENT.test(args[2])) args = [args[0], args[1], args[3], args[4]]; // Curve(x(t), y(t), t, a, b)
+    if (spec.kind === 'circle' && args.length === 3) args = [`(${args[0]}, ${args[1]})`, args[2]]; // Circle(x, y, r)
     const max = spec.sig.length + (spec.more ?? 0), min = spec.rest ? spec.min ?? 0 : spec.sig.length;
     if (args.length < min || (!spec.rest && args.length > max)) { bad(`${l.cmd} takes ${spec.rest ? `at least ${min}` : min === max ? min : `${min} to ${max}`} arguments`); continue; }
     const out: Arg[] = [];
@@ -176,9 +177,18 @@ export function planFigure(fig: Figure): Plan {
         if (typeof d === 'string') { bad(d); failed = true; } else out.push({ pts: d.pts });
       }
       else if (slot === 'point' || slot === 'line' || slot === 'path' || slot === 'fn') {
+        // a point may be written where it is used, as (x, y): it is made, unseen, just for this
+        const xy = slot === 'point' ? /^\(\s*([^,()]+?)\s*,\s*([^,()]+?)\s*\)$/.exec(a) : null, px = xy && val(xy[1]), py = xy && val(xy[2]);
+        if (px && py && 'num' in px && 'num' in py && !Number.isNaN(px.num + py.num)) {
+          const pn = `_${++auto}`;
+          ops.push({ name: pn, kind: 'point', args: [px, py], n: l.n, named: false, look: { ...look, hidden: true } });
+          made.set(pn, 'point');
+          out.push({ ref: pn });
+          return;
+        }
         const kind = made.get(a), word = { point: 'point', line: 'line', path: 'line, circle or curve', fn: 'function' }[slot];
         if (kind && kind !== 'list' && KIND_OF[slot].includes(kind)) out.push(spec.kind === 'riemann' && i === 0 ? { expr: formulas.get(a) ?? '' } : { ref: a });
-        else { bad(kind ? `${a} is not a ${word}` : `unknown ${word} ${a}`); failed = true; }
+        else { bad(kind ? `${a} is not a ${word}` : slot === 'point' ? `unknown point ${a}: use a point's name (make it first, like A = (1, 2)) or write it as (x, y)` : `unknown ${word} ${a}`); failed = true; }
       } else out.push(a ? val(a) : { num: NaN });
     });
     if (failed || out.some((a) => 'num' in a && Number.isNaN(a.num))) { if (!failed) bad('an argument is missing'); continue; }

@@ -109,7 +109,7 @@ export const fromFields = (f: Fields, args: string[]): string => `${f.pre}(${arg
 
 /** The commands that can be typed, with what goes in them. */
 export const COMMANDS: { name: string; sig: string }[] = [
-  ['Slider', 'min, max, step'], ['Segment', 'A, B'], ['Line', 'A, B'], ['Ray', 'A, B'], ['Vector', 'A, B'], ['Circle', 'center, point or radius'], ['Ellipse', 'F1, F2, point'],
+  ['Slider', 'min, max, start, step'], ['Segment', 'A, B'], ['Line', 'A, B'], ['Ray', 'A, B'], ['Vector', 'A, B'], ['Circle', 'center, point or radius'], ['Ellipse', 'F1, F2, point'],
   ['Polygon', 'A, B, C'], ['Midpoint', 'A, B'], ['Perpendicular', 'point, line'], ['Parallel', 'point, line'], ['Intersect', 'a, b'], ['Angle', 'A, B, C'], ['Arc', 'center, A, B'], ['Bisector', 'A, B, C'],
   ['Glider', 'object'], ['Curve', 'x(t), y(t), t0, t1'], ['Text', 'x, y, "text"'], ['Scatter', 'list'], ['Plot', 'list'], ['Bars', 'list'], ['Histogram', 'list'], ['Fill', 'f, a, b'],
   ['Riemann', 'f, n, a, b'], ['Surface', 'f(x, y)'], ['ParamSurface', 'x(u, v), y(u, v), z(u, v)'], ['Curve3', 'x(t), y(t), z(t), t0, t1'], ['Sphere', 'center, radius'], ['Plane', 'A, B, C']
@@ -128,4 +128,20 @@ export const hintsOf = (head: string): string[] => COMMANDS.find((c) => c.name.t
 export function template(name: string): string | null {
   const n = hintsOf(name).length;
   return n && FIELD_KINDS.has(name.toLowerCase()) ? `${name}(${', '.repeat(n - 1)})` : null;
+}
+/** Whether an argument is a point (so a name from the figure, or coordinates, fit in it). */
+export const isPointPart = (hint: string) => /^(center|point|object|[A-Z]\d?$)/.test(hint);
+const TIPS: Record<string, string> = {
+  Slider: 'start is where it begins; step is optional',
+  Circle: 'give a point on it, or a radius (a number)',
+  Curve: 'x(t) and y(t) are formulas in t',
+  Fill: 'f is the name of a function, a and b where to fill between',
+  Riemann: 'f is the name of a function, n how many bars'
+};
+/** How to write a command, as one line: its arguments, and what goes in them. */
+export function helpFor(head: string): string {
+  const c = COMMANDS.find((x) => x.name.toLowerCase() === head.toLowerCase());
+  if (!c) return '';
+  const tip = [c.sig.split(', ').some(isPointPart) ? 'a point is a name (A) or coordinates like (1, 2)' : '', TIPS[c.name] ?? ''].filter(Boolean).join('; ');
+  return `${c.name}(${c.sig})${tip ? ` — ${tip}` : ''}`;
 }

@@ -128,7 +128,7 @@ class FigureBoard {
     const px = pad(x0, x1), py = pad(y0, y1);
     x0 -= px; x1 += px; y0 -= py; y1 += py;
     const { w, h } = this.sizes(), has = (c: string) => this.dom.classList.contains(c);
-    const left = (!has('no-list') && !has('locked')) || has('has-sliders') ? 238 : 0, room = Math.max(60, w - left); // (the list covers the left of the board)
+    const left = (!has('no-list') && !has('locked')) || has('has-sliders') ? 252 : 0, room = Math.max(60, w - left); // (the list covers the left of the board)
     const unit = Math.min(room / (x1 - x0), h / (y1 - y0)), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, x = cx - (left + room / 2) / unit;
     this.board.setBoundingBox([x, cy + h / unit / 2, x + w / unit, cy - h / unit / 2], false);
   }

@@ -1,7 +1,7 @@
 import katex from 'katex';
 import { findSnippet, type Compiled } from '../latex/snippets';
 import { rowTex } from '../figuretex';
-import { appendLine, fieldsOf, fromFields, hintsOf, isHeader, moveBlock, rowsOf, setRow as setLine, suggest, template, toggleHidden, type Fields } from '../figuretools';
+import { appendLine, fieldsOf, fromFields, helpFor, hintsOf, isHeader, isPointPart, moveBlock, rowsOf, setRow as setLine, suggest, template, toggleHidden, type Fields } from '../figuretools';
 import type { Problem } from '../figure';
 
 /**
@@ -22,7 +22,9 @@ const ICONS: Record<string, string> = {
   scatter: D(DOT(6, 16) + DOT(12, 9) + DOT(18, 14)), plot: D('<path d="M3 17l6-7 5 4 7-9"/>'), bars: D(BARS), fill: D('<path d="M4 18v-6c4-6 12-6 16 0v6z" fill="currentColor" fill-opacity=".3"/>'), riemann: D(BARS),
   slider: D(`<path d="M3 12h18"/>${DOT(9, 12, 3)}`), text: D('<path d="M6 7h12M12 7v11"/>'), sphere: D('<circle cx="12" cy="12" r="8"/><ellipse cx="12" cy="12" rx="8" ry="3" opacity=".5"/>'), plane: D(POLY)
 };
-const size = (a: HTMLInputElement) => { a.style.width = `${Math.max(2, (a.value || a.placeholder).length + 1)}ch`; };
+/** A slider's filled part runs up to its thumb (the page's own styles read this). */
+const fillRange = (i: HTMLInputElement) => { const lo = Number(i.min), hi = Number(i.max); i.style.setProperty('--p', String(hi > lo ? (Number(i.value) - lo) / (hi - lo) : 0)); };
+const size = (a: HTMLInputElement) => { a.style.width = `calc(${Math.max(1, (a.value || a.placeholder).length)}ch + 10px)`; };
 const OTHER = D('<rect x="6" y="6" width="12" height="12" rx="2"/>');
 
 /** Where the note's snippets come from (set by the note editor), so an equation typed in the list expands them too. */
@@ -90,8 +92,10 @@ const field = (parent: HTMLElement, done: (templated: boolean) => void = () => {
 export class FigureList {
   readonly dom = document.createElement('div'); // the list at the left of the figure
   private body = row('cm-figure-rows', this.dom);
-  private rows: { el: HTMLElement; input: HTMLInputElement; dot: HTMLButtonElement; n: number; shown?: string; fields?: Fields; kind?: string; math: HTMLElement; info: HTMLElement; timer?: ReturnType<typeof setTimeout> }[] = [];
+  private rows: { el: HTMLElement; input: HTMLInputElement; dot: HTMLButtonElement; n: number; shown?: string; fields?: Fields; kind?: string; math: HTMLElement; info: HTMLElement; help: HTMLElement; timer?: ReturnType<typeof setTimeout> }[] = [];
   private add: HTMLInputElement;
+  private names = document.createElement('datalist'); // the figure's points, offered in the fields that take one
+  private static count = 0;
   private heads: { el: HTMLElement; name: HTMLInputElement; count: HTMLElement; n: number }[] = []; // the group headings (`# Name` lines)
   private collapsed = new Set<string>(); // the groups folded away, by name (kept as the figure is drawn again)
   private drag?: { n: number; head: boolean }; // the line being dragged to another place
@@ -101,9 +105,11 @@ export class FigureList {
 
   constructor(private change: TextChange) {
     this.dom.className = 'cm-figure-side';
+    this.names.id = `cm-figure-points-${FigureList.count++}`;
+    this.dom.append(this.names);
     this.dom.addEventListener('keydown', (e) => e.stopPropagation()); // (typing here is not typing in the note)
     this.add = field(row('cm-figure-row cm-figure-row-add', this.body), (t) => { if (t) { this.focusing = this.add.value.trim(); commit(); } });
-    this.add.placeholder = 'add: f(x) = sin(x), A = (1, 2), Circle(A, B)';
+    this.add.placeholder = 'Add: f(x) = sin(x), A = (1, 2), Circle(A, 2)';
     this.target(this.add.parentElement!, () => this.total + 1);
     button('cm-figure-newgroup', 'New group', this.add.parentElement!, '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6M9 13h6"/></svg>')
       .addEventListener('mousedown', (e) => { e.preventDefault(); this.newGroup = true; this.change((b) => appendLine(b, '# Group')); });
@@ -133,6 +139,8 @@ export class FigureList {
   update(body: string, colors: Map<number, string>, problems: Problem[], kinds: Map<number, string>) {
     const lines = body.split('\n'), all = rowsOf(body), items = all.filter((r) => !isHeader(r.text));
     this.total = lines.length;
+    const points = all.flatMap((r) => (['point', 'midpoint', 'intersect', 'glider'].includes(kinds.get(r.n) ?? '') ? [/^\s*([A-Za-z][\w']*)\s*=/.exec(r.text)?.[1] ?? ''] : [])).filter(Boolean);
+    if (this.names.dataset.v !== points.join()) { this.names.dataset.v = points.join(); this.names.replaceChildren(...points.map((p) => Object.assign(document.createElement('option'), { value: p }))); }
     while (this.rows.length > items.length) { const r = this.rows.pop()!; clearTimeout(r.timer); r.el.remove(); }
     const heads = all.filter((r) => isHeader(r.text));
     while (this.heads.length > heads.length) this.heads.pop()!.el.remove();
@@ -155,7 +163,8 @@ export class FigureList {
       r.dot.style.setProperty('--c', colors.get(n) ?? 'var(--muted)');
       r.dot.classList.toggle('off', hidden);
       r.el.classList.toggle('bad', !!bad);
-      r.el.title = bad ? bad.message : '';
+      const head = /(?:^|=)\s*([A-Za-z]\w*)\s*\(/.exec(text)?.[1];
+      r.help.textContent = [bad?.message, head && helpFor(head)].filter(Boolean).join('\n');
     });
     this.arrange((this.shown = { all, heads }).all, heads);
     this.focusBox?.focus();
@@ -236,12 +245,13 @@ export class FigureList {
       const input = document.createElement('input'); input.type = 'range'; input.min = String(d.lo); input.max = String(d.hi); input.step = d.step > 0 ? String(d.step) : 'any';
       const val = document.createElement('span'); val.className = 'cm-figure-slider-val';
       name.addEventListener('mousedown', (e) => { e.preventDefault(); r.el.classList.add('editing'); r.input.focus(); });
-      input.addEventListener('input', () => { const v = Number(input.value); val.textContent = String(Number(v.toFixed(2))); this.slide(this.sliders.get(r.n)?.name ?? d.name, v); });
+      input.addEventListener('input', () => { fillRange(input); const v = Number(input.value); val.textContent = String(Number(v.toFixed(2))); this.slide(this.sliders.get(r.n)?.name ?? d.name, v); });
       wrap.append(name, input, val);
       r.math.replaceChildren(wrap);
     }
     const input = r.math.querySelector('input')!, val = r.math.querySelector('.cm-figure-slider-val')!;
     if (document.activeElement !== input) { input.value = String(d.value); val.textContent = String(Number(d.value.toFixed(2))); }
+    fillRange(input);
   }
 
   /** The row of a shape: its text with the arguments as little fields (a point's x and y, a circle's center and radius). */
@@ -255,7 +265,9 @@ export class FigureList {
       wrap.append(label);
       f.args.forEach((_, i) => {
         const a = document.createElement('input'); a.className = 'cm-figure-arg'; a.spellcheck = false; a.autocomplete = 'off';
-        a.placeholder = hintsOf(f.pre.replace(/^.*?([A-Za-z]\w*)$/, '$1'))[i] ?? '';
+        const hint = hintsOf(f.pre.replace(/^.*?([A-Za-z]\w*)$/, '$1'))[i] ?? '';
+        a.placeholder = hint; a.title = hint;
+        if (isPointPart(hint)) a.setAttribute('list', this.names.id);
         a.addEventListener('input', () => { size(a); clearTimeout(timer); timer = setTimeout(save, 250); });
         a.addEventListener('blur', () => { if (timer) save(); });
         a.addEventListener('keydown', (e) => {
@@ -286,7 +298,8 @@ export class FigureList {
     el.insertBefore(math, input);
     const info = row('cm-figure-info', el); // what the object works out to (see figureinfo.ts)
     info.hidden = true;
-    const r = { el, input, dot, math, info, n: 0 } as FigureList['rows'][number];
+    const help = row('cm-figure-help', el); // how the command is written (shown while it is being edited, or when it is wrong)
+    const r = { el, input, dot, math, info, help, n: 0 } as FigureList['rows'][number];
     math.addEventListener('mousedown', (e) => { if ((e.target as HTMLElement).closest('input')) return; e.preventDefault(); el.classList.add('editing'); input.focus(); });
     input.addEventListener('blur', () => el.classList.remove('editing'));
     input.addEventListener('input', () => { expandSnippet(input); clearTimeout(r.timer); r.timer = setTimeout(save, 300); });
