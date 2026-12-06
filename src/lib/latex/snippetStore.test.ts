@@ -9,7 +9,7 @@ vi.stubGlobal('localStorage', {
 });
 
 const { snippetStore, loadSnippets } = await import('./snippetStore.svelte');
-const { DEFAULT_SNIPPETS } = await import('./defaultSnippets');
+const { DEFAULT_SNIPPETS, REVISIONS } = await import('./defaultSnippets');
 
 beforeEach(() => { snippetStore.reset(); storage.clear(); });
 
@@ -94,21 +94,51 @@ describe('the tag snippet', () => {
     expect(snippetStore.compiled.some((c) => c.snippet.trigger === 'tag')).toBe(true);
   });
   it('reaches people who already saved their snippets, once, without bringing back deleted ones', () => {
-    // a list saved before new built-ins were tracked: no "seen" count, no tag, and one built-in deleted
-    const saved = DEFAULT_SNIPPETS.filter((s) => s.trigger !== 'tag' && s.trigger !== 'sq');
+    // a list saved by an older version: only the positional built-ins, one of them deleted
+    const saved = DEFAULT_SNIPPETS.filter((s) => /^d\d+$/.test(s.id) && s.trigger !== 'sq');
     storage.set('vega.snippets.v3', JSON.stringify(saved));
     const first = loadSnippets();
     expect(first.upgraded).toBe(true);
     expect(first.list.some((s) => s.trigger === 'tag')).toBe(true);
+    expect(first.list.some((s) => s.trigger === 'eq')).toBe(true);
     expect(first.list.some((s) => s.trigger === 'sq')).toBe(false); // deleted stays deleted
-    // once saved again it is not added a second time
+    expect(first.list.filter((s) => s.trigger === 'iden9')).toHaveLength(1);
+    // once saved again nothing is added a second time
     storage.set('vega.snippets.v3', JSON.stringify(first.list));
-    storage.set('vega.snippets.seen', String(DEFAULT_SNIPPETS.length));
+    storage.set('vega.snippets.seenIds', JSON.stringify(DEFAULT_SNIPPETS.map((d) => d.id)));
+    storage.set('vega.snippets.revised', JSON.stringify(REVISIONS.map((r) => r.key)));
     const second = loadSnippets();
     expect(second.upgraded).toBe(false);
     expect(second.list.filter((s) => s.trigger === 'tag')).toHaveLength(1);
     // and a user who deleted tag afterwards keeps it deleted
     storage.set('vega.snippets.v3', JSON.stringify(first.list.filter((s) => s.trigger !== 'tag')));
     expect(loadSnippets().list.some((s) => s.trigger === 'tag')).toBe(false);
+  });
+  it('drops a position-numbered built-in that an earlier build left behind', () => {
+    const saved = [...DEFAULT_SNIPPETS.filter((s) => /^d\d+$/.test(s.id)), { ...DEFAULT_SNIPPETS.find((s) => s.trigger === 'iden9')!, id: 'd245' }];
+    storage.set('vega.snippets.v3', JSON.stringify(saved));
+    const { list } = loadSnippets();
+    expect(list.filter((s) => s.trigger === 'iden9')).toHaveLength(1);
+    expect(list.some((s) => s.id === 'd245')).toBe(false);
+  });
+});
+
+describe('the equation snippets', () => {
+  const OLD_ALIGN = '\\begin{align}\n$0\n\\end{align}';
+  it('eq makes a numbered equation, align a block without numbers', () => {
+    expect(DEFAULT_SNIPPETS.find((s) => s.trigger === 'eq')).toMatchObject({ replacement: '\\begin{equation}\n$0\n\\end{equation}', mode: 'math', auto: true, word: true });
+    expect(DEFAULT_SNIPPETS.find((s) => s.trigger === 'align')!.replacement).toBe('\\begin{align*}\n$0\n\\end{align*}');
+  });
+  it('a saved align that was never changed becomes unnumbered, once', () => {
+    const id = DEFAULT_SNIPPETS.find((s) => s.trigger === 'align')!.id;
+    const saved = DEFAULT_SNIPPETS.filter((s) => /^d\d+$/.test(s.id)).map((s) => (s.id === id ? { ...s, replacement: OLD_ALIGN } : s));
+    storage.set('vega.snippets.v3', JSON.stringify(saved));
+    expect(loadSnippets().list.find((s) => s.id === id)!.replacement).toBe('\\begin{align*}\n$0\n\\end{align*}');
+    // someone who changed it themselves, or who set the old text back after the revision, keeps it
+    storage.set('vega.snippets.v3', JSON.stringify(saved.map((s) => (s.id === id ? { ...s, replacement: '\\mine' } : s))));
+    expect(loadSnippets().list.find((s) => s.id === id)!.replacement).toBe('\\mine');
+    storage.set('vega.snippets.v3', JSON.stringify(saved));
+    storage.set('vega.snippets.revised', JSON.stringify(REVISIONS.map((r) => r.key)));
+    expect(loadSnippets().list.find((s) => s.id === id)!.replacement).toBe(OLD_ALIGN);
   });
 });

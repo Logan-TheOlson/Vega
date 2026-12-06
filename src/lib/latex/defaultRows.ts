@@ -1,6 +1,6 @@
 // Generated from the default set; see defaultSnippets.ts.
 // t: trigger, r: replacement, o: options (m n M t where; A auto, w word, r regex, v selection), p: priority, d: description.
-export type RawRow = { t: string; r: string; o: string; p?: number; d?: string };
+export type RawRow = { t: string; r: string; o: string; p?: number; d?: string; /** A stable id; rows without one are numbered by position. */ i?: string };
 export const RAW_ROWS: RawRow[] = [
   {"t":"mk","r":"$$0$","o":"tA"},
   {"t":"dm","r":"$$\n$0\n$$","o":"tAw"},
@@ -218,7 +218,7 @@ export const RAW_ROWS: RawRow[] = [
   {"t":"Vmat","r":"\\begin{Vmatrix}$0\\end{Vmatrix}","o":"nA"},
   {"t":"matrix","r":"\\begin{matrix}$0\\end{matrix}","o":"nA"},
   {"t":"cases","r":"\\begin{cases}\n$0\n\\end{cases}","o":"mA"},
-  {"t":"align","r":"\\begin{align}\n$0\n\\end{align}","o":"mA"},
+  {"t":"align","r":"\\begin{align*}\n$0\n\\end{align*}","o":"mA","d":"Aligned equations, no numbers (use eq or \\tag to number)"},
   {"t":"array","r":"\\begin{array}\n$0\n\\end{array}","o":"mA"},
   {"t":"avg","r":"\\langle $0 \\rangle $1","o":"mA"},
   {"t":"norm","r":"\\lvert $0 \\rvert $1","o":"mA","p":1},
@@ -237,6 +237,14 @@ export const RAW_ROWS: RawRow[] = [
   {"t":"lr[","r":"\\left[ $0 \\right] $1","o":"mA"},
   {"t":"lr|","r":"\\left| $0 \\right| $1","o":"mA"},
   {"t":"lra","r":"\\left< $0 \\right> $1","o":"mA"},
-  {"t":"tayl","r":"${0:f}(${1:x} + ${2:h}) = ${0:f}(${1:x}) + ${0:f}'(${1:x})${2:h} + ${0:f}''(${1:x}) \\frac{${2:h}^{2}}{2!} + \\dots$3","o":"mA","d":"Taylor expansion"},
-  {"t":"tag","r":"\\tag{$0}","o":"mA","d":"Number or label an equation row"}
+  {"t":"tayl","r":"${0:f}(${1:x} + ${2:h}) = ${0:f}(${1:x}) + ${0:f}'(${1:x})${2:h} + ${0:f}''(${1:x}) \\frac{${2:h}^{2}}{2!} + \\dots$3","o":"mA","d":"Taylor expansion"}
+];
+
+/**
+ * Built-ins added after the first release. They come last and carry an id of their own, so adding one never changes
+ * the id of another (saved snippet lists refer to defaults by id). Add new ones at the end with the next `a<n>`.
+ */
+export const ADDED_ROWS: RawRow[] = [
+  {"i":"a1","t":"tag","r":"\\tag{$0}","o":"mA","d":"Number or label an equation row"},
+  {"i":"a2","t":"eq","r":"\\begin{equation}\n$0\n\\end{equation}","o":"mAw","d":"A numbered equation"}
 ];
