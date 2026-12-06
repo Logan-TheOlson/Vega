@@ -6,6 +6,7 @@
 import { syntaxTree } from '@codemirror/language';
 import { ChangeSet, EditorSelection, type ChangeSpec, type EditorState, type TransactionSpec } from '@codemirror/state';
 import { findMath } from '../latex/mathmode';
+import { newSketchText } from '../sketch';
 import { effectiveAlign, inlineAt, isImageLine, lineAlign, parseStyle, stripAlign, styleString, type Align } from './inline';
 
 export type Spec = TransactionSpec | null;
@@ -257,6 +258,9 @@ export function insertBlocks(state: EditorState, text: string): Spec {
   const insert = (line.text.trim() ? '\n\n' : '') + text.trimEnd() + (state.doc.sliceString(at, at + 1) === '\n' ? '' : '\n\n');
   return { changes: { from: at, to: at, insert }, selection: { anchor: at + insert.length }, userEvent: 'input.paste' };
 }
+
+/** An empty sketch (see `sketch.ts`) as its own block. */
+export const insertSketch = (state: EditorState): Spec => insertBlocks(state, newSketchText());
 
 /** A Markdown table with a header row; the cursor lands in the first header cell. */
 export function insertTable(state: EditorState, rows: number, cols: number): Spec {

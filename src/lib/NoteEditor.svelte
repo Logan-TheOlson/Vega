@@ -12,7 +12,7 @@
   import Popover from './Popover.svelte';
   import { open } from '@tauri-apps/plugin-dialog';
   import {
-    activeFormats, clearFormatting, indentList, insertBlocks, insertImage, insertLink, insertTable, setAlign, setBlock, setStyle, toggleBold, toggleItalic,
+    activeFormats, clearFormatting, indentList, insertBlocks, insertImage, insertLink, insertSketch, insertTable, setAlign, setBlock, setStyle, toggleBold, toggleItalic,
     toggleStrike, toggleUnderline, type Active, type Block, type Spec
   } from './format/commands';
   import type { NoteImages } from './format/image';
@@ -130,12 +130,13 @@
 
 <div class="note-editor-wrap">
   {#if drawing && layer}
-    <InkBar bind:tool bind:penColor bind:hlColor canUndo={layer.undoable()} canRedo={layer.redoable()} orphans={layer.orphans()}
-      onundo={() => layer?.undo()} onredo={() => layer?.redo()} onreattach={() => layer?.reattach()} ondone={() => (drawing = false)} />
+    <InkBar bind:tool bind:penColor bind:hlColor canUndo={layer.undoable()} canRedo={layer.redoable()}
+      onundo={() => layer?.undo()} onredo={() => layer?.redo()} ondone={() => (drawing = false)} />
   {:else}
-  <NoteToolbar {active} {run} focus={() => view?.focus()} bind:linkOpen ondraw={() => (drawing = true)} onpdf={images ? pickPdf : undefined} onfloat={images ? (f) => layer?.addImage(f).catch((e) => onerror(e instanceof Error ? e.message : String(e))) : undefined}
+  <NoteToolbar {active} {run} focus={() => view?.focus()} bind:linkOpen ondraw={() => (drawing = true)} onpdf={images ? pickPdf : undefined}
     onlink={(url) => apply(insertLink(view!.state, url))}
     onimage={addImage}
+    onsketch={() => apply(insertSketch(view!.state))}
     ontable={(r, c) => apply(insertTable(view!.state, r, c))}
     onundo={() => view && undo(view)} onredo={() => view && redo(view)} />
   {/if}
@@ -147,6 +148,6 @@
     </Popover>
   {/if}
   {#if inkView}
-    <InkLayer bind:this={layer} view={inkView} {ink} active={drawing} {tool} {penColor} {hlColor} {images} onsave={(s) => oninkchange?.(s)} />
+    <InkLayer bind:this={layer} view={inkView} {ink} active={drawing} {tool} {penColor} {hlColor} onsave={(s) => oninkchange?.(s)} />
   {/if}
 </div>

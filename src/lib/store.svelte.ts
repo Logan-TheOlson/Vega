@@ -5,7 +5,6 @@ import { moveBefore } from './reorder';
 import { applyScope, type Draft, type Scope } from './eventedit';
 import { applyRenames, assignDirs, diffTree, fromTree, owned, renamesFor, sameTree, toTree, uniqueAttachmentNames, type Files } from './workspace';
 import { settingsSync } from './settingsSync.svelte';
-import { externalizeInk, inkImageNames, inlineInk } from './ink';
 import { IMAGE_SRC, externalize, imageName, imageNames, inline } from './images';
 import { CURRENT_VERSION, SUBJECT_COLORS, firstOccurrence, formatDue, nextOccurrence, parseData, ymd, type Attachment, type Data, type Folder, type Note, type Repeat, type Step, type Subject, type SubjectEvent, type Task } from './model';
 
@@ -190,15 +189,9 @@ class Store {
     for (const n of notes) {
       const dir = n.subjectId ? dirOf(n.subjectId) : undefined;
       if (!dir) continue;
-      const store = (mime: string, bytes: Uint8Array) => this.#storeImage(dir, bytes, mime);
-      if (n.body.includes('data:image/')) {
-        const body = await externalize(n.body, store);
-        if (body !== n.body) { n.body = body; changed = true; }
-      }
-      if (n.ink?.includes('data:image/')) {
-        const ink = await externalizeInk(n.ink, store);
-        if (ink !== n.ink) { n.ink = ink; changed = true; }
-      }
+      if (!dir || !n.body.includes('data:image/')) continue;
+      const body = await externalize(n.body, (mime, bytes) => this.#storeImage(dir, bytes, mime));
+      if (body !== n.body) { n.body = body; changed = true; }
     }
     return changed;
   }
@@ -224,7 +217,7 @@ class Store {
     for (const n of this.notes) {
       if (!n.subjectId) continue;
       const dir = this.#diskDirs.get(n.subjectId);
-      if (dir) (keep[dir] ??= []).push(...imageNames(n.body), ...inkImageNames(n.ink));
+      if (dir) (keep[dir] ??= []).push(...imageNames(n.body));
     }
     try { await this.#serial(() => invoke('prune_images', { keep })); } catch { /* tried again after the next save */ }
   }
@@ -233,13 +226,7 @@ class Store {
   async #backupSnapshot(snap: Data = this.#snapshot()): Promise<Data> {
     const notes = await Promise.all(snap.notes.map(async (n) => {
       const dir = n.subjectId ? this.#dirFor(n.subjectId) : undefined;
-      if (!dir) return n;
-      const read = (name: string) => this.#readImage(dir, name);
-      return {
-        ...n,
-        ...(n.body.includes('](images/') && { body: await inline(n.body, read) }),
-        ...(n.ink?.includes('"images/') && { ink: await inlineInk(n.ink, read) })
-      };
+      return dir && n.body.includes('](images/') ? { ...n, body: await inline(n.body, (name) => this.#readImage(dir, name)) } : n;
     }));
     return { ...snap, notes };
   }

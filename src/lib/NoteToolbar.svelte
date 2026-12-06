@@ -4,13 +4,15 @@
   import { floatBelow } from './float';
   import type { Active, Block } from './format/commands';
 
-  let { active, run, focus, onlink, onimage, ontable, onundo, onredo, ondraw, onpdf, onfloat, linkOpen = $bindable(false) }: {
+  let { active, run, focus, onlink, onimage, ontable, onundo, onredo, ondraw, onpdf, onsketch, linkOpen = $bindable(false) }: {
     active: Active;
     /** Runs one formatting command by name. */
     run: (name: string, arg?: string | null) => void;
     focus: () => void;
     onlink: (url: string) => void;
     onimage: (file: File) => void;
+    /** Adds a sketch block to draw in. */
+    onsketch: () => void;
     ontable: (rows: number, cols: number) => void;
     onundo: () => void;
     onredo: () => void;
@@ -18,8 +20,6 @@
     ondraw?: () => void;
     /** Chooses a PDF or slides to bring in page by page. */
     onpdf?: () => void;
-    /** Adds a picture that floats over the note (the text wraps around it). */
-    onfloat?: (file: File) => void;
     linkOpen?: boolean;
   } = $props();
 
@@ -45,7 +45,7 @@
     link: 'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1 M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1',
     pen: 'M4 20l1-4L16 5l3 3L8 19z M14 7l3 3',
     pdf: 'M6 3h9l4 4v14H6z M14 3v5h5 M9 13h6 M9 17h6',
-    float: 'M3 5h9 M3 9h9 M3 13h9 M3 17h18 M14 5h7v8h-7z',
+    sketch: 'M4 20c3-9 5-9 7-5s4 2 9-10 M3 21h18',
     image: 'M4 5h16v14H4z M8.5 10h.01 M20 16l-5-5-8 8',
     table: 'M3 5h18v14H3z M3 10h18 M3 15h18 M9 5v14 M15 5v14',
     clear: 'M7 4h10 M12 4v6 M5 20h14 M8 20l6-10'
@@ -68,7 +68,6 @@
   let cols = $state(3);
   let customColor = $state('#ff6b6b');
   let fileInput = $state<HTMLInputElement>();
-  let floatInput = $state<HTMLInputElement>();
   let urlInput = $state<HTMLInputElement>();
 
   function openMenu(m: Menu) {
@@ -123,11 +122,6 @@
   function pickImage(e: Event) {
     const f = (e.currentTarget as HTMLInputElement).files?.[0];
     if (f) onimage(f);
-    (e.currentTarget as HTMLInputElement).value = '';
-  }
-  function pickFloat(e: Event) {
-    const f = (e.currentTarget as HTMLInputElement).files?.[0];
-    if (f) onfloat?.(f);
     (e.currentTarget as HTMLInputElement).value = '';
   }
   const clamp = (n: number) => Math.max(1, Math.min(12, Math.round(n) || 1));
@@ -229,11 +223,9 @@
             <button type="button" role="menuitem" class="tb-item" onmousedown={keep} onclick={() => { pop = null; fileInput?.click(); }}>
               <span class="tb-item-icon">{@render icon('image')}</span><span class="tb-item-label">Picture…</span>
             </button>
-            {#if onfloat}
-              <button type="button" role="menuitem" class="tb-item" onmousedown={keep} onclick={() => { pop = null; floatInput?.click(); }}>
-                <span class="tb-item-icon">{@render icon('float')}</span><span class="tb-item-label">Floating picture…</span>
-              </button>
-            {/if}
+            <button type="button" role="menuitem" class="tb-item" onmousedown={keep} onclick={() => { pop = null; onsketch(); }}>
+              <span class="tb-item-icon">{@render icon('sketch')}</span><span class="tb-item-label">Sketch</span>
+            </button>
             {#if onpdf}
               <button type="button" role="menuitem" class="tb-item" onmousedown={keep} onclick={() => { pop = null; onpdf(); }}>
                 <span class="tb-item-icon">{@render icon('pdf')}</span><span class="tb-item-label">PDF or slides…</span>
@@ -257,8 +249,7 @@
         {/if}
       {/if}
     </span>
-    {#if ondraw}<button type="button" class="tb" title="Draw on the note" aria-label="Draw on the note" onclick={ondraw}>{@render icon('pen')}</button>{/if}
-    <input bind:this={floatInput} type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden onchange={pickFloat} />
+    {#if ondraw}<button type="button" class="tb" title="Mark up the text" aria-label="Mark up the text" onclick={ondraw}>{@render icon('pen')}</button>{/if}
     <input bind:this={fileInput} type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden onchange={pickImage} />
   </div>
 </div>

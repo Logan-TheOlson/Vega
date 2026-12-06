@@ -14,6 +14,7 @@ import katex from 'katex';
 import 'katex/contrib/mhchem';
 import { enlargeChanges, handleExitMatrix, handleNewRow, handleTab, handleTabBack, handleTyped, type Action, type Compiled } from './input';
 import { highlightLatex } from './highlight';
+import { sketchField } from '../format/sketch';
 import { findMath, mathContextAt, type MathRange } from './mathmode';
 
 // ---------- typesetting ----------
@@ -257,6 +258,7 @@ export function noteExtensions(o: EditorOptions): Extension[] {
     richText({ math: (state) => state.field(mathRanges), onRequestLink: o.onRequestLink ?? (() => {}), onError: o.onError ?? (() => {}), images: o.images }),
     syntaxHighlighting(markdownStyle),
     hideMarks,
+    sketchField,
     keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap]), // Backspace on an opening ( [ { or $ also removes its pair
     EditorView.lineWrapping,
     placeholder(o.placeholderText ?? ''),

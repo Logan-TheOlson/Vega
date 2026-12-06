@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest';
+import { clampH, emptySketch, findSketches, newSketchText, parseSketch, serializeSketch } from './sketch';
+
+const sk = { h: 200, locked: true, strokes: [{ color: 'accent', w: 2.2, pts: [1, 2, 3.04, 4] }, { color: '#aabbcc', w: 14, hl: true, pts: [0, 0, 9, 9] }] };
+
+describe('sketch blocks', () => {
+  it('round-trips through its one-line body', () => {
+    const body = serializeSketch(sk);
+    expect(body).not.toContain('\n');
+    expect(parseSketch(body)).toEqual({ ...sk, strokes: [{ ...sk.strokes[0], pts: [1, 2, 3, 4] }, sk.strokes[1]] });
+  });
+  it('shrugs off anything that is not a sketch', () => {
+    expect(parseSketch('nonsense')).toEqual(emptySketch());
+    expect(parseSketch('{"h":"x","s":[{"p":[1]},null,{"p":[1,2,"a",4]}]}')).toEqual(emptySketch());
+    expect(clampH(5)).toBe(80);
+    expect(clampH(99999)).toBe(1400);
+  });
+  it('finds blocks among the text, with where their bodies are', () => {
+    const doc = `Before\n\n${newSketchText()}\n\nAfter\n\n\`\`\`js\nx\n\`\`\`\n\n${'```sketch\n' + serializeSketch(sk) + '\n```'}`;
+    const found = findSketches(doc);
+    expect(found).toHaveLength(2);
+    expect(doc.slice(found[0].from, found[0].to)).toBe(newSketchText());
+    expect(doc.slice(found[1].bodyFrom, found[1].bodyTo)).toBe(serializeSketch(sk));
+    expect(found[1].sketch.strokes).toHaveLength(2);
+    expect(findSketches('no blocks here')).toEqual([]);
+  });
+});

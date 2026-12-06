@@ -1,16 +1,13 @@
 <script lang="ts">
   /** The pen tools, shown in place of the formatting toolbar while drawing. */
-  let { tool = $bindable(), penColor = $bindable(), hlColor = $bindable(), canUndo, canRedo, orphans, onundo, onredo, onreattach, ondone }: {
+  let { tool = $bindable(), penColor = $bindable(), hlColor = $bindable(), canUndo, canRedo, onundo, onredo, ondone }: {
     tool: 'pen' | 'highlighter' | 'eraser';
     penColor: string;
     hlColor: string;
     canUndo: boolean;
     canRedo: boolean;
-    /** How many drawings have lost the line they belonged to. */
-    orphans: number;
     onundo: () => void;
     onredo: () => void;
-    onreattach: () => void;
     ondone: () => void;
   } = $props();
 
@@ -31,7 +28,7 @@
   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={ICON[name]} /></svg>
 {/snippet}
 
-<div class="note-toolbar ink-bar" role="toolbar" aria-label="Pen">
+<div class="note-toolbar ink-bar" role="toolbar" aria-label="Mark up">
   <div class="tb-group">
     {#each ['pen', 'highlighter', 'eraser'] as const as t}
       <button type="button" class="tb" class:on={tool === t} aria-pressed={tool === t} title={t[0].toUpperCase() + t.slice(1)} aria-label={t[0].toUpperCase() + t.slice(1)} onclick={() => (tool = t)}>{@render icon(t)}</button>
@@ -49,10 +46,5 @@
     <button type="button" class="tb" title="Undo" aria-label="Undo" disabled={!canUndo} onclick={onundo}>{@render icon('undo')}</button>
     <button type="button" class="tb" title="Redo" aria-label="Redo" disabled={!canRedo} onclick={onredo}>{@render icon('redo')}</button>
   </div>
-  {#if orphans}
-    <div class="tb-group">
-      <button type="button" class="tb ink-orphans" title="Drawings whose line was deleted. Attach them to the line now at their place." onclick={onreattach}>{orphans} loose · attach</button>
-    </div>
-  {/if}
-  <div class="tb-group ink-done"><button type="button" class="tb" title="Done drawing" aria-label="Done drawing" onclick={ondone}>{@render icon('done')}</button></div>
+  <div class="tb-group ink-done"><button type="button" class="tb" title="Done" aria-label="Done" onclick={ondone}>{@render icon('done')}</button></div>
 </div>
