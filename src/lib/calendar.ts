@@ -105,3 +105,17 @@ export function rangeTitle(view: 'month' | 'week' | '3day', key: string, first =
   const end = a.getMonth() === b.getMonth() ? String(b.getDate()) : md(b);
   return `${md(a)} – ${end}, ${b.getFullYear()}`;
 }
+
+/** Text that reads on top of a solid fill of this color: dark on light colors, white on dark ones; null if the color is not a #hex one. */
+export function inkOn(color: string): string | null {
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color.trim());
+  if (!m) return null;
+  const h = m[1].length === 3 ? [...m[1]].map((c) => c + c).join('') : m[1];
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? '#14161f' : '#ffffff';
+}
+
+/** The month in the middle of a month grid whose top is `weeks` weeks (may be a fraction) past `base`: the one that is in focus. */
+export const monthAt = (base: string, weeks: number): string => monthOf(addDays(base, Math.round(weeks * 7) + 7));
+/** Where a slide should settle: the first row of the month in focus, so that month fills the view. */
+export const nearestMonthStart = (base: string, weeks: number): string => monthStartFor(monthAt(base, weeks));

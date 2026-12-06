@@ -55,12 +55,32 @@ fn prune_pre_import(dir: &Path, keep: usize) {
     for old in copies.iter().take(copies.len().saturating_sub(keep)) { let _ = fs::remove_file(old.path()); }
 }
 
+/// A pinch on the touchpad would zoom the whole page. Stop that and hand the pinch to the app instead (as `pinch`: the
+/// scale since the pinch began, and its phase), so the calendar can use it to change views.
+#[cfg(target_os = "linux")]
+fn pinch_to_app(app: &tauri::App) {
+    use gtk::{gdk, glib::Propagation, prelude::WidgetExt};
+    use tauri::Emitter;
+    let Some(win) = app.get_webview_window("main") else { return };
+    let handle = app.handle().clone();
+    let _ = win.with_webview(move |wv| {
+        wv.inner().connect_event(move |_, ev| {
+            let Some(p) = ev.downcast_ref::<gdk::EventTouchpadPinch>() else { return Propagation::Proceed };
+            let (x, y) = p.position();
+            let _ = handle.emit("pinch", (p.scale(), p.as_ref().phase, x, y));
+            Propagation::Stop
+        });
+    });
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
+            #[cfg(target_os = "linux")]
+            pinch_to_app(app);
             // Files deleted last session are gone for good now (their Undo has long expired).
             if let Ok(ws) = workspace::workspace_dir(app.handle()) {
                 files::purge_trash(&ws);

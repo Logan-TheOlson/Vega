@@ -123,6 +123,9 @@ export function cssVars(colors: Colors, light: boolean): Record<string, string> 
     vars[`--${k}`] = k === 'panel' ? `rgba(${rgb}, ${PANEL_ALPHA})` : colors[k];
     vars[`--${k}-rgb`] = rgb;
   }
+  // The background a step darker (toward the text color on light themes, toward black on dark ones), for what should sit back.
+  const bg = hexToRgb(colors.bg), to = light ? hexToRgb(colors.text) : [0, 0, 0], amount = light ? 0.13 : 0.4;
+  vars['--shade'] = `rgb(${bg.map((v, i) => Math.round(v + (to[i] - v) * amount)).join(', ')})`;
   vars['--scheme'] = light ? 'light' : 'dark';
   vars['--stars'] = light ? '0' : '.7';
   return vars;

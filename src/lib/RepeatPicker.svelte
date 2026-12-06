@@ -1,7 +1,6 @@
 <script lang="ts">
   import { slide } from 'svelte/transition';
   import { repeatLabel, ymd, type Repeat } from './model';
-  import Select from './Select.svelte';
   import DatePicker from './DatePicker.svelte';
   import { inside } from './keys';
 
@@ -22,17 +21,11 @@
   const MONTH_DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
 
   type Unit = 'day' | 'week' | 'month';
+  const UNITS: { unit: Unit; one: string; many: string }[] = [
+    { unit: 'day', one: 'day', many: 'days' }, { unit: 'week', one: 'week', many: 'weeks' }, { unit: 'month', one: 'month', many: 'months' }
+  ];
   const label = $derived(value ? repeatLabel(value) : 'Repeat');
   const every = $derived(value?.every ?? 1);
-  const unitValue = $derived(value ? (value.unit === 'year' ? 'year' : value.unit) : 'none');
-
-  const unitOptions = $derived([
-    { value: 'none', label: "Doesn't repeat" },
-    { value: 'day', label: every === 1 ? 'day' : 'days' },
-    { value: 'week', label: every === 1 ? 'week' : 'weeks' },
-    { value: 'month', label: every === 1 ? 'month' : 'months' },
-    ...(value?.unit === 'year' ? [{ value: 'year', label: every === 1 ? 'year' : 'years' }] : [])
-  ]);
   const bump = (d: number) => setEvery(String(every + d));
 
   const base = () => {
@@ -40,20 +33,43 @@
     return new Date(y, m - 1, d);
   };
 
+  /** The one-tap patterns, starting from the due date where that matters. */
+  const presets = $derived.by((): { name: string; rule: Repeat | null }[] => {
+    const d = base();
+    return [
+      { name: "Doesn't repeat", rule: null },
+      { name: 'Daily', rule: { unit: 'day', every: 1 } },
+      { name: 'Weekdays', rule: { unit: 'week', every: 1, days: [1, 2, 3, 4, 5] } },
+      { name: 'Weekly', rule: { unit: 'week', every: 1, days: [d.getDay()] } },
+      { name: 'Monthly', rule: { unit: 'month', every: 1, days: [d.getDate()] } }
+    ];
+  });
+  const same = (a: Repeat | null, b: Repeat | null) => (!a || !b ? a === b : a.unit === b.unit && a.every === b.every && JSON.stringify(a.days ?? null) === JSON.stringify(b.days ?? null));
+  /** A preset keeps the end date that was already chosen. */
+  const pick = (rule: Repeat | null) => onchange(rule && value?.until ? { ...rule, until: value.until } : rule);
+
   /** Switching the unit keeps the number and starts a sensible pattern from the due date. */
-  function setUnit(unit: string) {
-    if (unit === 'none') return onchange(null);
+  function setUnit(unit: Unit) {
     const n = value?.every ?? 1;
     const d = base();
     const until = value?.until ? { until: value.until } : {}; // the end date survives a change of pattern
     if (unit === 'day') onchange({ unit: 'day', every: n, ...until });
     else if (unit === 'week') onchange({ unit: 'week', every: n, days: [d.getDay()], ...until });
-    else if (unit === 'month') onchange({ unit: 'month', every: n, days: [d.getDate()], ...until });
+    else onchange({ unit: 'month', every: n, days: [d.getDate()], ...until });
   }
   function setEvery(raw: string) {
     if (!value) return;
     const n = Math.min(99, Math.max(1, Math.floor(Number(raw)) || 1));
     onchange({ ...value, every: n });
+  }
+  /** "Ends: Never" or "On a date" (which starts a month on). */
+  function setEnds(on: boolean) {
+    if (!value) return;
+    const { until: _drop, ...rest } = value;
+    if (!on) return onchange(rest);
+    const d = base();
+    d.setMonth(d.getMonth() + 1);
+    onchange({ ...rest, until: ymd(d) });
   }
   function toggleWeekday(i: number) {
     if (value?.unit !== 'week') return;
@@ -87,58 +103,66 @@
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <div class="rp" role="dialog" aria-label="Repeat" tabindex="-1" transition:slide={{ duration: 150 }}
       onkeydown={(e) => e.key === 'Escape' && (e.stopPropagation(), (open = false))}>
-      <div class="rp-row">
-        <span class="rp-title">Repeat every</span>
-        {#if value}
-          <div class="stepper">
-            <input class="rp-num" type="number" min="1" max="99" value={every} aria-label="Repeat every how many"
-              onchange={(e) => setEvery(e.currentTarget.value)} />
-            <div class="stepper-btns">
-              <button type="button" tabindex="-1" aria-label="Increase" onclick={() => bump(1)}>
-                <svg viewBox="0 0 10 6" width="8" height="5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 5l4-4 4 4" /></svg>
-              </button>
-              <button type="button" tabindex="-1" aria-label="Decrease" onclick={() => bump(-1)}>
-                <svg viewBox="0 0 10 6" width="8" height="5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 1l4 4 4-4" /></svg>
-              </button>
-            </div>
-          </div>
-        {/if}
-        <div class="rp-unit">
-          <Select label="Repeat unit" value={unitValue} options={unitOptions} onchange={(v) => setUnit(v ?? 'none')} />
-        </div>
+      <div class="rp-presets" role="group" aria-label="Quick patterns">
+        {#each presets as p (p.name)}
+          <button type="button" class="rp-chip" class:on={same(value, p.rule)} aria-pressed={same(value, p.rule)} onclick={() => pick(p.rule)}>{p.name}</button>
+        {/each}
       </div>
 
-      {#if value?.unit === 'week'}
-        <div class="rp-sub" transition:slide={{ duration: 120 }}>
-          <div class="rp-head">On these days</div>
-          <div class="rp-days">
-            {#each DAYS as d (d.i)}
-              <button type="button" class="wd" class:on={value.days?.includes(d.i)} aria-pressed={!!value.days?.includes(d.i)}
-                title={d.full} aria-label={d.full} onclick={() => toggleWeekday(d.i)}>{d.short}</button>
-            {/each}
-          </div>
-        </div>
-      {:else if value?.unit === 'month'}
-        <div class="rp-sub" transition:slide={{ duration: 120 }}>
-          <div class="rp-head">On these days of the month</div>
-          <div class="rp-mdays">
-            {#each MONTH_DAYS as n (n)}
-              <button type="button" class="md" class:on={value.days?.includes(n)} aria-pressed={!!value.days?.includes(n)} onclick={() => toggleMonthDay(n)}>{n}</button>
-            {/each}
-          </div>
-          <p class="muted rp-hint">Pick as many as you like. Shorter months use their last day.</p>
-        </div>
-      {/if}
-
       {#if value}
+        <div class="rp-sub" transition:slide={{ duration: 120 }}>
+          <div class="rp-row">
+            <span class="rp-title">Every</span>
+            <div class="stepper">
+              <input class="rp-num" type="number" min="1" max="99" value={every} aria-label="Repeat every how many"
+                onchange={(e) => setEvery(e.currentTarget.value)} />
+              <div class="stepper-btns">
+                <button type="button" tabindex="-1" aria-label="Increase" onclick={() => bump(1)}>
+                  <svg viewBox="0 0 10 6" width="8" height="5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 5l4-4 4 4" /></svg>
+                </button>
+                <button type="button" tabindex="-1" aria-label="Decrease" onclick={() => bump(-1)}>
+                  <svg viewBox="0 0 10 6" width="8" height="5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 1l4 4 4-4" /></svg>
+                </button>
+              </div>
+            </div>
+            <div class="rp-seg" role="group" aria-label="Repeat unit">
+              {#each UNITS as u (u.unit)}
+                <button type="button" class:on={value.unit === u.unit} aria-pressed={value.unit === u.unit} onclick={() => setUnit(u.unit)}>{every === 1 ? u.one : u.many}</button>
+              {/each}
+            </div>
+          </div>
+
+          {#if value.unit === 'week'}
+            <div class="rp-days" transition:slide={{ duration: 120 }}>
+              {#each DAYS as d (d.i)}
+                <button type="button" class="wd" class:on={value.days?.includes(d.i)} aria-pressed={!!value.days?.includes(d.i)}
+                  title={d.full} aria-label={d.full} onclick={() => toggleWeekday(d.i)}>{d.short}</button>
+              {/each}
+            </div>
+          {:else if value.unit === 'month'}
+            <div class="rp-mdays" transition:slide={{ duration: 120 }}>
+              {#each MONTH_DAYS as n (n)}
+                <button type="button" class="md" class:on={value.days?.includes(n)} aria-pressed={!!value.days?.includes(n)} onclick={() => toggleMonthDay(n)}>{n}</button>
+              {/each}
+            </div>
+            <p class="muted rp-hint">Pick as many days as you like. Shorter months use their last day.</p>
+          {/if}
+        </div>
+
         <div class="rp-end">
           <span class="rp-title">Ends</span>
-          <DatePicker value={value.until ?? null} placeholder="Never" min={due}
-            onchange={(v) => { const { until: _drop, ...rest } = value; onchange(v ? { ...rest, until: v } : rest); }} />
+          <div class="rp-seg" role="group" aria-label="When it ends">
+            <button type="button" class:on={!value.until} aria-pressed={!value.until} onclick={() => setEnds(false)}>Never</button>
+            <button type="button" class:on={!!value.until} aria-pressed={!!value.until} onclick={() => setEnds(true)}>On</button>
+          </div>
+          {#if value.until}
+            <DatePicker value={value.until} placeholder="Pick a date" min={due}
+              onchange={(v) => { if (!v) return setEnds(false); onchange({ ...value, until: v }); }} />
+          {/if}
         </div>
-      {/if}
 
-      {#if value}<p class="rp-summary">{repeatLabel(value)}</p>{/if}
+        <p class="rp-summary">{repeatLabel(value)}</p>
+      {/if}
     </div>
   {/if}
 </div>

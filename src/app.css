@@ -269,7 +269,7 @@ kbd {
 
 /* Repeat menu: "every N day/week/month" with a weekday or day-of-month pattern */
 .rp {
-  position: absolute; z-index: 30; left: 0; top: calc(100% + 6px); width: 280px; padding: 12px;
+  position: absolute; z-index: 30; left: 0; top: calc(100% + 6px); width: 300px; padding: 12px;
   background: var(--raise); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(0, 0, 0, .5);
 }
 .rp-row { display: flex; align-items: center; gap: 8px; }
@@ -277,6 +277,14 @@ kbd {
 .rp-num { width: 100%; padding: 6px 26px 6px 8px; text-align: center; }
 .rp-unit { flex: 1; min-width: 0; }
 .rp-sub { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.rp-sub .rp-days, .rp-sub .rp-mdays { margin-top: 10px; }
+.rp-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.rp-chip { padding: 3px 10px; border-radius: 99px; font-size: .8rem; color: var(--muted); }
+.rp-chip:hover { color: var(--text); border-color: var(--accent); }
+.rp-chip.on { color: var(--text); border-color: var(--accent); background: rgba(var(--accent-rgb), .16); }
+.rp-seg { display: inline-flex; flex: 1; min-width: 0; padding: 2px; border: 1px solid var(--line); border-radius: 10px; }
+.rp-seg button { flex: 1; padding: 3px 8px; border: 0; border-radius: 8px; font-size: .8rem; color: var(--muted); }
+.rp-seg button.on { background: var(--chip); color: var(--text); }
 .rp-head { margin-bottom: 8px; font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
 .rp-days { display: flex; justify-content: space-between; }
 .wd { width: 30px; height: 30px; padding: 0; border-radius: 50%; font-size: .8rem; color: var(--muted); }
@@ -332,7 +340,8 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 *::-webkit-scrollbar-thumb:hover { background: #3d46a0; border: 3px solid transparent; background-clip: content-box; }
 
 /* End date row in the repeat menu */
-.rp-end { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.rp-end { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.rp-end .rp-seg { flex: 0 0 auto; }
 .rp-end .dpbtn { padding-left: 6px; }
 .dp-day:disabled { opacity: .3; cursor: default; }
 .dp-day:disabled:hover { border-color: transparent; }
@@ -853,14 +862,21 @@ body.dock-resizing-x .dock-col, body.dock-resizing-y .dock-group { transition: n
 .fc-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .fc-nav { display: flex; gap: 4px; }
 .fc-title { flex: 1; margin: 0; font-size: 1.15rem; font-weight: 500; min-width: 0; }
-.seg { display: inline-flex; padding: 2px; border: 1px solid var(--line); border-radius: 10px; }
-.seg button { border: 0; padding: 4px 12px; color: var(--muted); border-radius: 8px; }
-.seg button.on { background: var(--chip); color: var(--text); }
+.seg { position: relative; display: inline-flex; padding: 2px; border: 1px solid var(--line); border-radius: 10px; }
+.seg-thumb { position: absolute; top: 2px; bottom: 2px; border-radius: 8px; background: var(--chip); pointer-events: none; opacity: 0; }
+.seg-thumb.shown { opacity: 1; }
+.seg-thumb.ready { transition: left .28s var(--ease), width .28s var(--ease); }
+.seg button { position: relative; border: 0; padding: 4px 12px; color: var(--muted); border-radius: 8px; }
+.seg button.on { color: var(--text); }
 .chip { --c: var(--accent); display: flex; align-items: center; gap: 5px; width: 100%; min-width: 0; padding: 1px 6px; border: 0; border-radius: 6px; font-size: .78rem; text-align: left; white-space: nowrap; cursor: grab; touch-action: none; background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--text); }
 .chip:hover { background: color-mix(in srgb, var(--c) 28%, transparent); }
 .chip.ghosted { opacity: .35; }
-.chip.task, .chip.step { background: transparent; color: var(--muted); }
-.chip.task:hover, .chip.step:hover { background: color-mix(in srgb, var(--c) 14%, transparent); color: var(--text); }
+.chip.event { background: var(--c); color: var(--ink, var(--deep)); }
+.chip.event:hover { background: color-mix(in srgb, var(--c) 88%, var(--text)); }
+.chip.event .cdot { background: currentColor; }
+.chip.event .ctime { color: inherit; opacity: .75; }
+.chip.task, .chip.step { background: transparent; color: var(--text); }
+.chip.task:hover, .chip.step:hover { background: color-mix(in srgb, var(--c) 14%, transparent); }
 .cdot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
 .cbox { flex: none; width: 9px; height: 9px; border: 1.5px solid var(--c); border-radius: 3px; }
 .cstep { flex: none; color: var(--c); }
@@ -871,13 +887,17 @@ body.dock-resizing-x .dock-col, body.dock-resizing-y .dock-group { transition: n
 .mo-dow { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding-bottom: 6px; color: var(--muted); font-size: .75rem; text-align: center; }
 .mo-clip { flex: 1; min-height: 0; border: 1px solid rgba(var(--line-rgb), .5); border-radius: 12px; overflow: hidden; background: rgba(var(--line-rgb), .5); }
 /* The weeks sit on a track with extra weeks above and below (clipped away; drawn only while the month is dragged). */
-.mo-grid { height: calc(100% * var(--rows, 6) / 6); margin-top: calc(-100% * var(--x, 0) / 6); display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: repeat(var(--rows, 6), minmax(0, 1fr)); gap: 1px; transform: translateY(var(--pany, 0px)); will-change: transform; }
-.mo.settle .mo-grid { transition: transform .24s var(--ease); }
+.mo-grid { height: calc(100% * var(--rows, 6) / 6); position: relative; top: calc(-100% * var(--x, 0) / 6); /* (a margin's % is of the width, a top's is of the height) */ display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: repeat(var(--rows, 6), minmax(0, 1fr)); gap: 1px; will-change: transform; }
+.mo.settle .mo-grid { transition: transform .5s cubic-bezier(.22, 1, .36, 1); }
 .mcell { display: flex; flex-direction: column; gap: 2px; min-width: 0; min-height: 0; padding: 3px 4px; overflow: hidden; background: var(--bg, var(--deep)); cursor: pointer; transition: background .12s; }
 .mcell:hover { background: var(--raise); }
-.mcell.other { opacity: .55; }
+.mcell { position: relative; }
+.mcell.alt { background: color-mix(in srgb, var(--bg, var(--deep)) 96.5%, var(--accent)); } /* the same faint tint as the week view's alternating days */
+.mcell.alt:hover { background: var(--raise); }
+.mcell.today { background: color-mix(in srgb, var(--bg, var(--deep)) 92%, var(--accent)); box-shadow: inset 0 0 0 1.5px var(--accent); }
 .mcell.over, .wk-ad.over { background: var(--chip); }
 .mday { align-self: flex-start; min-width: 22px; padding: 0 5px; border: 0; border-radius: 99px; font-size: .78rem; color: var(--muted); }
+.mday.first { font-weight: 600; color: var(--text); }
 .mday:hover { color: var(--text); background: var(--surface); }
 .mcell.today .mday { background: var(--accent); color: var(--deep); font-weight: 600; }
 .more { border: 0; padding: 0 6px; font-size: .72rem; color: var(--muted); text-align: left; }
@@ -887,7 +907,7 @@ body.dock-resizing-x .dock-col, body.dock-resizing-y .dock-group { transition: n
 .wk-top, .wk-allday, .wk-body { display: grid; grid-template-columns: var(--gut) minmax(0, 1fr); }
 /* The days sit on a track a full view wider on each side, clipped, and slide while the calendar is dragged. */
 .wk-days { position: relative; overflow: hidden; display: grid; min-width: 0; }
-.wk-track { display: grid; grid-template-columns: repeat(calc(var(--n) * 3), minmax(0, 1fr)); width: 300%; margin-left: -100%; transform: translateX(var(--pan, 0px)); will-change: transform; }
+.wk-track { display: grid; grid-template-columns: repeat(calc(var(--n) * 3), minmax(0, 1fr)); width: 300%; margin-left: -100%; will-change: transform; }
 .wk.settle .wk-track { transition: transform .24s var(--ease); }
 .wk-top { padding-right: 8px; }
 .wk-allday { padding-right: 8px; border-bottom: 1px solid var(--line); }
@@ -908,13 +928,13 @@ body.dock-resizing-x .dock-col, body.dock-resizing-y .dock-group { transition: n
 .wk-ev { --c: var(--accent); position: absolute; display: flex; flex-direction: column; gap: 0; padding: 3px 6px 3px 8px; overflow: hidden; border-radius: 7px; font-size: .76rem; line-height: 1.25; cursor: grab; user-select: none;
   background: color-mix(in srgb, var(--c) 24%, var(--deep)); border-left: 3px solid var(--c); touch-action: none; transition: box-shadow .12s; }
 .wk-ev:hover { box-shadow: 0 0 0 1px var(--c); }
-.wk-ev.active { z-index: 5; box-shadow: 0 6px 18px rgba(0, 0, 0, .45), 0 0 0 1px var(--c); cursor: grabbing; transition: none; }
+.wk-ev.active { z-index: 5; box-shadow: 0 6px 18px rgba(0, 0, 0, .45), 0 0 0 1px var(--c); cursor: grabbing; transition: top .12s var(--ease), height .12s var(--ease), left .12s var(--ease), width .12s var(--ease); }
 .wk-ev.short { flex-direction: row; gap: 6px; align-items: baseline; }
 .wk-et { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wk-etime { color: var(--muted); font-size: .68rem; white-space: nowrap; }
 .wk-ev.short .wk-etime { display: none; }
 .wk-grip { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; cursor: ns-resize; }
-.wk-ev.ghost { border: 1px dashed var(--accent); border-left-width: 3px; background: rgba(var(--accent-rgb), .14); pointer-events: none; z-index: 4; }
+.wk-ev.ghost { transition: top .12s var(--ease), height .12s var(--ease); border: 1px dashed var(--accent); border-left-width: 3px; background: rgba(var(--accent-rgb), .14); pointer-events: none; z-index: 4; }
 .wk-now { position: absolute; left: 0; right: 0; height: 0; border-top: 2px solid var(--danger, #ff6b8a); pointer-events: none; z-index: 6; }
 .wk-now::before { content: ''; position: absolute; left: -4px; top: -5px; width: 8px; height: 8px; border-radius: 50%; background: var(--danger, #ff6b8a); }
 .cal-dialog { width: min(460px, 92vw); }
@@ -922,21 +942,33 @@ body.cal-dragging, body.cal-dragging * { cursor: grabbing !important; user-selec
 @media (max-width: 640px) { .fc { height: auto; } .mo-grid { grid-auto-rows: 80px; grid-template-rows: none; } .wk { --gut: 40px; } }
 
 /* Calendar: alternating columns and motion */
-.mcell.alt { background: color-mix(in srgb, var(--bg) 95%, var(--accent)); }
-.mcell.alt:hover { background: var(--raise); }
+.mcell.weekend:hover, .mcell.today:hover { background: var(--raise); }
+/* Days of the other months are darker, so the month in focus stands out. */
+.mcell.out:not(.today), .mcell.out.weekend:not(.today) { background: var(--shade, var(--deep)); }
+.mcell.out .mday { opacity: .7; }
+.mcell.out:not(.today):hover { background: color-mix(in srgb, var(--shade) 88%, var(--text)); }
 .wk-ad.alt, .wk-col.alt { background-color: rgba(var(--accent-rgb), .035); }
 .wk-col.today, .wk-col.today.alt { background-color: rgba(var(--accent-rgb), .08); }
 .wk-dh.alt { background: rgba(var(--accent-rgb), .035); border-radius: 8px 8px 0 0; }
-.mo-dow span:nth-child(even) { background: rgba(var(--accent-rgb), .035); border-radius: 6px 6px 0 0; }
 .fc-body { flex: 1; min-height: 0; display: flex; flex-direction: column; animation: cal-in .26s var(--ease); }
+.fc-stage { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.fc-body:not(.pinching) { transition: opacity .3s var(--ease), transform .3s var(--ease); }
+.fc-body.pinching, .fc-ghost.pinching { transition: none; will-change: transform, opacity; }
+.fc-ghost { position: absolute; inset: 0; display: flex; flex-direction: column; pointer-events: none; }
+.fc-ghost:not(.pinching) { transition: opacity .3s var(--ease), transform .3s var(--ease); }
+.cal-preview { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.cal-preview .chip, .cal-preview .wk-ev { animation: none; }
+.fc-body.arrived { animation: cal-fade .3s var(--ease); }
+.fc-body.arrived .chip, .fc-body.arrived .wk-ev, .fc-body.arrived .more { animation: none; }
 .fc-body.fwd { animation-name: cal-fwd; }
 .fc-body.back { animation-name: cal-back; }
+@keyframes cal-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes cal-in { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: none; } }
 @keyframes cal-fwd { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
 @keyframes cal-back { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
-.chip, .wk-ev:not(.ghost), .more { animation: cal-pop .24s var(--ease) backwards; }
+.chip, .wk-ev:not(.ghost), .more { animation: cal-pop .4s var(--ease) backwards; }
 .wk-ev.active, .chip.ghosted { animation: none; }
-@keyframes cal-pop { from { opacity: 0; transform: translateY(4px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes cal-pop { from { opacity: 0; } to { opacity: 1; } }
 .wk-ev.ghost { animation: fade-in .12s var(--ease); }
 .wk-now::before { animation: now-pulse 2.4s ease-in-out infinite; }
 @keyframes now-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(var(--danger-rgb), .5); } 50% { box-shadow: 0 0 0 5px rgba(var(--danger-rgb), 0); } }
@@ -995,3 +1027,24 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .hbtns .focusbtn { padding: 6px 8px; display: inline-flex; align-items: center; }
 .hbtns .focusbtn.on { color: var(--accent); }
 .mcell { cursor: grab; }
+/* The shading fades as a month moves in or out of focus. */
+.mo-grid .mcell { transition: background-color .3s var(--ease); }
+
+/* The small window for adding a date, under the picked time */
+.pop { position: fixed; z-index: 60; display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); animation: fade-in .12s var(--ease); }
+.pop .ecard { padding: 0; border: 0; background: none; }
+.pop .e-inner { gap: 8px; }
+.qd-title { width: 100%; padding: 6px 8px; font-size: .98rem; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; }
+.qd-title:focus { outline: none; border-bottom-color: var(--accent); }
+.qd-foot { display: flex; align-items: center; gap: 6px; }
+.pop .m-chips { gap: 2px; }
+.pop .swatches { flex-wrap: wrap; }
+.qd-gap { flex: 1; }
+/* Month days are shaded exactly like the week view's days: transparent, with the same faint accent tint on alternating columns. */
+.mo-clip { background: transparent; }
+.mo-grid { gap: 0; }
+.mcell { background: transparent; border-left: 1px solid rgba(var(--line-rgb), .5); border-top: 1px solid rgba(var(--line-rgb), .5); }
+.mcell.alt { background: rgba(var(--accent-rgb), .035); }
+.mcell.today { background: rgba(var(--accent-rgb), .08); }
+.mcell.out.alt:not(.today) { background: linear-gradient(rgba(var(--accent-rgb), .035), rgba(var(--accent-rgb), .035)), var(--shade, var(--deep)); }
+.mcell.out.today { background: linear-gradient(rgba(var(--accent-rgb), .08), rgba(var(--accent-rgb), .08)), var(--shade, var(--deep)); }

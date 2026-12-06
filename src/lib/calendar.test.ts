@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rangeTitle, addDays, addMonths, eventSpan, fromMinutes, itemsByDay, layoutColumns, monthGrid, monthOf, monthStartFor, snap, startOfWeek, toMinutes, weekDays, weeksFrom } from './calendar';
+import { inkOn, monthAt, nearestMonthStart, rangeTitle, addDays, addMonths, eventSpan, fromMinutes, itemsByDay, layoutColumns, monthGrid, monthOf, monthStartFor, snap, startOfWeek, toMinutes, weekDays, weeksFrom } from './calendar';
 import type { SubjectEvent, Task } from './model';
 
 const ev = (o: Partial<SubjectEvent>): SubjectEvent => ({ id: 'e', subjectId: 's', title: 'E', date: '2026-12-07', time: null, repeat: null, ...o });
@@ -107,5 +107,31 @@ describe('month grid positions', () => {
       expect(monthOf(start).slice(0, 7)).toBe(k.slice(0, 7));
     }
     expect(monthOf(addDays(monthStartFor('2026-12-15'), 21)).slice(0, 7)).toBe('2027-01'); // slid three weeks on
+  });
+});
+
+describe('inkOn', () => {
+  it('picks dark text on light colors and white on dark ones', () => {
+    expect(inkOn('#ffffff')).toBe('#14161f');
+    expect(inkOn('#fc0')).toBe('#14161f');
+    expect(inkOn('#1d2a6b')).toBe('#ffffff');
+  });
+  it('has no opinion about colors that are not hex', () => {
+    expect(inkOn('var(--accent)')).toBeNull();
+  });
+});
+
+describe('nearestMonthStart', () => {
+  const dec = monthStartFor('2026-12-10');
+  it('stays on the month in the middle of the view', () => {
+    expect(nearestMonthStart(dec, 0)).toBe(dec);
+    expect(nearestMonthStart(dec, 1)).toBe(dec);
+  });
+  it('goes on to the next month once that is in the middle', () => {
+    expect(nearestMonthStart(dec, 3)).toBe(monthStartFor('2027-01-10'));
+    expect(nearestMonthStart(dec, -5)).toBe(monthStartFor('2026-11-10'));
+  });
+  it('agrees with the month in focus', () => {
+    for (const w of [-4.5, -1, 0, 0.4, 2, 3.2, 6]) expect(monthStartFor(monthAt(dec, w))).toBe(nearestMonthStart(dec, w));
   });
 });
