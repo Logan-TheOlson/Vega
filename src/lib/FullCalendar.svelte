@@ -35,8 +35,8 @@
   const step = $derived(view === 'month' ? (n: number) => addMonths(cursor, n) : (n: number) => addDays(cursor, n * (view === 'week' ? 7 : 3)));
   const days = $derived(view === 'month' ? monthGrid(cursor) : view === 'week' ? weekDays(cursor) : [cursor, addDays(cursor, 1), addDays(cursor, 2)]);
   const title = $derived(rangeTitle(view, cursor));
-  /** The time-grid views draw one extra day on each side (clipped away), so there is something to slide in while panning. */
-  const shown = $derived(view === 'month' ? days : [addDays(days[0], -1), ...days, addDays(days[days.length - 1], 1)]);
+  /** The time-grid views draw a screenful of extra days on each side (clipped away), so there is something to slide in while panning. */
+  const shown = $derived(view === 'month' ? days : Array.from({ length: days.length * 3 }, (_, i) => addDays(days[0], i - days.length)));
   const items = $derived(itemsByDay(store.tasks, store.events, shown[0], shown[shown.length - 1]));
   /** Alternate day shading follows the date, not the column, so it does not flicker while sliding. */
   const alt = (key: string) => Math.round(parseKey(key).getTime() / 86_400_000) % 2 === 0;
@@ -59,6 +59,8 @@
   let justDragged = false;
   /** How far the days are slid, in px, while panning (less than half a column; whole columns change `cursor`). */
   let panX = $state(0);
+  /** Off while the grid is held (it follows the pointer exactly); on to ease it into place after letting go. */
+  let settle = $state(true);
 
   const minutesAt = (rect: DOMRect, y: number) => ((y - rect.top) / HOUR_PX) * 60;
   function colAt(x: number): { date: string; rect: DOMRect } | null {
@@ -87,7 +89,6 @@
   }
   function endDrag() {
     drag = null;
-    panX = 0; // eases back into the grid
     document.body.classList.remove('cal-dragging');
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onUp);
@@ -96,7 +97,7 @@
   }
   const onEsc = (e: KeyboardEvent) => {
     if (e.key !== 'Escape') return;
-    if (drag?.kind === 'pan') { cursor = drag.cursor0; panX = 0; if (scrollEl) scrollEl.scrollTop = drag.top0; } // put the view back
+    if (drag?.kind === 'pan') { settle = true; panX = 0; if (scrollEl) scrollEl.scrollTop = drag.top0; } // put the view back
     endDrag();
   };
 
@@ -111,9 +112,9 @@
       d.moved = true;
       document.body.classList.add('cal-dragging');
       if (scrollEl) scrollEl.scrollTop = d.top0 - dy;
-      const shift = Math.round(dx / d.colW);
-      cursor = addDays(d.cursor0, -shift);
-      panX = dx - shift * d.colW; // the rest of the way is a smooth slide
+      settle = false;
+      const max = days.length * d.colW; // as far as there are days drawn
+      panX = Math.max(-max, Math.min(max, dx)); // stays exactly under the pointer
     } else if (d.kind === 'move') {
       if (!d.moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 5) return;
       d.moved = true;
@@ -144,7 +145,13 @@
     try {
       if (d.moved) { justDragged = true; setTimeout(() => (justDragged = false), 0); }
       if (d.kind === 'pan') {
-        // nothing to apply: the view is already where it was dragged to
+        if (d.moved) {
+          // Land on the nearest day: move the view by whole days and keep what is left over as a slide that eases out.
+          const shift = Math.round(panX / d.colW);
+          cursor = addDays(d.cursor0, -shift);
+          panX -= shift * d.colW;
+          requestAnimationFrame(() => requestAnimationFrame(() => { settle = true; panX = 0; }));
+        }
       } else if (d.kind === 'move') {
         if (!d.moved) dialog = { eventId: d.ev.id, occurrence: d.occ };
         else {
@@ -381,7 +388,7 @@
       </div>
     </div>
   {:else}
-    <div class="wk" class:settle={drag?.kind !== 'pan'} bind:this={gridEl} style:--n={days.length} style:--hp="{HOUR_PX}px" style:--pan="{panX}px">
+    <div class="wk" class:settle bind:this={gridEl} style:--n={days.length} style:--hp="{HOUR_PX}px" style:--pan="{panX}px">
       <div class="wk-top">
         <div class="wk-gutter"></div>
         <div class="wk-days"><div class="wk-track">

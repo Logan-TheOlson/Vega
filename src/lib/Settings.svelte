@@ -9,6 +9,8 @@
   import SnippetsEditor from './SnippetsEditor.svelte';
   import { snippetStore } from './latex/snippetStore.svelte';
   import { headingColors } from './headings.svelte';
+  import { themeStore } from './themes.svelte';
+  import { THEMES, THEME_KEYS, CUSTOM_ID } from './themes';
 
   let showSnippets = $state(false);
 
@@ -57,6 +59,39 @@
     <h3>Math snippets</h3>
     <p class="muted set-note">Shortcuts that expand as you type math in notes: type a trigger and it becomes the replacement. {snippetStore.snippets.length} snippets.</p>
     <div class="set-actions"><button onclick={() => (showSnippets = true)}>Edit snippets…</button></div>
+  </div>
+
+  <div class="set-block">
+    <h3>Theme</h3>
+    <p class="muted set-note">The colors of the whole app. Pick one, or change any color below to make your own.</p>
+    <div class="themes">
+      {#each THEMES as t (t.id)}
+        <button class="theme-card" class:on={themeStore.id === t.id} onclick={() => themeStore.choose(t.id)} aria-pressed={themeStore.id === t.id}>
+          <span class="theme-dots" style:background={t.colors.bg} style:border-color={t.colors.line}>
+            {#each [t.colors.surface, t.colors.accent, t.colors.accent2, t.colors.text] as c (c)}<i style:background={c}></i>{/each}
+          </span>
+          {t.name}
+        </button>
+      {/each}
+      <button class="theme-card" class:on={themeStore.id === CUSTOM_ID} onclick={() => themeStore.choose(CUSTOM_ID)} aria-pressed={themeStore.id === CUSTOM_ID}>
+        <span class="theme-dots" style:background={themeStore.custom.bg} style:border-color={themeStore.custom.line}>
+          {#each [themeStore.custom.surface, themeStore.custom.accent, themeStore.custom.accent2, themeStore.custom.text] as c, i (i)}<i style:background={c}></i>{/each}
+        </span>
+        Custom
+      </button>
+    </div>
+    <p class="set-sub">Colors{themeStore.id === CUSTOM_ID ? ' (custom)' : ''}</p>
+    <div class="theme-colors">
+      {#each THEME_KEYS as [key, label] (key)}
+        <label class="lrow hcolor">
+          <input type="color" value={themeStore.colors[key]} aria-label="{label} color" oninput={(e) => themeStore.setColor(key, e.currentTarget.value)} />
+          <span>{label}</span>
+        </label>
+      {/each}
+    </div>
+    {#if themeStore.id === CUSTOM_ID}
+      <label class="lrow"><input type="checkbox" checked={themeStore.light} onchange={(e) => themeStore.setLight(e.currentTarget.checked)} />Light colors (dark text, no stars)</label>
+    {/if}
   </div>
 
   <div class="set-block">

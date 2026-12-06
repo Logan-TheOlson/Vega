@@ -123,7 +123,7 @@ const markdownStyle = HighlightStyle.define([
   { tag: tags.strong, fontWeight: '700' },
   { tag: tags.emphasis, fontStyle: 'italic' },
   { tag: tags.strikethrough, textDecoration: 'line-through' },
-  { tag: tags.monospace, fontFamily: 'ui-monospace, monospace', background: 'rgba(138, 180, 255, .12)', borderRadius: '4px' },
+  { tag: tags.monospace, fontFamily: 'ui-monospace, monospace', background: 'rgba(var(--accent-rgb), .12)', borderRadius: '4px' },
   { tag: tags.link, color: 'var(--accent)', textDecoration: 'underline' },
   { tag: tags.url, color: 'var(--muted)' },
   { tag: tags.quote, color: 'var(--muted)', fontStyle: 'italic' },
@@ -179,7 +179,7 @@ const theme = EditorView.theme(
     '.cm-scroller': { fontFamily: 'inherit', lineHeight: '1.65', overflow: 'auto' },
     '.cm-content': { caretColor: 'var(--accent)', padding: '10px 6px' },
     '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--accent)' },
-    '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground': { background: 'rgba(138, 180, 255, .28)' },
+    '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground': { background: 'rgba(var(--accent-rgb), .28)' },
     '.cm-placeholder': { color: 'var(--muted)' },
     '.cm-activeLine': { background: 'transparent' }
   },
