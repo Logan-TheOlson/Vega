@@ -33,5 +33,6 @@ export function floatBelow(node: HTMLElement, enabled = true) {
   };
   place();
   window.addEventListener('resize', place);
-  return { destroy: () => window.removeEventListener('resize', place) };
+  window.addEventListener('scroll', place, true); // (a scrolling page moves the anchor; the menu follows it)
+  return { destroy: () => { window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true); } };
 }

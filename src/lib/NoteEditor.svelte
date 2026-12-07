@@ -12,8 +12,8 @@
   import Popover from './Popover.svelte';
   import { open } from '@tauri-apps/plugin-dialog';
   import {
-    activeFormats, clearFormatting, indentList, insertBlocks, insertImage, insertLink, insertFigure, insertSketch, insertTable, setAlign, setBlock, setStyle, toggleBold, toggleItalic,
-    toggleStrike, toggleUnderline, type Active, type Block, type Spec
+    activeFormats, clearFormatting, indentList, insertBlocks, insertCodeBlock, insertDivider, insertImage, insertLink, insertFigure, insertSketch, insertTable, setAlign, setBlock, setBullet, setNumbered, setStyle, stepSize, toggleBold, toggleCode, toggleItalic,
+    toggleStrike, toggleSub, toggleSup, toggleUnderline, type Active, type Block, type Bullet, type Delimiter, type Spec
   } from './format/commands';
   import type { NoteImages } from './format/image';
   import type { Align } from './format/inline';
@@ -48,7 +48,7 @@
   let penColor = $state('accent');
   let hlColor = $state('#ffe066');
   let linkOpen = $state(false);
-  const NONE: Active = { bold: false, italic: false, strike: false, underline: false, block: 'p', align: 'left', color: null, background: null, size: null, font: null };
+  const NONE: Active = { bullet: null, numbered: null, bold: false, italic: false, strike: false, underline: false, code: false, sup: false, sub: false, block: 'p', align: 'left', color: null, background: null, size: null, font: null };
   let active = $state<Active>(NONE);
 
   $effect(() => {
@@ -96,11 +96,18 @@
       case 'italic': return apply(toggleItalic(s));
       case 'underline': return apply(toggleUnderline(s));
       case 'strike': return apply(toggleStrike(s));
+      case 'code': return apply(toggleCode(s));
+      case 'sup': return apply(toggleSup(s));
+      case 'sub': return apply(toggleSub(s));
+      case 'bigger': return apply(stepSize(s, 1));
+      case 'smaller': return apply(stepSize(s, -1));
       case 'color': return apply(setStyle(s, 'color', arg ?? null));
       case 'background': return apply(setStyle(s, 'background-color', arg ?? null));
       case 'font': return apply(setStyle(s, 'font-family', arg ?? null));
       case 'size': return apply(setStyle(s, 'font-size', arg ?? null));
       case 'block': return apply(setBlock(s, (arg ?? 'p') as Block));
+      case 'bullet': return apply(setBullet(s, (arg ?? '-') as Bullet));
+      case 'numbered': return apply(setNumbered(s, (arg ?? '.') as Delimiter));
       case 'indent': return apply(indentList(s, 1));
       case 'outdent': return apply(indentList(s, -1));
       case 'align': return apply(setAlign(s, (arg ?? 'left') as Align));
@@ -138,6 +145,8 @@
     onimage={addImage}
     onsketch={() => apply(insertSketch(view!.state))}
     onfigure={() => apply(insertFigure(view!.state))}
+    oncode={() => apply(insertCodeBlock(view!.state))}
+    ondivider={() => apply(insertDivider(view!.state))}
     ontable={(r, c) => apply(insertTable(view!.state, r, c))}
     onundo={() => view && undo(view)} onredo={() => view && redo(view)} />
   {/if}

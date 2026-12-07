@@ -189,6 +189,15 @@ pub fn open_file(app: AppHandle, dir: String, name: String) -> Result<(), String
     app.opener().open_path(path.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
 }
 
+/// Shows a subject's folder in the system's file manager.
+#[tauri::command(async)]
+pub fn open_subject_folder(app: AppHandle, dir: String) -> Result<(), String> {
+    if !valid_name(&dir) { return Err("invalid folder".into()); }
+    let path = workspace_dir(&app)?.join(&dir);
+    fs::create_dir_all(&path).map_err(|e| e.to_string())?;
+    app.opener().open_path(path.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
+}
+
 /// Opens a web or mail link in the default app. Other kinds of address are refused.
 #[tauri::command(async)]
 pub fn open_link(app: AppHandle, url: String) -> Result<(), String> {

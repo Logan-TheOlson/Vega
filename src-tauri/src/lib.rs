@@ -88,7 +88,7 @@ pub fn run() {
             workspace::read_workspace, workspace::write_workspace, workspace::read_legacy, workspace::finish_migration,
             workspace::workspace_location, workspace::set_workspace_location, workspace::backup_workspace, workspace::read_settings, workspace::write_settings,
             read_backup, save_pre_import,
-            convert::read_pdf_file, convert::slides_to_pdf, files::add_file, files::import_backup_files, files::migrate_files, files::trash_file, files::restore_file, files::open_file, files::open_link, images::save_image, images::read_image, images::prune_images, images::unused_images, images::open_unused_images, images::delete_unused_images
+            convert::read_pdf_file, convert::slides_to_pdf, files::add_file, files::import_backup_files, files::migrate_files, files::trash_file, files::restore_file, files::open_file, files::open_subject_folder, files::open_link, images::save_image, images::read_image, images::prune_images, images::unused_images, images::open_unused_images, images::delete_unused_images
         ])
         .run(tauri::generate_context!())
         .expect("error while running Vega");

@@ -4,7 +4,7 @@ import { GFM } from '@lezer/markdown';
 import { describe, expect, it } from 'vitest';
 import {
   activeFormats, blockOf, clearFormatting, indentList, insertBlocks, insertLink, insertTable, moveInTable, setAlign, setBlock, setStyle,
-  toggleBold, toggleItalic, toggleStrike, toggleUnderline, type Spec
+  setBullet, setNumbered, insertCodeBlock, insertDivider, toggleBold, toggleCode, toggleItalic, toggleStrike, toggleSub, toggleSup, toggleUnderline, type Spec
 } from './commands';
 
 /** "ab[cd]ef" is a selection; "ab|cd" is a cursor. */
@@ -37,11 +37,16 @@ describe('bold, italic, strike, underline', () => {
     expect(run('a [bc] d', toggleItalic)).toBe('a *[bc]* d');
     expect(run('a [bc] d', toggleStrike)).toBe('a ~~[bc]~~ d');
     expect(run('a [bc] d', toggleUnderline)).toBe('a <u>[bc]</u> d');
+    expect(run('a [bc] d', toggleCode)).toBe('a `[bc]` d');
+    expect(run('a [bc] d', toggleSup)).toBe('a <sup>[bc]</sup> d');
+    expect(run('a [bc] d', toggleSub)).toBe('a <sub>[bc]</sub> d');
   });
   it('switches it off again', () => {
     expect(run('a **[bc]** d', toggleBold)).toBe('a [bc] d');
     expect(run('a ~~[bc]~~ d', toggleStrike)).toBe('a [bc] d');
     expect(run('a <u>[bc]</u> d', toggleUnderline)).toBe('a [bc] d');
+    expect(run('a `[bc]` d', toggleCode)).toBe('a [bc] d');
+    expect(run('a <sup>[bc]</sup> d', toggleSup)).toBe('a [bc] d');
   });
   it('bold and italic do not undo each other', () => {
     expect(run('a **[bc]** d', toggleItalic)).toBe('a ***[bc]*** d');
@@ -179,6 +184,9 @@ describe('activeFormats', () => {
     expect(at('a *b|c* d').italic).toBe(true);
     expect(at('a ~~b|c~~ d').strike).toBe(true);
     expect(at('a <u>b|c</u> d').underline).toBe(true);
+    expect(at('a `b|c` d').code).toBe(true);
+    expect(at('x<sup>2|</sup>').sup).toBe(true);
+    expect(at('x<sub>i|</sub>').sub).toBe(true);
     expect(at('a b|c d').bold).toBe(false);
   });
   it('reports color, size, font, block and alignment', () => {
@@ -199,4 +207,29 @@ describe('insertBlocks', () => {
     expect(put('Intro|\n\nMore', '![a](x)\n\n')).toBe('Intro\n\n![a](x)\n\nMore');
   });
   it('goes on an empty line as it is', () => { expect(put('|', '![a](x)\n\n')).toBe('![a](x)\n\n'); });
+});
+
+describe('bullet styles, code blocks and dividers', () => {
+  it('swaps the marker of a bullet or makes a line into one', () => {
+    expect(run('- a|b', (s) => setBullet(s, '*'))).toBe('* a|b');
+    expect(run('  - a|b', (s) => setBullet(s, '+'))).toBe('  + a|b');
+    expect(run('1. a|b', (s) => setBullet(s, '-'))).toBe('- a|b');
+    expect(run('plain|', (s) => setBullet(s, '*'))).toBe('* plain|');
+  });
+  it('numbers lines and swaps the delimiter', () => {
+    expect(run('a|\nb', (s) => setNumbered(s.update({ selection: { anchor: 0, head: s.doc.length } }).state, ')'))).toBe('1) [a\n2) b]');
+    expect(run('3. a|b', (s) => setNumbered(s, ')'))).toBe('3) a|b');
+    expect(activeFormats(make('12) a|b')).numbered).toBe(')');
+  });
+  it('leaves checklists alone and reports the marker', () => {
+    expect(run('- [ ] a|b', (s) => setBullet(s, '*'))).toBe(null);
+    expect(activeFormats(make('* a|b')).bullet).toBe('*');
+    expect(activeFormats(make('a|b')).bullet).toBe(null);
+  });
+  it('inserts a code block with the cursor inside, and a divider', () => {
+    const spec = insertCodeBlock(make('text|')) as { changes: { insert: string; from: number }; selection: { anchor: number } };
+    expect(spec.changes.insert).toBe('\n\n```\n\n```\n\n');
+    expect(spec.selection.anchor).toBe(4 + 2 + 4);
+    expect((insertDivider(make('text|')) as { changes: { insert: string } }).changes.insert).toBe('\n\n---\n\n');
+  });
 });

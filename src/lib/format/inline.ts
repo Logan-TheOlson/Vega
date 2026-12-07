@@ -1,6 +1,6 @@
 /**
  * Inline formatting that Markdown has no syntax for is written as small HTML tags, which every Markdown tool
- * leaves alone: <u>…</u>, and <span style="color:#e55;font-size:18px">…</span> for color, highlight, font and size.
+ * leaves alone: <u>…</u>, <sup>…</sup>, <sub>…</sub>, and <span style="color:#e55;font-size:18px">…</span> for color, highlight, font and size.
  * Alignment is a comment at the end of a line: <!--center-->. This file finds those tags in a line of text.
  */
 
@@ -26,32 +26,34 @@ export function styleString(map: Map<string, string>): string {
   return [...map].map(([k, v]) => `${k}:${v}`).join(';');
 }
 
+/** Tags with no attributes: underline, superscript and subscript (a span carries a style instead). */
+export type SimpleTag = 'u' | 'sup' | 'sub';
 export type InlineTag = {
-  tag: 'u' | 'span';
+  tag: SimpleTag | 'span';
   openFrom: number;
   openTo: number;
   closeFrom: number;
   closeTo: number;
-  /** The CSS of a span (already filtered); empty for <u>. */
+  /** The CSS of a span (already filtered); empty for the simple tags. */
   style: Map<string, string>;
 };
 
-const TAG = /<(u|span)(?:\s+style="([^"]*)")?>|<\/(u|span)>/g;
+const TAG = /<(u|sup|sub|span)(?:\s+style="([^"]*)")?>|<\/(u|sup|sub|span)>/g;
 
-/** The matched <u> and <span style> pairs in one line (tags that are never closed are left out). */
+/** The matched <u>, <sup>, <sub> and <span style> pairs in one line (tags that are never closed are left out). */
 export function scanInline(line: string): InlineTag[] {
-  const stack: { tag: 'u' | 'span'; from: number; to: number; style: Map<string, string> }[] = [];
+  const stack: { tag: InlineTag['tag']; from: number; to: number; style: Map<string, string> }[] = [];
   const out: InlineTag[] = [];
   for (const m of line.matchAll(TAG)) {
     const at = m.index!;
     if (m[3]) {
-      const k = stack.map((s) => s.tag).lastIndexOf(m[3] as 'u' | 'span');
+      const k = stack.map((s) => s.tag).lastIndexOf(m[3] as InlineTag['tag']);
       if (k < 0) continue;
       const open = stack[k];
       stack.length = k;
       out.push({ tag: open.tag, openFrom: open.from, openTo: open.to, closeFrom: at, closeTo: at + m[0].length, style: open.style });
-    } else if (m[1] === 'u' || m[2] !== undefined) {
-      stack.push({ tag: m[1] as 'u' | 'span', from: at, to: at + m[0].length, style: parseStyle(m[2] ?? '') });
+    } else if (m[1] !== 'span' || m[2] !== undefined) {
+      stack.push({ tag: m[1] as InlineTag['tag'], from: at, to: at + m[0].length, style: parseStyle(m[2] ?? '') });
     }
   }
   return out.sort((a, b) => a.openFrom - b.openFrom);
@@ -81,14 +83,21 @@ export function effectiveAlign(line: string): Align {
 
 /** The line without its alignment comment. */
 
-/** What formatting applies at `offset` in a line: underline, and the color/size/font set by the spans around it. */
-export function inlineAt(line: string, offset: number): { underline: boolean; style: Map<string, string> } {
-  let underline = false;
+/** What formatting applies at `offset` in a line: the simple tags around it, and the color/size/font set by the spans. */
+export function inlineAt(line: string, offset: number): { tags: Set<string>; style: Map<string, string> } {
+  const tags = new Set<string>();
   const style = new Map<string, string>();
   for (const t of scanInline(line)) {
     if (offset < t.openTo || offset > t.closeFrom) continue;
-    if (t.tag === 'u') underline = true;
+    if (t.tag !== 'span') tags.add(t.tag);
     for (const [k, v] of t.style) style.set(k, v); // inner spans (later in the list) win
   }
-  return { underline, style };
+  return { tags, style };
 }
+
+/** The CSS a simple tag draws with. */
+export const TAG_CSS: Record<SimpleTag, string> = {
+  u: 'text-decoration:underline',
+  sup: 'vertical-align:super;font-size:.75em',
+  sub: 'vertical-align:sub;font-size:.75em'
+};

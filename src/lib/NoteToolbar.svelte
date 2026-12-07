@@ -4,7 +4,7 @@
   import { floatBelow } from './float';
   import type { Active, Block } from './format/commands';
 
-  let { active, run, focus, onlink, onimage, ontable, onundo, onredo, ondraw, onpdf, onsketch, onfigure, linkOpen = $bindable(false) }: {
+  let { active, run, focus, onlink, onimage, ontable, onundo, onredo, ondraw, onpdf, onsketch, onfigure, oncode, ondivider, linkOpen = $bindable(false) }: {
     active: Active;
     /** Runs one formatting command by name. */
     run: (name: string, arg?: string | null) => void;
@@ -15,6 +15,10 @@
     onsketch: () => void;
     /** Adds a figure block (graphs and geometry). */
     onfigure: () => void;
+    /** Adds a code block. */
+    oncode: () => void;
+    /** Adds a dividing line. */
+    ondivider: () => void;
     ontable: (rows: number, cols: number) => void;
     onundo: () => void;
     onredo: () => void;
@@ -51,10 +55,12 @@
     figure: 'M4 4v16h16 M7 15c3-9 6-9 8-3s3 3 5-6',
     image: 'M4 5h16v14H4z M8.5 10h.01 M20 16l-5-5-8 8',
     table: 'M3 5h18v14H3z M3 10h18 M3 15h18 M9 5v14 M15 5v14',
-    clear: 'M7 4h10 M12 4v6 M5 20h14 M8 20l6-10'
+    clear: 'M7 4h10 M12 4v6 M5 20h14 M8 20l6-10',
+    divider: 'M3 12h18 M8 6h8 M8 18h8',
+    code: 'M8 7l-5 5 5 5 M16 7l5 5-5 5 M14 5l-4 14'
   };
 
-  type Menu = 'align' | 'list' | 'insert' | 'text' | 'highlight';
+  type Menu = 'align' | 'list' | 'insert' | 'text' | 'highlight' | 'more';
   let bar = $state<HTMLDivElement>();
   let narrow = $state(false);
   $effect(() => {
@@ -76,6 +82,7 @@
   function openMenu(m: Menu) {
     pop = pop === m ? null : m;
     if (m === 'insert') insertMode = 'menu';
+    if (m === 'list') group = active.bullet || active.numbered || active.block === 'check' ? 'Bulleted list' : null;
   }
   // Ctrl+K from the editor opens the link box.
   $effect(() => {
@@ -92,11 +99,18 @@
   const keep = (e: Event) => e.preventDefault(); // pressing a button must not take the selection away from the note
 
   /** A menu entry: runs its action, then closes the menu and returns to the note. */
-  type Item = { label: string; icon?: keyof typeof ICON; glyph?: 'B' | 'I' | 'U' | 'S'; hint?: string; on?: boolean; run: () => void };
+  type Item = { label: string; icon?: keyof typeof ICON; glyph?: string; hint?: string; on?: boolean; run: () => void; /** Styles shown indented beneath it (they fold open). */ kids?: Item[] };
   const listItems = $derived<Item[]>([
-    { label: 'Bulleted list', icon: 'bullet', hint: 'Ctrl+Shift+8', on: active.block === 'bullet', run: () => run('block', 'bullet') },
-    { label: 'Numbered list', icon: 'number', hint: 'Ctrl+Shift+7', on: active.block === 'number', run: () => run('block', 'number') },
-    { label: 'Checklist', icon: 'check', hint: 'Ctrl+Shift+9', on: active.block === 'check', run: () => run('block', 'check') }
+    { label: 'Bulleted list', icon: 'bullet', hint: 'Ctrl+Shift+8', on: active.bullet !== null, run: () => run('bullet', active.bullet ?? '-'), kids: [
+      { label: 'Dot list', glyph: '•', on: active.bullet === '-', run: () => run('bullet', '-') },
+      { label: 'Star list', glyph: '✦', on: active.bullet === '*', run: () => run('bullet', '*') },
+      { label: 'Dash list', glyph: '–', on: active.bullet === '+', run: () => run('bullet', '+') },
+      { label: 'Numbered list', glyph: '1.', hint: 'Ctrl+Shift+7', on: active.numbered === '.', run: () => run('numbered', '.') },
+      { label: 'Lettered list', glyph: 'a)', on: active.numbered === ')', run: () => run('numbered', ')') },
+      { label: 'Checklist', icon: 'check', hint: 'Ctrl+Shift+9', on: active.block === 'check', run: () => run('block', 'check') }
+    ] },
+    { label: 'Sub-item (indent)', icon: 'indent', hint: 'Tab', run: () => run('indent') },
+    { label: 'Move out (outdent)', icon: 'outdent', hint: 'Shift+Tab', run: () => run('outdent') }
   ]);
   const alignItems = $derived<Item[]>([
     { label: 'Align left', icon: 'left', hint: 'Ctrl+L', on: active.align === 'left', run: () => run('align', 'left') },
@@ -104,6 +118,21 @@
     { label: 'Align right', icon: 'right', hint: 'Ctrl+R', on: active.align === 'right', run: () => run('align', 'right') },
     { label: 'Justify', icon: 'justify', hint: 'Ctrl+J', on: active.align === 'justify', run: () => run('align', 'justify') }
   ]);
+  const FONTS = { serif: "Georgia, 'Times New Roman', serif", mono: "'JetBrains Mono', Menlo, Consolas, monospace" };
+  const moreItems = $derived<Item[]>([
+    { label: 'Underline', glyph: 'U', hint: 'Ctrl+U', on: active.underline, run: () => run('underline') },
+    { label: 'Strikethrough', glyph: 'S', hint: 'Ctrl+Shift+X', on: active.strike, run: () => run('strike') },
+    { label: 'Code', icon: 'code', hint: 'Ctrl+`', on: active.code, run: () => run('code') },
+    { label: 'Superscript', glyph: 'x²', hint: 'Ctrl+.', on: active.sup, run: () => run('sup') },
+    { label: 'Subscript', glyph: 'x₂', hint: 'Ctrl+,', on: active.sub, run: () => run('sub') },
+    { label: 'Bigger text', glyph: 'A+', hint: 'Ctrl+Shift+.', run: () => run('bigger') },
+    { label: 'Smaller text', glyph: 'A−', hint: 'Ctrl+Shift+,', run: () => run('smaller') },
+    { label: 'Serif font', glyph: 'Aa', on: active.font === FONTS.serif, run: () => run('font', FONTS.serif) },
+    { label: 'Monospace font', glyph: '‹›', on: active.font === FONTS.mono, run: () => run('font', FONTS.mono) },
+    { label: 'Clear all formatting', icon: 'clear', hint: 'Ctrl+\\', run: () => run('clear') }
+  ]);
+  /** Which list kind is folded open in the Lists menu. */
+  let group = $state<string | null>(null);
   const pick = (item: Item) => { item.run(); pop = null; focus(); };
 
   const listIcon = $derived((active.block === 'number' ? 'number' : active.block === 'check' ? 'check' : 'bullet') as keyof typeof ICON);
@@ -144,14 +173,24 @@
   <button type="button" class="tb" title={label} aria-label={label} onmousedown={keep} onclick={() => { action(); focus(); }}>{@render icon(name)}</button>
 {/snippet}
 
+{#snippet row(it: Item, sub = false)}
+  <button type="button" role="menuitemcheckbox" aria-checked={!!it.on} class="tb-item" class:on={it.on} class:sub onmousedown={keep} onclick={() => pick(it)}>
+    <span class="tb-item-icon">{#if it.icon}{@render icon(it.icon)}{:else}<span class="g g-{it.glyph}">{it.glyph}</span>{/if}</span>
+    <span class="tb-item-label">{it.label}</span>
+    {#if it.hint}<kbd>{it.hint}</kbd>{/if}
+  </button>
+{/snippet}
+
 {#snippet menu(items: Item[])}
   <div class="tb-pop menu" role="menu" use:floatBelow>
     {#each items as it (it.label)}
-      <button type="button" role="menuitemcheckbox" aria-checked={!!it.on} class="tb-item" class:on={it.on} onmousedown={keep} onclick={() => pick(it)}>
-        <span class="tb-item-icon">{#if it.icon}{@render icon(it.icon)}{:else}<span class="g g-{it.glyph}">{it.glyph}</span>{/if}</span>
-        <span class="tb-item-label">{it.label}</span>
-        {#if it.hint}<kbd>{it.hint}</kbd>{/if}
-      </button>
+      {#if it.kids}
+        <div class="tb-parent">
+          {@render row(it)}
+          <button type="button" class="tb-fold" aria-label="Styles of {it.label}" aria-expanded={group === it.label} onmousedown={keep} onclick={() => (group = group === it.label ? null : it.label)}>{@render chev()}</button>
+        </div>
+        {#if group === it.label}{#each it.kids as k (k.label)}{@render row(k, true)}{/each}{/if}
+      {:else}{@render row(it)}{/if}
     {/each}
   </div>
 {/snippet}
@@ -195,6 +234,13 @@
           <button type="button" class="tb-none" onmousedown={keep} onclick={() => setColor('background-color', null)}>No highlight</button>
         </div>
       {/if}
+    </span>
+
+    <span class="tb-pop-host">
+      <button type="button" class="tb tb-drop" title="More text options" aria-label="More text options" aria-haspopup="menu" aria-expanded={pop === 'more'} onmousedown={keep} onclick={() => openMenu('more')}>
+        <span class="g g-more">Aa</span>{@render chev()}
+      </button>
+      {#if pop === 'more'}{@render menu(moreItems)}{/if}
     </span>
   </div>
 
@@ -241,6 +287,12 @@
                 <span class="tb-item-icon">{@render icon('pdf')}</span><span class="tb-item-label">PDF or slides…</span>
               </button>
             {/if}
+            <button type="button" role="menuitem" class="tb-item" onmousedown={keep} onclick={() => { pop = null; oncode(); }}>
+              <span class="tb-item-icon">{@render icon('code')}</span><span class="tb-item-label">Code block</span>
+            </button>
+            <button type="button" role="menuitem" class="tb-item" onmousedown={keep} onclick={() => { pop = null; ondivider(); }}>
+              <span class="tb-item-icon">{@render icon('divider')}</span><span class="tb-item-label">Divider line</span>
+            </button>
             <button type="button" role="menuitem" class="tb-item" onmousedown={keep} onclick={() => (insertMode = 'table')}>
               <span class="tb-item-icon">{@render icon('table')}</span><span class="tb-item-label">Table…</span>
             </button>

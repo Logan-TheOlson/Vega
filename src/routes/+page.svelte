@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import { invoke } from '@tauri-apps/api/core';
   import { MISC_ID, store } from '$lib/store.svelte';
@@ -11,6 +11,7 @@
   import '$lib/themes.svelte'; // applies the saved color theme
   import Today from '$lib/Today.svelte';
   import UpdateBanner from '$lib/UpdateBanner.svelte';
+  import Logo from '$lib/Logo.svelte';
   import { togglePinchDebug } from '$lib/format/pinchdebug';
   import Search from '$lib/Search.svelte';
   import { nav } from '$lib/nav.svelte';
@@ -151,7 +152,7 @@
     // Ctrl+Shift+Alt+P shows the raw touchpad events (for tracking down a pinch that does nothing).
     if (e.ctrlKey && e.shiftKey && e.altKey && e.key.toLowerCase() === 'p') { e.preventDefault(); togglePinchDebug(); }
     // Ctrl/Cmd+Shift+F searches everything.
-    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'f') { e.preventDefault(); searching = !searching; }
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'f') { e.preventDefault(); searching ? (searching = false) : startSearch(); }
     // Ctrl/Cmd+Z undoes the last delete, unless you're typing (where it undoes text as usual).
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
       const el = e.target as HTMLElement;
@@ -161,6 +162,15 @@
   }
 
   let searching = $state(false);
+  /** A subject to search within (from its right-click menu); null searches everything. */
+  let searchIn = $state<string | null>(null);
+  function startSearch(subject: string | null = null) { searchIn = subject; searching = true; }
+  /** Goes to a subject and puts the cursor in its Add box. */
+  async function newTaskIn(id: string) {
+    pickSubject(id);
+    await tick();
+    setTimeout(() => document.querySelector<HTMLInputElement>('input[data-quickadd]')?.focus(), 50);
+  }
 
   /** Jumps to what a search result (or a Today row) points at. */
   function reveal(kind: 'task' | 'note', id: string) {
@@ -237,7 +247,7 @@
   <div class="shell" class:sb-collapsed={sbShrunk}>
     <aside class="sidebar">
       <div class="brand">
-        <span class="logo">✦</span><span class="brandname">Vega</span>
+        <Logo size={26} /><span class="brandname">Vega</span>
         <button class="sbtoggle sbrefresh" class:spinning={refreshing} onclick={refreshNow} disabled={refreshing} aria-label="Refresh from the folder" title="Reload from the folder (picks up changes made outside Vega)">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3M4 5v4h4" /><path d="M4 13a8 8 0 0 0 14.9 3M20 19v-4h-4" /></svg>
         </button>
@@ -273,6 +283,11 @@
                 aria-haspopup="menu" aria-expanded={menuId === sub.id} onclick={() => openMenu(sub.id)}>⋯</button>
               {#if menuSubject && menuId === sub.id}
                 <div class="menu" role="menu">
+                  <button class="menu-act" role="menuitem" onclick={() => { menuId = null; pickSubject(sub.id); }}>Open</button>
+                  <button class="menu-act" role="menuitem" onclick={() => { menuId = null; newTaskIn(sub.id); }}>New task</button>
+                  <button class="menu-act" role="menuitem" onclick={() => { menuId = null; reveal('note', store.addNote(sub.id)); }}>New note</button>
+                  <button class="menu-act" role="menuitem" onclick={() => { menuId = null; startSearch(sub.id); }}>Search in {sub.name}</button>
+                  <button class="menu-act" role="menuitem" onclick={() => { menuId = null; store.openSubjectFolder(sub.id); }}>Show in file manager</button>
                   <label class="menu-label" for="rename-{sub.id}">Name</label>
                   <!-- svelte-ignore a11y_autofocus -->
                   <input id="rename-{sub.id}" autofocus value={sub.name}
@@ -317,7 +332,7 @@
           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14l-8 7 8 7H5" /></svg>
         <span class="lbl">KaTeX syntax</span>
       </button>
-      <button class="navitem" title="Search" onclick={() => (searching = true)} aria-label="Search everything">
+      <button class="navitem" title="Search" onclick={() => startSearch()} aria-label="Search everything">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
         <span class="lbl">Search</span> <kbd class="hint">Ctrl+Shift+F</kbd>
@@ -348,7 +363,7 @@
 {/if}
 
 {#if searching}
-  <Search onpick={openHit} onclose={() => (searching = false)} />
+  <Search subjectId={searchIn} onpick={openHit} onclose={() => (searching = false)} />
 {/if}
 
 

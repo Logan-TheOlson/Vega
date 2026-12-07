@@ -35,11 +35,11 @@ describe('scanInline', () => {
 describe('inlineAt', () => {
   it('reports what applies at a position', () => {
     const line = '<u>a</u> <span style="color:red;font-size:20px">b</span>';
-    expect(inlineAt(line, 4).underline).toBe(true);
+    expect(inlineAt(line, 4).tags.has('u')).toBe(true);
     expect(inlineAt(line, 4).style.size).toBe(0);
     const inB = line.indexOf('b</span>') + 1;
     expect(inlineAt(line, inB).style.get('font-size')).toBe('20px');
-    expect(inlineAt(line, inB).underline).toBe(false);
+    expect(inlineAt(line, inB).tags.has('u')).toBe(false);
   });
 });
 

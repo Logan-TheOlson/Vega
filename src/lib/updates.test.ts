@@ -5,8 +5,8 @@ const H = 3_600_000;
 describe('shouldCheck', () => {
   it('checks when never checked, or long enough ago', () => {
     expect(shouldCheck(null, 1000)).toBe(true);
-    expect(shouldCheck(0, 6 * H)).toBe(true);
-    expect(shouldCheck(0, 6 * H - 1)).toBe(false);
+    expect(shouldCheck(0, 1 * H)).toBe(true);
+    expect(shouldCheck(0, 1 * H - 1)).toBe(false);
   });
   it('treats a clock set back as time to check', () => expect(shouldCheck(10 * H, 5 * H)).toBe(true));
 });

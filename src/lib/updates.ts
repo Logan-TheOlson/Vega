@@ -1,7 +1,7 @@
 /** Rules for checking for a new version. Pure, so they are easy to test (the checking itself is in update.svelte.ts). */
 
 /** How long to wait between automatic checks. */
-export const CHECK_EVERY_HOURS = 6;
+export const CHECK_EVERY_HOURS = 1;
 
 /** Whether it is time for another automatic check: never checked, or long enough ago (a clock set back counts as time). */
 export function shouldCheck(lastCheck: number | null, now: number, hours = CHECK_EVERY_HOURS): boolean {

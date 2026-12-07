@@ -8,7 +8,7 @@ import { ChangeSet, EditorSelection, type ChangeSpec, type EditorState, type Tra
 import { findMath } from '../latex/mathmode';
 import { newFigureText } from '../figure';
 import { newSketchText } from '../sketch';
-import { effectiveAlign, inlineAt, isImageLine, lineAlign, parseStyle, styleString, type Align } from './inline';
+import { effectiveAlign, inlineAt, isImageLine, lineAlign, parseStyle, styleString, type Align, type SimpleTag } from './inline';
 
 export type Spec = TransactionSpec | null;
 type Piece = { from: number; to: number };
@@ -123,21 +123,28 @@ export const toggleItalic = (s: EditorState) =>
 export const toggleStrike = (s: EditorState) =>
   toggleMarker(s, '~~', '~~', (b, a) => (b.endsWith('~~') && a.startsWith('~~') ? 2 : 0));
 
-export function toggleUnderline(state: EditorState): Spec {
+/** Toggles one of the attribute-less tags (<u>, <sup>, <sub>) around the selection. */
+function toggleTag(state: EditorState, tag: SimpleTag): Spec {
+  const open = `<${tag}>`, close = `</${tag}>`;
   const ps = pieces(state);
-  if (!ps.length) return toggleMarker(state, '<u>', '</u>', () => 0);
+  if (!ps.length) return toggleMarker(state, open, close, () => 0);
   const has = (p: Piece) => {
     const line = state.doc.lineAt(p.from);
-    return line.text.slice(0, p.from - line.from).endsWith('<u>') && line.text.slice(p.to - line.from).startsWith('</u>');
+    return line.text.slice(0, p.from - line.from).endsWith(open) && line.text.slice(p.to - line.from).startsWith(close);
   };
   const all = ps.every(has);
   const changes: ChangeSpec[] = [];
   for (const p of ps) {
-    if (all) changes.push({ from: p.from - 3, to: p.from, insert: '' }, { from: p.to, to: p.to + 4, insert: '' });
-    else if (!has(p)) changes.push({ from: p.from, insert: '<u>' }, { from: p.to, insert: '</u>' });
+    if (all) changes.push({ from: p.from - open.length, to: p.from, insert: '' }, { from: p.to, to: p.to + close.length, insert: '' });
+    else if (!has(p)) changes.push({ from: p.from, insert: open }, { from: p.to, insert: close });
   }
   return withChanges(state, changes);
 }
+export const toggleUnderline = (s: EditorState) => toggleTag(s, 'u');
+export const toggleSup = (s: EditorState) => toggleTag(s, 'sup');
+export const toggleSub = (s: EditorState) => toggleTag(s, 'sub');
+export const toggleCode = (s: EditorState) =>
+  toggleMarker(s, '`', '`', (b, a) => (b.endsWith('`') && a.startsWith('`') ? 1 : 0));
 
 // ---------- color, highlight, font, size ----------
 
@@ -189,6 +196,41 @@ export function setBlock(state: EditorState, kind: Block): Spec {
   return withChanges(state, changes);
 }
 
+/** The marker character that tells bullet lists apart: `-` dots, `*` stars, `+` dashes (all are plain Markdown bullets). */
+export type Bullet = '-' | '*' | '+';
+
+/** Turns the selected lines into a bulleted list with this marker (checklists are left as they are). */
+export function setBullet(state: EditorState, marker: Bullet): Spec {
+  const changes: ChangeSpec[] = [];
+  for (const l of linesOf(state)) {
+    const b = blockOf(l.text);
+    if (b.kind === 'check') continue;
+    const from = l.from + b.indent.length;
+    if (b.kind === 'bullet') changes.push({ from, to: from + 1, insert: marker });
+    else changes.push({ from: l.from, to: from + b.markerLength, insert: `${b.indent}${marker} ` });
+  }
+  return withChanges(state, changes);
+}
+
+/** The delimiter that tells numbered lists apart: `1.` or `1)`. */
+export type Delimiter = '.' | ')';
+
+/** Turns the selected lines into a numbered list with this delimiter (they are counted from 1). */
+export function setNumbered(state: EditorState, delim: Delimiter): Spec {
+  const changes: ChangeSpec[] = [];
+  let n = 0;
+  for (const l of linesOf(state)) {
+    const b = blockOf(l.text);
+    if (b.kind === 'check') continue;
+    const from = l.from + b.indent.length;
+    if (b.kind === 'number') {
+      const digits = /^\d+/.exec(l.text.slice(b.indent.length))![0].length;
+      changes.push({ from: from + digits, to: from + digits + 1, insert: delim });
+    } else changes.push({ from: l.from, to: from + b.markerLength, insert: `${b.indent}${++n}${delim} ` });
+  }
+  return withChanges(state, changes);
+}
+
 /** Makes list items one level deeper (dir = 1) or shallower (dir = -1). */
 export function indentList(state: EditorState, dir: 1 | -1): Spec {
   const changes: ChangeSpec[] = [];
@@ -226,7 +268,7 @@ export function clearFormatting(state: EditorState): Spec {
   const ranges = state.selection.ranges.map((r) => (r.empty ? { from: state.doc.lineAt(r.head).from, to: state.doc.lineAt(r.head).to } : { from: r.from, to: r.to }));
   for (const r of ranges) {
     const text = state.doc.sliceString(r.from, r.to);
-    for (const m of text.matchAll(/<\/?u>|<\/?span[^>]*>|\*{1,3}|~~|\s*<!--(?:left|center|right|justify)-->/g)) {
+    for (const m of text.matchAll(/<\/?(?:u|sup|sub)>|<\/?span[^>]*>|\*{1,3}|~~|\s*<!--(?:left|center|right|justify)-->/g)) {
       const at = r.from + m.index!;
       if (math.some((x) => at >= x.from && at < x.to)) continue; // a * inside a formula is a multiplication
       if (changes.some((c) => (c as { from: number }).from === at)) continue;
@@ -259,6 +301,15 @@ export function insertBlocks(state: EditorState, text: string): Spec {
   const insert = (line.text.trim() ? '\n\n' : '') + text.trimEnd() + (state.doc.sliceString(at, at + 1) === '\n' ? '' : '\n\n');
   return { changes: { from: at, to: at, insert }, selection: { anchor: at + insert.length }, userEvent: 'input.paste' };
 }
+
+/** A code block with the cursor inside it. */
+export function insertCodeBlock(state: EditorState): Spec {
+  const spec = insertBlocks(state, '```\n\n```') as { changes: { from: number; insert: string } };
+  return { ...spec, selection: { anchor: spec.changes.from + spec.changes.insert.indexOf('```\n') + 4 } };
+}
+
+/** A horizontal dividing line. */
+export const insertDivider = (state: EditorState): Spec => insertBlocks(state, '---');
 
 /** A starter figure (see `figure.ts`) as its own block. */
 export const insertFigure = (state: EditorState): Spec => insertBlocks(state, newFigureText());
@@ -323,7 +374,9 @@ export function moveInTable(state: EditorState, dir: 1 | -1): Spec {
 // ---------- what is switched on at the cursor (for the toolbar) ----------
 
 export type Active = {
-  bold: boolean; italic: boolean; strike: boolean; underline: boolean;
+  bullet: Bullet | null;
+  numbered: Delimiter | null;
+  bold: boolean; italic: boolean; strike: boolean; underline: boolean; code: boolean; sup: boolean; sub: boolean;
   block: Block; align: Align;
   color: string | null; background: string | null; size: string | null; font: string | null;
 };
@@ -336,12 +389,18 @@ export function activeFormats(state: EditorState): Active {
   for (let n: { name: string; parent: unknown } | null = tree.resolveInner(Math.max(r.from, line.from), 1); n; n = n.parent as typeof n) names.add(n.name);
   const offset = Math.max(0, Math.min(r.head, line.to) - line.from);
   const here = inlineAt(line.text, offset);
+  const block = blockOf(line.text);
   return {
+    numbered: block.kind === 'number' ? (/^\d+([.)])/.exec(line.text.slice(block.indent.length))![1] as Delimiter) : null,
+    bullet: block.kind === 'bullet' ? (line.text[block.indent.length] as Bullet) : null,
     bold: names.has('StrongEmphasis'),
     italic: names.has('Emphasis'),
     strike: names.has('Strikethrough'),
-    underline: here.underline,
-    block: blockOf(line.text).kind,
+    underline: here.tags.has('u'),
+    code: names.has('InlineCode'),
+    sup: here.tags.has('sup'),
+    sub: here.tags.has('sub'),
+    block: block.kind,
     align: effectiveAlign(line.text),
     color: here.style.get('color') ?? null,
     background: here.style.get('background-color') ?? null,

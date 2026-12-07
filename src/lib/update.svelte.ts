@@ -10,7 +10,7 @@ type Status = 'idle' | 'checking' | 'uptodate' | 'available' | 'downloading' | '
 
 /**
  * Finding and installing a new version. The banner asks first ("Update"), downloads it, and then waits for you to choose when
- * to restart. An automatic check (on start, then every few hours) stays quiet when there is nothing new or it cannot reach
+ * to restart. An automatic check (on start, then about every hour and when you come back to the window) stays quiet when there is nothing new or it cannot reach
  * the internet; checking by hand says so.
  */
 class Updater {
@@ -32,7 +32,8 @@ class Updater {
       if (shouldCheck(last, Date.now())) void this.check(false);
     };
     setTimeout(tick, 4000); // (not while the app is still opening)
-    this.#timer = setInterval(tick, 30 * 60_000);
+    this.#timer = setInterval(tick, 15 * 60_000);
+    window.addEventListener('focus', tick); // (coming back to the app counts too)
   }
 
   async check(manual: boolean) {

@@ -580,6 +580,15 @@ class Store {
     }
   }
 
+  /** Shows a subject's folder in the file manager. */
+  async openSubjectFolder(subjectId: string) {
+    try {
+      await this.#serial(() => invoke('open_subject_folder', { dir: this.#dirFor(subjectId) }));
+    } catch (e) {
+      this.showToast(String(e), undefined, 8000);
+    }
+  }
+
   removeAttachment(id: string) {
     const index = this.attachments.findIndex((a) => a.id === id);
     if (index < 0) return;

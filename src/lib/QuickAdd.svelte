@@ -62,7 +62,7 @@
 <form class="qa" onsubmit={(e) => { e.preventDefault(); add(); }}>
   <div class="qa-bar">
     <span class="qa-plus" aria-hidden="true">＋</span>
-    <input bind:this={input} bind:value={text} oninput={() => { error = ''; }} placeholder="Add anything"
+    <input data-quickadd bind:this={input} bind:value={text} oninput={() => { error = ''; }} placeholder="Add anything"
       aria-label="Add a task, date, link or note to this subject" autocomplete="off"
       onkeydown={(e) => e.key === 'Escape' && (text = '', override = null, (e.currentTarget as HTMLInputElement).blur())} />
     <span class="qa-kinds" role="radiogroup" aria-label="Add as">

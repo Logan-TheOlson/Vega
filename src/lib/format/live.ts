@@ -10,13 +10,14 @@ import { Decoration, EditorView, ViewPlugin, WidgetType, keymap, type Decoration
 import { invoke } from '@tauri-apps/api/core';
 import type { MathRange } from '../latex/mathmode';
 import {
-  blockOf, clearFormatting, indentList, insertImage, moveInTable, setAlign, setBlock, stepSize, toggleBold, toggleItalic, toggleStrike,
-  toggleUnderline, type Block, type Spec
+  blockOf, clearFormatting, indentList, insertImage, moveInTable, setAlign, setBlock, stepSize, toggleBold, toggleCode, toggleItalic, toggleStrike,
+  toggleSub, toggleSup, toggleUnderline, type Block, type Spec
 } from './commands';
 import { touchesSelection } from './focus';
 import { imageFiles, type NoteImages } from './image';
 import { IMAGE_SRC, splitAlt, withWidth } from '../images';
-import { effectiveAlign, lineAlign, scanInline, styleString } from './inline';
+import { bulletGlyph, numberMark } from './listmark';
+import { effectiveAlign, lineAlign, scanInline, styleString, TAG_CSS } from './inline';
 
 export type RichTextOptions = {
   math: (state: EditorState) => MathRange[];
@@ -120,6 +121,20 @@ class ImageWidget extends WidgetType {
   ignoreEvent() { return true; }
 }
 
+/** A list marker drawn as a dot, star, dash, number or letter (see listmark.ts). */
+class MarkWidget extends WidgetType {
+  constructor(readonly text: string) { super(); }
+  eq(o: MarkWidget) { return o.text === this.text; }
+  toDOM() {
+    const el = document.createElement('span');
+    el.className = 'cm-bullet';
+    el.textContent = this.text;
+    return el;
+  }
+}
+const BULLET = /^(\s*)([-*+]) (?!\[[ xX]\] )/;
+const NUMBER = /^(\s*)(\d+)([.)]) /;
+
 function build(view: EditorView, opts: RichTextOptions): DecorationSet {
   const { state } = view;
   const math = opts.math(state);
@@ -141,6 +156,18 @@ function build(view: EditorView, opts: RichTextOptions): DecorationSet {
       if (align !== 'left' || marked) out.push(Decoration.line({ attributes: { style: `text-align:${align}` } }).range(line.from));
       if (marked && !active) out.push(Decoration.replace({}).range(line.from + cFrom, line.to));
 
+      // list markers: shown as a dot, star, dash, number or letter (until the cursor is on them)
+      const lm = BULLET.exec(line.text) ?? NUMBER.exec(line.text);
+      if (lm) {
+        const at = line.from + lm[1].length;
+        const len = lm[0].length - lm[1].length - 1;
+        if (tree.resolveInner(at, 1).name === 'ListMark' && !touches(state, at, at + len)) {
+          const level = Math.floor(lm[1].length / 2);
+          const text = lm[3] ? numberMark(Number(lm[2]), lm[3], level) : bulletGlyph(lm[2], level);
+          out.push(Decoration.replace({ widget: new MarkWidget(text) }).range(at, at + len));
+        }
+      }
+
       // underline, color, highlight, font, size
       if (line.text.includes('<')) {
         for (const t of scanInline(line.text)) {
@@ -148,7 +175,7 @@ function build(view: EditorView, opts: RichTextOptions): DecorationSet {
           if (inMath(math, o0, c1)) continue;
           const node = tree.resolveInner(o0, 1).name;
           if (node === 'InlineCode' || node === 'CodeText' || node === 'FencedCode' || node === 'CodeBlock') continue;
-          const css = t.tag === 'u' ? 'text-decoration:underline' : styleString(t.style);
+          const css = t.tag === 'span' ? styleString(t.style) : TAG_CSS[t.tag];
           if (css && o1 < c0) out.push(Decoration.mark({ attributes: { style: css } }).range(o1, c0));
           // only the tag the cursor is in (or on) shows its markup, not the whole line
           if (!touches(state, o0, c1)) out.push(Decoration.replace({}).range(o0, o1), Decoration.replace({}).range(c0, c1));
@@ -259,6 +286,9 @@ function formatKeymap(opts: RichTextOptions) {
     { key: 'Mod-i', run: cmd(toggleItalic), preventDefault: true },
     { key: 'Mod-u', run: cmd(toggleUnderline), preventDefault: true },
     { key: 'Mod-Shift-x', run: cmd(toggleStrike), preventDefault: true },
+    { key: 'Mod-`', run: cmd(toggleCode), preventDefault: true },
+    { key: 'Mod-.', run: cmd(toggleSup), preventDefault: true },
+    { key: 'Mod-,', run: cmd(toggleSub), preventDefault: true },
     { key: 'Mod-k', run: () => (opts.onRequestLink(), true), preventDefault: true },
     { key: 'Mod-e', run: cmd((s) => setAlign(s, 'center')), preventDefault: true },
     { key: 'Mod-l', run: cmd((s) => setAlign(s, 'left')), preventDefault: true },
