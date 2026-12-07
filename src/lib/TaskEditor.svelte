@@ -4,7 +4,7 @@
   import RepeatPicker from './RepeatPicker.svelte';
   import Select from './Select.svelte';
   import { firstOccurrence, ymd, type Repeat, type Step } from './model';
-  import { progress } from './project';
+  import { progress, spreadSteps } from './project';
 
   /** Pass taskId to view/edit an existing task, or draft to create a new one. */
   let {
@@ -63,6 +63,10 @@
     else nSteps = nSteps?.filter((x) => x.id !== st.id);
   }
   const touchStep = () => task && store.touchTask();
+  const dueDate = $derived(task ? task.due : nDue);
+  const canSpread = $derived(!!dueDate && dueDate >= ymd(new Date()) && !!steps?.some((s) => !s.done));
+  /** Gives the steps still to do dates, evenly from today to the deadline (each date can still be changed). */
+  function spread() { if (steps && spreadSteps(steps, ymd(new Date()), dueDate)) touchStep(); }
 
   function setRepeat(next: Repeat | null) {
     // A repeating task needs a due date to repeat from.
@@ -161,6 +165,7 @@
         <div class="steps">
           <div class="steps-head">
             <span class="muted">{prog.total ? `${prog.done} of ${prog.total} steps done` : 'Add the steps it takes to finish'}</span>
+            {#if prog.total > prog.done}<button type="button" class="link" disabled={!canSpread} onclick={spread} title={canSpread ? 'Give the steps still to do dates, evenly from today to the deadline. You can change any of them after.' : 'Set a deadline that has not passed first'}>Spread dates</button>{/if}
             <button type="button" class="link" onclick={stopProject} onblur={() => (confirmStop = false)}>{confirmStop ? 'Click again to remove all steps' : 'Remove steps'}</button>
           </div>
           {#if prog.total}<div class="pbar" role="progressbar" aria-valuenow={prog.pct} aria-valuemin="0" aria-valuemax="100"><span style:width="{prog.pct}%"></span></div>{/if}

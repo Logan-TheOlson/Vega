@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseData, type Step, type Task } from './model';
-import { datedSteps, isProject, nextStep, progress, status } from './project';
+import { datedSteps, isProject, nextStep, progress, spreadDates, spreadSteps, status } from './project';
 
 const step = (title: string, done = false, due: string | null = null): Step => ({ id: title, title, done, due });
 const task = (over: Partial<Task> = {}): Task => ({ id: 't', title: 'Paper', due: '2026-12-20', done: false, created: 0, subjectId: null, description: '', repeat: null, ...over });
@@ -64,5 +64,37 @@ describe('stored projects', () => {
   it('leaves ordinary tasks without steps', () => {
     const [t] = load([{ id: 'p', title: 'P' }, ]);
     expect('steps' in t).toBe(false);
+  });
+});
+
+describe('spreadDates', () => {
+  it('spreads steps evenly, the last on the deadline', () => {
+    expect(spreadDates(5, '2026-12-10', '2026-12-20')).toEqual(['2026-12-12', '2026-12-14', '2026-12-16', '2026-12-18', '2026-12-20']);
+    expect(spreadDates(1, '2026-12-10', '2026-12-20')).toEqual(['2026-12-20']);
+  });
+  it('puts steps on the same day when there are more steps than days', () => {
+    expect(spreadDates(4, '2026-12-10', '2026-12-11')).toEqual(['2026-12-10', '2026-12-11', '2026-12-11', '2026-12-11']);
+  });
+  it('is null with no steps or a passed deadline, and works on the deadline day itself', () => {
+    expect(spreadDates(0, '2026-12-10', '2026-12-20')).toBeNull();
+    expect(spreadDates(3, '2026-12-10', '2026-12-09')).toBeNull();
+    expect(spreadDates(2, '2026-12-10', '2026-12-10')).toEqual(['2026-12-10', '2026-12-10']);
+  });
+  it('crosses a month and a year', () => {
+    expect(spreadDates(2, '2026-12-28', '2027-01-04')).toEqual(['2027-01-01', '2027-01-04']);
+  });
+});
+
+describe('spreadSteps', () => {
+  it('sets dates on the steps still to do and leaves finished ones alone', () => {
+    const steps = [step('a', true, '2026-12-01'), step('b'), step('c', false, '2026-12-30'), step('d')];
+    expect(spreadSteps(steps, '2026-12-10', '2026-12-19')).toBe(true);
+    expect(steps.map((s) => s.due)).toEqual(['2026-12-01', '2026-12-13', '2026-12-16', '2026-12-19']);
+  });
+  it('changes nothing without a deadline or when it has passed', () => {
+    const steps = [step('a')];
+    expect(spreadSteps(steps, '2026-12-10', null)).toBe(false);
+    expect(spreadSteps(steps, '2026-12-10', '2026-12-01')).toBe(false);
+    expect(steps[0].due).toBeNull();
   });
 });

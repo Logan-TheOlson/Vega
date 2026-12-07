@@ -1,5 +1,5 @@
 /** Projects: tasks with a deadline that are done in steps. Pure, so it is easy to test. */
-import type { Step, Task } from './model';
+import { addDays, type Step, type Task } from './model';
 
 /** A project is a task that has a step list, even an empty one. */
 export const isProject = (t: Task): t is Task & { steps: Step[] } => Array.isArray(t.steps);
@@ -44,4 +44,23 @@ export const STATUS_LABEL: Record<Status, string> = { overdue: 'Overdue', behind
 export type StepRef = { task: Task; step: Step };
 export function datedSteps(tasks: Task[]): StepRef[] {
   return tasks.flatMap((task) => (task.done ? [] : (task.steps ?? []).filter((s) => !s.done && s.due).map((step) => ({ task, step }))));
+}
+
+/**
+ * Dates for `count` steps spread evenly over the days from `from` to `due`, the last one landing on the deadline
+ * (5 steps over 10 days: every second day). Null when the deadline has already passed, or there are no steps.
+ */
+export function spreadDates(count: number, from: string, due: string): string[] | null {
+  if (count < 1 || due < from) return null;
+  const span = days(from, due);
+  return Array.from({ length: count }, (_, i) => addDays(from, Math.round((span * (i + 1)) / count)));
+}
+
+/** Spreads the dates of the steps still to do (in the order listed) from `from` to the deadline; steps already done keep theirs. Returns whether anything was set. */
+export function spreadSteps(steps: Step[], from: string, due: string | null): boolean {
+  const todo = steps.filter((s) => !s.done);
+  const dates = due ? spreadDates(todo.length, from, due) : null;
+  if (!dates) return false;
+  todo.forEach((s, i) => (s.due = dates[i]));
+  return true;
 }
