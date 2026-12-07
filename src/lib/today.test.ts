@@ -60,3 +60,12 @@ describe('project steps', () => {
     expect(v.upcoming.map((d) => d.steps.map((r) => r.step.id))).toEqual([['soon']]);
   });
 });
+
+describe('dayChip', () => {
+  it('names a day for the Coming up card', async () => {
+    const { dayChip } = await import('./today');
+    expect(dayChip('2026-12-07', '2026-12-06')).toMatchObject({ n: 7, name: 'Tomorrow' });
+    expect(dayChip('2026-12-09', '2026-12-06').name).toBe(new Date(2026, 11, 9).toLocaleDateString(undefined, { weekday: 'long' }));
+    expect(dayChip('2026-12-20', '2026-12-06')).toMatchObject({ n: 20 });
+  });
+});

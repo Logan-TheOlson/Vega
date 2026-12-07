@@ -4,7 +4,7 @@ import type { SubjectEvent } from './model';
 /** The hours the day line covers when nothing falls outside them. */
 const FROM = 7, TO = 22;
 
-export type Block = { id: string; start: number; end: number; key: string; title: string; left: number; width: number; top: number; height: number; color?: string; past: boolean };
+export type Block = { id: string; subjectId: string; start: number; end: number; key: string; title: string; left: number; width: number; top: number; height: number; color?: string; past: boolean };
 export type DayLine = { from: number; to: number; blocks: Block[]; now: number | null };
 
 /** Today's timed dates as parts of a line (overlapping ones sharing its height) and where now is on it; percentages are along the line. */
@@ -16,7 +16,7 @@ export function dayLine(events: SubjectEvent[], today: string, nowMin: number): 
   const lanes = layoutColumns(todays.map((t) => ({ id: t.key, ...t.span })));
   const blocks = todays.map((t) => {
     const { col, cols } = lanes.get(t.key)!;
-    return { id: t.event.id, start: t.span.start, end: t.span.end, key: t.key, title: t.event.title, left: pct(t.span.start), width: pct(t.span.end) - pct(t.span.start), top: (col / cols) * 100, height: 100 / cols, color: t.event.color, past: t.span.end <= nowMin };
+    return { id: t.event.id, subjectId: t.event.subjectId, start: t.span.start, end: t.span.end, key: t.key, title: t.event.title, left: pct(t.span.start), width: pct(t.span.end) - pct(t.span.start), top: (col / cols) * 100, height: 100 / cols, color: t.event.color, past: t.span.end <= nowMin };
   });
   return { from, to, blocks, now: nowMin >= lo && nowMin <= lo + size ? pct(nowMin) : null };
 }

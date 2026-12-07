@@ -1,7 +1,8 @@
 <script lang="ts">
   import { store, ymd, type Task } from './store.svelte';
   import { formatDue, formatTime, type SubjectEvent } from './model';
-  import { todayView } from './today';
+  import { dayChip, todayView } from './today';
+  import DayRail from './DayRail.svelte';
   import type { StepRef } from './project';
 
   /** One page for what needs attention now: overdue tasks, today's tasks and dates, and the coming week. */
@@ -87,16 +88,28 @@
       {/if}
     </div>
 
-    <aside class="today-soon" aria-label="Coming up">
-      <h3 class="today-h">Coming up</h3>
-      {#each view.upcoming as day (day.date)}
-        <h4 class="today-day">{formatDue(day.date)}</h4>
-        {#each day.events as e (e.id)}{@render soonRow(e.title, e.subjectId, undefined, e.color ?? store.subject(e.subjectId)?.color ?? 'var(--accent)', e.time ? formatTime(e.time) : '')}{/each}
-        {#each day.tasks as t (t.id)}{@render soonRow(t.title, t.subjectId, t.id, store.subject(t.subjectId)?.color ?? 'var(--muted)', 'due')}{/each}
-        {#each day.steps as r (r.step.id)}{@render soonRow(r.step.title, r.task.subjectId, r.task.id, store.subject(r.task.subjectId)?.color ?? 'var(--muted)', 'step')}{/each}
-      {:else}
-        <p class="muted today-empty">Nothing in the next week.</p>
-      {/each}
+    <aside class="today-side">
+      <div class="today-card">
+        <h3 class="today-h">Timeline</h3>
+        <DayRail events={store.events} {today} colorOf={(id) => store.subject(id)?.color ?? 'var(--accent)'} onopen={(id) => onopen(id)} />
+      </div>
+      <div class="today-card" aria-label="Coming up">
+        <h3 class="today-h">Coming up</h3>
+        {#each view.upcoming as day (day.date)}
+          {@const chip = dayChip(day.date, today)}
+          <div class="soon-day">
+            <div class="soon-chip"><span>{chip.weekday}</span><b>{chip.n}</b></div>
+            <div class="soon-items">
+              <div class="soon-name">{chip.name}</div>
+              {#each day.events as e (e.id)}{@render soonRow(e.title, e.subjectId, undefined, e.color ?? store.subject(e.subjectId)?.color ?? 'var(--accent)', e.time ? formatTime(e.time) : 'all day')}{/each}
+              {#each day.tasks as t (t.id)}{@render soonRow(t.title, t.subjectId, t.id, store.subject(t.subjectId)?.color ?? 'var(--muted)', 'due')}{/each}
+              {#each day.steps as r (r.step.id)}{@render soonRow(r.step.title, r.task.subjectId, r.task.id, store.subject(r.task.subjectId)?.color ?? 'var(--muted)', 'step')}{/each}
+            </div>
+          </div>
+        {:else}
+          <p class="muted today-empty">Nothing in the next week.</p>
+        {/each}
+      </div>
     </aside>
   </div>
 </section>

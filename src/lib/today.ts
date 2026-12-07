@@ -1,5 +1,5 @@
 /** What needs attention today and in the next few days, across every subject. Pure, so it is easy to test. */
-import { addDays, eventOccurrences, type SubjectEvent, type Task } from './model';
+import { addDays, eventOccurrences, parseKey, type SubjectEvent, type Task } from './model';
 import { datedSteps, type StepRef } from './project';
 
 export type DayPlan = { date: string; events: SubjectEvent[]; tasks: Task[]; /** Project steps with this date. */ steps: StepRef[] };
@@ -35,4 +35,14 @@ export function todayView(tasks: Task[], events: SubjectEvent[], today: string, 
   const todayPlan = plan(today);
   const overdueSteps = steps.filter((r) => r.step.due! < today);
   return { overdue, overdueSteps, today: todayPlan, upcoming };
+}
+
+/** A day as the Coming up card shows it: its weekday and date number for the little calendar chip, and a name ("Tomorrow", "Tuesday"). */
+export function dayChip(date: string, today: string): { weekday: string; n: number; name: string } {
+  const [y, m, d] = date.split('-').map(Number), day = new Date(y, m - 1, d);
+  const gap = Math.round((day.getTime() - parseKey(today).getTime()) / 86_400_000);
+  return {
+    weekday: day.toLocaleDateString(undefined, { weekday: 'short' }), n: d,
+    name: gap === 1 ? 'Tomorrow' : gap >= 2 && gap <= 6 ? day.toLocaleDateString(undefined, { weekday: 'long' }) : day.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  };
 }

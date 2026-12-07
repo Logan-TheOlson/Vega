@@ -1,13 +1,12 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { minuteNow } from './minute.svelte';
   import { clock, dayLine, status, wait } from './dayline';
   import type { SubjectEvent } from './model';
 
   /** A subject's day as a line, with what it is doing under it. */
   let { events, color, today, onopen }: { events: SubjectEvent[]; color: string; today: string; onopen: (eventId: string) => void } = $props();
 
-  let minute = $state(new Date().getHours() * 60 + new Date().getMinutes());
-  onMount(() => { const t = setInterval(() => { const d = new Date(); minute = d.getHours() * 60 + d.getMinutes(); }, 30_000); return () => clearInterval(t); });
+  const minute = $derived(minuteNow());
 
   const line = $derived(dayLine(events, today, minute));
   const seed = Math.random(); // (which closing line: chosen each time the page is shown, and kept while it is)
