@@ -23,6 +23,8 @@ export const QUOTES: Quote[] = [
   { text: 'Look up at the stars and not down at your feet.', by: 'Stephen Hawking' },
   { text: 'If I have seen further, it is by standing on the shoulders of giants.', by: 'Isaac Newton' },
   { text: 'We especially need imagination in science.', by: 'Maria Mitchell' },
+  { text: 'Do not look at stars as bright spots only. Try to take in the vastness of the universe.', by: 'Maria Mitchell' },
+  { text: 'There is stardust in your veins. We are literally, ultimately children of the stars.', by: 'Jocelyn Bell Burnell' },
   { text: 'That\'s one small step for man, one giant leap for mankind.', by: 'Neil Armstrong' },
   { text: 'Magnificent desolation.', by: 'Buzz Aldrin, on the Moon' },
   { text: 'I see Earth! It is so beautiful!', by: 'Yuri Gagarin' },
