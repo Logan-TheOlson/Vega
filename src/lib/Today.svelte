@@ -44,9 +44,9 @@
 
 {#snippet stepRow(r: StepRef, showDue: boolean)}
   {@const s = store.subject(r.task.subjectId)}
-  <li class="task" class:done={r.step.done}>
+  <li class="task" data-id={r.step.id} class:done={r.step.done} class:completing={completion.animating(r.step.id)} class:leaving={completion.leaving(r.step.id)} class:arriving={completion.arriving(r.step.id)}>
     <div class="trow">
-      <input type="checkbox" checked={r.step.done} onchange={() => store.toggleStep(r.task, r.step)} aria-label="Step done" />
+      <input type="checkbox" checked={r.step.done || completion.animating(r.step.id)} onchange={() => completion.checkStep(r.task, r.step)} aria-label="Step done" />
       <button class="tmain" onclick={() => onopen(r.task.subjectId, r.task.id)}>
         <span class="title">{r.step.title}</span>
         <span class="subtitle">Step of {r.task.title}</span>

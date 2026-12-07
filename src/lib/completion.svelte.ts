@@ -1,5 +1,5 @@
 import { tick } from 'svelte';
-import { store, type Task } from './store.svelte';
+import { store, type Step, type Task } from './store.svelte';
 
 const STRIKE_MS = 420; // time for the strike-through to draw (and a short pause)
 const LEAVE_MS = 460; // slide-out and collapse
@@ -44,10 +44,14 @@ export class Completion {
   }
 
   /** `neighbor`: the row to focus afterwards when this one leaves the list. */
-  check(t: Task, neighbor: string | null = null) {
+  check(t: Task, neighbor: string | null = null) { this.#run(t, () => store.toggleTask(t), neighbor); }
+  /** A project's step ticked off (its row has the step's id as its `data-id`). */
+  checkStep(task: Task, step: Step) { this.#run(step, () => store.toggleStep(task, step), null); }
+
+  #run(t: { id: string; done: boolean }, commit: () => void, neighbor: string | null) {
     if (this.animating(t.id)) return this.cancel(t.id); // ticked again mid-animation: change of mind
     // Unticking, or a row being edited: the strike-through simply animates by itself.
-    if (t.done || this.#isOpen(t.id) || reduceMotion()) return store.toggleTask(t);
+    if (t.done || this.#isOpen(t.id) || reduceMotion()) return commit();
 
     const hadFocus = !!this.#rowEl(t.id)?.contains(document.activeElement);
     this.phase[t.id] = 'strike';
@@ -56,7 +60,7 @@ export class Completion {
       if (row) { row.style.height = `${row.offsetHeight}px`; void row.offsetHeight; } // fix the height so it can animate to 0
       this.phase[t.id] = 'leave';
       const second = setTimeout(async () => {
-        store.toggleTask(t);
+        commit();
         this.#timers.delete(t.id);
         delete this.phase[t.id];
         await tick();
