@@ -1,26 +1,20 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { clock, dayLine, soon, type Upcoming } from './dayline';
-  import { formatDue, type SubjectEvent } from './model';
+  import { clock, dayLine, status, wait } from './dayline';
+  import type { SubjectEvent } from './model';
 
-  /** A subject's day as a line, with the dates still to come under it. */
+  /** A subject's day as a line, with what it is doing under it. */
   let { events, color, today, onopen }: { events: SubjectEvent[]; color: string; today: string; onopen: (eventId: string) => void } = $props();
 
   let minute = $state(new Date().getHours() * 60 + new Date().getMinutes());
   onMount(() => { const t = setInterval(() => { const d = new Date(); minute = d.getHours() * 60 + d.getMinutes(); }, 30_000); return () => clearInterval(t); });
 
   const line = $derived(dayLine(events, today, minute));
+  const now = $derived(status(line.blocks, today, minute));
   const hour = (h: number) => `${h % 12 || 12}${h < 12 || h === 24 ? 'a' : 'p'}`;
 </script>
 
-{#snippet item(n: Upcoming)}
-  <button class="dl-next" onclick={() => onopen(n.id)} title="Open {n.title}">
-    <i style:background={n.color ?? color}></i><b>{n.title}</b>
-    <span>{soon(n, today, minute) ?? `${formatDue(n.date)}${n.start !== null ? ` · ${clock(n.start)}` : ''}`}</span>
-  </button>
-{/snippet}
-
-{#if line}
+{#if events.length}
   <div class="dl">
     <div class="dl-row">
       <span>{hour(line.from)}</span>
@@ -33,9 +27,13 @@
       </div>
       <span>{hour(line.to)}</span>
     </div>
-    {#each line.next.slice(0, 1) as n (n.key)}{@render item(n)}{/each}
-    {#if line.next.length > 1}
-      <div class="dl-more">{#each line.next.slice(1) as n (n.key)}{@render item(n)}{/each}</div>
+    {#if now.done}
+      <div class="dl-text quiet">{now.done}</div>
+    {:else}
+      <button class="dl-text" onclick={() => onopen((now.now ?? now.next)!.id)} title="Open {(now.now ?? now.next)!.title}">
+        {#if now.now}In <b>{now.now.title}</b>{#if now.next}, then {wait(now.next.in)} to <b>{now.next.title}</b>{:else}, then {now.after}{/if}
+        {:else if now.next}{wait(now.next.in)} to <b>{now.next.title}</b>{/if}
+      </button>
     {/if}
   </div>
 {/if}
