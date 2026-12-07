@@ -137,4 +137,7 @@
       <div class="editor empty">Select or create a note</div>
     {/if}
   </div>
+  {#if active}
+    <div class="save-state" aria-live="polite"><span class:err={store.saveStatus === 'error'} class:busy={store.saveStatus === 'saving' || (store.saveStatus === 'pending' && store.saveNotesAtOnce)}>{store.saveStatus === 'error' ? 'Not saved' : store.saveStatus === 'saved' ? 'Saved' : store.saveStatus === 'pending' && !store.saveNotesAtOnce ? 'Not saved yet' : 'Saving…'}</span></div>
+  {/if}
 </section>

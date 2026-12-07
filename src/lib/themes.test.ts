@@ -71,3 +71,22 @@ describe('heading colors', () => {
     expect(normalizeColors({ accent: '#abcdef', h1: '#123456' }).h1).toBe('#123456');
   });
 });
+
+describe('readable headings and bold', () => {
+  it('gives every theme six different, readable heading colors', async () => {
+    const { contrast } = await import('./color');
+    for (const t of THEMES) {
+      const c = t.colors, hs = [c.h1, c.h2, c.h3, c.h4, c.h5, c.h6];
+      expect(new Set(hs).size, t.id).toBe(6);
+      hs.forEach((h, i) => expect(contrast(h, c.bg), `${t.id} h${i + 1}`).toBeGreaterThanOrEqual(3.4));
+    }
+  });
+  it('colors bold text with the accent, deepened only as far as it needs to read', async () => {
+    const { contrast } = await import('./color');
+    for (const t of THEMES) {
+      const v = cssVars(t.colors, t.light)['--strong'];
+      expect(contrast(v, t.colors.bg), t.id).toBeGreaterThanOrEqual(4.4);
+      if (contrast(t.colors.accent, t.colors.bg) >= 4.5) expect(v, t.id).toBe(t.colors.accent);
+    }
+  });
+});

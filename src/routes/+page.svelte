@@ -153,10 +153,10 @@
     if (e.ctrlKey && e.shiftKey && e.altKey && e.key.toLowerCase() === 'p') { e.preventDefault(); togglePinchDebug(); }
     // Ctrl/Cmd+Shift+F searches everything.
     if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'f') { e.preventDefault(); searching ? (searching = false) : startSearch(); }
-    // Ctrl/Cmd+Z undoes the last delete, unless you're typing (where it undoes text as usual).
+    // Ctrl/Cmd+Z undoes the last delete, tick or move anywhere in the app, unless you're typing (where it undoes text as usual).
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
       const el = e.target as HTMLElement;
-      if (el.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (el.closest('input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, select, [contenteditable="true"]')) return; // (a tick box that was just clicked still has the focus)
       if (store.undo()) e.preventDefault();
     }
   }

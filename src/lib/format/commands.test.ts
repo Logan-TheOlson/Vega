@@ -31,6 +31,21 @@ const run = (marked: string, cmd: (s: EditorState) => Spec) => {
   return spec ? show(s.update(spec).state) : null;
 };
 
+describe('stepping out of a mark with its shortcut', () => {
+  it('moves past the closing marker when the cursor is at the end of marked text', () => {
+    expect(run('a **bold|** b', toggleBold)).toBe('a **bold**| b');
+    expect(run('a *it|* b', toggleItalic)).toBe('a *it*| b');
+    expect(run('a ~~gone|~~ b', toggleStrike)).toBe('a ~~gone~~| b');
+    expect(run('a <u>under|</u> b', toggleUnderline)).toBe('a <u>under</u>| b');
+  });
+  it('still removes the mark from a word when the cursor is inside it', () => {
+    expect(run('a **bo|ld** b', toggleBold)).toBe('a bo|ld b');
+  });
+  it('steps out of the italic of bold italic text, leaving the bold', () => {
+    expect(run('a ***both|*** b', toggleItalic)).toBe('a ***both*|** b');
+  });
+});
+
 describe('bold, italic, strike, underline', () => {
   it('wraps the selection and keeps it selected', () => {
     expect(run('a [bc] d', toggleBold)).toBe('a **[bc]** d');

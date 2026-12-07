@@ -1,3 +1,6 @@
+import { hexToRgb, readable, turnHue } from './color';
+export { hexToRgb };
+
 /** The colors that make up a theme, with the name shown for each in Settings. Every key becomes the CSS variable --key. */
 export const BASE_KEYS = [
   ['bg', 'Background'], ['glow', 'Background glow'], ['panel', 'Panels'], ['surface', 'Raised surface'], ['raise', 'Cards'],
@@ -14,9 +17,15 @@ export type ThemeKey = (typeof THEME_KEYS)[number][0];
 export type Colors = Record<ThemeKey, string>;
 type BaseColors = Record<(typeof BASE_KEYS)[number][0], string>;
 
-/** Headings take their colors from the theme's own palette, so they suit it. */
-const headingsFor = (c: BaseColors): Record<(typeof HEADING_KEYS)[number][0], string> =>
-  ({ h1: c.accent, h2: c.accent2, h3: c.danger, h4: c.due, h5: c.muted, h6: c.text });
+/**
+ * Headings take their colors from the theme's own palette, so they suit it, and each level is its own color so they stand apart:
+ * the first three are the theme's accent, second accent and danger colors, the next three are the accent turned around the color wheel.
+ * Each is made no dimmer than it takes to read on the background (big headings a little less than small ones).
+ */
+const headingsFor = (c: BaseColors): Record<(typeof HEADING_KEYS)[number][0], string> => {
+  const big = (x: string) => readable(x, c.bg, 3.5), small = (x: string) => readable(x, c.bg, 4.5);
+  return { h1: big(c.accent), h2: big(c.accent2), h3: small(c.danger), h4: small(turnHue(c.accent, 150)), h5: small(turnHue(c.accent, 210)), h6: small(turnHue(c.accent, 90)) };
+};
 const withHeadings = (c: BaseColors): Colors => ({ ...c, ...headingsFor(c) });
 
 export interface Theme { id: string; name: string; light: boolean; colors: Colors }
@@ -113,10 +122,6 @@ export function normalizeColors(raw: unknown, base: Colors = DEFAULT_THEME.color
   return out;
 }
 
-export function hexToRgb(hex: string): [number, number, number] {
-  const n = parseInt(hex.slice(1), 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
 
 /** The CSS variables for a set of colors: --key as written, --key-rgb as "r, g, b" (for see-through uses), plus the scheme. */
 export function cssVars(colors: Colors, light: boolean): Record<string, string> {
@@ -129,6 +134,7 @@ export function cssVars(colors: Colors, light: boolean): Record<string, string> 
   // The background a step darker (toward the text color on light themes, toward black on dark ones), for what should sit back.
   const bg = hexToRgb(colors.bg), to = light ? hexToRgb(colors.text) : [0, 0, 0], amount = light ? 0.13 : 0.4;
   vars['--shade'] = `rgb(${bg.map((v, i) => Math.round(v + (to[i] - v) * amount)).join(', ')})`;
+  vars['--strong'] = readable(colors.accent, colors.bg, 4.5); // bold text: the accent color, a little deeper where the theme's own is too pale to read
   vars['--scheme'] = light ? 'light' : 'dark';
   vars['--stars'] = light ? '0' : '.7';
   return vars;

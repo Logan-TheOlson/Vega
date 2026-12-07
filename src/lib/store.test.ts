@@ -38,7 +38,7 @@ describe('undo', () => {
     expect(store.toast?.message).toBe('Task deleted');
     expect(store.undo()).toBe(true);
     expect(titles()).toEqual(['a', 'b', 'c', 'd']);
-    expect(store.toast).toBeNull();
+    expect(store.toast?.message).toBe('Undone');
   });
 
   it('restores cleared completed tasks to their old positions', () => {
@@ -98,19 +98,35 @@ describe('undo', () => {
     expect(store.notes.map((x) => x.title)).toEqual(['Keep me']);
   });
 
-  it('only the most recent delete can be undone', () => {
+  it('undoes deletes one at a time, most recent first', () => {
     store.removeTask(store.tasks[0].id); // a
     store.removeTask(store.tasks[0].id); // b
     store.undo();
     expect(titles()).toEqual(['b', 'c', 'd']);
+    store.undo();
+    expect(titles()).toEqual(['a', 'b', 'c', 'd']);
     expect(store.undo()).toBe(false);
   });
 
-  it('the toast disappears by itself', () => {
+  it('still undoes after the message has gone', () => {
     store.removeTask(store.tasks[0].id);
     vi.advanceTimersByTime(6100);
     expect(store.toast).toBeNull();
-    expect(store.undo()).toBe(false);
+    expect(store.undo()).toBe(true);
+    expect(titles()).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  it('undoes ticking a task, and ticking a step', () => {
+    store.toggleTask(store.tasks[0]);
+    expect(store.tasks[0].done).toBe(true);
+    store.undo();
+    expect(store.tasks[0].done).toBe(false);
+    const t = store.tasks[1];
+    store.addStep(t, 'one');
+    store.toggleStep(t, t.steps![0]);
+    expect([t.steps![0].done, t.done]).toEqual([true, true]);
+    store.undo();
+    expect([t.steps![0].done, t.done]).toEqual([false, false]);
   });
 });
 

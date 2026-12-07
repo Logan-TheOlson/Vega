@@ -105,7 +105,7 @@
   const listItems = $derived<Item[]>([
     { label: 'Dot list', glyph: '•', hint: 'Ctrl+Shift+8', on: active.bullet === '-', run: () => run('bullet', '-') },
     { label: 'Star list', glyph: '✦', on: active.bullet === '*', run: () => run('bullet', '*') },
-    { label: 'Dash list', glyph: '–', on: active.bullet === '+', run: () => run('bullet', '+') },
+    { label: 'Square list', glyph: '■', on: active.bullet === '+', run: () => run('bullet', '+') },
     { label: 'Numbered list', glyph: '1.', hint: 'Ctrl+Shift+7', on: active.numbered === '.', run: () => run('numbered', '.') },
     { label: 'Lettered list', glyph: 'a)', on: active.numbered === ')', run: () => run('numbered', ')') },
     { label: 'Checklist', icon: 'check', hint: 'Ctrl+Shift+9', on: active.block === 'check', run: () => run('block', 'check') },

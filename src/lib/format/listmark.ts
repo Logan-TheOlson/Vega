@@ -1,9 +1,9 @@
 /**
  * How list markers are drawn. A note stores plain Markdown markers, and the editor shows them as nicer ones:
- * `-` dots, `*` stars and `+` dashes for bullets; `1.` and `1)` for numbers. Deeper levels change the look.
+ * `-` dots, `*` stars and `+` squares for bullets; `1.` and `1)` for numbers. Deeper levels change the look.
  */
 
-const BULLETS: Record<string, string[]> = { '-': ['•', '◦', '▪'], '*': ['✦', '✧', '⋆'], '+': ['–', '–', '–'] };
+const BULLETS: Record<string, string[]> = { '-': ['•', '◦', '▪'], '*': ['✦', '✧', '⋆'], '+': ['■', '□', '▫'] };
 
 /** The mark for a bullet written with `marker`, at a nesting level (0 is the top). */
 export const bulletGlyph = (marker: string, level: number): string => (BULLETS[marker] ?? BULLETS['-'])[level % 3];
@@ -32,4 +32,10 @@ const FORMS: Record<string, ((n: number) => string)[]> = {
 /** The mark for item number `n` written with `1.` or `1)`, at a nesting level (0 is the top). */
 export function numberMark(n: number, delimiter: string, level: number): string {
   return FORMS[delimiter === ')' ? ')' : '.'][level % 3](n) + delimiter;
+}
+
+/** Typing `a.` (or `b.`…) then a space at the start of a line starts a lettered list: the `)` form shows a), b), … */
+export function letterStart(before: string): { from: number; marker: string } | null {
+  const m = /^(\s*)([a-z])\.$/.exec(before);
+  return m ? { from: m[1].length, marker: `${m[2].charCodeAt(0) - 96})` } : null;
 }

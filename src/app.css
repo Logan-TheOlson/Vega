@@ -88,6 +88,11 @@ input[type='checkbox']:focus-visible { outline: 2px solid var(--accent); outline
 
 
 .notes-body { display: flex; min-height: 240px; }
+/* "Saving… / Saved" at the bottom right of the note: it rests at the foot of the panel and stays in view while the note scrolls */
+.save-state { position: sticky; bottom: 6px; z-index: 6; align-self: flex-end; height: 0; pointer-events: none; }
+.save-state > span { position: absolute; right: 4px; bottom: 0; padding: 3px 10px; border-radius: 999px; font-size: .74rem; color: var(--muted); background: color-mix(in srgb, var(--bg) 85%, transparent); border: 1px solid var(--line); transition: color .2s var(--ease); }
+.save-state > span.busy { color: var(--accent); }
+.save-state > span.err { color: var(--danger); border-color: var(--danger); }
 .notes-body > .editor { flex: 1; min-width: 0; }
 .nhead { display: flex; align-items: center; gap: 8px; }
 .nhead .ntitle { flex: 1; min-width: 0; }
@@ -121,6 +126,7 @@ input[type='checkbox']:focus-visible { outline: 2px solid var(--accent); outline
   border: 0; color: var(--muted); opacity: 0; border-radius: 7px; font-size: 1rem;
 }
 .subrow:hover .more, .more:focus-visible, .more.open { opacity: 1; }
+.subrow .more:active:not(:disabled) { transform: translateY(-50%); } /* (pressing must not drop the button's centering: the general press effect would replace it with a plain shrink) */
 .more:hover { color: var(--text); background: rgba(var(--accent-rgb), .12); }
 .subrow:hover .subitem .badge { visibility: hidden; }
 .menu {
@@ -537,7 +543,7 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .cm-math-rendered, .cm-math-popup { counter-reset: katexEqnNo mmlEqnNo; }
 /* wide enough that the equation numbers at the right edge don't land on top of the equation */
 .cm-math-popup { min-width: min(280px, 70vw); }
-.cm-tooltip:has(.cm-math-popup) { margin-top: 10px; }
+.cm-tooltip:has(.cm-math-popup) { margin: 10px 0; }
 .cm-hr { background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat; }
 
 /* Snippets editor */

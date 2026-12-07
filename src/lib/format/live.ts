@@ -16,7 +16,7 @@ import {
 import { touchesSelection } from './focus';
 import { imageFiles, type NoteImages } from './image';
 import { IMAGE_SRC, splitAlt, withWidth } from '../images';
-import { bulletGlyph, numberMark } from './listmark';
+import { bulletGlyph, letterStart, numberMark } from './listmark';
 import { effectiveAlign, lineAlign, scanInline, styleString, TAG_CSS } from './inline';
 
 export type RichTextOptions = {
@@ -30,6 +30,7 @@ export type RichTextOptions = {
 
 const touches = touchesSelection;
 const inMath = (math: MathRange[], from: number, to: number) => math.some((m) => from >= m.from && to <= m.to);
+const inCode = (n: string) => n === 'InlineCode' || n === 'CodeText' || n === 'FencedCode' || n === 'CodeBlock';
 const SAFE_IMAGE = /^(?:data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+)$/;
 
 class CheckboxWidget extends WidgetType {
@@ -161,7 +162,7 @@ function build(view: EditorView, opts: RichTextOptions): DecorationSet {
       if (lm) {
         const at = line.from + lm[1].length;
         const len = lm[0].length - lm[1].length - 1;
-        if (tree.resolveInner(at, 1).name === 'ListMark' && !touches(state, at, at + len)) {
+        if (!inMath(math, at, at + len) && !inCode(tree.resolveInner(at, 1).name) && !touches(state, at, at + len)) {
           const level = Math.floor(lm[1].length / 2);
           const text = lm[3] ? numberMark(Number(lm[2]), lm[3], level) : bulletGlyph(lm[2], level);
           out.push(Decoration.replace({ widget: new MarkWidget(text) }).range(at, at + len));
@@ -360,6 +361,16 @@ function pictures(opts: RichTextOptions) {
   });
 }
 
+/** `a. ` at the start of a line becomes a lettered list item. */
+const letterLists = EditorView.inputHandler.of((view, from, to, text) => {
+  if (text !== ' ' || from !== to) return false;
+  const line = view.state.doc.lineAt(from);
+  const hit = letterStart(view.state.sliceDoc(line.from, from));
+  if (!hit) return false;
+  view.dispatch({ changes: { from: line.from + hit.from, to: from, insert: `${hit.marker} ` }, userEvent: 'input.type' });
+  return true;
+});
+
 export function richText(opts: RichTextOptions): Extension[] {
-  return [plugin(opts), openLinks, pictures(opts), Prec.high(formatKeymap(opts)), tabKeys];
+  return [letterLists, plugin(opts), openLinks, pictures(opts), Prec.high(formatKeymap(opts)), tabKeys];
 }

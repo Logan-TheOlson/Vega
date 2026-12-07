@@ -30,6 +30,8 @@ class Store {
   attachments = $state<Attachment[]>([]);
   loaded = $state(false);
   error = $state('');
+  /** Where saving stands, for the note's "Saving…" / "Saved" label: changes waiting, being written, all on disk, or failed. */
+  saveStatus = $state<'saved' | 'pending' | 'saving' | 'error'>('saved');
   toast = $state<Toast | null>(null);
   #toastTimer: ReturnType<typeof setTimeout> | undefined;
   #toastId = 0;
@@ -237,6 +239,7 @@ class Store {
     this.adoptStrays();
     if (!this.loaded || this.#readOnly) return;
     this.#dirty = true;
+    this.saveStatus = 'pending';
     clearTimeout(this.#timer);
     this.#timer = setTimeout(() => this.flush(), 300);
   }
@@ -246,6 +249,7 @@ class Store {
     clearTimeout(this.#timer);
     if (!this.#dirty || this.#readOnly) return true;
     this.#dirty = false;
+    this.saveStatus = 'saving';
     try {
       await this.#serial(async () => {
         const snap = this.#snapshot();
@@ -267,10 +271,12 @@ class Store {
         this.#dirs = new Map(dirs);
       });
       this.error = '';
+      if (!this.#dirty) this.saveStatus = 'saved'; // (edits made while writing are still waiting)
       this.#schedulePrune();
       return true;
     } catch (e) {
       this.#dirty = true;
+      this.saveStatus = 'error';
       this.error = `Could not save: ${e}`;
       return false;
     }
@@ -306,8 +312,10 @@ class Store {
 
   // ---- Toasts and undo ----
 
+  /** Shows a message. One with an action (Undo) also goes on the undo stack, so Ctrl+Z still reverses it after the message has gone. */
   showToast(message: string, action?: Toast['action'], ms = 6000) {
     clearTimeout(this.#toastTimer);
+    if (action) this.pushUndo(action.run);
     this.toast = { id: ++this.#toastId, message, action };
     this.#toastTimer = setTimeout(() => (this.toast = null), ms);
   }
@@ -315,23 +323,17 @@ class Store {
     clearTimeout(this.#toastTimer);
     this.toast = null;
   }
-  /** Runs the visible toast's action (Undo), if it has one. Returns whether anything ran. */
+  /** Reverses the most recent undoable change (a delete, a tick, an add, a move…), however long ago in this session. Returns whether anything ran. */
   undo(): boolean {
-    const a = this.toast?.action;
-    if (a) {
-      this.dismissToast();
-      a.run();
-      return true;
-    }
-    // no Undo toast showing: step back through quieter changes (drags, repeat edits)
     const run = this.#undoStack.pop();
     if (!run) return false;
+    this.dismissToast();
     run();
     this.showToast('Undone', undefined, 1500);
     return true;
   }
   #undoStack: (() => void)[] = [];
-  /** Registers how to reverse a change that has no Undo toast; Ctrl+Z runs the most recent one. */
+  /** Registers how to reverse a change; Ctrl+Z runs the most recent one. (Messages with an Undo button register themselves.) */
   pushUndo(run: () => void) {
     this.#undoStack.push(run);
     if (this.#undoStack.length > 50) this.#undoStack.shift();
@@ -629,6 +631,11 @@ class Store {
 
   /** Ticks a step. Finishing the last one finishes the project; un-ticking one reopens a finished project. */
   toggleStep(t: Task, s: Step) {
+    const was = { step: s.done, task: t.done };
+    this.#flipStep(t, s);
+    this.pushUndo(() => { s.done = was.step; t.done = was.task; this.save(); });
+  }
+  #flipStep(t: Task, s: Step) {
     s.done = !s.done;
     if (s.done && t.steps!.every((x) => x.done)) t.done = true;
     else if (!s.done) t.done = false;
@@ -664,6 +671,11 @@ class Store {
    * removes that occurrence again (unless it has already been completed itself).
    */
   toggleTask(t: Task) {
+    const shown = this.#toastId;
+    this.#flipTask(t);
+    if (this.#toastId === shown) this.pushUndo(() => this.#flipTask(t)); // (a repeat's message already has its own Undo)
+  }
+  #flipTask(t: Task) {
     t.done = !t.done;
     if (t.done && t.repeat) this.#spawnNext(t);
     else if (!t.done && t.nextId) this.#dropSpawned(t);
@@ -674,7 +686,7 @@ class Store {
     const due = nextOccurrence(t.repeat!, t.due, ymd(new Date()));
     if (t.repeat!.until && due > t.repeat!.until) {
       // The series has reached its end date: this was the last occurrence.
-      this.showToast(`That was the last one: the repeat ends ${formatDue(t.repeat!.until)}`, { label: 'Undo', run: () => this.toggleTask(t) });
+      this.showToast(`That was the last one: the repeat ends ${formatDue(t.repeat!.until)}`, { label: 'Undo', run: () => this.#flipTask(t) });
       return;
     }
     const next: Task = {
@@ -683,7 +695,7 @@ class Store {
     };
     this.tasks.unshift(next);
     t.nextId = next.id;
-    this.showToast(`Repeats: next one is due ${formatDue(due)}`, { label: 'Undo', run: () => this.toggleTask(t) });
+    this.showToast(`Repeats: next one is due ${formatDue(due)}`, { label: 'Undo', run: () => this.#flipTask(t) });
   }
   #dropSpawned(t: Task) {
     const id = t.nextId;
@@ -722,7 +734,7 @@ class Store {
   touchNote(n: Note) {
     n.updated = Date.now();
     if (this.saveNotesAtOnce) this.save();
-    else if (this.loaded && !this.#readOnly) this.#dirty = true;
+    else if (this.loaded && !this.#readOnly) { this.#dirty = true; this.saveStatus = 'pending'; }
   }
   /** Set from the Saving setting: note edits are saved after a short pause (otherwise on close and at an interval). */
   saveNotesAtOnce = true;

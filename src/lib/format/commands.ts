@@ -88,6 +88,15 @@ function withChanges(state: EditorState, changes: ChangeSpec[]): Spec {
 const countBack = (s: string, ch: string) => { let n = 0; while (n < s.length && s[s.length - 1 - n] === ch) n++; return n; };
 const countFwd = (s: string, ch: string) => { let n = 0; while (n < s.length && s[n] === ch) n++; return n; };
 
+/** Where the cursor goes to step out of a mark it is at the end of, or null when it is not (so the shortcut unmarks the word instead). */
+function leaveMark(state: EditorState, ps: Piece[], close: string, present: (before: string, after: string) => number): Spec | null {
+  const r = state.selection.main;
+  if (!r.empty || state.selection.ranges.length !== 1 || ps.length !== 1 || ps[0].to !== r.head) return null;
+  const line = state.doc.lineAt(r.head), before = line.text.slice(0, ps[0].from - line.from), after = line.text.slice(r.head - line.from);
+  if (!present(before, after) || !after.startsWith(close)) return null;
+  return { selection: { anchor: r.head + close.length }, userEvent: 'select' };
+}
+
 /** Toggles a marker around the selection (or the word at the cursor). `*` is bold with 2 and italic with 1. */
 function toggleMarker(state: EditorState, open: string, close: string, present: (before: string, after: string) => number): Spec {
   const ps = pieces(state);
@@ -96,6 +105,9 @@ function toggleMarker(state: EditorState, open: string, close: string, present: 
     const r = state.selection.main;
     return { changes: { from: r.from, insert: open + close }, selection: { anchor: r.from + open.length }, userEvent: 'input.format' };
   }
+  // At the end of text that is already marked (the cursor just before the closing marker), the shortcut steps out of it, as in a word processor, to carry on typing plain text.
+  const exit = leaveMark(state, ps, close, present);
+  if (exit) return exit;
   // switch off only if every piece already has it
   const all = ps.every((p) => {
     const line = state.doc.lineAt(p.from);
@@ -132,6 +144,8 @@ function toggleTag(state: EditorState, tag: SimpleTag): Spec {
     const line = state.doc.lineAt(p.from);
     return line.text.slice(0, p.from - line.from).endsWith(open) && line.text.slice(p.to - line.from).startsWith(close);
   };
+  const exit = leaveMark(state, ps, close, (b, a) => (b.endsWith(open) && a.startsWith(close) ? 1 : 0));
+  if (exit) return exit;
   const all = ps.every(has);
   const changes: ChangeSpec[] = [];
   for (const p of ps) {

@@ -106,11 +106,19 @@ const mathPopup = StateField.define<Tooltip | null>({
       pos: ctx.range.to,
       above: false,
       arrow: false,
-      create: () => {
+      create: (view) => {
         const dom = document.createElement('div');
         dom.className = 'cm-math-popup';
         dom.innerHTML = renderMath(src, true);
-        return { dom };
+        return {
+          dom,
+          // Placed against the whole formula (its first line to its last), so that above or below it, the preview never lies over its own source.
+          getCoords: (p: number) => {
+            const r = view.state.field(mathRanges).find((x) => p >= x.from && p <= x.to);
+            const a = view.coordsAtPos(r ? r.from : p), b = view.coordsAtPos(r ? r.to : p);
+            return a && b ? { left: Math.min(a.left, b.left), right: Math.max(a.right, b.right), top: Math.min(a.top, b.top), bottom: Math.max(a.bottom, b.bottom) } : (a ?? b ?? { left: 0, right: 0, top: 0, bottom: 0 });
+          }
+        };
       }
     };
   },
@@ -127,7 +135,7 @@ const markdownStyle = HighlightStyle.define([
   { tag: tags.heading4, fontWeight: '600', color: 'var(--h4)' },
   { tag: tags.heading5, fontWeight: '600', color: 'var(--h5)' },
   { tag: tags.heading6, fontWeight: '600', color: 'var(--h6)' },
-  { tag: tags.strong, fontWeight: '700' },
+  { tag: tags.strong, fontWeight: '700', color: 'var(--strong)' },
   { tag: tags.emphasis, fontStyle: 'italic' },
   { tag: tags.strikethrough, textDecoration: 'line-through' },
   { tag: tags.monospace, fontFamily: 'ui-monospace, monospace', background: 'rgba(var(--accent-rgb), .12)', borderRadius: '4px' },
