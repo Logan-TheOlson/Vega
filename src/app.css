@@ -409,10 +409,10 @@ input[type='time']::-webkit-calendar-picker-indicator { display: none; }
 
 /* Add bar */
 .qa { margin-bottom: 8px; }
-.qa-bar { display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+.qa-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 8px 6px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
 .qa-bar:focus-within { border-color: var(--accent); }
 .qa-plus { color: var(--accent); font-size: 1.1rem; }
-.qa-bar input { flex: 1; min-width: 0; padding: 8px 4px; background: transparent; border: 0; outline: none; font-size: .98rem; }
+.qa-bar input { flex: 1 1 140px; min-width: 0; padding: 8px 4px; background: transparent; border: 0; outline: none; font-size: .98rem; }
 .qa-preview { display: flex; align-items: center; gap: 12px; padding: 4px 6px 0; font-size: .82rem; }
 .hub-head .qa-preview { position: absolute; top: 100%; left: 0; right: 0; }
 .qa-kinds { display: inline-flex; gap: 2px; padding: 2px; background: var(--field); border: 1px solid var(--line); border-radius: 99px; }
@@ -778,9 +778,8 @@ button.primary.addbtn:hover { background: rgba(var(--accent-rgb), .12); border-c
 /* header: the stats fade back until you look at them */
 /* the add bar shows its kinds and Add button only while in use */
 .qa-bar { border-color: rgba(var(--line-rgb), .6); }
-.qa-kinds, .qa-bar > .primary { transition: opacity .15s; }
 .qa:not(:focus-within):has(input:placeholder-shown) .qa-kinds,
-.qa:not(:focus-within):has(input:placeholder-shown) .qa-bar > .primary { opacity: 0; pointer-events: none; }
+.qa:not(:focus-within):has(input:placeholder-shown) .qa-bar > .primary { display: none; } /* (hidden, not just faded: it would squeeze the box until it only said "A") */
 /* delete crosses on task rows appear on hover */
 .trow > .x { opacity: 0; transition: opacity .12s; }
 li.task:hover .trow > .x, .trow > .x:focus-visible { opacity: 1; }
