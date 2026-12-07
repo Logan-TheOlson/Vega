@@ -31,11 +31,8 @@
     ];
   });
   const labels = $derived(labelRow(items, width));
-  let openKey = $state<string | null>(null);
   const target = (id: string) => line.blocks.find((b) => b.id === id)?.subjectId ?? null;
 </script>
-
-<svelte:window onclick={() => (openKey = null)} onkeydown={(e) => e.key === 'Escape' && (openKey = null)} />
 
 <div class="hl">
   {#if now.done}
@@ -68,12 +65,10 @@
         <div class="hl-label" class:task={it.task} class:past={it.past} style:left="{l.left}px" style:width="{l.w}px" style:--c={it.color}>
           <button class="hl-name" onclick={() => it.subjectId && onopen(it.subjectId)}><b>{it.title}</b><span>{it.meta}</span></button>
           {#if l.more.length}
-            <button class="hl-more" aria-expanded={openKey === it.key} aria-label="{l.more.length} more" onclick={(e) => { e.stopPropagation(); openKey = openKey === it.key ? null : it.key; }}>+{l.more.length}</button>
-          {/if}
-          {#if openKey === it.key}
-            <ul class="hl-pop" class:flip={l.left + 230 > width} role="menu">
-              {#each [it, ...l.more].sort((a, b) => a.x - b.x) as m (m.key)}
-                <li><button role="menuitem" class:past={m.past} style:--c={m.color} onclick={() => { openKey = null; m.subjectId && onopen(m.subjectId); }}><i></i><b>{m.title}</b><span>{m.meta}</span></button></li>
+            <button class="hl-more" aria-label="{l.more.length} more: {l.more.map((m) => m.title).join(', ')}">+{l.more.length}</button>
+            <ul class="hl-pop" class:flip={l.left + 230 > width}>
+              {#each l.more as m (m.key)}
+                <li><button class:task={m.task} class:past={m.past} style:--c={m.color} onclick={() => m.subjectId && onopen(m.subjectId)}><b>{m.title}</b><span>{m.meta}</span></button></li>
               {/each}
             </ul>
           {/if}
