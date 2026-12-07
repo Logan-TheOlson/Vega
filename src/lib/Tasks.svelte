@@ -253,10 +253,9 @@
           {#if isProject(t)}
             {@const p = progress(t)}
             {@const st = status(t, today)}
-            <span class="pline">
+            <span class="pline" title={t.due ? `Project due ${formatDue(t.due)}` : undefined}>
               {#if p.total}<span class="pbar sm"><span style:width="{p.pct}%"></span></span><span>{p.done}/{p.total}</span>{:else}<span>No steps yet</span>{/if}
-              {#if t.due}<span>Project due {formatDue(t.due)}</span>{/if}
-              {#if st}<span class="pstat {st}">{STATUS_LABEL[st]}</span>{/if}
+              {#if st}<span class="pstat {st}">{STATUS_LABEL[st]}{#if st !== 'ok' && t.due} · due {formatDue(t.due)}{/if}</span>{/if}
             </span>
           {/if}
         </button>
@@ -265,7 +264,7 @@
           {#if t.repeat}<span class="rep" title={repeatLabel(t.repeat)} role="img" aria-label={repeatLabel(t.repeat)}>↻</span>{/if}
           {#if isProject(t) && !t.done && nextStep(t)?.due}
             {@const nd = nextStep(t)!.due!}
-            <span class="due" class:overdue={nd < today} title="When the next step is due">{formatDue(nd)}</span>
+            <span class="due stepdue" class:overdue={nd < today} title="When the next step is due"><small>step</small>{formatDue(nd)}</span>
           {:else if t.due && effGroup !== 'due'}<span class="due" class:overdue={overdue(t)}>{label(t)}</span>{/if}
         </span>
         <button class="x" onclick={() => store.removeTask(t.id)} aria-label="Delete task">✕</button>

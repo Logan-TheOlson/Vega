@@ -863,10 +863,12 @@ main > .today { min-width: 0; }
 .pbar { display: block; height: 6px; border-radius: 99px; background: rgba(var(--accent-rgb), .15); overflow: hidden; }
 .pbar > span { display: block; height: 100%; border-radius: 99px; background: var(--accent); transition: width .25s ease; }
 .pbar.sm { display: inline-block; width: 70px; height: 5px; vertical-align: middle; }
-.pline { display: flex; align-items: center; gap: 10px; margin-top: 3px; font-size: .78rem; color: var(--muted); flex-wrap: wrap; }
+.pline { display: flex; align-items: center; gap: 10px; margin-top: 3px; font-size: .78rem; color: var(--muted); white-space: nowrap; overflow: hidden; }
 .pstep { color: var(--accent); } /* the next step, told apart by colour (same weight and size as the name) */
-.pline .pstat { margin-left: auto; }
-.pstat { padding: 0 8px; border-radius: 99px; font-size: .72rem; border: 1px solid currentColor; }
+.pstat { display: inline-flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: .78rem; }
+.pstat::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.stepdue { display: inline-flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
+.stepdue small { font-size: .6rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .pstat.ok { color: #7be0a6; }
 .pstat.tight { color: #ffb86b; }
 .pstat.behind, .pstat.overdue { color: var(--danger); }
