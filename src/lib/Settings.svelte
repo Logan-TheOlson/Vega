@@ -5,6 +5,8 @@
   import { updater } from './update.svelte';
   import { AUTOSAVE_MINUTES } from './autosave';
   import { autosave } from './autosave.svelte';
+  import { typewriter } from './typewriter.svelte';
+  import { TYPEWRITER_MODES, TYPEWRITER_LABELS } from './typewriter';
   import { ask, open } from '@tauri-apps/plugin-dialog';
   import { store } from './store.svelte';
   import { layoutStore } from './layout.svelte';
@@ -148,6 +150,15 @@
     <h3>Math snippets</h3>
     <p class="muted set-note">Shortcuts that expand as you type math in notes: type a trigger and it becomes the replacement. {snippetStore.snippets.length} snippets.</p>
     <div class="set-actions"><button onclick={() => (showSnippets = true)}>Edit snippets…</button></div>
+  </div>
+  <div class="set-block">
+    <h3>Typing position</h3>
+    <p class="muted set-note">Keeps the line you are typing on at the top, middle or bottom of the note as you write. Scroll with the wheel or scrollbar to move freely; click in the text to start following again.</p>
+    <div class="set-actions">
+      {#each TYPEWRITER_MODES as m (m)}
+        <button class:on={typewriter.mode === m} aria-pressed={typewriter.mode === m} onclick={() => typewriter.set(m)}>{TYPEWRITER_LABELS[m]}</button>
+      {/each}
+    </div>
   </div>
   <div class="set-block">
     <h3>Saving</h3>

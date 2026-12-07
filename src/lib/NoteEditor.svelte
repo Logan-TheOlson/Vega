@@ -1,8 +1,10 @@
 <script lang="ts">
   import 'katex/dist/katex.min.css';
   import { redo, undo } from '@codemirror/commands';
-  import { EditorState } from '@codemirror/state';
+  import { EditorState, Transaction } from '@codemirror/state';
   import { EditorView } from '@codemirror/view';
+  import { typewriter } from './typewriter.svelte';
+  import { scrollDelta } from './typewriter';
   import { onDestroy } from 'svelte';
   import NoteToolbar from './NoteToolbar.svelte';
   import InkLayer from './InkLayer.svelte';
@@ -51,6 +53,48 @@
   const NONE: Active = { bullet: null, numbered: null, bold: false, italic: false, strike: false, underline: false, code: false, sup: false, sub: false, block: 'p', align: 'left', color: null, background: null, size: null, font: null };
   let active = $state<Active>(NONE);
 
+  /** The panel that scrolls the note: the nearest ancestor that can scroll vertically. */
+  function scroller(): HTMLElement | null {
+    for (let e = host?.parentElement ?? null; e; e = e.parentElement) {
+      const o = getComputedStyle(e).overflowY;
+      if (o === 'auto' || o === 'scroll') return e;
+    }
+    return null;
+  }
+  /** Scrolling by hand drops out of typewriter scrolling until the next click in the text. */
+  let free = false;
+  /** Typing, deleting and moving the caret with the keys: not what a figure or sketch writes into its own block while it is dragged. */
+  const byKeyboard = (t: Transaction) => {
+    const e = t.annotation(Transaction.userEvent);
+    return e === 'input' || e === 'select' || (!!e && /^(input\.(type|paste|complete)|delete)/.test(e));
+  };
+  /** While typing or moving the caret with the keys, keeps its line where Settings says. */
+  const keepInPlace = EditorView.updateListener.of((u) => {
+    const v = u.view;
+    if (typewriter.mode === 'off' || free || document.activeElement !== v.contentDOM || !u.transactions.some(byKeyboard)) return;
+    v.requestMeasure({
+      read: () => {
+        const box = scroller(), at = v.coordsAtPos(v.state.selection.main.head);
+        // (a caret taller than a few lines sits on a figure or sketch block: those are left where they are)
+        if (!box || !at || at.bottom - at.top > v.defaultLineHeight * 3) return null;
+        const r = box.getBoundingClientRect(), bar = (box.querySelector('.note-toolbar') as HTMLElement | null)?.offsetHeight ?? 0;
+        return { box, by: scrollDelta(typewriter.mode, at.top, at.bottom, r.top + bar, r.bottom), line: v.defaultLineHeight };
+      },
+      // a line or two moves at once; a longer way (after a click far from where typing was kept) glides
+      write: (m) => { if (m && m.by) m.box.scrollBy({ top: m.by, behavior: Math.abs(m.by) > m.line * 2 ? 'smooth' : 'instant' }); }
+    });
+  });
+  const leaveTypewriter = { wheel: () => (free = true), touchmove: () => (free = true), pointerdown: (e: Event) => { free = e.target === e.currentTarget; } };
+  $effect(() => {
+    const box = host && scroller();
+    if (!box) return;
+    // Touching the scrollbar or wheel frees the view; a press in the text (the editor) takes it back.
+    box.addEventListener('wheel', leaveTypewriter.wheel, { passive: true });
+    box.addEventListener('touchmove', leaveTypewriter.touchmove, { passive: true });
+    box.addEventListener('pointerdown', leaveTypewriter.pointerdown);
+    return () => { box.removeEventListener('wheel', leaveTypewriter.wheel); box.removeEventListener('touchmove', leaveTypewriter.touchmove); box.removeEventListener('pointerdown', leaveTypewriter.pointerdown); };
+  });
+
   $effect(() => {
     if (!host || view) return;
     view = new EditorView({
@@ -58,7 +102,7 @@
       state: EditorState.create({
         // svelte-ignore state_referenced_locally
         doc: value,
-        extensions: [inkExtension(() => layer?.moved()), ...noteExtensions({
+        extensions: [keepInPlace, inkExtension(() => layer?.moved()), ...noteExtensions({
           // svelte-ignore state_referenced_locally
           doc: value, snippets, onChange: (doc) => onchange(doc), placeholderText: 'Write something…  (try $x^2$, or type mk)',
           onRequestLink: () => (linkOpen = true),
@@ -135,7 +179,9 @@
   }
 </script>
 
-<div class="note-editor-wrap">
+<!-- A click in the empty room below the text puts the cursor after the last text. -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+<div class="note-editor-wrap" onclick={(e) => { if (e.target === e.currentTarget && view && !drawing) { view.focus(); view.dispatch({ selection: { anchor: view.state.doc.length } }); } }}>
   {#if drawing && layer}
     <InkBar bind:tool bind:penColor bind:hlColor canUndo={layer.undoable()} canRedo={layer.redoable()}
       onundo={() => layer?.undo()} onredo={() => layer?.redo()} ondone={() => (drawing = false)} />

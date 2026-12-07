@@ -1,5 +1,7 @@
 <script lang="ts">
   import Select from './Select.svelte';
+  import { typewriter } from './typewriter.svelte';
+  import { TYPEWRITER_MODES, type TypewriterMode } from './typewriter';
   import { inside } from './keys';
   import { floatBelow } from './float';
   import type { Active, Block } from './format/commands';
@@ -57,10 +59,11 @@
     table: 'M3 5h18v14H3z M3 10h18 M3 15h18 M9 5v14 M15 5v14',
     clear: 'M7 4h10 M12 4v6 M5 20h14 M8 20l6-10',
     divider: 'M3 12h18 M8 6h8 M8 18h8',
+    follow: 'M12 4v16 M8 8l4-4 4 4 M8 16l4 4 4-4',
     code: 'M8 7l-5 5 5 5 M16 7l5 5-5 5 M14 5l-4 14'
   };
 
-  type Menu = 'align' | 'list' | 'insert' | 'text' | 'highlight' | 'more';
+  type Menu = 'align' | 'list' | 'insert' | 'text' | 'highlight' | 'more' | 'follow';
   let bar = $state<HTMLDivElement>();
   let narrow = $state(false);
   $effect(() => {
@@ -82,7 +85,6 @@
   function openMenu(m: Menu) {
     pop = pop === m ? null : m;
     if (m === 'insert') insertMode = 'menu';
-    if (m === 'list') group = active.bullet || active.numbered || active.block === 'check' ? 'Bulleted list' : null;
   }
   // Ctrl+K from the editor opens the link box.
   $effect(() => {
@@ -99,16 +101,14 @@
   const keep = (e: Event) => e.preventDefault(); // pressing a button must not take the selection away from the note
 
   /** A menu entry: runs its action, then closes the menu and returns to the note. */
-  type Item = { label: string; icon?: keyof typeof ICON; glyph?: string; hint?: string; on?: boolean; run: () => void; /** Styles shown indented beneath it (they fold open). */ kids?: Item[] };
+  type Item = { label: string; icon?: keyof typeof ICON; glyph?: string; hint?: string; on?: boolean; run: () => void; };
   const listItems = $derived<Item[]>([
-    { label: 'Bulleted list', icon: 'bullet', hint: 'Ctrl+Shift+8', on: active.bullet !== null, run: () => run('bullet', active.bullet ?? '-'), kids: [
-      { label: 'Dot list', glyph: '•', on: active.bullet === '-', run: () => run('bullet', '-') },
-      { label: 'Star list', glyph: '✦', on: active.bullet === '*', run: () => run('bullet', '*') },
-      { label: 'Dash list', glyph: '–', on: active.bullet === '+', run: () => run('bullet', '+') },
-      { label: 'Numbered list', glyph: '1.', hint: 'Ctrl+Shift+7', on: active.numbered === '.', run: () => run('numbered', '.') },
-      { label: 'Lettered list', glyph: 'a)', on: active.numbered === ')', run: () => run('numbered', ')') },
-      { label: 'Checklist', icon: 'check', hint: 'Ctrl+Shift+9', on: active.block === 'check', run: () => run('block', 'check') }
-    ] },
+    { label: 'Dot list', glyph: '•', hint: 'Ctrl+Shift+8', on: active.bullet === '-', run: () => run('bullet', '-') },
+    { label: 'Star list', glyph: '✦', on: active.bullet === '*', run: () => run('bullet', '*') },
+    { label: 'Dash list', glyph: '–', on: active.bullet === '+', run: () => run('bullet', '+') },
+    { label: 'Numbered list', glyph: '1.', hint: 'Ctrl+Shift+7', on: active.numbered === '.', run: () => run('numbered', '.') },
+    { label: 'Lettered list', glyph: 'a)', on: active.numbered === ')', run: () => run('numbered', ')') },
+    { label: 'Checklist', icon: 'check', hint: 'Ctrl+Shift+9', on: active.block === 'check', run: () => run('block', 'check') },
     { label: 'Sub-item (indent)', icon: 'indent', hint: 'Tab', run: () => run('indent') },
     { label: 'Move out (outdent)', icon: 'outdent', hint: 'Shift+Tab', run: () => run('outdent') }
   ]);
@@ -118,6 +118,8 @@
     { label: 'Align right', icon: 'right', hint: 'Ctrl+R', on: active.align === 'right', run: () => run('align', 'right') },
     { label: 'Justify', icon: 'justify', hint: 'Ctrl+J', on: active.align === 'justify', run: () => run('align', 'justify') }
   ]);
+  const FOLLOW: Record<TypewriterMode, string> = { off: 'Off', top: 'Keep typing at the top', middle: 'Keep typing in the middle', bottom: 'Keep typing at the bottom' };
+  const followItems = $derived<Item[]>(TYPEWRITER_MODES.map((m) => ({ label: FOLLOW[m], on: typewriter.mode === m, run: () => typewriter.set(m) })));
   const FONTS = { serif: "Georgia, 'Times New Roman', serif", mono: "'JetBrains Mono', Menlo, Consolas, monospace" };
   const moreItems = $derived<Item[]>([
     { label: 'Underline', glyph: 'U', hint: 'Ctrl+U', on: active.underline, run: () => run('underline') },
@@ -131,8 +133,6 @@
     { label: 'Monospace font', glyph: '‹›', on: active.font === FONTS.mono, run: () => run('font', FONTS.mono) },
     { label: 'Clear all formatting', icon: 'clear', hint: 'Ctrl+\\', run: () => run('clear') }
   ]);
-  /** Which list kind is folded open in the Lists menu. */
-  let group = $state<string | null>(null);
   const pick = (item: Item) => { item.run(); pop = null; focus(); };
 
   const listIcon = $derived((active.block === 'number' ? 'number' : active.block === 'check' ? 'check' : 'bullet') as keyof typeof ICON);
@@ -173,9 +173,9 @@
   <button type="button" class="tb" title={label} aria-label={label} onmousedown={keep} onclick={() => { action(); focus(); }}>{@render icon(name)}</button>
 {/snippet}
 
-{#snippet row(it: Item, sub = false)}
-  <button type="button" role="menuitemcheckbox" aria-checked={!!it.on} class="tb-item" class:on={it.on} class:sub onmousedown={keep} onclick={() => pick(it)}>
-    <span class="tb-item-icon">{#if it.icon}{@render icon(it.icon)}{:else}<span class="g g-{it.glyph}">{it.glyph}</span>{/if}</span>
+{#snippet row(it: Item)}
+  <button type="button" role="menuitemcheckbox" aria-checked={!!it.on} class="tb-item" class:on={it.on} class:plain={!it.icon && !it.glyph} onmousedown={keep} onclick={() => pick(it)}>
+    {#if it.icon || it.glyph}<span class="tb-item-icon">{#if it.icon}{@render icon(it.icon)}{:else}<span class="g g-{it.glyph}">{it.glyph}</span>{/if}</span>{/if}
     <span class="tb-item-label">{it.label}</span>
     {#if it.hint}<kbd>{it.hint}</kbd>{/if}
   </button>
@@ -184,13 +184,7 @@
 {#snippet menu(items: Item[])}
   <div class="tb-pop menu" role="menu" use:floatBelow>
     {#each items as it (it.label)}
-      {#if it.kids}
-        <div class="tb-parent">
-          {@render row(it)}
-          <button type="button" class="tb-fold" aria-label="Styles of {it.label}" aria-expanded={group === it.label} onmousedown={keep} onclick={() => (group = group === it.label ? null : it.label)}>{@render chev()}</button>
-        </div>
-        {#if group === it.label}{#each it.kids as k (k.label)}{@render row(k, true)}{/each}{/if}
-      {:else}{@render row(it)}{/if}
+      {@render row(it)}
     {/each}
   </div>
 {/snippet}
@@ -310,6 +304,12 @@
           </form>
         {/if}
       {/if}
+    </span>
+    <span class="tb-pop-host">
+      <button type="button" class="tb tb-drop" class:on={typewriter.mode !== 'off'} title="Auto-scroll: keep the line you are typing at the top, middle or bottom" aria-label="Auto-scroll" aria-haspopup="menu" aria-expanded={pop === 'follow'} onmousedown={keep} onclick={() => openMenu('follow')}>
+        {@render icon('follow')}{@render chev()}
+      </button>
+      {#if pop === 'follow'}{@render menu(followItems)}{/if}
     </span>
     <input bind:this={fileInput} type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden onchange={pickImage} />
   </div>

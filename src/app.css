@@ -569,7 +569,7 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 @media (max-width: 760px) { .snip-head { display: none; } .snip { grid-template-columns: 22px 1fr 26px; } .snip-repl, .snip-mode, .snip-flags { grid-column: 2 / -1; } }
 
 /* ---------- note formatting ---------- */
-.note-editor-wrap { flex: 1 0 auto; display: flex; flex-direction: column; gap: 6px; }
+.note-editor-wrap { flex: 1 0 auto; display: flex; flex-direction: column; gap: 6px; padding-bottom: 55vh; /* room to scroll the last lines up the screen */ }
 .note-editor-wrap .note-editor { flex: 1 0 auto; min-height: 200px; }
 .note-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 5px 8px; background: var(--field); border: 1px solid var(--line); border-radius: 8px; }
 .tb-group { display: flex; align-items: center; gap: 2px; }
@@ -696,16 +696,10 @@ body.tree-dragging, body.tree-dragging * { cursor: grabbing !important; user-sel
 .g-B { font-weight: 700; } .g-I { font-style: italic; } .g-U { text-decoration: underline; } .g-S { text-decoration: line-through; }
 .tb-pop.menu { display: grid; gap: 1px; min-width: 230px; padding: 5px; }
 .tb-item { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 8px; padding: 6px 8px; border: 0; border-radius: 6px; background: transparent; color: var(--text); font-size: .88rem; text-align: left; }
-.tb-parent { display: flex; align-items: center; }
-.tb-parent .tb-item { flex: 1; }
-.tb-fold { display: grid; place-items: center; width: 26px; height: 26px; margin-left: 2px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
-.tb-fold:hover { background: var(--hi); color: var(--text); }
-.tb-fold .tb-chev { transition: transform .15s; }
-.tb-fold[aria-expanded='true'] .tb-chev { transform: rotate(180deg); }
-.tb-item.sub { margin-left: 22px; padding-top: 4px; padding-bottom: 4px; font-size: .84rem; }
 .tb-item:hover { background: var(--hi); }
 .tb-item.on { color: var(--accent); }
 .tb-item.on .tb-item-icon { color: var(--accent); }
+.tb-item.plain { grid-template-columns: 1fr auto; } /* no icon: no empty column on the left */
 .tb-item-icon { display: inline-flex; justify-content: center; color: var(--muted); }
 .tb-item kbd { font-size: .72rem; color: var(--muted); }
 
