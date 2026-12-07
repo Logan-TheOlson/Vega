@@ -68,6 +68,10 @@ Touchpad pinch (zoom the calendar, a sketch or a figure) is reported by the app 
 - `src/lib/latex/`: math in notes (live KaTeX, snippets, auto-fractions, Tab, matrices). Pure, tested modules plus the CodeMirror glue in `extensions.ts`.
 - `src/app.css`: global theme and styles.
 
+## License
+
+Vega is free to use, read and modify for any noncommercial purpose (personal use, study, research, hobby projects, and use by schools, charities and government bodies) under the [PolyForm Noncommercial License 1.0.0](LICENSE). Selling it, or using it in a commercial product or service, is not allowed without a separate license. The source is available, but this is not an OSI-approved open-source license. Versions up to and including 0.1.6 were released under the MIT license.
+
 ## Third-party code
 
 The math editing in notes (snippets, auto-fraction, bracket sizing, Tab and matrix keys, and the default snippet set) is adapted from
