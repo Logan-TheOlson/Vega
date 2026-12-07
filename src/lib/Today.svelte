@@ -19,8 +19,8 @@
   const heading = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
   const allDay = $derived(view.today.events.filter((e) => !e.time));
   const week = $derived(weekStrip(view, today));
-  const projects = $derived(store.tasks.filter((t) => !t.done && isProject(t) && t.steps!.length && t.steps!.some((x) => !x.done)).sort((a, b) => (a.due ?? '9').localeCompare(b.due ?? '9')).slice(0, 4));
-  const recent = $derived(recentNotes(store.notes, 4));
+  const projects = $derived(store.tasks.filter((t) => !t.done && isProject(t) && t.steps!.length && t.steps!.some((x) => !x.done)).sort((a, b) => (a.due ?? '9').localeCompare(b.due ?? '9')).slice(0, 3));
+  const recent = $derived(recentNotes(store.notes, 3));
   let addTo = $state(MISC_ID);
   const addOptions = $derived(store.subjects.map((s) => ({ value: s.id, label: s.name, color: s.color })));
   const addTarget = $derived(store.subjects.some((s) => s.id === addTo) ? addTo : (store.subjects[0]?.id ?? MISC_ID));
@@ -82,7 +82,17 @@
 {/snippet}
 
 <section class="panel today">
-  <h2 class="thead">Today <span class="today-date">{heading}</span></h2>
+  <div class="today-top">
+    <h2 class="thead">Today <span class="today-date">{heading}</span></h2>
+    <div class="weekstrip">
+      {#each week as d (d.date)}
+        <button class="wday" class:now={d.today} onclick={oncalendar} title="Open the calendar" aria-label="{d.weekday} {d.n}: {d.events} dates, {d.tasks} tasks">
+          <span>{d.weekday}</span><b>{d.n}</b>
+          <i class="dots">{#if d.events}<em class="ev"></em>{/if}{#if d.tasks}<em class="tk"></em>{/if}</i>
+        </button>
+      {/each}
+    </div>
+  </div>
 
   <div class="today-grid">
     <div class="today-card today-line">
@@ -100,22 +110,9 @@
     </div>
 
     <div class="today-main">
-      <div class="today-card week">
-        <h3 class="today-h">This week</h3>
-        <div class="weekstrip">
-          {#each week as d (d.date)}
-            <button class="wday" class:now={d.today} onclick={oncalendar} title="Open the calendar" aria-label="{d.weekday} {d.n}: {d.events} dates, {d.tasks} tasks">
-              <span>{d.weekday}</span><b>{d.n}</b>
-              <i class="dots">{#if d.events}<em class="ev"></em>{/if}{#if d.tasks}<em class="tk"></em>{/if}</i>
-            </button>
-          {/each}
-        </div>
-      </div>
-
-      <div class="today-card quick">
-        <h3 class="today-h">Quick add</h3>
-        <div class="quick-to"><span class="muted">To</span><Select value={addTarget} options={addOptions} onchange={(v) => v && (addTo = v)} label="Subject to add to" variant="pill" float /></div>
+      <div class="today-quick">
         {#key addTarget}<QuickAdd subjectId={addTarget} />{/key}
+        <Select value={addTarget} options={addOptions} onchange={(v) => v && (addTo = v)} label="Subject to add to" variant="pill" align="right" float />
       </div>
 
       {#if view.overdue.length || view.overdueSteps.length}
@@ -140,32 +137,31 @@
         {/if}
       </div>
 
-      {#if projects.length}
-        <div class="today-card">
-          <h3 class="today-h">Projects in progress</h3>
-          {#each projects as p (p.id)}
-            {@const pr = progress(p)}
-            {@const st = status(p, today)}
-            {@const nx = nextStep(p)}
-            {@const sub = store.subject(p.subjectId)}
-            <button class="proj" style:--c={sub?.color ?? 'var(--accent)'} onclick={() => onopen(p.subjectId, p.id)}>
-              <span class="proj-top"><b>{p.title}</b><span class="proj-n">{pr.done}/{pr.total}</span>{#if st && st !== 'ok'}<span class="proj-st {st}">{STATUS_LABEL[st]}</span>{/if}</span>
-              <span class="proj-bar"><i style:width="{pr.pct}%"></i></span>
-              <span class="proj-next muted">{nx ? `Next: ${nx.title}${nx.due ? ` · ${formatDue(nx.due)}` : ''}` : ''}{sub ? ` · ${sub.name}` : ''}</span>
-            </button>
-          {/each}
-        </div>
-      {/if}
-
-      {#if recent.length}
-        <div class="today-card">
-          <h3 class="today-h">Jump back in</h3>
-          {#each recent as n (n.id)}
-            {@const sub = store.subject(n.subjectId)}
-            <button class="soon-row recent" style:--c={sub?.color ?? 'var(--muted)'} onclick={() => onnote(n.id)}>
-              <span class="soon-bar"></span><span class="soon-title">{n.title || 'Untitled'}</span><span class="soon-meta">{sub?.name ?? ''} · {ago(n.updated, Date.now())}</span>
-            </button>
-          {/each}
+      {#if projects.length || recent.length}
+        <div class="today-card keep">
+          {#if projects.length}
+            <h3 class="today-h">Projects in progress</h3>
+            {#each projects as p (p.id)}
+              {@const pr = progress(p)}
+              {@const st = status(p, today)}
+              {@const nx = nextStep(p)}
+              {@const sub = store.subject(p.subjectId)}
+              <button class="proj" style:--c={sub?.color ?? 'var(--accent)'} onclick={() => onopen(p.subjectId, p.id)}>
+                <span class="proj-top"><b>{p.title}</b><span class="proj-n">{pr.done}/{pr.total}</span>{#if st && st !== 'ok'}<span class="proj-st {st}">{STATUS_LABEL[st]}</span>{/if}</span>
+                <span class="proj-bar"><i style:width="{pr.pct}%"></i></span>
+                <span class="proj-next muted">{nx ? `Next: ${nx.title}${nx.due ? ` · ${formatDue(nx.due)}` : ''}` : ''}{sub ? ` · ${sub.name}` : ''}</span>
+              </button>
+            {/each}
+          {/if}
+          {#if recent.length}
+            <h3 class="today-h">Jump back in</h3>
+            {#each recent as n (n.id)}
+              {@const sub = store.subject(n.subjectId)}
+              <button class="recent" style:--c={sub?.color ?? 'var(--muted)'} onclick={() => onnote(n.id)}>
+                <i></i><span class="recent-title">{n.title || 'Untitled'}</span><span class="recent-meta">{sub?.name ?? ''} · {ago(n.updated, Date.now())}</span>
+              </button>
+            {/each}
+          {/if}
         </div>
       {/if}
     </div>

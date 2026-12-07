@@ -786,7 +786,20 @@ main > .panel.today { max-width: 1200px; }
 .wday .dots em { width: 6px; height: 6px; border-radius: 50%; }
 .wday .dots .ev { background: var(--accent); }
 .wday .dots .tk { border: 1.5px solid var(--muted); box-sizing: border-box; border-radius: 2px; }
-.quick-to { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.today-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+.today-top .thead { margin: 0; padding: 0; border: 0; }
+.today-top .weekstrip { grid-template-columns: repeat(7, 40px); gap: 2px; }
+.today-top .wday { padding: 4px 0 3px; border-radius: 9px; }
+.today-top .wday b { font-size: .9rem; }
+.today-quick { display: flex; align-items: flex-start; gap: 8px; }
+.today-quick > .qa { flex: 1; min-width: 0; }
+.keep .today-h + .proj, .keep .today-h + .recent { margin-top: 0; }
+.keep .proj ~ .today-h { margin-top: 16px; padding-top: 10px; border-top: 1px solid rgba(var(--line-rgb), .5); }
+.recent { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 8px; border: 0; border-radius: 7px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.recent:hover { background: rgba(var(--accent-rgb), .1); }
+.recent i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+.recent-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent-meta { flex: none; font-size: .7rem; color: var(--muted); }
 .proj { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 7px 8px; border: 0; border-radius: 9px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .proj:hover { background: rgba(var(--accent-rgb), .08); }
 .proj-top { display: flex; align-items: baseline; gap: 8px; }
@@ -798,8 +811,6 @@ main > .panel.today { max-width: 1200px; }
 .proj-bar { height: 5px; border-radius: 3px; background: rgba(127, 127, 127, .18); overflow: hidden; }
 .proj-bar i { display: block; height: 100%; border-radius: 3px; background: var(--c); }
 .proj-next { font-size: .72rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.soon-row.recent { background: color-mix(in srgb, var(--c) 10%, transparent); }
-.soon-row.recent:hover { background: color-mix(in srgb, var(--c) 22%, transparent); }
 @media (max-width: 900px) { .today-grid { grid-template-columns: 1fr; gap: 12px; } }
 
 /* Search everything */
