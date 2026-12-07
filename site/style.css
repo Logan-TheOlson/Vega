@@ -18,6 +18,7 @@ h1{font-size:clamp(38px,7vw,68px);line-height:1;letter-spacing:-.035em;font-weig
 .btn.primary{background:var(--text);color:var(--bg);border-color:var(--text)}
 .btn.primary:hover{background:#fff;box-shadow:0 0 32px rgba(138,180,255,.4)}
 .small{margin-top:12px;font-size:13px;color:var(--muted)}
+.small.note{margin-top:6px;font-size:12.5px;opacity:.85}
 /* media: a placeholder box shows until the file exists */
 .media{position:relative;display:grid;place-items:center;overflow:hidden;border:1px solid var(--line);border-radius:16px;background:linear-gradient(135deg,#0d1030,#10143a);box-shadow:0 40px 100px rgba(0,0,0,.45)}
 .media::before{content:attr(data-label);position:absolute;color:var(--muted);font-size:14px;letter-spacing:.02em}

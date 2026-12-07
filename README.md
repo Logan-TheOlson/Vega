@@ -6,7 +6,7 @@ Built with Tauri 2 (Rust) and Svelte 5.
 ## Install
 
 Download the latest installer from the [Releases page](https://github.com/Logan-TheOlson/Vega/releases): Windows `.exe` or `.msi`, Linux `.AppImage`, `.deb` or `.rpm`.
-The builds are not code-signed, so Windows may show a SmartScreen warning (More info, then Run anyway).
+The builds are not code-signed yet, so Windows may show a SmartScreen warning: choose **More info**, then **Run anyway**.
 
 Vega checks for new versions on start (and every few hours). When one is out, a box at the bottom right offers **Update**; it downloads, then waits for you to choose **Restart now**. You can also check in Settings → About. The Windows installers and the AppImage update themselves; the `.deb` and `.rpm` do not (download a newer one).
 
