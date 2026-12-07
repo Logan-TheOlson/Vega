@@ -26,8 +26,8 @@ export const clock = (m: number) => { const h = Math.floor(m / 60) % 24; return 
 /** A wait in minutes: 40 min, 2h, 3h 50m. */
 export const wait = (d: number) => (d < 60 ? `${d} min` : `${Math.floor(d / 60)}h${d % 60 ? ` ${d % 60}m` : ''}`);
 
-const AFTER = ['the quiet stars.', 'a sky of your own.', 'all the cosmos.', 'the long dark glow.', 'starlight, unhurried.'];
-const DONE = ["You're all done, but the stars are just clocking in.", 'Nothing else today. Galaxies keep turning, unhurried.', "You're all done; even starlight takes its time.", "All clear for today. The cosmos isn't finished.", "You're free. The orbits don't need you.", "That's everything today. The long dark glow awaits."];
+const AFTER = ["you're done for today.", 'the evening is yours.', 'you can go stargazing.'];
+const DONE = ["You're all done today. Go look at the stars.", "Nothing else on today. The sky's all yours.", "That's everything for today. Enjoy the night sky.", "All clear for today. Maybe some stargazing?", "You're free for the rest of today.", "Nothing left today. Time to relax."];
 const pick = <T,>(list: T[], seed: string) => list[[...seed].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % list.length];
 
 export type Status = { now?: { id: string; title: string }; next?: { id: string; title: string; in: number }; after?: string; done?: string };

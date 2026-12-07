@@ -1,6 +1,6 @@
 <script lang="ts">
   import { flushSync, onMount, tick } from 'svelte';
-  import { listen as onAppEvent } from '@tauri-apps/api/event';
+  import { onPinch } from './format/pinch';
   import { store, ymd } from './store.svelte';
   import { formatTime, type SubjectEvent } from './model';
   import { hasModifier, isTyping } from './keys';
@@ -444,8 +444,7 @@
     }, 320);
   }
   onMount(() => {
-    const off = onAppEvent<[number, number, number, number]>('pinch', (e) => pinch(...e.payload)).catch(() => null); // (no app around it in a plain browser)
-    return () => void off.then((f) => f?.());
+    return onPinch((scale, phase, x, y) => pinch(scale, phase, x, y));
   });
   /** Svelte listens for wheel events passively; this one has to be able to stop the page from scrolling sideways. */
   function wheelPan(node: HTMLElement) {
