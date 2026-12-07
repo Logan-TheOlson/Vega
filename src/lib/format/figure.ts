@@ -57,8 +57,12 @@ class FigureBoard {
     this.resizer = new ResizeObserver(() => requestAnimationFrame(() => this.fit()));
     // Ctrl and the wheel zoom about the pointer; plain scrolling (two fingers on a touchpad) moves the view while the pointer is over
     // the figure that scroll began on, and the note goes on scrolling otherwise (Shift turns a mouse wheel sideways)
+    // Only a figure that has been clicked on moves or zooms this way: until then the note scrolls over it, and dragging does nothing.
+    // The click is noticed first (capture), so the drag that starts with it already moves the view; a click anywhere else lets go.
+    this.dom.addEventListener('pointerdown', () => this.engage(true), true);
+    document.addEventListener('pointerdown', this.onOutside, true);
     this.main.addEventListener('wheel', (e) => {
-      if (!this.board || this.solid || this.locked || !ownsScroll(this.main)) return;
+      if (!this.board || this.solid || this.locked || !this.engaged || !ownsScroll(this.main)) return;
       e.preventDefault();
       if (e.ctrlKey || e.metaKey) {
         const [x, y] = this.board.getUsrCoordsOfMouse(e);
@@ -89,8 +93,19 @@ class FigureBoard {
   }
   private panBy = { x: 0, y: 0 };
   private panFrame = 0;
+  private engaged = false;
+  private onOutside = (e: Event) => { if (this.engaged && !this.dom.contains(e.target as Node)) this.engage(false); };
+  /** Whether this figure has been clicked on, and so may be moved about by dragging and the wheel. */
+  private engage(on: boolean) {
+    this.engaged = on;
+    this.dom.classList.toggle('engaged', on);
+    this.panAllowed();
+  }
+  private panAllowed() {
+    if (this.board && !this.solid && !this.locked) this.board.setAttribute({ pan: { enabled: this.engaged, needTwoFingers: true } });
+  }
   private unpinch: () => void;
-  destroy() { this.gone = true; clearTimeout(this.later); this.resizer.disconnect(); window.removeEventListener('resize', this.onResize); this.unpinch(); boards.delete(this); this.free(); }
+  destroy() { document.removeEventListener('pointerdown', this.onOutside, true); this.gone = true; clearTimeout(this.later); this.resizer.disconnect(); window.removeEventListener('resize', this.onResize); this.unpinch(); boards.delete(this); this.free(); }
 
   private lockButton!: HTMLButtonElement;
   /** Moves the view (not the zoom) so that the origin is in the middle. */
@@ -272,7 +287,7 @@ class FigureBoard {
     } : {
       boundingbox: target, axis: view.axes && !plan.origin, grid: view.grid, keepAspectRatio: true,
       showCopyright: false, showNavigation: false, resize: { enabled: false }, // (the figure sizes its own board)
-      pan: { enabled: true, needTwoFingers: true }, zoom: { wheel: false, pinch: true },
+      pan: { enabled: this.engaged, needTwoFingers: true }, zoom: { wheel: false, pinch: true },
       defaultAxes: {
         x: { withLabel: !!view.xlabel, name: view.xlabel, label: { position: 'rt', offset: [-4, 14], anchorX: 'right', strokeColor: css('--muted', '#889') } },
         y: { withLabel: !!view.ylabel, name: view.ylabel, label: { position: 'rt', offset: [10, -4], strokeColor: css('--muted', '#889') } }

@@ -1276,6 +1276,7 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 
 /* Figures (graphs and geometry): see format/figure.ts */
 .cm-figure { container-type: inline-size; position: relative; margin: 6px 0; border: 1px solid var(--line); border-radius: 10px; background: rgba(var(--accent-rgb), .03); overflow: hidden; }
+.cm-figure.engaged { border-color: rgba(var(--accent-rgb), .55); } /* clicked on: it now moves and zooms with the wheel and drags */
 .cm-figure .jxgbox div { white-space: nowrap; } /* a label at the edge runs over it instead of wrapping */
 .cm-figure .jxgbox { background: transparent; border: 0; border-radius: 0; margin: 0; }
 .cm-figure-main { position: relative; z-index: 0; min-width: 0; } /* (its own layer, so text and labels in the board stay under the list) */
