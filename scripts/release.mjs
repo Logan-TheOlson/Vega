@@ -19,5 +19,5 @@ edit('src-tauri/Cargo.lock', (t) => t.replace(/(name = "vega"\nversion = ")[^"]+
 
 git('add', '-A');
 git('commit', '-m', `Release v${version}`);
-git('tag', `v${version}`);
+git('tag', '-a', `v${version}`, '-m', `Vega ${version}`); // (annotated, so --follow-tags pushes it)
 console.log(`Committed and tagged v${version}. Push it to build the installers:\n  git push --follow-tags`);
