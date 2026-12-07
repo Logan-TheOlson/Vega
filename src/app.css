@@ -379,9 +379,18 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .hub-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 .hub-head .qa { flex: 1 1 320px; min-width: 0; margin: 0; position: relative; }
 .hub-head h1 { margin: 0; font-size: 1.6rem; font-weight: 500; }
-.hub-stats { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: .85rem; }
-.hub-stats b { color: var(--text); font-weight: 500; }
-.hub-stats .bad, .hub-stats .bad b { color: var(--danger); }
+/* a subject's day as a line, and what is next under it */
+.dl { display: flex; flex-direction: column; gap: 3px; width: 230px; color: var(--muted); font-size: .78rem; opacity: .6; transition: opacity .15s; }
+.hub-head:hover .dl, .hub-head:focus-within .dl { opacity: 1; }
+.dl-bar { position: relative; height: 12px; border-radius: 6px; background: rgba(127, 127, 127, .16); overflow: hidden; }
+.dl-block { position: absolute; border-radius: 3px; min-width: 3px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .15); }
+.dl-block.past { opacity: .4; }
+.dl-now { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text); }
+.dl-ends { display: flex; justify-content: space-between; margin-top: -1px; font-size: .62rem; opacity: .7; }
+.dl-next { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
+.dl-next i { flex: none; width: 6px; height: 6px; border-radius: 50%; }
+.dl-next b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); font-weight: 500; }
+.dl-next span { flex: none; font-size: .7rem; }
 /* Dates on the selected calendar day */
 .evbar { width: 3px; border-radius: 3px; background: var(--c); }
 .evtext { display: grid; }
@@ -756,8 +765,6 @@ button.primary.addbtn:hover { background: rgba(var(--accent-rgb), .12); border-c
 .badge { background: transparent; padding: 0; color: var(--muted); }
 .navitem .hint { opacity: .5; }
 /* header: the stats fade back until you look at them */
-.hub-head .hub-stats { opacity: .5; transition: opacity .15s; }
-.hub-head:hover .hub-stats, .hub-head:focus-within .hub-stats { opacity: 1; }
 /* the add bar shows its kinds and Add button only while in use */
 .qa-bar { border-color: rgba(var(--line-rgb), .6); }
 .qa-kinds, .qa-bar > .primary { transition: opacity .15s; }

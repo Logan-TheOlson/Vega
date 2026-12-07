@@ -8,7 +8,8 @@
   import Tasks from './Tasks.svelte';
   import Notes from './Notes.svelte';
   import Files from './Files.svelte';
-  import { formatDue, nextEventDate } from './model';
+  import DayLine from './DayLine.svelte';
+  import { nextEventDate } from './model';
   import { PANEL_LABELS as LABELS, type PanelId } from './layout';
 
   /** A subject's page: the header and add bar on top, and below them the panels in the user's own layout. */
@@ -18,13 +19,7 @@
   const today = ymd(new Date());
 
   const openTasks = $derived(store.tasks.filter((t) => t.subjectId === subjectId && !t.done));
-  const overdue = $derived(openTasks.filter((t) => t.due && t.due < today).length);
   const events = $derived(store.events.filter((e) => e.subjectId === subjectId));
-  const nextUp = $derived(
-    events
-      .flatMap((e) => { const d = nextEventDate(e, today); return d ? [{ e, d }] : []; })
-      .toSorted((a, b) => a.d.localeCompare(b.d))[0]
-  );
 
   // Search and Today can ask for one task or note of this subject: bring its panel to the front.
   $effect(() => {
@@ -52,10 +47,7 @@
       <span class="dot-lg" style:background={subject.color}></span>
       <h1>{subject.name}</h1>
       <QuickAdd {subjectId} />
-      <div class="hub-stats">
-        {#if overdue}<span class="bad"><b>{overdue}</b> overdue</span>{/if}
-        {#if nextUp}<span>Next: <b>{nextUp.e.title}</b>, {formatDue(nextUp.d)}</span>{/if}
-      </div>
+      <DayLine {events} color={subject.color} {today} />
     </header>
 
     <Dock labels={LABELS} {badges}>
