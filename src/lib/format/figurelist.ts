@@ -130,11 +130,13 @@ export class FigureList {
         o.addEventListener('mousedown', (e) => { e.preventDefault(); accept(c.line); });
         return o;
       }));
-      box.children[at]?.scrollIntoView({ block: 'nearest' });
+      const o = box.children[at] as HTMLElement | undefined; // (only the menu scrolls to the chosen one: scrollIntoView would move the note too)
+      if (o) { if (o.offsetTop < box.scrollTop) box.scrollTop = o.offsetTop; else if (o.offsetTop + o.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = o.offsetTop + o.offsetHeight - box.clientHeight; }
     };
+    box.addEventListener('mousedown', (e) => e.preventDefault()); // (so dragging its scrollbar does not take the focus, and close it)
     const show = () => {
       items = raw() ? [] : findAddables(addables(this.text), input.value);
-      at = 0; box.hidden = !items.length; if (items.length) paint();
+      at = 0; box.hidden = !items.length; if (items.length) { paint(); this.body.scrollTop = this.body.scrollHeight; } // (the list is under the box: bring it into view)
     };
     const accept = (line: string) => { input.value = ''; box.hidden = true; this.focusing = line; this.change((b) => appendLine(b, line)); };
     const commitRaw = () => { const v = input.value.trim(); if (v) accept(v); };
@@ -142,7 +144,7 @@ export class FigureList {
     input.addEventListener('input', () => { expandSnippet(input); show(); });
     input.addEventListener('keydown', (e) => {
       const open = !box.hidden;
-      if (e.key === 'Enter') { e.preventDefault(); if (open) accept(items[at].line); else commitRaw(); }
+      if (e.key === 'Enter') { e.preventDefault(); if (open) accept(items[at].line); else if (raw()) commitRaw(); }
       else if (open && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Tab')) { e.preventDefault(); at = (at + (e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey) ? items.length - 1 : 1)) % items.length; paint(); }
       else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); box.hidden = true; input.blur(); }
     });
@@ -186,7 +188,10 @@ export class FigureList {
       const f = !def && !tex ? fieldsOf(text, kind) : null; // (so does a shape: its arguments as fields)
       if (def) this.showSlider(r, def);
       else if (f) this.showFields(r, f);
-      else if (tex) { if (r.shown !== `t:${tex}`) { r.shown = `t:${tex}`; r.math.innerHTML = katex.renderToString(tex, { throwOnError: false }); } }
+      else if (tex) {
+        if (r.shown !== `t:${tex}`) { r.shown = `t:${tex}`; r.math.innerHTML = katex.renderToString(tex, { throwOnError: false }); }
+        if (this.focusing === text) { this.focusing = undefined; r.el.classList.add('editing'); this.focusBox = r.input; } // (a function just added: its text is ready to change)
+      }
       else if (r.shown) { r.shown = undefined; r.math.replaceChildren(); }
       r.el.classList.toggle('math', !!(tex || def || f));
       r.el.classList.toggle('slider', !!def);
