@@ -34,21 +34,24 @@ describe('the day line', () => {
 describe('what the day is doing', () => {
   const blocks = dayLine([ev('lecture', T, '09:00', '10:00'), ev('lab', T, '13:00', '15:00')], T, 0).blocks;
   it('names the date you are in and how long until the next', () => {
-    expect(status(blocks, T, 9 * 60 + 20)).toMatchObject({ now: { title: 'lecture' }, next: { title: 'lab', in: 220 } });
+    expect(status(blocks, 9 * 60 + 20, 0.5)).toMatchObject({ now: { title: 'lecture' }, next: { title: 'lab', in: 220 } });
   });
   it('counts down to the next one when between dates', () => {
-    const s = status(blocks, T, 12 * 60 + 20);
+    const s = status(blocks, 12 * 60 + 20, 0.5);
     expect(s.now).toBeUndefined();
     expect(s.next).toMatchObject({ title: 'lab', in: 40 });
   });
   it('says something about space after the last date, and when nothing is on', () => {
-    expect(status(blocks, T, 14 * 60).after).toBeTruthy();
-    expect(status(blocks, T, 14 * 60).now?.title).toBe('lab');
-    expect(status(blocks, T, 16 * 60).done).toBeTruthy();
-    expect(status([], T, 0).done).toBeTruthy();
+    expect(status(blocks, 14 * 60, 0.5).after).toBeTruthy();
+    expect(status(blocks, 14 * 60, 0.5).now?.title).toBe('lab');
+    expect(status(blocks, 16 * 60, 0.5).done).toBeTruthy();
+    expect(status([], 0, 0.5).done).toBeTruthy();
   });
-  it('keeps the same line all day', () => {
-    expect(status(blocks, T, 16 * 60).done).toBe(status(blocks, T, 20 * 60).done);
+  it('chooses the line by the seed, and every seed gives one', () => {
+    const lines = new Set([0, 0.2, 0.4, 0.6, 0.8, 0.999999].map((x) => status(blocks, 16 * 60, x).done));
+    expect(lines.size).toBeGreaterThan(3);
+    expect([...lines].every(Boolean)).toBe(true);
+    expect(status(blocks, 16 * 60, 0.3).done).toBe(status(blocks, 20 * 60, 0.3).done);
   });
 });
 

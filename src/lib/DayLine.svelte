@@ -10,7 +10,8 @@
   onMount(() => { const t = setInterval(() => { const d = new Date(); minute = d.getHours() * 60 + d.getMinutes(); }, 30_000); return () => clearInterval(t); });
 
   const line = $derived(dayLine(events, today, minute));
-  const now = $derived(status(line.blocks, today, minute));
+  const seed = Math.random(); // (which closing line: chosen each time the page is shown, and kept while it is)
+  const now = $derived(status(line.blocks, minute, seed));
   const hour = (h: number) => `${h % 12 || 12}${h < 12 || h === 24 ? 'a' : 'p'}`;
 </script>
 

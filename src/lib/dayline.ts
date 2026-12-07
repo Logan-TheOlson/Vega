@@ -26,20 +26,25 @@ export const clock = (m: number) => { const h = Math.floor(m / 60) % 24; return 
 /** A wait in minutes: 40 min, 2h, 3h 50m. */
 export const wait = (d: number) => (d < 60 ? `${d} min` : `${Math.floor(d / 60)}h${d % 60 ? ` ${d % 60}m` : ''}`);
 
-const AFTER = ["you're done for today.", 'the evening is yours.', 'you can go stargazing.'];
-const DONE = ["You're all done today. Go look at the stars.", "Nothing else on today. The sky's all yours.", "That's everything for today. Enjoy the night sky.", "All clear for today. Maybe some stargazing?", "You're free for the rest of today.", "Nothing left today. Time to relax."];
-const pick = <T,>(list: T[], seed: string) => list[[...seed].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % list.length];
+const AFTER = ["you're done for today.", 'the evening is yours.', 'you can go stargazing.', "that's the day.", 'the rest of today is free.', "you're free to wander off.", 'time to look up.', 'the night sky is waiting.'];
+const DONE = [
+  "You're all done today. Go look at the stars.", "Nothing else on today. The sky's all yours.", "That's everything for today. Enjoy the night sky.", 'All clear for today. Maybe some stargazing?',
+  "You're free for the rest of today.", 'Nothing left today. Time to relax.', "Day's done. The stars will be out soon enough.", "You've cleared today. The universe can wait.",
+  'Nothing more today. Take a breather.', "That's a wrap for today. Look up when you can.", "You're finished for today. Space isn't going anywhere.", 'No more dates today. Go enjoy the evening.', 'All done. Somewhere out there, a star is rising.'
+];
+/** One of `list`, chosen by `seed` (a number from 0 up to 1). */
+const pick = <T,>(list: T[], seed: number) => list[Math.min(list.length - 1, Math.floor(seed * list.length))];
 
 export type Status = { now?: { id: string; title: string }; next?: { id: string; title: string; in: number }; after?: string; done?: string };
 /**
  * What the day is doing, for the line under the bar: the date you are in, how long until the next one that day, or,
- * when nothing more is coming today, something about space.
+ * when nothing more is coming today, something about space (which of the lines is chosen by `seed`).
  */
-export function status(blocks: Block[], today: string, nowMin: number): Status {
+export function status(blocks: Block[], nowMin: number, seed: number): Status {
   const current = blocks.find((b) => b.start <= nowMin && nowMin < b.end);
   const upcoming = blocks.filter((b) => b.start > nowMin).toSorted((a, b) => a.start - b.start)[0];
   const next = upcoming && { id: upcoming.id, title: upcoming.title, in: upcoming.start - nowMin };
-  if (!current && !next) return { done: pick(DONE, today) };
-  if (!next) return { now: current, after: pick(AFTER, today) };
+  if (!current && !next) return { done: pick(DONE, seed) };
+  if (!next) return { now: current, after: pick(AFTER, seed) };
   return { now: current && { id: current.id, title: current.title }, next };
 }
