@@ -1,10 +1,49 @@
 # Figures
 
-Vega draws figures from a fenced `figure` block (Insert → Figure). Each line is a GeoGebra-style command; the text is the source of truth. Scroll with two fingers (or the wheel) over a figure to pan it, Ctrl+wheel or pinch to zoom, or use the buttons at its bottom right (center on the origin, zoom, fit everything but functions in the view, back to the original view, and a lock that holds the figure still so the page scrolls over it; the lock is written as `locked` on the view line). Click out of the block to see the drawing, click in to edit. Drag free points and the line in the text follows; in 3D, drag to turn it.
+Vega draws figures from a fenced `figure` block (Insert → Figure). Each line is a GeoGebra-style command; the text is the source of truth. A line with a mistake shows a note under the figure, and the rest still draws.
 
-Over the left of each figure is a list with one row per command: edit a row to change the figure, click its colored dot to hide or show it, press × to remove it, or use the box at the bottom, "Add an Element", to add one: focus it for a list of what can be added (Function, Point, Slider and every command), type to search it, ↑ ↓ or Tab to choose and Enter to add (a line typed with `=` or `(` is added as written); folding it (the "Elements" button above it) leaves only sliders; each row has a little picture in the object's color and, under its text, what it works out to (a point's position, a segment's length, a circle's center, radius and area, an ellipse's axes and eccentricity, a polygon's area and perimeter), following the object as you drag it; equations show as math until you click them (and may be typed as LaTeX or with braces: `f(x) = \frac{x^{2}}{4}`, `g(x) = 2x/3^{5}`; a formula that cannot be drawn still shows as math with the error under it; your snippets expand as you type in an equation); a slider line (`a = Slider(0, 3, 1)`) turns into a draggable slider in the list (click its name to edit the line); points, segments, circles and the other shapes show their arguments as labeled fields you can edit, grouped by meaning (`Circle: Position (x, y) Radius (r)`, `Segment: From … To …`; ↑ ↓ step a number) and click the name for the raw line; a point can be written where it is used, as `(x, y)` (`Segment((0, 0), (1, 1))`, `Circle((1, 2), 3)`, `Circle(1, 2, 3)` for a center and radius, or `Segment(0, 0, 1, 1)` with plain numbers; slider names work as coordinates, as in `Circle(a, b, 1)`), and the fields offer the figure's point names; a row being edited shows how its command is written in a note over the list that does not move the rows, and a wrong one says what is wrong in red under it; typing a command name in a row suggests the matching commands, and Tab fills it in with empty fields (their names shown lighter, commas already there) that Tab moves between; rows stay in the order you wrote them; make your own groups with the folder button (or a `# Name` line), rename a group by typing in its heading, fold it with its arrow, and drag rows by their grip onto a heading, or between rows, to move them in; dragging a heading takes its group along). The "Elements" button at the top left folds the list; the bar at the top right (hover to see it) has the code button, the zoom (center, out, fit everything, back to the original view, in) and the lock. A figure is as wide as the note and as tall as the note is wide, but never taller than what shows of the app; the grid is always uniform (one scale for both axes), the ranges on the `view:` line set where it starts, and a bigger area just shows more of the plane.
+## Using a figure
 
-Settings go after a command in braces: `{color=red, dashed, width=3, size=5, fill=blue, nolabel, hidden, name="legend text"}`. A line with a mistake shows a note under the figure and the rest still draws. The first line may be `view: -6..6, -6..6, equal, title="…", xlabel="…", ylabel="…", legend`.
+- Click out of the block to see the drawing, click in to edit.
+- Scroll with two fingers (or the wheel) over a figure to pan it; Ctrl+wheel or pinch to zoom.
+- Drag free points and the line in the text follows. In 3D, drag to turn the figure.
+- A figure is as wide as the note and as tall as the note is wide, but never taller than what shows of the app.
+- The grid is always uniform (one scale for both axes). The ranges on the `view:` line set where it starts, and a bigger area just shows more of the plane.
+
+The bar at the top right (hover to see it) has the code button, the zoom (center on the origin, out, fit everything but functions in the view, back to the original view, in) and the lock. The lock holds the figure still so the page scrolls over it; it is written as `locked` on the view line.
+
+## The list of elements
+
+Over the left of each figure is a list with one row per command. The "Elements" button at the top left folds it (folded, it leaves only sliders).
+
+**Working with rows**
+- Edit a row to change the figure.
+- Click its colored dot to hide or show it, press × to remove it.
+- Rows stay in the order you wrote them.
+- A row being edited shows how its command is written in a note over the list (it does not move the rows), and a wrong one says what is wrong in red under it.
+- Typing a command name in a row suggests the matching commands. Tab fills it in with empty fields (their names shown lighter, commas already there), and Tab moves between them.
+
+**Adding an element:** use the box at the bottom, "Add an Element".
+- Focus it for a list of what can be added (Function, Point, Slider and every command), and type to search it.
+- ↑ ↓ or Tab choose, Enter adds.
+- A line typed with `=` or `(` is added as written.
+
+**What each row shows**
+- A little picture in the object's color and, under its text, what it works out to: a point's position, a segment's length, a circle's center, radius and area, an ellipse's axes and eccentricity, a polygon's area and perimeter. These follow the object as you drag it.
+- Equations show as math until you click them. They may be typed as LaTeX or with braces (`f(x) = \frac{x^{2}}{4}`, `g(x) = 2x/3^{5}`). A formula that cannot be drawn still shows as math with the error under it, and your snippets expand as you type in an equation.
+- A slider line (`a = Slider(0, 3, 1)`) turns into a draggable slider in the list; click its name to edit the line.
+- Points, segments, circles and the other shapes show their arguments as labeled fields you can edit, grouped by meaning (`Circle: Position (x, y) Radius (r)`, `Segment: From … To …`; ↑ ↓ step a number). Click the name for the raw line.
+
+**Writing points:** a point can be written where it is used, as `(x, y)`: `Segment((0, 0), (1, 1))`, `Circle((1, 2), 3)`, `Circle(1, 2, 3)` for a center and radius, or `Segment(0, 0, 1, 1)` with plain numbers. Slider names work as coordinates, as in `Circle(a, b, 1)`, and the fields offer the figure's point names.
+
+**Groups**
+- Make your own groups with the folder button (or a `# Name` line).
+- Rename a group by typing in its heading, and fold it with its arrow.
+- Drag rows by their grip onto a heading, or between rows, to move them in. Dragging a heading takes its group along.
+
+## Settings, view and commands
+
+Settings go after a command in braces: `{color=red, dashed, width=3, size=5, fill=blue, nolabel, hidden, name="legend text"}`. The first line may be `view: -6..6, -6..6, equal, title="…", xlabel="…", ylabel="…", legend`.
 
 **Commands:** `f(x) = …`, `y = …`, `(x, y)`, `Slider`, `Segment`, `Line`, `Ray`, `Vector`, `Circle`, `Polygon`, `Midpoint`, `Perpendicular`, `Parallel`, `Intersect`, `Angle`, `Bisector`, `Glider`, `Curve`, `Text`, `Scatter`, `Plot`, `Bars`, `Histogram`, `Fill`, `Riemann`; in 3D also `z = f(x, y)`, `Surface`, `ParamSurface`, `Curve3`, `Sphere`, `Plane`.
 

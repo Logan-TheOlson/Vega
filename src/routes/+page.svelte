@@ -10,6 +10,7 @@
   import Settings from '$lib/Settings.svelte';
   import '$lib/themes.svelte'; // applies the saved color theme
   import Today from '$lib/Today.svelte';
+  import { togglePinchDebug } from '$lib/format/pinchdebug';
   import Search from '$lib/Search.svelte';
   import { nav } from '$lib/nav.svelte';
   import { focus } from '$lib/focus.svelte';
@@ -146,6 +147,8 @@
       if (dest) { e.preventDefault(); go(dest); }
       else if (e.key === '?') { e.preventDefault(); go('settings'); }
     }
+    // Ctrl+Shift+Alt+P shows the raw touchpad events (for tracking down a pinch that does nothing).
+    if (e.ctrlKey && e.shiftKey && e.altKey && e.key.toLowerCase() === 'p') { e.preventDefault(); togglePinchDebug(); }
     // Ctrl/Cmd+Shift+F searches everything.
     if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'f') { e.preventDefault(); searching = !searching; }
     // Ctrl/Cmd+Z undoes the last delete, unless you're typing (where it undoes text as usual).
