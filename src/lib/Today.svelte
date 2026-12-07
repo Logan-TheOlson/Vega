@@ -84,6 +84,11 @@
 <section class="panel today">
   <h2 class="thead">Today <span class="today-date">{heading}</span></h2>
 
+    <div class="today-quick">
+      {#key addTarget}<QuickAdd subjectId={addTarget} />{/key}
+      <Select value={addTarget} options={addOptions} onchange={(v) => v && (addTo = v)} label="Subject to add to" variant="pill" align="right" float />
+    </div>
+
   <div class="today-card today-line">
     <h3 class="today-h">Timeline</h3>
     {#if allDay.length}
@@ -100,11 +105,6 @@
 
   <div class="today-grid">
     <div class="today-main">
-      <div class="today-quick">
-        {#key addTarget}<QuickAdd subjectId={addTarget} />{/key}
-        <Select value={addTarget} options={addOptions} onchange={(v) => v && (addTo = v)} label="Subject to add to" variant="pill" align="right" float />
-      </div>
-
       {#if view.overdue.length || view.overdueSteps.length}
         <div class="today-card overdue">
           <h3 class="today-h bad">Overdue</h3>

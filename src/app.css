@@ -754,6 +754,38 @@ main > .panel.today { max-width: 1200px; }
 .soon-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .soon-meta { flex: none; padding: 0 6px; border-radius: 99px; background: rgba(127, 127, 127, .14); font-size: .68rem; color: var(--muted); }
 /* a task due at a time: a diamond on the line, and a dotted edge on its name */
+/* Today: week strip, quick add, projects, recent notes */
+.weekstrip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.wday { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 0 5px; border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; cursor: pointer; }
+.wday:hover { background: rgba(var(--accent-rgb), .1); }
+.wday span { font-size: .62rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.wday b { font-size: 1rem; font-weight: 600; }
+.wday.now { background: rgba(var(--accent-rgb), .16); }
+.wday.now span { color: var(--accent); }
+.wday .dots { display: flex; gap: 3px; height: 6px; }
+.wday .dots em { width: 6px; height: 6px; border-radius: 50%; }
+.wday .dots .ev { background: var(--accent); }
+.wday .dots .tk { border: 1.5px solid var(--muted); box-sizing: border-box; border-radius: 2px; }
+.today-quick { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 14px; }
+.today-quick > .qa { flex: 1; min-width: 0; }
+.keep .today-h + .proj, .keep .today-h + .recent { margin-top: 0; }
+.keep .proj ~ .today-h { margin-top: 16px; padding-top: 10px; border-top: 1px solid rgba(var(--line-rgb), .5); }
+.recent { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 8px; border: 0; border-radius: 7px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.recent:hover { background: rgba(var(--accent-rgb), .1); }
+.recent i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+.recent-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent-meta { flex: none; font-size: .7rem; color: var(--muted); }
+.proj { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 7px 8px; border: 0; border-radius: 9px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.proj:hover { background: rgba(var(--accent-rgb), .08); }
+.proj-top { display: flex; align-items: baseline; gap: 8px; }
+.proj-top b { flex: 1; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.proj-n { font-size: .72rem; color: var(--muted); }
+.proj-st { padding: 0 6px; border-radius: 99px; font-size: .66rem; background: rgba(127, 127, 127, .16); }
+.proj-st.overdue, .proj-st.behind { background: rgba(220, 80, 80, .2); }
+.proj-st.tight { background: rgba(230, 160, 40, .22); }
+.proj-bar { height: 5px; border-radius: 3px; background: rgba(127, 127, 127, .18); overflow: hidden; }
+.proj-bar i { display: block; height: 100%; border-radius: 3px; background: var(--c); }
+.proj-next { font-size: .72rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* today as a line across the page: the day line with the hours, a name under each date, and where now is */
 .hl { display: flex; flex-direction: column; gap: 8px; }
 .hl-body { position: relative; margin: 4px 0 2px; }
@@ -761,8 +793,8 @@ main > .panel.today { max-width: 1200px; }
 .hl-nowrow span { position: absolute; top: 0; transform: translateX(-50%); padding: 1px 8px; border-radius: 99px; background: var(--text); color: var(--bg); font-size: .66rem; font-weight: 500; letter-spacing: .02em; white-space: nowrap; }
 .hl-hours { position: relative; height: 14px; }
 .hl-hours span { position: absolute; top: 0; transform: translateX(-50%); font-size: .62rem; color: var(--muted); opacity: .75; }
-.hl-track { position: relative; height: 18px; border-radius: 9px; background: rgba(127, 127, 127, .16); overflow: hidden; }
-.hl-block { position: absolute; padding: 0; border: 0; border-radius: 4px; min-width: 4px; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .15); }
+.hl-track { position: relative; min-height: 18px; border-radius: 9px; background: rgba(127, 127, 127, .16); overflow: hidden; }
+.hl-block { position: absolute; display: flex; align-items: center; padding: 0 6px; overflow: hidden; color: #10131f; font: inherit; font-size: .7rem; font-weight: 500; text-align: left; border: 0; border-radius: 4px; min-width: 4px; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .15); }
 .hl-block.past { opacity: .4; }
 .hl-block:hover { filter: brightness(1.15); }
 .hl-now { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text); }
@@ -1312,3 +1344,5 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .cm-figure-row.math .cm-figure-row-text { display: none; }
 .cm-figure-row.math.editing .cm-figure-row-text { display: block; }
 .cm-figure-row.math.editing .cm-figure-math { display: none; }
+
+.hl-block span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
