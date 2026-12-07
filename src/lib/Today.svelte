@@ -5,11 +5,13 @@
   import DayRail from './DayRail.svelte';
   import type { DayItem } from './today';
   import type { StepRef } from './project';
+  import { Completion } from './completion.svelte';
 
   /** One page for what needs attention now: overdue tasks, today's tasks and dates, and the coming week. */
   let { onopen }: { onopen: (subjectId: string | null, taskId?: string) => void } = $props();
 
   const today = ymd(new Date());
+  const completion = new Completion('.today', () => false, () => {}); // ticking a task off: struck through, then the row slides away
   const view = $derived(todayView(store.tasks, store.events, today));
   const heading = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
   const allDay = $derived(view.today.events.filter((e) => !e.time));
@@ -18,9 +20,9 @@
 
 {#snippet taskRow(t: Task, showDue: boolean)}
   {@const s = store.subject(t.subjectId)}
-  <li class="task" class:done={t.done}>
+  <li class="task" data-id={t.id} class:done={t.done} class:completing={completion.animating(t.id)} class:leaving={completion.leaving(t.id)} class:arriving={completion.arriving(t.id)}>
     <div class="trow">
-      <input type="checkbox" checked={t.done} onchange={() => store.toggleTask(t)} aria-label="Done" />
+      <input type="checkbox" checked={t.done || completion.animating(t.id)} onchange={() => completion.check(t)} aria-label="Done" />
       <button class="tmain" onclick={() => onopen(t.subjectId, t.id)}>
         <span class="title">{t.title}</span>
         {#if t.description}<span class="subtitle">{t.description}</span>{/if}
