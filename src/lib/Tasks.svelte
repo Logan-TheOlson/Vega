@@ -248,17 +248,15 @@
       <div class="trow">
         <input type="checkbox" checked={t.done || completion.animating(t.id)} onchange={() => completion.check(t, neighborOf(t.id))} aria-label="Done" />
         <button class="tmain" onclick={() => openTask(t.id)}>
-          <span class="title">{t.title}</span>
+          <span class="title">{t.title}{#if isProject(t) && !t.done && nextStep(t)}<span class="pstep"> – {nextStep(t)!.title}</span>{/if}</span>
           {#if t.description}<span class="subtitle">{t.description}</span>{/if}
           {#if isProject(t)}
             {@const p = progress(t)}
             {@const st = status(t, today)}
-            {@const nx = nextStep(t)}
-            {#if nx && !t.done}<span class="pnext"><i>Next</i><b>{nx.title}</b></span>{/if}
+            {#if st}<span class="pstat {st}">{STATUS_LABEL[st]}</span>{/if}
             <span class="pline">
               {#if p.total}<span class="pbar sm"><span style:width="{p.pct}%"></span></span><span>{p.done}/{p.total}</span>{:else}<span>No steps yet</span>{/if}
               {#if t.due}<span>Project due {formatDue(t.due)}</span>{/if}
-              {#if st}<span class="pstat {st}">{STATUS_LABEL[st]}</span>{/if}
             </span>
           {/if}
         </button>
