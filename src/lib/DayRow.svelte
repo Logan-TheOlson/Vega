@@ -1,12 +1,13 @@
 <script lang="ts">
   import { minuteNow } from './minute.svelte';
   import { clock, dayLine, status, wait, type Block } from './dayline';
+  import { labelRow } from './labelrow';
   import type { SubjectEvent, Task } from './model';
 
   /** Today as a line across the page (every subject together): the hours, each timed date as a part of it, the tasks due at a time as marks, and where now is. Names sit under the line, level with their date. */
   let { events, tasks = [], today, colorOf, nameOf, onopen }: { events: SubjectEvent[]; tasks?: Task[]; today: string; colorOf: (subjectId: string) => string; nameOf: (subjectId: string) => string; onopen: (subjectId: string) => void } = $props();
 
-  const LABEL = 150, ROW = 34;
+  const ROW = 34;
   const minute = $derived(minuteNow());
   const seed = Math.random(); // (which closing line: chosen each time the page is shown)
   const line = $derived(dayLine(events, today, minute, tasks));
@@ -19,25 +20,22 @@
   const color = (b: Block) => b.color ?? colorOf(b.subjectId);
   const nowX = $derived(line.now === null ? 0 : Math.min(Math.max(x(line.now), 44), width - 44));
 
-  // each name starts at its date (kept inside the page) and goes on the first row where the one before it is not in the way
-  type Label = { key: string; left: number; row: number; title: string; meta: string; color: string; past: boolean; subjectId: string | null; task: boolean };
-  const labels = $derived.by(() => {
-    const all = [
-      ...line.blocks.map((b) => ({ at: b.start, key: b.key, x: x(b.left), title: b.title, meta: `${clock(b.start)}–${clock(b.end)}`, color: color(b), past: b.past, subjectId: b.subjectId, task: false })),
-      ...line.marks.map((m) => ({ at: m.at, key: `t${m.id}`, x: x(m.pos), title: m.title, meta: `due ${clock(m.at)}`, color: m.subjectId ? colorOf(m.subjectId) : 'var(--muted)', past: m.past, subjectId: m.subjectId, task: true }))
-    ].sort((a, b) => a.at - b.at);
-    const ends = [0, 0, 0];
-    return all.map((l): Label => {
-      let row = ends.findIndex((e) => e <= l.x);
-      if (row < 0) row = ends.indexOf(Math.min(...ends));
-      const left = Math.min(Math.max(l.x, ends[row]), Math.max(0, width - LABEL));
-      ends[row] = left + LABEL + 6;
-      return { ...l, left, row };
-    });
+  // one row of names under the line (see labelrow.ts); what does not fit is counted as "+N" on the nearest name and listed in a dropdown
+  type Item = { key: string; x: number; rank: number; title: string; meta: string; color: string; past: boolean; subjectId: string | null; task: boolean };
+  const items = $derived.by((): Item[] => {
+    const rank = (past: boolean, id: string) => (id === now.now?.id || id === now.next?.id ? 0 : past ? 3 : 1);
+    const meta = (id: string | null, text: string) => `${text}${id && nameOf(id) ? ` · ${nameOf(id)}` : ''}`;
+    return [
+      ...line.blocks.map((b) => ({ key: b.key, x: x(b.left), rank: rank(b.past, b.id), title: b.title, meta: meta(b.subjectId, `${clock(b.start)}–${clock(b.end)}`), color: color(b), past: b.past, subjectId: b.subjectId, task: false })),
+      ...line.marks.map((m) => ({ key: `t${m.id}`, x: x(m.pos), rank: m.past ? 3 : 1, title: m.title, meta: meta(m.subjectId, `due ${clock(m.at)}`), color: m.subjectId ? colorOf(m.subjectId) : 'var(--muted)', past: m.past, subjectId: m.subjectId, task: true }))
+    ];
   });
-  const rows = $derived(labels.length ? Math.max(...labels.map((l) => l.row)) + 1 : 0);
+  const labels = $derived(labelRow(items, width));
+  let openKey = $state<string | null>(null);
   const target = (id: string) => line.blocks.find((b) => b.id === id)?.subjectId ?? null;
 </script>
+
+<svelte:window onclick={() => (openKey = null)} onkeydown={(e) => e.key === 'Escape' && (openKey = null)} />
 
 <div class="hl">
   {#if now.done}
@@ -64,11 +62,22 @@
       {/each}
       {#if line.now !== null}<span class="hl-now" style:left="{line.now}%"></span>{/if}
     </div>
-    <div class="hl-labels" style:height="{rows * ROW}px">
-      {#each labels as l (l.key)}
-        <button class="hl-label" class:task={l.task} class:past={l.past} style:left="{l.left}px" style:top="{l.row * ROW}px" style:width="{LABEL}px" style:--c={l.color} onclick={() => l.subjectId && onopen(l.subjectId)}>
-          <b>{l.title}</b><span>{l.meta}{l.subjectId && nameOf(l.subjectId) ? ` · ${nameOf(l.subjectId)}` : ''}</span>
-        </button>
+    <div class="hl-labels" style:height="{labels.length ? ROW : 0}px">
+      {#each labels as l (l.item.key)}
+        {@const it = l.item}
+        <div class="hl-label" class:task={it.task} class:past={it.past} style:left="{l.left}px" style:width="{l.w}px" style:--c={it.color}>
+          <button class="hl-name" onclick={() => it.subjectId && onopen(it.subjectId)}><b>{it.title}</b><span>{it.meta}</span></button>
+          {#if l.more.length}
+            <button class="hl-more" aria-expanded={openKey === it.key} aria-label="{l.more.length} more" onclick={(e) => { e.stopPropagation(); openKey = openKey === it.key ? null : it.key; }}>+{l.more.length}</button>
+          {/if}
+          {#if openKey === it.key}
+            <ul class="hl-pop" class:flip={l.left + 230 > width} role="menu">
+              {#each [it, ...l.more].sort((a, b) => a.x - b.x) as m (m.key)}
+                <li><button role="menuitem" class:past={m.past} style:--c={m.color} onclick={() => { openKey = null; m.subjectId && onopen(m.subjectId); }}><i></i><b>{m.title}</b><span>{m.meta}</span></button></li>
+              {/each}
+            </ul>
+          {/if}
+        </div>
       {/each}
     </div>
   </div>
