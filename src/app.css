@@ -727,13 +727,12 @@ h2.thead .listtoggle { vertical-align: middle; margin-right: 6px; }
 .today-empty { margin: 6px 0; }
 /* Today: what needs doing in the wide column, and a smaller side area for what is coming */
 main > .panel.today { max-width: 1200px; }
-.today-grid { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 32px; align-items: start; }
+.today-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 28px; align-items: start; margin-top: 18px; }
 .today-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.today-soon { grid-column: 2; align-self: start; }
-@media (min-width: 1500px) { .today-grid { grid-template-columns: 340px minmax(0, 1fr) 320px; } .today-soon { grid-column: 3; grid-row: 1; } }
 .today-card { padding: 2px 12px 12px; border: 1px solid var(--line); border-radius: 14px; background: rgba(var(--accent-rgb), .03); font-size: .82rem; }
 .today-card .today-h { margin: 12px 0 8px; }
-.today-line { padding: 2px 16px 16px; }
+.today-line { padding: 2px 16px 12px; }
+.today-h.sub { margin-top: 16px; padding-top: 10px; border-top: 1px solid rgba(var(--line-rgb), .5); }
 .today-allday { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
 .allday-chip { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px; border: 0; border-radius: 99px; background: color-mix(in srgb, var(--c) 20%, transparent); color: var(--text); font: inherit; font-size: .82rem; cursor: pointer; }
 .allday-chip:hover { background: color-mix(in srgb, var(--c) 32%, transparent); }
@@ -755,62 +754,27 @@ main > .panel.today { max-width: 1200px; }
 .soon-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .soon-meta { flex: none; padding: 0 6px; border-radius: 99px; background: rgba(127, 127, 127, .14); font-size: .68rem; color: var(--muted); }
 /* a task due at a time: a diamond on the line, and a dotted edge on its name */
-.vl-mark { position: absolute; left: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; transform: rotate(45deg); background: var(--c); border: 1.5px solid var(--bg); }
-.vl-mark.past { opacity: .5; }
-.vl-label.task { border-left-style: dotted; }
-/* today as a line running down the page: the day line turned upright */
-.vl { display: flex; flex-direction: column; gap: 8px; }
-.vl-body { position: relative; margin: 6px 0 4px; }
-.vl-hour { position: absolute; left: 0; width: 28px; margin-top: -7px; font-size: .62rem; text-align: right; color: var(--muted); opacity: .75; }
-.vl-track { position: absolute; top: 0; bottom: 0; left: 38px; width: 14px; border-radius: 7px; background: rgba(127, 127, 127, .16); overflow: hidden; }
-.vl-block { position: absolute; padding: 0; border: 0; border-radius: 4px; min-height: 4px; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .15); }
-.vl-block.past { opacity: .4; }
-.vl-block:hover { filter: brightness(1.15); }
-.vl-nowrow { position: absolute; left: 52px; right: 0; height: 0; border-top: 1px solid rgba(var(--text-rgb, 127, 127, 127), .35); pointer-events: none; z-index: 2; }
-.vl-nowrow span { position: absolute; right: 0; top: -9px; padding: 1px 8px; border-radius: 99px; background: var(--text); color: var(--bg); font-size: .66rem; font-weight: 500; letter-spacing: .02em; }
-.vl-now { position: absolute; left: 0; right: 0; height: 2px; margin-top: -1px; background: var(--text); }
-.vl-label { position: absolute; left: 64px; right: 0; display: flex; flex-direction: column; min-width: 0; height: 32px; padding: 2px 8px; overflow: hidden; border: 0; border-left: 2px solid var(--c); border-radius: 0 7px 7px 0; background: none; color: var(--text); font: inherit; font-size: .82rem; line-height: 1.25; text-align: left; cursor: pointer; transition: background .12s var(--ease); }
-.vl-label:hover { background: rgba(var(--accent-rgb), .12); }
-.vl-label.past { opacity: .5; }
-.vl-label b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vl-label span { font-size: .7rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Today: week strip, quick add, projects, recent notes */
-.weekstrip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
-.wday { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 0 5px; border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; cursor: pointer; }
-.wday:hover { background: rgba(var(--accent-rgb), .1); }
-.wday span { font-size: .62rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-.wday b { font-size: 1rem; font-weight: 600; }
-.wday.now { background: rgba(var(--accent-rgb), .16); }
-.wday.now span { color: var(--accent); }
-.wday .dots { display: flex; gap: 3px; height: 6px; }
-.wday .dots em { width: 6px; height: 6px; border-radius: 50%; }
-.wday .dots .ev { background: var(--accent); }
-.wday .dots .tk { border: 1.5px solid var(--muted); box-sizing: border-box; border-radius: 2px; }
-.today-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
-.today-top .thead { margin: 0; padding: 0; border: 0; }
-.today-top .weekstrip { grid-template-columns: repeat(7, 40px); gap: 2px; }
-.today-top .wday { padding: 4px 0 3px; border-radius: 9px; }
-.today-top .wday b { font-size: .9rem; }
-.today-quick { display: flex; align-items: flex-start; gap: 8px; }
-.today-quick > .qa { flex: 1; min-width: 0; }
-.keep .today-h + .proj, .keep .today-h + .recent { margin-top: 0; }
-.keep .proj ~ .today-h { margin-top: 16px; padding-top: 10px; border-top: 1px solid rgba(var(--line-rgb), .5); }
-.recent { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 8px; border: 0; border-radius: 7px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-.recent:hover { background: rgba(var(--accent-rgb), .1); }
-.recent i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
-.recent-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.recent-meta { flex: none; font-size: .7rem; color: var(--muted); }
-.proj { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 7px 8px; border: 0; border-radius: 9px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-.proj:hover { background: rgba(var(--accent-rgb), .08); }
-.proj-top { display: flex; align-items: baseline; gap: 8px; }
-.proj-top b { flex: 1; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.proj-n { font-size: .72rem; color: var(--muted); }
-.proj-st { padding: 0 6px; border-radius: 99px; font-size: .66rem; background: rgba(127, 127, 127, .16); }
-.proj-st.overdue, .proj-st.behind { background: rgba(220, 80, 80, .2); }
-.proj-st.tight { background: rgba(230, 160, 40, .22); }
-.proj-bar { height: 5px; border-radius: 3px; background: rgba(127, 127, 127, .18); overflow: hidden; }
-.proj-bar i { display: block; height: 100%; border-radius: 3px; background: var(--c); }
-.proj-next { font-size: .72rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* today as a line across the page: the day line with the hours, a name under each date, and where now is */
+.hl { display: flex; flex-direction: column; gap: 8px; }
+.hl-body { position: relative; margin: 4px 0 2px; }
+.hl-nowrow { position: relative; height: 20px; }
+.hl-nowrow span { position: absolute; top: 0; transform: translateX(-50%); padding: 1px 8px; border-radius: 99px; background: var(--text); color: var(--bg); font-size: .66rem; font-weight: 500; letter-spacing: .02em; white-space: nowrap; }
+.hl-hours { position: relative; height: 14px; }
+.hl-hours span { position: absolute; top: 0; transform: translateX(-50%); font-size: .62rem; color: var(--muted); opacity: .75; }
+.hl-track { position: relative; height: 18px; border-radius: 9px; background: rgba(127, 127, 127, .16); overflow: hidden; }
+.hl-block { position: absolute; padding: 0; border: 0; border-radius: 4px; min-width: 4px; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .15); }
+.hl-block.past { opacity: .4; }
+.hl-block:hover { filter: brightness(1.15); }
+.hl-now { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text); }
+.hl-mark { position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; transform: rotate(45deg); background: var(--c); border: 1.5px solid var(--bg); }
+.hl-mark.past { opacity: .5; }
+.hl-labels { position: relative; margin-top: 8px; }
+.hl-label { position: absolute; display: flex; flex-direction: column; min-width: 0; height: 32px; padding: 2px 8px; overflow: hidden; border: 0; border-left: 2px solid var(--c); border-radius: 0 7px 7px 0; background: none; color: var(--text); font: inherit; font-size: .82rem; line-height: 1.25; text-align: left; cursor: pointer; transition: background .12s var(--ease); }
+.hl-label.task { border-left-style: dotted; }
+.hl-label:hover { background: rgba(var(--accent-rgb), .12); }
+.hl-label.past { opacity: .5; }
+.hl-label b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hl-label span { font-size: .7rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 900px) { .today-grid { grid-template-columns: 1fr; gap: 12px; } }
 
 /* Search everything */
