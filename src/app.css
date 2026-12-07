@@ -396,6 +396,7 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 button.dl-text:hover { background: rgba(var(--accent-rgb), .12); }
 .dl-text b { color: var(--text); font-weight: 500; }
 .dl-text.quiet { white-space: normal; cursor: default; font-style: italic; }
+.dl .dl-text.quiet { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; } /* a long quote is cut short in the small card; the whole of it shows on hover */
 .dl-now { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text); }
 /* Dates on the selected calendar day */
 .evbar { width: 3px; border-radius: 3px; background: var(--c); }

@@ -28,7 +28,7 @@
       <span>{hour(line.to)}</span>
     </div>
     {#if now.done}
-      <div class="dl-text quiet">{now.done}</div>
+      <div class="dl-text quiet" title={now.done}>{now.done}</div>
     {:else}
       <button class="dl-text" onclick={() => onopen((now.now ?? now.next)!.id)} title="Open {(now.now ?? now.next)!.title}">
         {#if now.now}In <b>{now.now.title}</b>{#if now.next}, then {wait(now.next.in)} to <b>{now.next.title}</b>{:else}, then {now.after}{/if}

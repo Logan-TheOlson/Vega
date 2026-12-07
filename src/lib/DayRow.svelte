@@ -36,7 +36,7 @@
 
 <div class="hl">
   {#if now.done}
-    <div class="dl-text quiet">{now.done}</div>
+    <div class="dl-text quiet" title={now.done}>{now.done}</div>
   {:else}
     {@const pick = (now.now ?? now.next)!}
     <button class="dl-text" onclick={() => { const s = target(pick.id); if (s) onopen(s); }} title="Open {pick.title}">
