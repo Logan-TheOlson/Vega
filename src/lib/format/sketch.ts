@@ -253,14 +253,17 @@ class SketchCanvas {
     svg.addEventListener('pointercancel', (e) => release(e, true));
     // Ctrl and the wheel zoom; plain scrolling (two fingers on a touchpad) moves the view while the pointer is over the sketch
     // (Shift turns a mouse wheel sideways). Lock the sketch to scroll the page over it instead.
-    svg.addEventListener('wheel', (e) => {
+    // (attached only while the pointer is over the sketch: a handler that can stop the page scrolling slows scrolling past it)
+    const onWheel = (e: WheelEvent) => {
       if (this.sketch.locked || !ownsScroll(this.dom)) return; // not this one's scroll: the page goes on scrolling
       e.preventDefault();
       if (e.ctrlKey) { this.zoomAbout(this.z * Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY); return; }
       const dx = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX, dy = e.shiftKey && !e.deltaX ? 0 : e.deltaY;
       this.px += dx / this.z; this.py += dy / this.z;
       this.apply();
-    }, { passive: false });
+    };
+    svg.addEventListener('pointerenter', () => svg.addEventListener('wheel', onWheel, { passive: false }));
+    svg.addEventListener('pointerleave', () => svg.removeEventListener('wheel', onWheel));
   }
   private cancelStroke() {
     this.pts = null;

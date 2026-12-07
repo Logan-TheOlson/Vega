@@ -22,6 +22,13 @@ type Any = any; // (the library's objects are only loosely typed; see figurelib.
 /** What the fit-to-everything button leaves out: functions (they go on forever) and what is made from them, and the sliders. */
 const SKIP_FIT = new Set(['functiongraph', 'surface', 'fill', 'riemann', 'slider', 'perpendicular', 'parallel', 'bisector', 'arc', 'ellipse', 'angle']);
 const boards = new Set<FigureBoard>();
+/** Runs `fn` when the page has nothing else to do (soon at the latest). */
+const whenIdle = (fn: () => void) => {
+  const ric = (window as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
+  if (ric) ric(fn, { timeout: 250 }); else setTimeout(fn, 30);
+};
+/** The height of the last figure drawn, which is what the next one is probably about (the editor guesses a figure's height until it is drawn). */
+let lastHeight = 420;
 if (typeof document !== 'undefined') {
   // a new theme: the colors are chosen when a board is made, so make them again
   let wait: ReturnType<typeof setTimeout> | undefined;
@@ -61,24 +68,6 @@ class FigureBoard {
     // The click is noticed first (capture), so the drag that starts with it already moves the view; a click anywhere else lets go.
     this.dom.addEventListener('pointerdown', () => this.engage(true), true);
     document.addEventListener('pointerdown', this.onOutside, true);
-    this.main.addEventListener('wheel', (e) => {
-      if (!this.board || this.solid || this.locked || !this.engaged || !ownsScroll(this.main)) return;
-      e.preventDefault();
-      if (e.ctrlKey || e.metaKey) {
-        const [x, y] = this.board.getUsrCoordsOfMouse(e);
-        if (e.deltaY < 0) this.board.zoomIn(x, y); else this.board.zoomOut(x, y);
-        return;
-      }
-      // a touchpad sends many wheel events a frame: they add up and the view moves once a frame
-      const side = e.shiftKey && !e.deltaX;
-      this.panBy.x += side ? e.deltaY : e.deltaX; this.panBy.y += side ? 0 : e.deltaY;
-      if (!this.panFrame) this.panFrame = requestAnimationFrame(() => {
-        this.panFrame = 0;
-        const { x, y } = this.panBy, o = this.board?.origin.scrCoords;
-        this.panBy = { x: 0, y: 0 };
-        if (o) this.board.moveOrigin(o[1] - x, o[2] - y);
-      });
-    }, { passive: false });
     const bar = topBar(this.main, {
       edit: editing ? null : () => this.edit(),
       center: () => this.board && this.center(), zoomOut: () => this.board?.zoomOut(), zoomIn: () => this.board?.zoomIn(), fitAll: () => this.board && this.fitAll(),
@@ -92,15 +81,53 @@ class FigureBoard {
     boards.add(this);
     this.rebuild();
   }
+  /** Whether this is the board of that figure in that note (a parked board is reused rather than drawn again). */
+  matches(view: EditorView, body: string, editing: boolean) { return !this.gone && this.view === view && this.body === body && this.editing === editing; }
+  /** The note scrolled away from the figure: it is kept as it is, for when it comes back. */
+  park() { this.engage(false); this.select(null); }
+  /** The figure came back into view: its size and what it watches are looked at anew. */
+  resume() {
+    this.resizer.disconnect(); this.watching = false;
+    requestAnimationFrame(() => { if (this.gone) return; this.watch(); this.fit(); });
+  }
   private panBy = { x: 0, y: 0 };
   private panFrame = 0;
   private engaged = false;
+  /** The wheel handler: it can stop the note from scrolling, so it is only attached while the figure is clicked on (a handler that may do that makes scrolling over it wait for the page's scripts, which is what made the note scroll roughly past figures). */
+  private onWheel = (e: WheelEvent) => {
+    if (!this.board || this.solid || this.locked || !this.engaged || !ownsScroll(this.main)) return;
+    e.preventDefault();
+    if (e.ctrlKey || e.metaKey) {
+      const [x, y] = this.board.getUsrCoordsOfMouse(e);
+      if (e.deltaY < 0) this.board.zoomIn(x, y); else this.board.zoomOut(x, y);
+      return;
+    }
+    // a touchpad sends many wheel events a frame: they add up and the view moves once a frame
+    const side = e.shiftKey && !e.deltaX;
+    this.panBy.x += side ? e.deltaY : e.deltaX; this.panBy.y += side ? 0 : e.deltaY;
+    if (!this.panFrame) this.panFrame = requestAnimationFrame(() => {
+      this.panFrame = 0;
+      const { x, y } = this.panBy, o = this.board?.origin.scrCoords;
+      this.panBy = { x: 0, y: 0 };
+      if (o) this.board.moveOrigin(o[1] - x, o[2] - y);
+    });
+  };
+
   private onOutside = (e: Event) => { if (this.dom.contains(e.target as Node)) return; if (this.engaged) this.engage(false); if (this.selected !== null) this.select(null); };
   /** Whether this figure has been clicked on, and so may be moved about by dragging and the wheel. */
   private engage(on: boolean) {
-    this.engaged = on;
+    if (on !== this.engaged) {
+      if (on) this.main.addEventListener('wheel', this.onWheel, { passive: false }); else this.main.removeEventListener('wheel', this.onWheel);
+      this.engaged = on;
+      this.listening();
+    }
     this.dom.classList.toggle('engaged', on);
     this.panAllowed();
+  }
+  /** The board only listens to the pointer while the figure is clicked on: otherwise every bit of the note's scrolling, which moves things under a still pointer, has the board checking what it is over. */
+  private listening() {
+    const b = this.board as { addEventHandlers?: () => void; removeEventHandlers?: () => void } | undefined;
+    if (this.engaged) b?.addEventHandlers?.(); else b?.removeEventHandlers?.();
   }
   private panAllowed() {
     if (this.board && !this.solid && !this.locked) this.board.setAttribute({ pan: { enabled: this.engaged, needTwoFingers: true } });
@@ -187,7 +214,7 @@ class FigureBoard {
   rebuild(force = false) {
     clearTimeout(this.later);
     const body = this.body, fig = parseFigure(body);
-    loadLibrary().then((JXG) => {
+    loadLibrary().then((JXG) => new Promise<typeof JXG>((go) => (this.state ? go(JXG) : whenIdle(() => go(JXG))))).then((JXG) => { // (the first drawing waits for a quiet moment, so it does not land in the middle of a scroll)
       if (this.gone || body !== this.body) return;
       this.JXG = JXG;
       this.draw(JXG, body, fig, force);
@@ -222,6 +249,7 @@ class FigureBoard {
     }
   }
   private setSize(h: number) {
+    lastHeight = h + 2;
     this.box.style.height = `${h}px`;
     this.dom.style.setProperty('--h', `${h}px`);
   }
@@ -297,6 +325,7 @@ class FigureBoard {
         y: { withLabel: !!view.ylabel, name: view.ylabel, label: { position: 'rt', offset: [10, -4], strokeColor: css('--muted', '#889') } }
       }
     }));
+    if (!this.engaged) this.listening(); // (a board made anew starts out deaf to the pointer, like the rest)
     this.dom.classList.toggle('is3d', view.d3); // (the 3D view has its own turning; the bar keeps only the edit and heatmap buttons)
     this.heatButton.classList.toggle('on', view.d3 && view.heatmap);
     this.home = view;
@@ -459,12 +488,17 @@ class FigureBoard {
 /** What the view line asks for (a different one means the board starts from it again). */
 const viewOf = (body: string) => { const v = parseFigure(body).view; return JSON.stringify([v.x0, v.x1, v.y0, v.y1, v.z0, v.z1, v.d3, v.grid, v.axes, v.equal]); };
 
+const parked: FigureBoard[] = [];
+const PARKED = 6;
+
 class FigureWidget extends WidgetType {
   constructor(readonly body: string, readonly editing: boolean) { super(); }
   eq(o: FigureWidget) { return o.body === this.body && o.editing === this.editing; }
-  get estimatedHeight() { return 420; }
+  get estimatedHeight() { return lastHeight; }
   ignoreEvent() { return true; }
   toDOM(view: EditorView) {
+    const at = parked.findIndex((b) => b.matches(view, this.body, this.editing));
+    if (at >= 0) { const [back] = parked.splice(at, 1); back.resume(); return back.dom; }
     const b = new FigureBoard(view, this.body, this.editing);
     (b.dom as Any)._figure = b;
     return b.dom;
@@ -475,7 +509,13 @@ class FigureWidget extends WidgetType {
     b.set(this.body);
     return true;
   }
-  destroy(dom: HTMLElement) { ((dom as Any)._figure as FigureBoard | undefined)?.destroy(); }
+  /** A figure leaving the screen is kept for a while (the last few), so that scrolling back to it does not draw it all again. */
+  destroy(dom: HTMLElement) {
+    const b = (dom as Any)._figure as FigureBoard | undefined;
+    if (!b) return;
+    b.park(); parked.push(b);
+    while (parked.length > PARKED) parked.shift()!.destroy();
+  }
 }
 
 /** The code shows only while the cursor (or a selection) is inside the block; selecting across a figure leaves it drawn. */

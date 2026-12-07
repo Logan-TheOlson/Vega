@@ -1,0 +1,7 @@
+{
+  "productName": "Vega Dev",
+  "identifier": "app.vega.desktop.dev",
+  "app": { "windows": [{ "title": "Vega Dev", "width": 1100, "height": 740 }] },
+  "plugins": { "updater": { "endpoints": ["http://127.0.0.1:9/latest.json"] } },
+  "bundle": { "createUpdaterArtifacts": false }
+}
