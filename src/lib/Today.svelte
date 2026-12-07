@@ -54,41 +54,49 @@
   </button>
 {/snippet}
 
+{#snippet soonRow(title: string, subjectId: string | null, taskId: string | undefined, color: string, meta: string)}
+  <button class="soon-row" style:--c={color} onclick={() => onopen(subjectId, taskId)}>
+    <span class="soon-dot"></span><span class="soon-title">{title}</span><span class="soon-meta">{meta}</span>
+  </button>
+{/snippet}
+
 <section class="panel today">
   <h2 class="thead">Today <span class="today-date">{heading}</span></h2>
 
-  {#if view.overdue.length || view.overdueSteps.length}
-    <h3 class="today-h bad">Overdue</h3>
-    <ul class="list">
-      {#each view.overdue as t (t.id)}{@render taskRow(t, true)}{/each}
-      {#each view.overdueSteps as r (r.step.id)}{@render stepRow(r, true)}{/each}
-    </ul>
-  {/if}
-
-  <h3 class="today-h">Today</h3>
-  {#if view.today.events.length}
-    <div class="dayevents">{#each view.today.events as e (e.id)}{@render eventRow(e)}{/each}</div>
-  {/if}
-  {#if view.today.tasks.length || view.today.steps.length}
-    <ul class="list">
-      {#each view.today.tasks as t (t.id)}{@render taskRow(t, false)}{/each}
-      {#each view.today.steps as r (r.step.id)}{@render stepRow(r, false)}{/each}
-    </ul>
-  {:else if !view.today.events.length}
-    <p class="muted today-empty">{empty ? 'Nothing due today. Enjoy the space.' : 'Nothing else due today.'}</p>
-  {/if}
-
-  {#if view.upcoming.length}
-    <h3 class="today-h">Coming up</h3>
-    {#each view.upcoming as day (day.date)}
-      <h4 class="today-day">{formatDue(day.date)}</h4>
-      {#if day.events.length}<div class="dayevents">{#each day.events as e (e.id)}{@render eventRow(e)}{/each}</div>{/if}
-      {#if day.tasks.length || day.steps.length}
+  <div class="today-grid">
+    <div class="today-main">
+      {#if view.overdue.length || view.overdueSteps.length}
+        <h3 class="today-h bad">Overdue</h3>
         <ul class="list">
-          {#each day.tasks as t (t.id)}{@render taskRow(t, false)}{/each}
-          {#each day.steps as r (r.step.id)}{@render stepRow(r, false)}{/each}
+          {#each view.overdue as t (t.id)}{@render taskRow(t, true)}{/each}
+          {#each view.overdueSteps as r (r.step.id)}{@render stepRow(r, true)}{/each}
         </ul>
       {/if}
-    {/each}
-  {/if}
+
+      <h3 class="today-h">Today</h3>
+      {#if view.today.events.length}
+        <div class="dayevents">{#each view.today.events as e (e.id)}{@render eventRow(e)}{/each}</div>
+      {/if}
+      {#if view.today.tasks.length || view.today.steps.length}
+        <ul class="list">
+          {#each view.today.tasks as t (t.id)}{@render taskRow(t, false)}{/each}
+          {#each view.today.steps as r (r.step.id)}{@render stepRow(r, false)}{/each}
+        </ul>
+      {:else if !view.today.events.length}
+        <p class="muted today-empty">{empty ? 'Nothing due today. Enjoy the space.' : 'Nothing else due today.'}</p>
+      {/if}
+    </div>
+
+    <aside class="today-soon" aria-label="Coming up">
+      <h3 class="today-h">Coming up</h3>
+      {#each view.upcoming as day (day.date)}
+        <h4 class="today-day">{formatDue(day.date)}</h4>
+        {#each day.events as e (e.id)}{@render soonRow(e.title, e.subjectId, undefined, e.color ?? store.subject(e.subjectId)?.color ?? 'var(--accent)', e.time ? formatTime(e.time) : '')}{/each}
+        {#each day.tasks as t (t.id)}{@render soonRow(t.title, t.subjectId, t.id, store.subject(t.subjectId)?.color ?? 'var(--muted)', 'due')}{/each}
+        {#each day.steps as r (r.step.id)}{@render soonRow(r.step.title, r.task.subjectId, r.task.id, store.subject(r.task.subjectId)?.color ?? 'var(--muted)', 'step')}{/each}
+      {:else}
+        <p class="muted today-empty">Nothing in the next week.</p>
+      {/each}
+    </aside>
+  </div>
 </section>
