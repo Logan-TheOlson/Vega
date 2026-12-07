@@ -11,6 +11,7 @@
   const today = ymd(new Date());
   const view = $derived(todayView(store.tasks, store.events, today));
   const heading = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+  const allDay = $derived(view.today.events.filter((e) => !e.time));
   const empty = $derived(!view.overdue.length && !view.overdueSteps.length && !view.today.tasks.length && !view.today.events.length && !view.today.steps.length);
 </script>
 
@@ -65,34 +66,43 @@
   <h2 class="thead">Today <span class="today-date">{heading}</span></h2>
 
   <div class="today-grid">
-    <div class="today-main">
-      {#if view.overdue.length || view.overdueSteps.length}
-        <h3 class="today-h bad">Overdue</h3>
-        <ul class="list">
-          {#each view.overdue as t (t.id)}{@render taskRow(t, true)}{/each}
-          {#each view.overdueSteps as r (r.step.id)}{@render stepRow(r, true)}{/each}
-        </ul>
+    <div class="today-card today-line">
+      <h3 class="today-h">Timeline</h3>
+      {#if allDay.length}
+        <div class="today-allday">
+          {#each allDay as e (e.id)}
+            <button class="allday-chip" style:--c={e.color ?? store.subject(e.subjectId)?.color ?? 'var(--accent)'} onclick={() => onopen(e.subjectId)} title="Open {store.subject(e.subjectId)?.name ?? 'subject'}">
+              <i></i>{e.title}<span>{store.subject(e.subjectId)?.name ?? ''}</span>
+            </button>
+          {/each}
+        </div>
       {/if}
-
-      <h3 class="today-h">Today</h3>
-      {#if view.today.events.length}
-        <div class="dayevents">{#each view.today.events as e (e.id)}{@render eventRow(e)}{/each}</div>
-      {/if}
-      {#if view.today.tasks.length || view.today.steps.length}
-        <ul class="list">
-          {#each view.today.tasks as t (t.id)}{@render taskRow(t, false)}{/each}
-          {#each view.today.steps as r (r.step.id)}{@render stepRow(r, false)}{/each}
-        </ul>
-      {:else if !view.today.events.length}
-        <p class="muted today-empty">{empty ? 'Nothing due today. Enjoy the space.' : 'Nothing else due today.'}</p>
-      {/if}
+      <DayRail events={store.events} {today} px={46} colorOf={(id) => store.subject(id)?.color ?? 'var(--accent)'} nameOf={(id) => store.subject(id)?.name ?? ''} onopen={(id) => onopen(id)} />
     </div>
 
     <aside class="today-side">
+      {#if view.overdue.length || view.overdueSteps.length}
+        <div class="today-card overdue">
+          <h3 class="today-h bad">Overdue</h3>
+          <ul class="list">
+            {#each view.overdue as t (t.id)}{@render taskRow(t, true)}{/each}
+            {#each view.overdueSteps as r (r.step.id)}{@render stepRow(r, true)}{/each}
+          </ul>
+        </div>
+      {/if}
+
       <div class="today-card">
-        <h3 class="today-h">Timeline</h3>
-        <DayRail events={store.events} {today} colorOf={(id) => store.subject(id)?.color ?? 'var(--accent)'} onopen={(id) => onopen(id)} />
+        <h3 class="today-h">Due today</h3>
+        {#if view.today.tasks.length || view.today.steps.length}
+          <ul class="list">
+            {#each view.today.tasks as t (t.id)}{@render taskRow(t, false)}{/each}
+            {#each view.today.steps as r (r.step.id)}{@render stepRow(r, false)}{/each}
+          </ul>
+        {:else}
+          <p class="muted today-empty">{empty ? 'Nothing due today. Enjoy the space.' : 'Nothing else due today.'}</p>
+        {/if}
       </div>
+
       <div class="today-card" aria-label="Coming up">
         <h3 class="today-h">Coming up</h3>
         {#each view.upcoming as day (day.date)}
