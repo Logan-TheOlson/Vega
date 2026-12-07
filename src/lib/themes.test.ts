@@ -25,9 +25,9 @@ describe('themes', () => {
     expect(c.accent).toBe(DEFAULT_THEME.colors.accent);
     expect(c.text).toBe(DEFAULT_THEME.colors.text);
   });
-  it('falls back to the default theme for unknown choices', () => {
-    expect(normalizeSaved(null).id).toBe('vega');
-    expect(normalizeSaved({ id: 'nope' }).id).toBe('vega');
+  it('falls back to following the system for unknown choices', () => {
+    expect(normalizeSaved(null).id).toBe('system');
+    expect(normalizeSaved({ id: 'nope' }).id).toBe('system');
     expect(normalizeSaved({ id: CUSTOM_ID, customLight: true }).customLight).toBe(true);
     expect(normalizeSaved({ id: 'forest' }).id).toBe('forest');
   });
@@ -46,7 +46,7 @@ describe('saved themes', () => {
     expect(s.id).toBe('my-a');
   });
   it('falls back to the default when the chosen saved theme is gone', () => {
-    expect(normalizeSaved({ id: 'my-x', mine: [] }).id).toBe('vega');
+    expect(normalizeSaved({ id: 'my-x', mine: [] }).id).toBe('system');
   });
   it('has as many light themes as dark ones', () => {
     expect(THEMES.filter((t) => t.light)).toHaveLength(THEMES.filter((t) => !t.light).length);

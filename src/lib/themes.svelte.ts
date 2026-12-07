@@ -1,4 +1,4 @@
-import { CUSTOM_ID, THEMES, DEFAULT_THEME, cssVars, normalizeColors, normalizeSaved, type Colors, type MyTheme, type ThemeKey } from './themes';
+import { CUSTOM_ID, SYSTEM_ID, SYSTEM_LIGHT, THEMES, DEFAULT_THEME, cssVars, normalizeColors, normalizeSaved, type Colors, type MyTheme, type ThemeKey } from './themes';
 
 import { settingsSync } from './settingsSync.svelte';
 
@@ -14,6 +14,8 @@ class ThemeStore {
 
   constructor() {
     this.#apply();
+    // While following the system, the theme changes when the system's does.
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (this.#saved.id === SYSTEM_ID) this.#apply(); });
     settingsSync.register('theme', {
       get: () => this.#saved,
       apply: (v) => { this.#saved = normalizeSaved(v); this.#save(false); }
@@ -29,6 +31,10 @@ class ThemeStore {
   get colors(): Colors { return this.#current().colors; }
   #current(): { light: boolean; colors: Colors } {
     const s = this.#saved;
+    if (s.id === SYSTEM_ID) {
+      const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      return THEMES.find((t) => t.id === (dark ? DEFAULT_THEME.id : SYSTEM_LIGHT)) ?? DEFAULT_THEME;
+    }
     if (s.id === CUSTOM_ID) return { light: s.customLight, colors: s.custom };
     return THEMES.find((t) => t.id === s.id) ?? s.mine.find((m) => m.id === s.id) ?? DEFAULT_THEME;
   }

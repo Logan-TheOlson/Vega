@@ -13,7 +13,7 @@
   import SnippetsEditor from './SnippetsEditor.svelte';
   import { snippetStore } from './latex/snippetStore.svelte';
   import { themeStore } from './themes.svelte';
-  import { THEMES, BASE_KEYS, HEADING_KEYS, CUSTOM_ID, type Colors } from './themes';
+  import { THEMES, BASE_KEYS, HEADING_KEYS, CUSTOM_ID, SYSTEM_ID, type Colors } from './themes';
 
   let showSnippets = $state(false);
 
@@ -91,6 +91,7 @@
         {#if removable}<button class="theme-x" aria-label="Delete the theme {name}" title="Delete this theme" onclick={() => themeStore.removeMine(id)}>×</button>{/if}
       </span>
     {/snippet}
+    <div class="themes">{@render card(SYSTEM_ID, 'Match system', themeStore.colors)}</div>
     <p class="set-sub">Dark</p>
     <div class="themes">{#each THEMES.filter((t) => !t.light) as t (t.id)}{@render card(t.id, t.name, t.colors)}{/each}</div>
     <p class="set-sub">Light</p>

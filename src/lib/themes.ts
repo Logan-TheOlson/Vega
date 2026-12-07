@@ -42,6 +42,10 @@ export const THEMES: Theme[] = [
     colors: withHeadings({ bg: '#140a14', glow: '#2b1328', panel: '#2a1426', surface: '#2b1527', raise: '#241122', hi: '#38192f', chip: '#4a2142', field: '#1b0d1a', deep: '#180b17', sidebar: '#0f070f', line: '#55284a', text: '#ffe9ef', muted: '#c093a8', due: '#f0c0cf', accent: '#ff9d6c', accent2: '#ff7eb6', danger: '#ff6b6b' })
   },
   {
+    id: 'peach-tea', name: 'Peach tea', light: true,
+    colors: withHeadings({ bg: '#fbf1e6', glow: '#fff8ef', panel: '#fffaf3', surface: '#f6e7d7', raise: '#fbefe1', hi: '#f2dfcb', chip: '#ecd3b8', field: '#fffdf9', deep: '#efdcc7', sidebar: '#f4e4d2', line: '#e3cdb4', text: '#46322a', muted: '#8f7565', due: '#7a5a48', accent: '#d9714f', accent2: '#a8627a', danger: '#c8433a' })
+  },
+  {
     id: 'daylight', name: 'Daylight', light: true,
     colors: withHeadings({ bg: '#f4f6fb', glow: '#ffffff', panel: '#ffffff', surface: '#eef1fa', raise: '#f7f8fd', hi: '#e6ebf8', chip: '#dde4f7', field: '#ffffff', deep: '#e3e8f5', sidebar: '#eaeef8', line: '#d5dbea', text: '#1c2240', muted: '#6a7194', due: '#4a5280', accent: '#2f6bff', accent2: '#8a4fff', danger: '#d6334d' })
   },
@@ -60,10 +64,6 @@ export const THEMES: Theme[] = [
   {
     id: 'matcha', name: 'Matcha', light: false,
     colors: withHeadings({ bg: '#181c14', glow: '#2a3322', panel: '#222a1c', surface: '#272f20', raise: '#1f261a', hi: '#2f3a27', chip: '#3a4730', field: '#1c2217', deep: '#14180f', sidebar: '#10140c', line: '#414f35', text: '#eaf0dc', muted: '#9fae8a', due: '#cddab5', accent: '#b5d37a', accent2: '#e9c46a', danger: '#e8826f' })
-  },
-  {
-    id: 'peach-tea', name: 'Peach tea', light: true,
-    colors: withHeadings({ bg: '#fbf1e6', glow: '#fff8ef', panel: '#fffaf3', surface: '#f6e7d7', raise: '#fbefe1', hi: '#f2dfcb', chip: '#ecd3b8', field: '#fffdf9', deep: '#efdcc7', sidebar: '#f4e4d2', line: '#e3cdb4', text: '#46322a', muted: '#8f7565', due: '#7a5a48', accent: '#d9714f', accent2: '#a8627a', danger: '#c8433a' })
   },
   {
     id: 'sage-paper', name: 'Sage paper', light: true,
@@ -93,6 +93,9 @@ export const THEMES: Theme[] = [
 
 export const DEFAULT_THEME = THEMES[0];
 export const CUSTOM_ID = 'custom';
+/** Follows the system: the default dark theme when the system is dark, Peach tea when it is light. */
+export const SYSTEM_ID = 'system';
+export const SYSTEM_LIGHT = 'peach-tea';
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
@@ -141,17 +144,17 @@ export function normalizeMine(raw: unknown): MyTheme[] {
   const ids = new Set<string>();
   const out: MyTheme[] = [];
   for (const r of raw) {
-    if (!r || typeof r !== 'object' || typeof r.id !== 'string' || !r.id || ids.has(r.id) || THEMES.some((t) => t.id === r.id) || r.id === CUSTOM_ID) continue;
+    if (!r || typeof r !== 'object' || typeof r.id !== 'string' || !r.id || ids.has(r.id) || THEMES.some((t) => t.id === r.id) || r.id === CUSTOM_ID || r.id === SYSTEM_ID) continue;
     ids.add(r.id);
     out.push({ id: r.id, name: typeof r.name === 'string' && r.name.trim() ? r.name.trim().slice(0, 40) : 'My theme', light: r.light === true, colors: normalizeColors(r.colors) });
   }
   return out;
 }
 
-/** The stored choice, tolerating anything unreadable (it falls back to the default theme). */
+/** The stored choice, tolerating anything unreadable (it falls back to following the system). */
 export function normalizeSaved(raw: unknown): Saved {
   const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   const mine = normalizeMine(r.mine);
-  const id = typeof r.id === 'string' && (r.id === CUSTOM_ID || THEMES.some((t) => t.id === r.id) || mine.some((m) => m.id === r.id)) ? r.id : DEFAULT_THEME.id;
+  const id = typeof r.id === 'string' && (r.id === CUSTOM_ID || r.id === SYSTEM_ID || THEMES.some((t) => t.id === r.id) || mine.some((m) => m.id === r.id)) ? r.id : SYSTEM_ID;
   return { id, custom: normalizeColors(r.custom), customLight: r.customLight === true, mine };
 }
