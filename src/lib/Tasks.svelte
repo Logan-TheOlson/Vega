@@ -1,7 +1,7 @@
 <script lang="ts">
   import { MISC_ID, store, ymd, type Task } from './store.svelte';
   import TaskEditor from './TaskEditor.svelte';
-  import { formatDue, repeatLabel } from './model';
+  import { formatDue, formatTime, repeatLabel } from './model';
   import { Completion } from './completion.svelte';
   import { hasModifier, inside, isTyping } from './keys';
   import { isProject, nextStep, progress, status, STATUS_LABEL } from './project';
@@ -166,7 +166,7 @@
   function closeSearch() { query = ''; searching = false; }
 
   function reset() { show = 'active'; sortBy = 'subject'; desc = false; subjFilter = ''; groupBy = 'none'; }
-  const label = (t: Task) => (t.due ? formatDue(t.due) : '');
+  const label = (t: Task) => (t.due ? `${formatDue(t.due)}${t.dueTime ? ` · ${formatTime(t.dueTime)}` : ''}` : '');
   const overdue = (t: Task) => !t.done && !!t.due && t.due < today;
 
   // ---- Completing a task: strike-through, then the row slides away (see completion.svelte.ts) ----

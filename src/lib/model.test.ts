@@ -303,3 +303,14 @@ describe('review fixes', () => {
     expect(d.notes[0].body).toBe('');
   });
 });
+
+describe('a task\'s due time', () => {
+  const task = (extra: object) => ({ id: 't', title: 'x', due: '2026-12-07', done: false, created: 1, subjectId: null, description: '', repeat: null, ...extra });
+  it('is kept when it is a time and the task has a date', () => {
+    expect(parseData(JSON.stringify({ tasks: [task({ dueTime: '15:30' })] })).tasks[0].dueTime).toBe('15:30');
+  });
+  it('is dropped when it is not a time, or there is no date', () => {
+    expect(parseData(JSON.stringify({ tasks: [task({ dueTime: '25:99' })] })).tasks[0].dueTime).toBeUndefined();
+    expect(parseData(JSON.stringify({ tasks: [task({ due: null, dueTime: '09:00' })] })).tasks[0].dueTime).toBeUndefined();
+  });
+});

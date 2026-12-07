@@ -69,3 +69,13 @@ describe('dayChip', () => {
     expect(dayChip('2026-12-20', '2026-12-06')).toMatchObject({ n: 20 });
   });
 });
+
+describe('dayItems', () => {
+  it('puts all-day dates first, then timed things in order, then tasks with no time', async () => {
+    const { dayItems } = await import('./today');
+    const ev = (id: string, time: string | null) => ({ id, subjectId: 's', title: id, date: '2026-12-07', time, repeat: null }) as SubjectEvent;
+    const tk = (id: string, dueTime?: string) => ({ id, title: id, due: '2026-12-07', done: false, created: 0, subjectId: 's', description: '', repeat: null, ...(dueTime && { dueTime }) }) as Task;
+    const day = { date: '2026-12-07', events: [ev('late', '16:00'), ev('allday', null), ev('early', '09:00')], tasks: [tk('plain'), tk('noon', '12:00')], steps: [] };
+    expect(dayItems(day).map((i) => i.id)).toEqual(['allday', 'early', 'noon', 'late', 'plain']);
+  });
+});

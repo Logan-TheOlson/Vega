@@ -46,3 +46,17 @@ export function dayChip(date: string, today: string): { weekday: string; n: numb
     name: gap === 1 ? 'Tomorrow' : gap >= 2 && gap <= 6 ? day.toLocaleDateString(undefined, { weekday: 'long' }) : day.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
   };
 }
+
+/** What is on one day of Coming up, in time order: dates and the tasks due at a time together, then all-day dates and tasks with no time. */
+export type DayItem =
+  | { kind: 'event'; id: string; title: string; subjectId: string | null; time: string | null; color?: string }
+  | { kind: 'task'; id: string; title: string; subjectId: string | null; time: string | null; step: boolean; taskId: string };
+export function dayItems(day: DayPlan): DayItem[] {
+  const items: DayItem[] = [
+    ...day.events.map((e): DayItem => ({ kind: 'event', id: e.id, title: e.title, subjectId: e.subjectId, time: e.time, color: e.color })),
+    ...day.tasks.map((t): DayItem => ({ kind: 'task', id: t.id, title: t.title, subjectId: t.subjectId, time: t.dueTime ?? null, step: false, taskId: t.id })),
+    ...day.steps.map((r): DayItem => ({ kind: 'task', id: r.step.id, title: r.step.title, subjectId: r.task.subjectId, time: null, step: true, taskId: r.task.id }))
+  ];
+  const rank = (i: DayItem) => (i.time ? 1 : i.kind === 'event' ? 0 : 2); // all-day dates first, then the timed, then tasks with no time
+  return items.sort((a, b) => rank(a) - rank(b) || (a.time ?? '').localeCompare(b.time ?? ''));
+}

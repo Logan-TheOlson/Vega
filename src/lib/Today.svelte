@@ -1,8 +1,9 @@
 <script lang="ts">
   import { store, ymd, type Task } from './store.svelte';
   import { formatDue, formatTime, type SubjectEvent } from './model';
-  import { dayChip, todayView } from './today';
+  import { dayChip, dayItems, todayView } from './today';
   import DayRail from './DayRail.svelte';
+  import type { DayItem } from './today';
   import type { StepRef } from './project';
 
   /** One page for what needs attention now: overdue tasks, today's tasks and dates, and the coming week. */
@@ -25,7 +26,7 @@
         {#if t.description}<span class="subtitle">{t.description}</span>{/if}
       </button>
       {#if s}<span class="tag" style:--c={s.color}>{s.name}</span>{/if}
-      {#if showDue && t.due}<span class="due overdue">{formatDue(t.due)}</span>{/if}
+      {#if showDue && t.due}<span class="due overdue">{formatDue(t.due)}{t.dueTime ? ` · ${formatTime(t.dueTime)}` : ''}</span>{:else if t.dueTime}<span class="due">{formatTime(t.dueTime)}</span>{/if}
     </div>
   </li>
 {/snippet}
@@ -56,10 +57,17 @@
   </button>
 {/snippet}
 
-{#snippet soonRow(title: string, subjectId: string | null, taskId: string | undefined, color: string, meta: string)}
-  <button class="soon-row" style:--c={color} onclick={() => onopen(subjectId, taskId)}>
-    <span class="soon-dot"></span><span class="soon-title">{title}</span><span class="soon-meta">{meta}</span>
-  </button>
+{#snippet soonRow(it: DayItem)}
+  {@const sub = store.subject(it.subjectId)}
+  {#if it.kind === 'event'}
+    <button class="soon-row event" style:--c={it.color ?? sub?.color ?? 'var(--accent)'} onclick={() => onopen(it.subjectId)} title="Open {sub?.name ?? 'subject'}">
+      <span class="soon-bar"></span><span class="soon-title">{it.title}</span><span class="soon-meta">{it.time ? formatTime(it.time) : 'all day'}</span>
+    </button>
+  {:else}
+    <button class="soon-row task" style:--c={sub?.color ?? 'var(--muted)'} onclick={() => onopen(it.subjectId, it.taskId)} title="Open {sub?.name ?? 'subject'}">
+      <span class="soon-box"></span><span class="soon-title">{it.title}</span><span class="soon-meta">{it.time ? formatTime(it.time) : it.step ? 'step' : 'due'}</span>
+    </button>
+  {/if}
 {/snippet}
 
 <section class="panel today">
@@ -77,10 +85,10 @@
           {/each}
         </div>
       {/if}
-      <DayRail events={store.events} {today} px={46} colorOf={(id) => store.subject(id)?.color ?? 'var(--accent)'} nameOf={(id) => store.subject(id)?.name ?? ''} onopen={(id) => onopen(id)} />
+      <DayRail events={store.events} tasks={store.tasks} {today} px={46} colorOf={(id) => store.subject(id)?.color ?? 'var(--accent)'} nameOf={(id) => store.subject(id)?.name ?? ''} onopen={(id) => onopen(id)} />
     </div>
 
-    <aside class="today-side">
+    <div class="today-main">
       {#if view.overdue.length || view.overdueSteps.length}
         <div class="today-card overdue">
           <h3 class="today-h bad">Overdue</h3>
@@ -103,7 +111,9 @@
         {/if}
       </div>
 
-      <div class="today-card" aria-label="Coming up">
+    </div>
+
+    <aside class="today-soon today-card" aria-label="Coming up">
         <h3 class="today-h">Coming up</h3>
         {#each view.upcoming as day (day.date)}
           {@const chip = dayChip(day.date, today)}
@@ -111,15 +121,12 @@
             <div class="soon-chip"><span>{chip.weekday}</span><b>{chip.n}</b></div>
             <div class="soon-items">
               <div class="soon-name">{chip.name}</div>
-              {#each day.events as e (e.id)}{@render soonRow(e.title, e.subjectId, undefined, e.color ?? store.subject(e.subjectId)?.color ?? 'var(--accent)', e.time ? formatTime(e.time) : 'all day')}{/each}
-              {#each day.tasks as t (t.id)}{@render soonRow(t.title, t.subjectId, t.id, store.subject(t.subjectId)?.color ?? 'var(--muted)', 'due')}{/each}
-              {#each day.steps as r (r.step.id)}{@render soonRow(r.step.title, r.task.subjectId, r.task.id, store.subject(r.task.subjectId)?.color ?? 'var(--muted)', 'step')}{/each}
+              {#each dayItems(day) as it (it.kind + it.id)}{@render soonRow(it)}{/each}
             </div>
           </div>
         {:else}
           <p class="muted today-empty">Nothing in the next week.</p>
         {/each}
-      </div>
     </aside>
   </div>
 </section>

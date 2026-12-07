@@ -1,24 +1,29 @@
-import { itemsByDay, layoutColumns } from './calendar';
-import type { SubjectEvent } from './model';
+import { itemsByDay, layoutColumns, toMinutes } from './calendar';
+import type { SubjectEvent, Task } from './model';
 
 /** The hours the day line covers when nothing falls outside them. */
 const FROM = 7, TO = 22;
 
 export type Block = { id: string; subjectId: string; start: number; end: number; key: string; title: string; left: number; width: number; top: number; height: number; color?: string; past: boolean };
-export type DayLine = { from: number; to: number; blocks: Block[]; now: number | null };
+/** A task due at a time today: a point on the line. */
+export type Mark = { id: string; subjectId: string | null; title: string; at: number; pos: number; past: boolean };
+export type DayLine = { from: number; to: number; blocks: Block[]; marks: Mark[]; now: number | null };
 
 /** Today's timed dates as parts of a line (overlapping ones sharing its height) and where now is on it; percentages are along the line. */
-export function dayLine(events: SubjectEvent[], today: string, nowMin: number): DayLine {
+export function dayLine(events: SubjectEvent[], today: string, nowMin: number, tasks: Task[] = []): DayLine {
   const todays = (itemsByDay([], events, today, today).get(today)?.timed ?? []).flatMap((t) => (t.span ? [{ ...t, span: t.span }] : []));
   let from = FROM, to = TO;
+  const timed = tasks.filter((t) => !t.done && t.due === today && t.dueTime);
   for (const t of todays) { from = Math.min(from, Math.floor(t.span.start / 60)); to = Math.max(to, Math.ceil(t.span.end / 60)); }
+  for (const t of timed) { const m = toMinutes(t.dueTime!); from = Math.min(from, Math.floor(m / 60)); to = Math.max(to, Math.min(24, Math.floor(m / 60) + 1)); }
   const lo = from * 60, size = (to - from) * 60, pct = (m: number) => ((m - lo) / size) * 100;
   const lanes = layoutColumns(todays.map((t) => ({ id: t.key, ...t.span })));
   const blocks = todays.map((t) => {
     const { col, cols } = lanes.get(t.key)!;
     return { id: t.event.id, subjectId: t.event.subjectId, start: t.span.start, end: t.span.end, key: t.key, title: t.event.title, left: pct(t.span.start), width: pct(t.span.end) - pct(t.span.start), top: (col / cols) * 100, height: 100 / cols, color: t.event.color, past: t.span.end <= nowMin };
   });
-  return { from, to, blocks, now: nowMin >= lo && nowMin <= lo + size ? pct(nowMin) : null };
+  const marks = timed.map((t) => ({ id: t.id, subjectId: t.subjectId, title: t.title, at: toMinutes(t.dueTime!), pos: pct(toMinutes(t.dueTime!)), past: toMinutes(t.dueTime!) < nowMin })).sort((a, b) => a.at - b.at);
+  return { from, to, blocks, marks, now: nowMin >= lo && nowMin <= lo + size ? pct(nowMin) : null };
 }
 
 /** A time of day, in minutes, as it reads on the line: 9:30a. */

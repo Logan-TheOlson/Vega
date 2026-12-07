@@ -24,6 +24,7 @@
   let nSubject = $state<string | null>(draft?.subjectId ?? null);
   // svelte-ignore state_referenced_locally
   let nDue = $state<string | null>(draft?.due ?? null);
+  let nTime = $state<string | null>(null);
 
   let nRepeat = $state<Repeat | null>(null);
 
@@ -90,7 +91,7 @@
   function add() {
     const t = nTitle.trim();
     if (!t) return;
-    store.addTask(t, nDue, nSubject, nDesc.trim(), nRepeat, nSteps);
+    store.addTask(t, nDue, nSubject, nDesc.trim(), nRepeat, nSteps, nTime);
     onclose();
   }
   function remove() {
@@ -124,11 +125,21 @@
         <button class="x" onclick={onclose} aria-label="Close">✕</button>
       </div>
 
+      {#snippet timeField(time: string | null, set: (t: string | null) => void)}
+        <label class="timefield" title="Time due (optional)">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+          <input type="time" value={time ?? ''} aria-label="Time due" onchange={(e) => set(e.currentTarget.value || null)} />
+          {#if time}<button type="button" class="x" aria-label="Clear time" onclick={() => set(null)}>✕</button>{/if}
+        </label>
+      {/snippet}
+
       <div class="m-chips">
         {#if task}
-          <DatePicker value={task.due} onchange={(v) => { task.due = v; store.touchTask(); }} />
+          <DatePicker value={task.due} onchange={(v) => { task.due = v; if (!v) delete task.dueTime; store.touchTask(); }} />
+          {#if task.due}{@render timeField(task.dueTime ?? null, (t) => { if (t) task.dueTime = t; else delete task.dueTime; store.touchTask(); })}{/if}
         {:else}
-          <DatePicker value={nDue} onchange={(v) => (nDue = v)} />
+          <DatePicker value={nDue} onchange={(v) => { nDue = v; if (!v) nTime = null; }} />
+          {#if nDue}{@render timeField(nTime, (t) => (nTime = t))}{/if}
         {/if}
         {#if steps}
           <span class="chip muted" title="Tick steps off as you go; the project finishes with the last one">Project</span>

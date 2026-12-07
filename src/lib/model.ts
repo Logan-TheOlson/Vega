@@ -23,6 +23,8 @@ export type Step = { id: string; title: string; done: boolean; due: string | nul
 
 export type Subject = { id: string; name: string; color: string; created: number };
 export type Task = { id: string; title: string; due: string | null; done: boolean; created: number; subjectId: string | null; description: string;
+  /** A time of day the task is due (hh:mm), when it has a date; without it the task is due any time that day. */
+  dueTime?: string;
   /** How this task repeats, or null. */
   repeat: Repeat | null;
   /** The next occurrence created when this repeating task was completed. */
@@ -154,7 +156,7 @@ export function parseData(raw: string): Data {
       subjectId: t.subjectId && known.has(t.subjectId) ? t.subjectId : null, repeat: normRepeat(t.repeat),
       steps: normSteps(t.steps)
     }))
-    .map((t: any) => { if (t.steps === undefined) delete t.steps; else t.repeat = null; return t as Task; });
+    .map((t: any) => { if (t.steps === undefined) delete t.steps; else t.repeat = null; if (!(isTime(t.dueTime) && t.due)) delete t.dueTime; return t as Task; });
   const ref = (id: unknown) => (typeof id === 'string' && known.has(id) ? id : null);
   const { folders, notes } = normalizeFolders(list(d.folders), list(d.notes)
     .filter((n: any) => n && typeof n === 'object' && typeof n.id === 'string')

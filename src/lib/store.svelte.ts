@@ -597,12 +597,12 @@ class Store {
     });
   }
 
-  addTask(title: string, due: string | null, subjectId: string | null = null, description = '', repeat: Repeat | null = null, steps?: Step[]): string {
+  addTask(title: string, due: string | null, subjectId: string | null = null, description = '', repeat: Repeat | null = null, steps?: Step[], dueTime: string | null = null): string {
     // A repeating task needs a due date to repeat from.
     if (steps) repeat = null; // a project is done once, in steps
     const first = due ?? (repeat ? firstOccurrence(repeat, ymd(new Date())) : null);
     const id = uid();
-    this.tasks.unshift({ id, title, due: first, done: false, created: Date.now(), subjectId, description, repeat: repeat ? { ...repeat } : null, ...(steps && { steps: steps.map((x) => ({ ...x })) }) });
+    this.tasks.unshift({ id, title, due: first, done: false, created: Date.now(), subjectId, description, repeat: repeat ? { ...repeat } : null, ...(due && dueTime && { dueTime }), ...(steps && { steps: steps.map((x) => ({ ...x })) }) });
     this.save();
     return id;
   }
@@ -663,7 +663,7 @@ class Store {
     }
     const next: Task = {
       id: uid(), title: t.title, description: t.description, subjectId: t.subjectId,
-      repeat: $state.snapshot(t.repeat) as Repeat, due, done: false, created: Date.now()
+      repeat: $state.snapshot(t.repeat) as Repeat, due, done: false, created: Date.now(), ...(t.dueTime && { dueTime: t.dueTime })
     };
     this.tasks.unshift(next);
     t.nextId = next.id;
