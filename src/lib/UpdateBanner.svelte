@@ -1,0 +1,29 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { invoke } from '@tauri-apps/api/core';
+  import { updater } from './update.svelte';
+
+  /** A new version, offered at the bottom right: Update downloads it, then you choose when to restart. */
+  onMount(() => updater.start());
+  const show = $derived(!updater.hidden && !!updater.version && ['available', 'downloading', 'ready', 'error'].includes(updater.status));
+</script>
+
+{#if show}
+  <aside class="update" role="status" aria-live="polite">
+    <b>{updater.status === 'ready' ? `Vega ${updater.version} is ready` : `Vega ${updater.version} is available`}</b>
+    {#if updater.status === 'downloading'}
+      <div class="pbar" role="progressbar" aria-valuenow={Math.round(updater.progress * 100)} aria-valuemin="0" aria-valuemax="100"><span style:width="{Math.max(4, updater.progress * 100)}%"></span></div>
+      <p class="muted">Downloading…</p>
+    {:else if updater.status === 'ready'}
+      <p class="muted">Restart to finish updating. Your notes are saved first.</p>
+    {:else if updater.status === 'error'}
+      <p class="update-err">{updater.error}</p>
+    {/if}
+    <div class="update-actions">
+      {#if updater.status === 'available'}<button class="primary" onclick={() => updater.download()}>Update</button>
+      {:else if updater.status === 'ready'}<button class="primary" onclick={() => updater.restart()}>Restart now</button>{/if}
+      {#if updater.status !== 'downloading'}<button onclick={() => updater.later()}>Later</button>{/if}
+      <button class="update-news" onclick={() => invoke('open_link', { url: `https://github.com/Logan-TheOlson/Vega/releases/tag/v${updater.version}` }).catch(() => {})}>What's new</button>
+    </div>
+  </aside>
+{/if}

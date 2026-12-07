@@ -1372,3 +1372,10 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 
 .set-block.about { max-width: 460px; }
 .about-icon { display: block; width: 64px; height: 64px; margin-bottom: 8px; border-radius: 14px; }
+/* A new version, offered at the bottom right */
+.update { position: fixed; right: 18px; bottom: 18px; z-index: 60; width: min(340px, calc(100vw - 36px)); display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); box-shadow: 0 10px 30px rgba(0, 0, 0, .4); font-size: .85rem; }
+.update p { margin: 0; }
+.update-news { margin-left: auto; border: 0; background: none; color: var(--muted); }
+.update-news:hover { color: var(--accent); }
+.update-err { color: var(--danger); }
+.update-actions { display: flex; gap: 8px; margin-top: 4px; }

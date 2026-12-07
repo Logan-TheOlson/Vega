@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { getVersion } from '@tauri-apps/api/app';
+  import { updater } from './update.svelte';
   import { AUTOSAVE_MINUTES } from './autosave';
   import { autosave } from './autosave.svelte';
   import { ask, open } from '@tauri-apps/plugin-dialog';
@@ -190,9 +191,13 @@
     <p class="muted set-note">A small, fast, space-themed place for your notes, tasks, dates and projects. Everything stays in plain files on your computer.</p>
     <div class="set-actions">
       <button onclick={() => openUrl(`${REPO}/releases${version ? `/tag/v${version}` : ''}`)}>Release notes</button>
-      <button onclick={() => openUrl(`${REPO}/releases/latest`)}>Check for a newer version</button>
+      <button onclick={() => updater.check(true)} disabled={updater.status === 'checking' || updater.status === 'downloading'}>{updater.status === 'checking' ? 'Checking…' : 'Check for updates'}</button>
       <button onclick={() => openUrl(`${REPO}/issues`)}>Report a problem</button>
     </div>
+    {#if updater.status === 'uptodate'}<p class="muted set-note">You're up to date.</p>
+    {:else if updater.status === 'available' || updater.status === 'downloading' || updater.status === 'ready'}<p class="set-note">Vega {updater.version} is available. See the box at the bottom right.</p>
+    {:else if updater.status === 'error' && updater.error}<p class="set-note update-err">{updater.error}</p>{/if}
+    <p class="muted set-note">The .deb and .rpm installers can't update themselves; download a newer one from the releases page. Windows installers and the AppImage update from here.</p>
     <p class="muted set-path">Math editing adapted from Obsidian Latex Suite (MIT). Other libraries are credited in the project's third-party notices.</p>
   </div>
     {/if}

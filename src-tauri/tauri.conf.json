@@ -30,6 +30,18 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDAzN0FBRDNBQjQyQjEzMEMKUldRTUV5dTBPcTE2QXo4RmRPeE55WVZUbVZwdzZnb2h1NmdNVXdZQVBZeGxpQmdhOW9jQWE4WngK",
+      "endpoints": [
+        "https://github.com/Logan-TheOlson/Vega/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

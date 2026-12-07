@@ -10,7 +10,7 @@ command -v appimagetool >/dev/null || { echo "appimagetool is not installed (try
 # Tauri builds the app folder (Vega.AppDir) and then tries to pack it itself. That last step fails on this
 # machine, so its error is ignored and appimagetool does the packing. NO_STRIP: linuxdeploy's strip fails on Arch.
 START=$(date +%s)
-NO_STRIP=true npm run tauri build -- --bundles appimage || true
+NO_STRIP=true npm run tauri build -- --bundles appimage --config '{"bundle":{"createUpdaterArtifacts":false}}' || true
 APPDIR=src-tauri/target/release/bundle/appimage/Vega.AppDir
 [ -d "$APPDIR" ] && [ "$(stat -c %Y "$APPDIR")" -ge "$START" ] || { echo "Tauri did not produce a fresh $APPDIR" >&2; exit 1; }
 APPIMAGE=src-tauri/target/release/bundle/appimage/Vega.AppImage

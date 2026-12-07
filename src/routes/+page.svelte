@@ -10,6 +10,7 @@
   import Settings from '$lib/Settings.svelte';
   import '$lib/themes.svelte'; // applies the saved color theme
   import Today from '$lib/Today.svelte';
+  import UpdateBanner from '$lib/UpdateBanner.svelte';
   import { togglePinchDebug } from '$lib/format/pinchdebug';
   import Search from '$lib/Search.svelte';
   import { nav } from '$lib/nav.svelte';
@@ -350,6 +351,8 @@
   <Search onpick={openHit} onclose={() => (searching = false)} />
 {/if}
 
+
+<UpdateBanner />
 
 {#if store.toast}
   {#key store.toast.id}
