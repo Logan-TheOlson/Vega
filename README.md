@@ -1,7 +1,12 @@
 # Vega ✦
 
-A small, fast, space-themed productivity app: a calendar, tasks with due dates, and notes, grouped by subject.
+A small, fast, space-themed productivity app: a calendar, tasks with due dates, projects, and notes, grouped by subject.
 Built with Tauri 2 (Rust) and Svelte 5.
+
+## Install
+
+Download the latest installer from the [Releases page](https://github.com/Logan-TheOlson/Vega/releases): Windows `.exe` or `.msi`, Linux `.AppImage`, `.deb` or `.rpm`.
+The builds are not code-signed, so Windows may show a SmartScreen warning (More info, then Run anyway).
 
 ## Features
 
@@ -10,8 +15,12 @@ Built with Tauri 2 (Rust) and Svelte 5.
 - **Sketches**: inline drawing blocks with pen, eraser, colors, zoom, pan, lock, and grid or dot backgrounds.
 - **Figures**: graphs, geometry and things to drag, typed as GeoGebra-style commands (`f(x) = sin(x)`, `Circle(A, B)`, `Scatter(data)`, `Histogram(values)`, `Sphere(A, 2)`) in a `figure` block, in 2D or 3D; drag a point and its line in the note follows, or edit the list of commands beside it (like Desmos) or draw with the tool palette (click to place points, drag out segments, lines, circles, rectangles and midpoints) and the commands are written for you.
 - **Import** PDFs and slides as pictures (`.pptx` needs LibreOffice).
-- **Calendar, dates and tasks**: day, week and month views, repeats, quick add, and a timeline.
+- **Today**: a page for what needs attention now. A day line across the top (dates, tasks due at a time, where now is, what is next, and when the day is done, a few words from the history of astronomy), what is overdue and due today, projects in progress, the notes you worked on last, a week strip and what is coming up, and a bar to add anything.
+- **Calendar, dates and tasks**: day, week and month views, repeats, quick add, tasks with due dates and times, and a timeline.
+- **Projects**: a task done in steps. Steps get dates spread evenly from now to the deadline (and again when steps or the deadline change); change any date by hand and it stays. The task list shows the next step, progress and whether you are on track.
 - **Search**, themes, custom snippets and keyboard shortcuts.
+
+The figure commands are written up in [docs/FIGURES.md](docs/FIGURES.md).
 
 ## Your data
 
@@ -31,12 +40,26 @@ npm run release:local # build and install ~/Applications/Vega.AppImage (Linux)
 
 Linux needs WebKitGTK 4.1 (`webkit2gtk-4.1`). See the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/).
 
+### Releasing
+
+```bash
+npm run release -- 0.2.0   # sets the version everywhere, commits and tags v0.2.0
+git push --follow-tags     # the Release workflow builds the installers into a draft GitHub release
+```
+
+When the jobs pass, open the draft on GitHub and publish it. Pushes and pull requests also run the checks and tests (CI).
+
+### Troubleshooting
+
+Touchpad pinch (zoom the calendar, a sketch or a figure) is reported by the app on Linux and read from Ctrl+wheel events elsewhere. If a pinch does nothing, press Ctrl+Shift+Alt+P and pinch: a panel lists the events the page receives, which shows what the system is sending.
+
 ## Layout
 
 - `src-tauri/src/lib.rs`: Rust commands for the workspace files (atomic writes) and backups.
 - `src/lib/model.ts`: data types, versioning and migrations. Bump `CURRENT_VERSION` and add a migration when the shape changes.
 - `src/lib/store.svelte.ts`: reactive app state; every mutation queues a debounced save.
-- `src/lib/*.svelte`: Calendar, Tasks and Notes panels.
+- `src/lib/*.svelte`: the Today page, Calendar, Tasks and Notes panels, and the subject pages.
+- `src/lib/today.ts`, `dayline.ts`, `labelrow.ts`, `quotes.ts`, `project.ts`: pure, tested logic for the Today page, the day line and its names, and projects (progress, status, spreading dates).
 - `src/lib/format/`: the live Markdown editor (decorations, commands, pictures, tables, sketch blocks and pen marks).
 - `src/lib/ink.ts`, `sketch.ts`, `tablemd.ts`: pure, tested parsers for marks, sketch blocks and tables.
 - `src/lib/latex/`: math in notes (live KaTeX, snippets, auto-fractions, Tab, matrices). Pure, tested modules plus the CodeMirror glue in `extensions.ts`.
