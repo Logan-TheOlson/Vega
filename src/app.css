@@ -383,7 +383,7 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 .dl { position: relative; display: flex; flex-direction: column; gap: 4px; width: 230px; color: var(--muted); font-size: .78rem; opacity: .6; transition: opacity .15s; }
 .hub-head:hover .dl, .hub-head:focus-within .dl { opacity: 1; }
 .dl-bar { position: relative; height: 12px; border-radius: 6px; background: rgba(127, 127, 127, .16); overflow: hidden; }
-.dl-block { position: absolute; border-radius: 3px; min-width: 3px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .15); }
+.dl-block { position: absolute; padding: 0; border: 0; border-radius: 3px; min-width: 3px; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .15); }
 .dl-block.past { opacity: .4; }
 .dl-now { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text); }
 .dl-row { display: flex; align-items: center; gap: 6px; font-size: .62rem; }
@@ -392,7 +392,9 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 /* the rest of what is next opens over what is below, so the corner keeps its size */
 .dl-more { position: absolute; top: 100%; left: -8px; right: -8px; z-index: 5; display: none; flex-direction: column; gap: 4px; margin-top: 2px; padding: 7px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); box-shadow: 0 6px 20px rgba(0, 0, 0, .25); }
 .dl:hover .dl-more { display: flex; }
-.dl-next { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
+.dl-next { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; white-space: nowrap; cursor: pointer; }
+.dl-next:hover b { text-decoration: underline; }
+.dl-block:hover { filter: brightness(1.15); }
 .dl-next i { flex: none; width: 6px; height: 6px; border-radius: 50%; }
 .dl-next b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); font-weight: 500; }
 .dl-next span { flex: none; font-size: .7rem; }

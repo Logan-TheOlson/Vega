@@ -25,9 +25,9 @@
   $effect(() => {
     const r = nav.reveal;
     if (!r) return;
-    const owner = r.kind === 'task' ? store.tasks.find((t) => t.id === r.id) : store.notes.find((n) => n.id === r.id);
+    const owner = r.kind === 'task' ? store.tasks.find((t) => t.id === r.id) : r.kind === 'event' ? store.events.find((e) => e.id === r.id) : store.notes.find((n) => n.id === r.id);
     if (owner?.subjectId !== subjectId) return;
-    const panel: PanelId = r.kind === 'task' ? 'tasks' : 'notes';
+    const panel: PanelId = r.kind === 'task' ? 'tasks' : r.kind === 'event' ? 'dates' : 'notes';
     if (layoutStore.isHidden(panel)) layoutStore.toggle(panel);
     const group = layoutStore.layout.columns.flatMap((c) => c.groups).find((g) => g.panels.includes(panel));
     if (group) layoutStore.activate(group.id, panel);
@@ -47,7 +47,7 @@
       <span class="dot-lg" style:background={subject.color}></span>
       <h1>{subject.name}</h1>
       <QuickAdd {subjectId} />
-      <DayLine {events} color={subject.color} {today} />
+      <DayLine {events} color={subject.color} {today} onopen={(id) => (nav.reveal = { kind: 'event', id })} />
     </header>
 
     <Dock labels={LABELS} {badges}>

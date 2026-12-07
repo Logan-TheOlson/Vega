@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayLine } from './dayline';
+import { clock, dayLine, soon } from './dayline';
 import type { SubjectEvent } from './model';
 
 const ev = (id: string, date: string, time: string | null, endTime?: string, extra: Partial<SubjectEvent> = {}): SubjectEvent =>
@@ -38,5 +38,24 @@ describe('the day line', () => {
     const l = dayLine([ev('w', '2026-12-01', '10:00', '11:00', { repeat: { unit: 'day', every: 1 } }), ev('year', '2027-06-01', null)], '2026-12-06', 0)!;
     expect(l.next[0].date).toBe('2026-12-06');
     expect(l.next.some((n) => n.title === 'year')).toBe(false);
+  });
+});
+
+describe('the countdown', () => {
+  const u = (date: string, start: number | null) => ({ date, start, end: start === null ? null : start + 60 });
+  it('says now, minutes, or hours and minutes for a timed date today', () => {
+    expect(soon(u('2026-12-06', 540), '2026-12-06', 560)).toBe('now');
+    expect(soon(u('2026-12-06', 600), '2026-12-06', 560)).toBe('in 40 min');
+    expect(soon(u('2026-12-06', 600), '2026-12-06', 480)).toBe('in 2h');
+    expect(soon(u('2026-12-06', 790), '2026-12-06', 560)).toBe('in 3h 50m');
+  });
+  it('leaves other dates to their day', () => {
+    expect(soon(u('2026-12-07', 600), '2026-12-06', 0)).toBeNull();
+    expect(soon(u('2026-12-06', null), '2026-12-06', 0)).toBeNull();
+  });
+  it('writes the time of day', () => {
+    expect(clock(9 * 60 + 30)).toBe('9:30a');
+    expect(clock(0)).toBe('12:00a');
+    expect(clock(13 * 60)).toBe('1:00p');
   });
 });

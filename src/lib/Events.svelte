@@ -3,7 +3,7 @@
   import EventEditor from './EventEditor.svelte';
   import { formatDue, formatTime, nextEventDate, repeatLabel, type SubjectEvent } from './model';
 
-  let { subjectId }: { subjectId: string } = $props();
+  let { subjectId, focus = null }: { subjectId: string; focus?: { id: string } | null } = $props();
 
   let openId = $state<string | null>(null);
   let creating = $state(false);
@@ -23,6 +23,7 @@
   let showPast = $state(false);
 
   const open = (id: string) => { creating = false; openId = id; };
+  $effect(() => { if (focus) open(focus.id); });
 </script>
 
 {#snippet row(e: SubjectEvent, next: string | null)}
