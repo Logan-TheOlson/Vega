@@ -81,29 +81,29 @@
   {/if}
 {/snippet}
 
-<section class="panel today">
+<section class="today">
   <header class="hub-head">
     <h1>Today <span class="today-date">{heading}</span></h1>
     <QuickAdd subjectId={addTarget} />
     <Select value={addTarget} options={addOptions} onchange={(v) => v && (addTo = v)} label="Subject to add to" variant="pill" align="right" float />
   </header>
 
-  <div class="today-card today-line">
-    <h3 class="today-h">Timeline</h3>
-    {#if allDay.length}
-      <div class="today-allday">
-        {#each allDay as e (e.id)}
-          <button class="allday-chip" style:--c={e.color ?? store.subject(e.subjectId)?.color ?? 'var(--accent)'} onclick={() => onopen(e.subjectId)} title="Open {store.subject(e.subjectId)?.name ?? 'subject'}">
-            <i></i>{e.title}<span>{store.subject(e.subjectId)?.name ?? ''}</span>
-          </button>
-        {/each}
-      </div>
-    {/if}
-    <DayRow events={store.events} tasks={store.tasks} {today} colorOf={(id) => store.subject(id)?.color ?? 'var(--accent)'} nameOf={(id) => store.subject(id)?.name ?? ''} onopen={(id) => onopen(id)} />
-  </div>
-
   <div class="today-grid">
-    <div class="today-main">
+    <div class="today-main today-group">
+    <div class="today-card today-line">
+      <h3 class="today-h">Timeline</h3>
+      {#if allDay.length}
+        <div class="today-allday">
+          {#each allDay as e (e.id)}
+            <button class="allday-chip" style:--c={e.color ?? store.subject(e.subjectId)?.color ?? 'var(--accent)'} onclick={() => onopen(e.subjectId)} title="Open {store.subject(e.subjectId)?.name ?? 'subject'}">
+              <i></i>{e.title}<span>{store.subject(e.subjectId)?.name ?? ''}</span>
+            </button>
+          {/each}
+        </div>
+      {/if}
+      <DayRow events={store.events} tasks={store.tasks} {today} colorOf={(id) => store.subject(id)?.color ?? 'var(--accent)'} nameOf={(id) => store.subject(id)?.name ?? ''} onopen={(id) => onopen(id)} />
+    </div>
+
       {#if view.overdue.length || view.overdueSteps.length}
         <div class="today-card overdue">
           <h3 class="today-h bad">Overdue</h3>
@@ -155,7 +155,7 @@
       {/if}
     </div>
 
-    <aside class="today-soon today-card" aria-label="Coming up">
+    <aside class="today-soon today-group" aria-label="Coming up">
         <h3 class="today-h">Ahead</h3>
         <div class="weekstrip">
           {#each week as d (d.date)}

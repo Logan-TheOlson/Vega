@@ -726,16 +726,17 @@ h2.thead .listtoggle { vertical-align: middle; margin-right: 6px; }
 .today-day { margin: 12px 0 4px; font-size: .85rem; font-weight: 500; color: var(--muted); }
 .today-empty { margin: 6px 0; }
 /* Today: what needs doing in the wide column, and a smaller side area for what is coming */
-main > .panel.today { max-width: 1200px; }
-.today-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: stretch; margin-top: 4px; }
+main > .today { min-width: 0; }
+/* like the subject page: a bare header, then soft panels */
+.today-group { padding: 4px 16px 14px; border-radius: 14px; background: rgba(var(--panel-rgb), .4); }
+.today-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 10px; align-items: stretch; }
 .today-main { display: flex; flex-direction: column; gap: 0; min-width: 0; }
 /* one surface: sections are told apart by a hairline, not by boxes (only Overdue keeps a tint) */
 .today-card { padding: 0; font-size: .82rem; }
 .today-card .today-h { margin: 12px 0 8px; }
 .today-main > .today-card + .today-card { border-top: 1px solid rgba(var(--line-rgb), .6); }
-.today-line { padding: 0 0 14px; border-bottom: 1px solid rgba(var(--line-rgb), .6); }
+.today-line { padding: 0 0 12px; }
 .today-card.overdue { padding: 0 12px 6px; border-radius: 10px; background: rgba(var(--danger-rgb), .08); }
-.today-soon { padding-left: 24px; border-left: 1px solid rgba(var(--line-rgb), .6); }
 .today-h.sub { margin-top: 16px; padding-top: 10px; border-top: 1px solid rgba(var(--line-rgb), .5); }
 .today-allday { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
 .allday-chip { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px; border: 0; border-radius: 99px; background: color-mix(in srgb, var(--c) 20%, transparent); color: var(--text); font: inherit; font-size: .82rem; cursor: pointer; }
@@ -824,7 +825,7 @@ main > .panel.today { max-width: 1200px; }
 .hl-pop button.past { opacity: .55; }
 .hl-pop b { font-weight: 500; white-space: nowrap; }
 .hl-pop span { font-size: .7rem; color: var(--muted); white-space: nowrap; }
-@media (max-width: 900px) { .today-grid { grid-template-columns: 1fr; gap: 12px; } .today-soon { padding-left: 0; border-left: 0; border-top: 1px solid rgba(var(--line-rgb), .6); } }
+@media (max-width: 900px) { .today-grid { grid-template-columns: 1fr; gap: 12px; } }
 
 /* Search everything */
 .search-overlay { place-items: start center; padding-top: 12vh; }
