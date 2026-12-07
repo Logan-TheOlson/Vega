@@ -50,6 +50,9 @@
       {/each}
       {#if line.now !== null}<span class="vl-now" style:top="{y(line.now)}px"></span>{/if}
     </div>
+    {#if line.now !== null}
+      <div class="vl-nowrow" style:top="{y(line.now)}px"><span>Now · {clock(minute)}</span></div>
+    {/if}
     {#each labels as l (l.key)}
       <button class="vl-label" class:task={l.task} class:past={l.past} style:top="{l.top}px" style:--c={l.color} onclick={() => l.subjectId && onopen(l.subjectId)}>
         <b>{l.title}</b><span>{l.meta}{l.subjectId && nameOf(l.subjectId) ? ` · ${nameOf(l.subjectId)}` : ''}</span>
