@@ -5,7 +5,7 @@
   import { isProject, nextStep, progress, status, STATUS_LABEL } from './project';
   import QuickAdd from './QuickAdd.svelte';
   import Select from './Select.svelte';
-  import DayRow from './DayRow.svelte';
+  import DayLine from './DayLine.svelte';
   import type { DayItem } from './today';
   import type { StepRef } from './project';
   import { Completion } from './completion.svelte';
@@ -82,26 +82,22 @@
 {/snippet}
 
 <section class="panel today">
-  <h2 class="thead">Today <span class="today-date">{heading}</span></h2>
+  <header class="hub-head">
+    <h1>Today <span class="today-date">{heading}</span></h1>
+    <QuickAdd subjectId={addTarget} />
+    <Select value={addTarget} options={addOptions} onchange={(v) => v && (addTo = v)} label="Subject to add to" variant="pill" align="right" float />
+    <DayLine events={store.events} tasks={store.tasks} always {today} colorOf={(id) => store.subject(id)?.color ?? 'var(--accent)'} onopen={(_, subject) => onopen(subject)} />
+  </header>
 
-    <div class="today-quick">
-      {#key addTarget}<QuickAdd subjectId={addTarget} />{/key}
-      <Select value={addTarget} options={addOptions} onchange={(v) => v && (addTo = v)} label="Subject to add to" variant="pill" align="right" float />
+  {#if allDay.length}
+    <div class="today-allday">
+      {#each allDay as e (e.id)}
+        <button class="allday-chip" style:--c={e.color ?? store.subject(e.subjectId)?.color ?? 'var(--accent)'} onclick={() => onopen(e.subjectId)} title="Open {store.subject(e.subjectId)?.name ?? 'subject'}">
+          <i></i>{e.title}<span>{store.subject(e.subjectId)?.name ?? ''}</span>
+        </button>
+      {/each}
     </div>
-
-  <div class="today-card today-line">
-    <h3 class="today-h">Timeline</h3>
-    {#if allDay.length}
-      <div class="today-allday">
-        {#each allDay as e (e.id)}
-          <button class="allday-chip" style:--c={e.color ?? store.subject(e.subjectId)?.color ?? 'var(--accent)'} onclick={() => onopen(e.subjectId)} title="Open {store.subject(e.subjectId)?.name ?? 'subject'}">
-            <i></i>{e.title}<span>{store.subject(e.subjectId)?.name ?? ''}</span>
-          </button>
-        {/each}
-      </div>
-    {/if}
-    <DayRow events={store.events} tasks={store.tasks} {today} colorOf={(id) => store.subject(id)?.color ?? 'var(--accent)'} nameOf={(id) => store.subject(id)?.name ?? ''} onopen={(id) => onopen(id)} />
-  </div>
+  {/if}
 
   <div class="today-grid">
     <div class="today-main">
