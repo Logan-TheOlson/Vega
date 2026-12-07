@@ -70,6 +70,24 @@ describe('undo', () => {
     expect(store.tasks.map((t) => t.subjectId)).toEqual([id, MISC_ID, id, MISC_ID]);
   });
 
+  it('deletes a subject with all of its contents when asked, and Undo brings them back', () => {
+    const id = store.addSubject('Math');
+    store.tasks[0].subjectId = id;
+    const note = store.addNote(id);
+    const folder = store.addFolder('F', { kind: 'root', subjectId: id })!;
+    const other = store.tasks.length;
+    store.removeSubject(id, true);
+    expect(store.tasks.some((t) => t.subjectId === id)).toBe(false);
+    expect(store.tasks).toHaveLength(other - 1);
+    expect(store.notes.find((n) => n.id === note)).toBeUndefined();
+    expect(store.folder(folder)).toBeUndefined();
+    store.undo();
+    expect(store.tasks).toHaveLength(other);
+    expect(store.tasks.filter((t) => t.subjectId === id)).toHaveLength(1);
+    expect(store.notes.find((n) => n.id === note)?.subjectId).toBe(id);
+    expect(store.folder(folder)?.subjectId).toBe(id);
+  });
+
   it('restores a deleted note', () => {
     store.addNote();
     const n = store.notes[0];

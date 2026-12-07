@@ -437,10 +437,10 @@ class Store {
     this.save();
   }
   /**
-   * Deletes a subject. Its tasks and notes are kept and move to Miscellaneous; its dates, files and links
-   * go with it (files are moved to the trash, so Undo brings everything back).
+   * Deletes a subject. Its tasks, notes and folders are kept and move to Miscellaneous (or, with `withContents`, go with it);
+   * its dates, files and links always go with it (files are moved to the trash, so Undo brings everything back).
    */
-  removeSubject(id: string) {
+  removeSubject(id: string, withContents = false) {
     const index = this.subjects.findIndex((s) => s.id === id);
     if (index < 0 || id === MISC_ID) return;
     const removed = $state.snapshot(this.subjects[index]) as Subject;
@@ -451,9 +451,16 @@ class Store {
     const attachments = $state.snapshot(this.attachments.filter((a) => a.subjectId === id)) as Attachment[];
     const dir = this.#dirFor(id);
 
-    for (const t of this.tasks) if (t.subjectId === id) t.subjectId = null;
-    for (const n of this.notes) if (n.subjectId === id) n.subjectId = null;
-    for (const f of this.folders) if (f.subjectId === id) f.subjectId = null;
+    const gone = withContents ? ($state.snapshot({ tasks: this.tasks.filter((t) => t.subjectId === id), notes: this.notes.filter((n) => n.subjectId === id), folders: this.folders.filter((f) => f.subjectId === id) }) as { tasks: Task[]; notes: Note[]; folders: Folder[] }) : null;
+    if (gone) {
+      this.tasks = this.tasks.filter((t) => t.subjectId !== id);
+      this.notes = this.notes.filter((n) => n.subjectId !== id);
+      this.folders = this.folders.filter((f) => f.subjectId !== id);
+    } else {
+      for (const t of this.tasks) if (t.subjectId === id) t.subjectId = null;
+      for (const n of this.notes) if (n.subjectId === id) n.subjectId = null;
+      for (const f of this.folders) if (f.subjectId === id) f.subjectId = null;
+    }
     this.events = this.events.filter((e) => e.subjectId !== id);
     this.attachments = this.attachments.filter((a) => a.subjectId !== id);
     this.subjects = this.subjects.filter((s) => s.id !== id);
@@ -464,6 +471,7 @@ class Store {
       label: 'Undo',
       run: () => {
         this.subjects.splice(Math.min(index, this.subjects.length), 0, removed);
+        if (gone) { this.tasks.push(...gone.tasks); this.notes.push(...gone.notes); this.folders.push(...gone.folders); }
         for (const t of this.tasks) if (tasks.includes(t.id) && t.subjectId === MISC_ID) t.subjectId = removed.id;
         for (const n of this.notes) if (notes.includes(n.id) && n.subjectId === MISC_ID) n.subjectId = removed.id;
         for (const f of this.folders) if (folders.includes(f.id) && f.subjectId === MISC_ID) f.subjectId = removed.id;

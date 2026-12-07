@@ -122,14 +122,16 @@
   // Per-subject menu (rename, color, delete), opened from the ⋯ button or right-click.
   let menuId = $state<string | null>(null);
   let confirmDelete = $state(false);
+  let deleteAll = $state(false); // also delete the subject's tasks, notes and folders (instead of moving them to Miscellaneous)
   const menuSubject = $derived(store.subject(menuId));
   function openMenu(id: string) {
     confirmDelete = false;
+    deleteAll = false;
     menuId = menuId === id ? null : id;
   }
   function deleteSubject(id: string) {
     if (!confirmDelete) { confirmDelete = true; return; }
-    store.removeSubject(id);
+    store.removeSubject(id, deleteAll);
     menuId = null;
     if (subjectPick === id) pickSubject(null);
   }
@@ -280,10 +282,11 @@
                     {/each}
                   </div>
                   {#if sub.id !== MISC_ID}
+                    <label class="menu-check"><input type="checkbox" bind:checked={deleteAll} onchange={() => (confirmDelete = false)} /> Also delete its tasks, notes and folders</label>
                     <button class="danger menu-del" onclick={() => deleteSubject(sub.id)}>
                       {confirmDelete ? 'Click again to confirm' : 'Delete subject'}
                     </button>
-                    {#if confirmDelete}<span class="menu-note">Tasks and notes move to Miscellaneous. Its dates, files and links are deleted (you can undo).</span>{/if}
+                    {#if confirmDelete}<span class="menu-note">{deleteAll ? 'Everything in it is deleted' : 'Tasks, notes and folders move to Miscellaneous. Its dates, files and links are deleted'} (you can undo).</span>{/if}
                   {/if}
                 </div>
               {/if}
