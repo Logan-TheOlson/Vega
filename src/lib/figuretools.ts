@@ -33,6 +33,13 @@ export function toggleHidden(text: string): string {
   return text.slice(0, m.index) + (next.length ? ` {${next.join(', ')}}` : '');
 }
 
+/** A line with its `color=` setting changed, or taken out when `color` is null (the figure then picks one). */
+export function withColor(text: string, color: string | null): string {
+  const m = /\s*\{([^{}]*)\}\s*$/.exec(text), items = (m ? m[1].split(',') : []).map((s) => s.trim()).filter((s) => s && !/^color\s*=/i.test(s));
+  const next = color ? [`color=${color}`, ...items] : items, base = m ? text.slice(0, m.index) : text.trimEnd();
+  return next.length ? `${base} {${next.join(', ')}}` : base;
+}
+
 // ---- groups in the list: a line `# Name` begins a group, which holds the lines under it ----
 
 /** Whether a row is a group's heading. */

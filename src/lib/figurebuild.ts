@@ -12,7 +12,7 @@ export type Kind = 'point' | 'functiongraph' | 'curve' | 'segment' | 'line' | 'r
 /** How an object looks, from the settings after its command. */
 export type Look = { /** the name in the legend */ name?: string; color?: string; dash?: boolean; width?: number; size?: number; fill?: string; label?: boolean; hidden?: boolean };
 export type Op = { name: string; kind: Kind; args: Arg[]; /** the line it came from */ n: number; look: Look;
-  /** A point with plain numbers for coordinates, which can be dragged (and written back). */ free?: boolean; /** Not drawn (a plain number, kept for formulas). */ hidden?: boolean; named: boolean };
+  /** A point with plain numbers for coordinates, which can be dragged (and written back), in 3D too. */ free?: boolean; /** Not drawn (a plain number, kept for formulas). */ hidden?: boolean; named: boolean };
 /** `view` is the figure's view, fitted to its data when no ranges were given. */
 /** `origin` is where the axes cross: null for the usual (0, 0); a figure fitted to data puts them at its left and bottom, as a plot would. */
 export type Plan = { ops: Op[]; problems: Problem[]; view: View; origin: [number, number] | null };
@@ -205,7 +205,7 @@ export function planFigure(fig: Figure): Plan {
     }
     const name = l.name ?? `_${++auto}`;
     if (spec.kind === 'functiongraph' && l.name && 'expr' in out[0]) formulas.set(l.name, out[0].expr);
-    ops.push({ name, kind: spec.kind, args: out, n: l.n, named: !!l.name, look, ...(spec.kind === 'point' && !d3 && out.every((a) => 'num' in a) && { free: true }) });
+    ops.push({ name, kind: spec.kind, args: out, n: l.n, named: !!l.name, look, ...(spec.kind === 'point' && out.every((a) => 'num' in a) && { free: true }) });
     made.set(name, spec.kind);
   }
   return { ops, problems, ...fit(fig.view, ops) };

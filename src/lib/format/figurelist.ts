@@ -1,8 +1,9 @@
 import katex from 'katex';
 import { findSnippet, type Compiled } from '../latex/snippets';
 import { rowTex } from '../figuretex';
-import { addables, appendLine, findAddables, type Addable, fieldsOf, fromFields, helpFor, hintsOf, isHeader, isPointPart, layoutOf, moveBlock, rowsOf, setRow as setLine, suggest, template, toggleHidden, type Fields } from '../figuretools';
+import { addables, appendLine, findAddables, withColor, type Addable, fieldsOf, fromFields, helpFor, hintsOf, isHeader, isPointPart, layoutOf, moveBlock, rowsOf, setRow as setLine, suggest, template, toggleHidden, type Fields } from '../figuretools';
 import type { Problem } from '../figure';
+import { SERIES } from './figurelib';
 
 /**
  * The list beside a figure (a Desmos-style panel): one editable row for each command, with its color, a hide/show toggle
@@ -92,7 +93,7 @@ const field = (parent: HTMLElement, done: (templated: boolean) => void = () => {
 export class FigureList {
   readonly dom = document.createElement('div'); // the list at the left of the figure
   private body = row('cm-figure-rows', this.dom);
-  private rows: { el: HTMLElement; input: HTMLInputElement; dot: HTMLButtonElement; n: number; shown?: string; fields?: Fields; kind?: string; math: HTMLElement; info: HTMLElement; warn: HTMLElement; help: HTMLElement; timer?: ReturnType<typeof setTimeout> }[] = [];
+  private rows: { el: HTMLElement; input: HTMLInputElement; dot: HTMLButtonElement; color: HTMLButtonElement; n: number; shown?: string; fields?: Fields; kind?: string; math: HTMLElement; info: HTMLElement; warn: HTMLElement; help: HTMLElement; timer?: ReturnType<typeof setTimeout> }[] = [];
   private add: HTMLInputElement;
   private names = document.createElement('datalist'); // the figure's points, offered in the fields that take one
   private static count = 0;
@@ -152,9 +153,19 @@ export class FigureList {
   }
 
   /** What each line's object works out to, by line number (shown under its text). */
-  setInfo(info: Map<number, string>) {
-    for (const r of this.rows) { const t = info.get(r.n) ?? ''; if (r.info.textContent !== t) r.info.textContent = t; r.info.hidden = !t; }
+  setInfo(info: Map<number, string>) { // (a point's own fields already say where it is, so it gets no line)
+    for (const r of this.rows) { const t = r.kind === 'point' ? '' : info.get(r.n) ?? ''; if (r.info.textContent !== t) r.info.textContent = t; r.info.hidden = !t; }
   }
+
+  private selectedN: number | null = null;
+  /** Marks the row of line `n` as the selected one (and brings it into view in the list), or clears the selection. */
+  select(n: number | null) {
+    this.selectedN = n;
+    this.markSelected();
+    const r = this.rows.find((x) => x.n === n);
+    if (r) { r.el.hidden = false; const top = r.el.offsetTop - this.body.offsetTop; if (top < this.body.scrollTop || top + r.el.offsetHeight > this.body.scrollTop + this.body.clientHeight) this.body.scrollTop = Math.max(0, top - 40); } // (only the list scrolls: scrollIntoView would move the note too)
+  }
+  private markSelected() { for (const r of this.rows) r.el.classList.toggle('selected', r.n === this.selectedN); }
 
   /** The line of a row just completed from a command name: its first field takes the cursor when it appears. */
   private focusing?: string;
@@ -197,6 +208,8 @@ export class FigureList {
       r.el.classList.toggle('slider', !!def);
       const hidden = /\{[^{}]*\bhidden\b[^{}]*\}\s*$/.test(lines[n - 1]), bad = problems.find((p) => p.n === n);
       r.dot.style.setProperty('--c', colors.get(n) ?? 'var(--muted)');
+      r.color.style.setProperty('--c', colors.get(n) ?? 'var(--muted)');
+      r.color.hidden = kind === 'slider';
       r.dot.classList.toggle('off', hidden);
       r.el.classList.toggle('bad', !!bad);
       const head = /(?:^|=)\s*([A-Za-z]\w*)\s*\(/.exec(text)?.[1];
@@ -204,6 +217,7 @@ export class FigureList {
       r.help.textContent = head ? helpFor(head) : '';
     });
     this.arrange((this.shown = { all, heads }).all, heads);
+    this.markSelected();
     this.focusBox?.focus();
     this.focusBox = undefined;
   }
@@ -272,6 +286,29 @@ export class FigureList {
     return h;
   }
 
+  /** The color choices, opened under `anchor`: the figure's usual colors, a color of your own, or none (the figure picks one). */
+  private colors(anchor: HTMLElement, pick: (color: string | null) => void) {
+    this.dom.querySelector('.cm-figure-colorpop')?.remove();
+    const pop = document.createElement('div'); pop.className = 'cm-figure-colorpop';
+    const done = (c: string | null) => { close(); pick(c); };
+    for (const c of SERIES) { const b = button('cm-figure-swatch-opt', c, pop); b.style.background = c; b.addEventListener('mousedown', (e) => { e.preventDefault(); done(c); }); }
+    const own = document.createElement('input'); own.type = 'color'; own.title = 'Pick another color'; own.className = 'cm-figure-swatch-own'; own.value = '#3e63dd';
+    own.addEventListener('change', () => done(own.value)); pop.append(own);
+    const auto = button('cm-figure-swatch-auto', 'Let the figure choose', pop, 'Auto'); auto.addEventListener('mousedown', (e) => { e.preventDefault(); done(null); });
+    const outside = (e: Event) => { if (!pop.contains(e.target as Node)) close(); };
+    const close = () => { pop.remove(); document.removeEventListener('pointerdown', outside, true); };
+    this.dom.append(pop);
+    // placed by hand just under the button, kept inside the figure (the list scrolls and clips, so the menu sits above it)
+    const box = (this.dom.closest('.cm-figure') ?? this.dom).getBoundingClientRect(), a = anchor.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+    pop.style.position = 'fixed';
+    const left = Math.max(box.left + 6, Math.min(a.right - w, box.right - w - 6)), top = Math.max(box.top + 6, Math.min(a.bottom + 4, box.bottom - h - 6));
+    pop.style.left = `${left}px`; pop.style.top = `${top}px`;
+    const got = pop.getBoundingClientRect(); // (an ancestor that holds "fixed" boxes inside itself shifts them: correct for it)
+    if (Math.abs(got.left - left) > 1) pop.style.left = `${left - (got.left - left)}px`;
+    if (Math.abs(got.top - top) > 1) pop.style.top = `${top - (got.top - top)}px`;
+    setTimeout(() => document.addEventListener('pointerdown', outside, true));
+  }
+
   /** The row of a slider: its name (click to edit its line), the slider and its value. */
   private showSlider(r: FigureList['rows'][number], d: SliderDef) {
     const key = `${d.name}|${d.lo}|${d.hi}|${d.step}`;
@@ -299,7 +336,7 @@ export class FigureList {
       r.shown = key;
       const wrap = document.createElement('div'); wrap.className = 'cm-figure-args';
       const word = /(?:^|=)\s*([A-Za-z]\w*)\s*$/.exec(f.pre.trim())?.[1] ?? '', named = /^\s*([A-Za-z][\w']*)\s*=/.exec(f.pre)?.[1];
-      const title = document.createElement('span'); title.className = 'cm-figure-title'; title.textContent = word ? (named && named !== word ? `${named} · ${word}` : word) : (named ?? '');
+      const title = document.createElement('span'); title.className = 'cm-figure-title'; title.textContent = named ?? word; // (the row's icon says what kind it is; the word only stands in for a missing name)
       wrap.append(title);
       const layout = layoutOf(word, f.args.length) ?? [['', ...f.args.map(() => '')]]; // (no known layout: the fields alone)
       for (const [label, ...hints] of layout) {
@@ -337,20 +374,21 @@ export class FigureList {
   private make() {
     const el = row('cm-figure-row', this.body);
     this.body.insertBefore(el, this.add.parentElement);
-    const dot = button('cm-figure-dot', 'Show or hide', el), input = field(el, (t) => { if (t) { this.focusing = input.value; save(); } }), drop = button('cm-figure-drop', 'Remove', el, '×');
+    const dot = button('cm-figure-dot', 'Show or hide', el), input = field(el, (t) => { if (t) { this.focusing = input.value; save(); } }), color = button('cm-figure-color', 'Color', el, '<i></i>'), drop = button('cm-figure-drop', 'Remove', el, '×');
     const math = row('cm-figure-math', el);
     el.insertBefore(math, input);
     const info = row('cm-figure-info', el); // what the object works out to (see figureinfo.ts)
     info.hidden = true;
     const warn = row('cm-figure-warn', el); // what is wrong with the line
     const help = row('cm-figure-help', el); // how the command is written (a note beside the row while it is being edited)
-    const r = { el, input, dot, math, info, warn, help, n: 0 } as FigureList['rows'][number];
+    const r = { el, input, dot, color, math, info, warn, help, n: 0 } as FigureList['rows'][number];
     math.addEventListener('mousedown', (e) => { if ((e.target as HTMLElement).closest('input')) return; e.preventDefault(); el.classList.add('editing'); input.focus(); });
     input.addEventListener('blur', () => el.classList.remove('editing'));
     input.addEventListener('input', () => { expandSnippet(input); clearTimeout(r.timer); r.timer = setTimeout(save, 300); });
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.blur(); });
     input.addEventListener('blur', () => { if (r.timer) save(); });
     const save = () => { clearTimeout(r.timer); r.timer = undefined; const v = input.value, n = r.n; this.change((b) => setLine(b, n, v)); };
+    color.addEventListener('mousedown', (e) => { e.preventDefault(); e.stopPropagation(); this.colors(color, (c) => this.change((b) => setLine(b, r.n, withColor(b.split('\n')[r.n - 1] ?? '', c)))); });
     dot.addEventListener('mousedown', (e) => { e.preventDefault(); this.change((b) => setLine(b, r.n, toggleHidden(b.split('\n')[r.n - 1] ?? ''))); });
     drop.addEventListener('mousedown', (e) => { e.preventDefault(); clearTimeout(r.timer); r.timer = undefined; this.change((b) => setLine(b, r.n, '')); });
     this.grip(el, () => r.n, false);

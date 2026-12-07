@@ -24,16 +24,16 @@ export function make3d(solid: JSolid, op: Op, c: Ctx): Any {
   const f = (i: number, vars: string) => JXG.createFunction((a[i] as { expr: string }).expr, board, vars);
   const range = (i: number): [Any, Any] => [c.num(a[i]), c.num(a[i + 1])];
   switch (op.kind) {
-    case 'point': return solid.create('point3d', [c.num(a[0]), c.num(a[1]), c.num(a[2])], { name: op.named ? op.name : '', withLabel: look.label ?? op.named, label: { strokeColor: css('--text', '#ddd') }, size: look.size ?? 3, fixed: true, strokeColor: col, fillColor: col, highlightStrokeColor: col, highlightFillColor: col, ...(look.hidden && { visible: false }) });
+    case 'point': return solid.create('point3d', [c.num(a[0]), c.num(a[1]), c.num(a[2])], { name: op.named ? op.name : '', withLabel: look.label ?? op.named, label: { strokeColor: css('--text', '#ddd') }, size: look.size ?? 3, fixed: !op.free || c.frozen, strokeColor: col, fillColor: col, highlightStrokeColor: col, highlightFillColor: col, ...(look.hidden && { visible: false }) });
     case 'segment': return solid.create('line3d', [c.ref(a[0]), c.ref(a[1])], { ...line, straightFirst: false, straightLast: false });
     case 'vector': return solid.create('line3d', [c.ref(a[0]), c.ref(a[1])], { ...line, straightFirst: false, straightLast: false, lastArrow: { type: 2, size: 6 } });
     case 'line': return solid.create('line3d', [c.ref(a[0]), c.ref(a[1])], line);
     case 'polygon': return solid.create('polygon3d', a.map(c.ref), { ...face, borders: { strokeColor: col } });
     case 'sphere': return solid.create('sphere3d', [c.ref(a[0]), c.num(a[1])], { ...line, strokeWidth: 1, fillColor: col, fillOpacity: 0.2 });
     case 'plane': { const [p, q, r] = a.map(c.ref); return solid.create('plane3d', [p, q, r], { ...face, strokeWidth: 1 }); }
-    case 'surface': return solid.create('functiongraph3d', [f(0, 'x,y'), [c.view.x0, c.view.x1], [c.view.y0, c.view.y1]], { ...face, strokeWidth: 1, stepsU: 40, stepsV: 40 });
+    case 'surface': return solid.create('functiongraph3d', [f(0, 'x,y'), [c.view.x0, c.view.x1], [c.view.y0, c.view.y1]], { ...face, fillOpacity: 0, strokeWidth: 1, stepsU: 40, stepsV: 40 }); // (a mesh of lines: its fill would shade the open line between its rows, in strips)
     case 'curve3': return solid.create('curve3d', [f(0, 't'), f(1, 't'), f(2, 't'), [c.num(a[3]), c.num(a[4])]], { ...line, strokeWidth: look.width ?? 3 });
-    case 'psurface': return solid.create('parametricsurface3d', [f(0, 'u,v'), f(1, 'u,v'), f(2, 'u,v'), range(3), range(5)], { ...face, strokeWidth: 1, stepsU: 40, stepsV: 40 });
+    case 'psurface': return solid.create('parametricsurface3d', [f(0, 'u,v'), f(1, 'u,v'), f(2, 'u,v'), range(3), range(5)], { ...face, fillOpacity: 0, strokeWidth: 1, stepsU: 40, stepsV: 40 });
     case 'text': return solid.create('text3d', [c.num(a[0]), c.num(a[1]), c.num(a[2]), (a[3] as { str: string }).str], { fontSize: 16, strokeColor: look.color ? paint(look.color) : css('--text', '#ddd') });
   }
 }

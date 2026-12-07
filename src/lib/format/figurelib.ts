@@ -55,7 +55,17 @@ export function applyTheme(JXG: JLib) {
   for (const k of ['line', 'segment', 'circle', 'curve', 'functiongraph']) set(O[k], { strokeColor: accent, highlightStrokeColor: accent });
   set(O.polygon, { fillColor: accent, fillOpacity: 0.12, highlightFillColor: accent, highlightFillOpacity: 0.18 });
   set(O.polygon.borders, { strokeColor: accent });
+  // the coordinates shown beside the pointer: always to the hundredths (the default adds digits as the view zooms in)
+  for (const k of ['point', 'glider', 'midpoint', 'intersection', 'curve', 'functiongraph', 'line', 'segment', 'circle', 'point3d']) set(O[k], { infoboxDigits: 2 });
+  set(O.infobox, { digits: 2 });
   set(O.slider, { strokeColor: muted, fillColor: accent, highlightStrokeColor: muted });
+}
+
+/** The heatmap's colors from low (0) to high (1): dark purple through teal and green to yellow, readable on light and dark pages alike. */
+const HEAT = [[68, 1, 84], [59, 82, 139], [33, 145, 140], [94, 201, 98], [253, 231, 37]];
+export function heatColor(t: number): [number, number, number] {
+  const x = Math.min(1, Math.max(0, t)) * (HEAT.length - 1), i = Math.min(HEAT.length - 2, Math.floor(x)), f = x - i;
+  return [0, 1, 2].map((k) => Math.round(HEAT[i][k] + (HEAT[i + 1][k] - HEAT[i][k]) * f)) as [number, number, number];
 }
 
 /** A color named in a figure, as the theme's own color when it is one of those. */

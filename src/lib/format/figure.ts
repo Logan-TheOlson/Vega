@@ -1,6 +1,6 @@
 import { StateField, type EditorState, type Range } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
-import { findFigures, movePoint, niceStep, parseFigure, withLocked, type Figure } from '../figure';
+import { findFigures, movePoint, niceStep, parseFigure, withFlag, withLocked, type Figure } from '../figure';
 import { describe } from './figureinfo';
 import { FigureList } from './figurelist';
 import { planFigure, type Arg, type Op } from '../figurebuild';
@@ -8,7 +8,7 @@ import { focusState } from './focus';
 import { addPinchTarget } from './pinch';
 import { ownsScroll } from './scroll';
 import { el } from './dom';
-import { applyTheme, css, loadLibrary, look3, SERIES, type JBoard, type JEl, type JLib, type JSolid } from './figurelib';
+import { applyTheme, css, heatColor, loadLibrary, look3, SERIES, type JBoard, type JEl, type JLib, type JSolid } from './figurelib';
 import { foldButton, LOCK, topBar } from './figurebar';
 import { make2d, make3d, type Ctx, type SliderMade } from './figuremake';
 
@@ -83,10 +83,11 @@ class FigureBoard {
       edit: editing ? null : () => this.edit(),
       center: () => this.board && this.center(), zoomOut: () => this.board?.zoomOut(), zoomIn: () => this.board?.zoomIn(), fitAll: () => this.board && this.fitAll(),
       home: () => { const v = this.home; if (v && this.board) this.board.setBoundingBox(this.homeBox(v), false); },
-      lock: () => this.write((b) => withLocked(b, !this.locked))
+      lock: () => this.write((b) => withLocked(b, !this.locked)),
+      heat: () => this.write((b) => withFlag(b, 'heatmap', !this.home?.heatmap))
     });
     foldButton(this.dom, () => this.dom.classList.toggle('folded'));
-    this.bar = bar.bar; this.lockButton = bar.lock;
+    this.bar = bar.bar; this.lockButton = bar.lock; this.heatButton = bar.heat;
     this.unpinch = addPinchTarget(this);
     boards.add(this);
     this.rebuild();
@@ -94,7 +95,7 @@ class FigureBoard {
   private panBy = { x: 0, y: 0 };
   private panFrame = 0;
   private engaged = false;
-  private onOutside = (e: Event) => { if (this.engaged && !this.dom.contains(e.target as Node)) this.engage(false); };
+  private onOutside = (e: Event) => { if (this.dom.contains(e.target as Node)) return; if (this.engaged) this.engage(false); if (this.selected !== null) this.select(null); };
   /** Whether this figure has been clicked on, and so may be moved about by dragging and the wheel. */
   private engage(on: boolean) {
     this.engaged = on;
@@ -108,6 +109,9 @@ class FigureBoard {
   destroy() { document.removeEventListener('pointerdown', this.onOutside, true); this.gone = true; clearTimeout(this.later); this.resizer.disconnect(); window.removeEventListener('resize', this.onResize); this.unpinch(); boards.delete(this); this.free(); }
 
   private lockButton!: HTMLButtonElement;
+  private heatButton!: HTMLButtonElement;
+  private heatCanvas?: HTMLCanvasElement;
+  private heatFn: ((x: number, y: number) => number) | null = null;
   /** Moves the view (not the zoom) so that the origin is in the middle. */
   private center() {
     const [x0, y1, x1, y0] = this.board.getBoundingBox(), w = x1 - x0, h = y1 - y0;
@@ -231,7 +235,7 @@ class FigureBoard {
     const { w, h } = this.sizes();
     if (Math.abs(w - this.board.canvasWidth) < 1 && Math.abs(h - this.board.canvasHeight) < 1) return;
     this.setSize(h);
-    if (this.solid) { this.board.resizeContainer(w, h, true, false); return; }
+    if (this.solid) { this.board.resizeContainer(w, h, true, false); this.drawHeat(); return; }
     // the scale stays; a bigger board shows more of the plane, a smaller one less
     const [x0, y1, x1, y0] = this.board.getBoundingBox(), u = this.board.unitX, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; // (it grows and shrinks about its middle)
     this.board.resizeContainer(w, h, true, true);
@@ -293,7 +297,8 @@ class FigureBoard {
         y: { withLabel: !!view.ylabel, name: view.ylabel, label: { position: 'rt', offset: [10, -4], strokeColor: css('--muted', '#889') } }
       }
     }));
-    this.bar.hidden = view.d3;
+    this.dom.classList.toggle('is3d', view.d3); // (the 3D view has its own turning; the bar keeps only the edit and heatmap buttons)
+    this.heatButton.classList.toggle('on', view.d3 && view.heatmap);
     this.home = view;
     this.locked = view.locked && !view.d3;
     this.dom.classList.toggle('locked', this.locked);
@@ -336,6 +341,7 @@ class FigureBoard {
         if (e) st.lines.push({ i, el: e });
         if (e) { st.color.set(i, this.color || css('--accent', '#8ab4ff')); this.colors.set(op.n, this.color || css('--accent', '#8ab4ff')); made.set(op.name, e); }
         if (e && op.look.name) legend.push([op.look.name, this.color || css('--accent', '#8ab4ff')]);
+        if (e) this.pickable(e, op.n);
         if (op.free && e && !this.locked) this.moves(e, op.name);
       } catch (err) { const message = String((err as Error).message ?? err); st.errors.set(i, message); plan.problems.push({ n: op.n, message }); }
     }
@@ -354,9 +360,13 @@ class FigureBoard {
     const info = (this.info = () => this.list.setInfo(new Map(st.lines.map(({ i, el }) => [st.ops[i].n, describe(st.ops[i], el, made)]))));
     let pending = false;
     info();
-    board.on('update', () => { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; if (this.board === board) info(); }); } }); // (as things are dragged)
+    board.on('update', () => { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; if (this.board === board) { info(); this.drawHeat(); } }); } }); // (as things are dragged)
     this.dom.classList.toggle('has-sliders', this.sliderDefs.length > 0);
     this.list.update(body, this.colors, plan.problems, new Map(plan.ops.map((o) => [o.n, o.kind])));
+    this.paintSelection();
+    this.heatCanvas?.remove(); this.heatCanvas = undefined; this.heatFn = null;
+    const surface = view.d3 && view.heatmap ? plan.ops.find((o) => o.kind === 'surface') : undefined;
+    if (surface) { this.heatFn = JXG.createFunction((surface.args[0] as { expr: string }).expr, board, 'x,y'); this.heatCanvas = el('canvas', 'cm-figure-heatmap', this.box); this.drawHeat(); }
     requestAnimationFrame(() => this.board === board && this.arrowColors(board)); // (the markers are made as the board is first drawn)
     this.fit();
   }
@@ -370,6 +380,67 @@ class FigureBoard {
     }
   }
 
+  /** The surface seen from above, each place colored by its height, with a bar for the scale. */
+  private drawHeat() {
+    const cv = this.heatCanvas, f = this.heatFn, v = this.home;
+    if (!cv || !f || !v) return;
+    const W = this.box.clientWidth, H = this.box.clientHeight, dpr = window.devicePixelRatio || 1;
+    if (!W || !H) return;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = `${W}px`; cv.style.height = `${H}px`;
+    const g = cv.getContext('2d')!;
+    g.scale(dpr, dpr);
+    const L = 44, T = 14, R = 74, B = 26, w = Math.max(10, W - L - R), h = Math.max(10, H - T - B), N = 90, M = 90;
+    const z: number[] = [];
+    let lo = Infinity, hi = -Infinity;
+    for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) {
+      const val = f(v.x0 + ((i + 0.5) / N) * (v.x1 - v.x0), v.y1 - ((j + 0.5) / M) * (v.y1 - v.y0));
+      z.push(val); if (Number.isFinite(val)) { lo = Math.min(lo, val); hi = Math.max(hi, val); }
+    }
+    if (!(hi >= lo)) { lo = 0; hi = 1; }
+    if (hi === lo) hi = lo + 1;
+    const small = document.createElement('canvas'); small.width = N; small.height = M;
+    const sg = small.getContext('2d')!, img = sg.createImageData(N, M);
+    z.forEach((val, k) => { const [r, gr, b] = Number.isFinite(val) ? heatColor((val - lo) / (hi - lo)) : [0, 0, 0]; img.data.set([r, gr, b, Number.isFinite(val) ? 255 : 0], k * 4); });
+    sg.putImageData(img, 0, 0);
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(small, L, T, w, h);
+    const text = css('--muted', '#889');
+    g.strokeStyle = text; g.fillStyle = text; g.lineWidth = 1; g.font = '11px system-ui, sans-serif';
+    g.strokeRect(L - 0.5, T - 0.5, w + 1, h + 1);
+    g.textAlign = 'center'; g.textBaseline = 'top';
+    g.fillText(String(v.x0), L, T + h + 5); g.fillText(String(v.x1), L + w, T + h + 5); g.fillText('x', L + w / 2, T + h + 5);
+    g.textAlign = 'right'; g.textBaseline = 'middle';
+    g.fillText(String(v.y1), L - 6, T); g.fillText(String(v.y0), L - 6, T + h); g.fillText('y', L - 6, T + h / 2);
+    const bx = L + w + 16, bw = 12;
+    for (let k = 0; k < h; k++) { const [r, gr, b] = heatColor(1 - k / (h - 1)); g.fillStyle = `rgb(${r},${gr},${b})`; g.fillRect(bx, T + k, bw, 1.5); }
+    g.fillStyle = text; g.textAlign = 'left';
+    g.fillText(String(Number(hi.toFixed(2))), bx + bw + 5, T + 4); g.fillText(String(Number(lo.toFixed(2))), bx + bw + 5, T + h - 4); g.fillText('z', bx + bw / 2 - 3, T - 8 > 0 ? T - 8 : T);
+  }
+
+  /** The line (number) of the element chosen by double-clicking it, if any. */
+  private selected: number | null = null;
+  /** Double-clicking an element on the board (a point, shape, curve, text…) selects it: it glows and its row in the list is shown. */
+  private pickable(e: JEl, n: number) {
+    for (const o of [e, ...(((e as Any).borders as JEl[] | undefined) ?? [])]) {
+      (o as Any).rendNode?.addEventListener('dblclick', (ev: Event) => { ev.stopPropagation(); this.select(n); });
+    }
+  }
+  private select(n: number | null) {
+    this.selected = n;
+    this.paintSelection();
+    if (n !== null) this.dom.classList.remove('folded'); // (the list must be open to show it)
+    this.list.select(n);
+  }
+  private paintSelection() {
+    const sel = this.selected;
+    for (const { i, el: e } of this.state?.lines ?? []) {
+      const on = this.state!.ops[i].n === sel;
+      for (const o of [e, ...(((e as Any).borders as JEl[] | undefined) ?? [])]) {
+        try { (o as Any).setAttribute({ cssClass: on ? 'cm-selected' : '', highlightCssClass: on ? 'cm-selected' : '' }); } catch { /* an element without a drawing of its own */ }
+      }
+    }
+  }
+
   /** A free point was moved: its line says where it is now. */
   private moves(point: JEl, name: string) {
     let moved = false;
@@ -378,7 +449,7 @@ class FigureBoard {
       if (!moved) return;
       moved = false;
       const f = this.found();
-      const next = f ? movePoint(f.body, name, point.X(), point.Y(), 10 / this.board.unitX) : null;
+      const next = f ? (this.solid ? movePoint(f.body, name, point.X(), point.Y(), 0.01, (point as Any).Z()) : movePoint(f.body, name, point.X(), point.Y(), 10 / this.board.unitX)) : null;
       if (!f || next === null) return;
       this.written = next;
       this.view.dispatch({ changes: { from: f.bodyFrom, to: f.bodyTo, insert: next }, userEvent: 'input.figure' });

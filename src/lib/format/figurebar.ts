@@ -4,7 +4,7 @@ import { el } from './dom';
 export const LOCK = ['<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg>', '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>'];
 
 /** The bar over a figure's top right: edit the code, the zoom (in, out, back to the view the text asks for) and the lock. */
-export function topBar(parent: HTMLElement, on: { edit: (() => void) | null; center(): void; zoomOut(): void; fitAll(): void; home(): void; zoomIn(): void; lock(): void }) {
+export function topBar(parent: HTMLElement, on: { edit: (() => void) | null; center(): void; zoomOut(): void; fitAll(): void; home(): void; zoomIn(): void; lock(): void; heat(): void }) {
   const bar = el('div', 'cm-figure-bar', parent);
   const icon = (d: string) => `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const add = (cls: string, title: string, html: string, run: () => void) => {
@@ -20,7 +20,8 @@ export function topBar(parent: HTMLElement, on: { edit: (() => void) | null; cen
   add('', 'Back to the original view', icon('<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/>'), on.home);
   add('', 'Zoom in', '+', on.zoomIn);
   const lock = add('cm-figure-lock', 'Lock the figure', '', on.lock);
-  return { bar, lock };
+  const heat = add('cm-figure-heat-btn', 'Heatmap: see the surface from above, colored by height', icon('<rect x="4" y="4" width="7" height="7" rx="1" fill="currentColor" fill-opacity=".25"/><rect x="13" y="4" width="7" height="7" rx="1" fill="currentColor" fill-opacity=".7"/><rect x="4" y="13" width="7" height="7" rx="1" fill="currentColor" fill-opacity=".5"/><rect x="13" y="13" width="7" height="7" rx="1" fill="currentColor" fill-opacity=".9"/>'), on.heat);
+  return { bar, lock, heat };
 }
 
 /** The button over the top left, above the list of elements: folds the list away. */

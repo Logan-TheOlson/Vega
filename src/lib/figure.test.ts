@@ -2,9 +2,9 @@ import { withLocked } from './figure';
 import { ellipseStats, polygonStats } from './format/figureinfo';
 import { fromLatex, rowTex, toTex } from './figuretex';
 import { isHeader, moveBlock, fieldsOf, fromFields, suggest, template, layoutOf, helpFor } from './figuretools';
-import { rowsOf, setRow, toggleHidden } from './figuretools';
+import { rowsOf, setRow, toggleHidden, withColor } from './figuretools';
 import { describe, expect, it } from 'vitest';
-import { findFigures, movePoint, newFigureText, niceStep, parseFigure, splitArgs, tidy } from './figure';
+import { findFigures, withFlag, movePoint, newFigureText, niceStep, parseFigure, splitArgs, tidy } from './figure';
 import { normalize } from './expr';
 import { histogram, parseData, planFigure } from './figurebuild';
 
@@ -66,6 +66,8 @@ describe('writing', () => {
   it('moves a free point and keeps its style', () => {
     expect(movePoint('A = (1, 2)\nB = Point(3, 4)', 'B', 5.123456, -1)).toBe('A = (1, 2)\nB = Point(5.12, -1)');
     expect(movePoint('A = (1, 2)', 'A', 0, 0)).toBe('A = (0, 0)');
+    expect(movePoint('A = (1, 2, 3)', 'A', 0, 0.5, 0.01, 2)).toBe('A = (0, 0.5, 2)');
+    expect(movePoint('A = (1, 2, 3)', 'A', 0, 0)).toBeNull(); // (a 3D point needs its z)
   });
   it('leaves a point that is worked out alone', () => {
     expect(movePoint('a = Slider(0,1,0.5)\nA = (a, 2)', 'A', 1, 1)).toBeNull();
@@ -291,7 +293,7 @@ describe('3D', () => {
     const { ops, problems } = plan('view: 3d\nA = (0, 0, 0)\nB = (1, 2, 3)\ns = Segment(A, B)\nSphere(A, 2)\nPlane(A, B, A)\nz = x*y\nCurve3(cos(t), sin(t), t, 0, 6)\nParamSurface(u, v, u*v, 0, 1, 0, 1)\nText(0, 0, 0, "o")');
     expect(problems).toEqual([]);
     expect(ops.map((o) => o.kind)).toEqual(['point', 'point', 'segment', 'sphere', 'plane', 'surface', 'curve3', 'psurface', 'text']);
-    expect(ops[0].free).toBeUndefined(); // (3D points are not written back)
+    expect(ops[0].free).toBe(true); // (3D points can be dragged and are written back)
   });
   it('keeps flat and solid commands apart', () => {
     expect(plan('view: 3d\nA = (0, 0, 0)\nCircle(A, 1)').problems[0].message).toMatch(/flat figures/);
@@ -469,5 +471,20 @@ describe('the add box lists what can be added', () => {
     expect(findAddables(all, '').length).toBe(all.length);
     expect(findAddables(all, 'cir')[0].label).toBe('Circle');
     expect(findAddables(all, 'zzzz')).toEqual([]);
+  });
+});
+
+describe('color and heatmap edits', () => {
+  it('sets, replaces and clears a line\'s color', () => {
+    expect(withColor('f(x) = x', '#e5484d')).toBe('f(x) = x {color=#e5484d}');
+    expect(withColor('f(x) = x {color=red, dashed}', 'blue')).toBe('f(x) = x {color=blue, dashed}');
+    expect(withColor('f(x) = x {color=red}', null)).toBe('f(x) = x');
+    expect(withColor('f(x) = x {hidden}', null)).toBe('f(x) = x {hidden}');
+  });
+  it('turns the heatmap flag on and off on the view line', () => {
+    expect(withFlag('z = x*y', 'heatmap', true)).toBe('view: heatmap\nz = x*y');
+    expect(withFlag('view: 3d, -3..3\nz = x', 'heatmap', true)).toBe('view: 3d, -3..3, heatmap\nz = x');
+    expect(withFlag('view: 3d, heatmap\nz = x', 'heatmap', false)).toBe('view: 3d\nz = x');
+    expect(parseFigure('view: 3d, heatmap\nz = x*y').view.heatmap).toBe(true);
   });
 });
