@@ -1308,6 +1308,7 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .cm-figure-row:hover { background: rgba(var(--accent-rgb), .07); }
 .cm-figure-row:focus-within { background: rgba(var(--accent-rgb), .1); }
 .cm-figure-box { will-change: transform; } /* the drawing is painted once on a layer of its own and the note scrolls it as a picture, rather than painting it again as it comes into view */
+.cm-figure.is3d .cm-figure-box { will-change: auto; } /* (a 3D drawing on a layer of its own looked cut off at a fixed size) */
 .cm-figure-row.selected { background: rgba(var(--accent-rgb), .14); box-shadow: inset 2px 0 0 var(--accent); }
 .cm-figure .cm-selected { filter: drop-shadow(0 0 3px var(--accent)) drop-shadow(0 0 1px var(--accent)); } /* the element picked by double-clicking it */
 .cm-figure-row.bad { background: rgba(229, 72, 77, .09); box-shadow: inset 2px 0 0 #e5484d; }
