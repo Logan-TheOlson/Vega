@@ -378,11 +378,11 @@ input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
 
 /* Subject hub */
 .hub { max-width: 980px; }
-.hub-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
-.hub-head .qa { flex: 1 1 320px; min-width: 0; margin: 0; position: relative; }
+.hub-head { min-width: 0; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.hub-head .qa { flex: 1 1 260px; min-width: 0; margin: 0; position: relative; }
 .hub-head h1 { margin: 0; font-size: 1.6rem; font-weight: 500; }
 /* a subject's day as a line, and what it is doing under it */
-.dl { display: flex; flex-direction: column; gap: 2px; width: 250px; padding: 6px 6px 3px; border: 1px solid var(--line); border-radius: 10px; background: rgba(127, 127, 127, .06); color: var(--muted); font-size: .78rem; }
+.dl { display: flex; flex: 0 1 250px; flex-direction: column; gap: 2px; width: 250px; min-width: 0; max-width: 100%; box-sizing: border-box; padding: 6px 6px 3px; border: 1px solid var(--line); border-radius: 10px; background: rgba(127, 127, 127, .06); color: var(--muted); font-size: .78rem; }
 .dl-row { display: flex; align-items: center; gap: 6px; padding: 0 4px; font-size: .62rem; }
 .dl-row > span { flex: none; opacity: .7; }
 .dl-row .dl-bar { flex: 1; min-width: 0; }
@@ -402,7 +402,7 @@ button.dl-text:hover { background: rgba(var(--accent-rgb), .12); }
 input[type='time']::-webkit-calendar-picker-indicator { display: none; }
 
 /* One-page subject view */
-.sp { max-width: none; display: flex; flex-direction: column; height: calc(100vh - 56px); min-height: 560px; }
+.sp { min-width: 0; max-width: none; display: flex; flex-direction: column; height: calc(100vh - 56px); min-height: 560px; }
 .sp > .dock { flex: 1; height: auto; min-height: 0; }
 .alldates { margin-top: 8px; border-color: transparent; color: var(--muted); font-size: .85rem; }
 .alldates:hover { color: var(--text); }
