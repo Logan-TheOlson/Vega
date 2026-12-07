@@ -265,7 +265,7 @@ class FigureBoard {
     const { w, h } = this.sizes();
     if (Math.abs(w - this.board.canvasWidth) < 1 && Math.abs(h - this.board.canvasHeight) < 1) return;
     this.setSize(h);
-    if (this.solid) { this.board.resizeContainer(w, h, true, false); this.drawHeat(); return; }
+    if (this.solid) { this.board.resizeContainer(w, h, true, true); this.board.setBoundingBox([-7 * (w / h), 7, 7 * (w / h), -7], true); this.board.update(); this.drawHeat(); return; }
     // the scale stays; a bigger board shows more of the plane, a smaller one less
     const [x0, y1, x1, y0] = this.board.getBoundingBox(), u = this.board.unitX, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; // (it grows and shrinks about its middle)
     this.board.resizeContainer(w, h, true, true);
@@ -338,7 +338,8 @@ class FigureBoard {
     this.lockButton.title = this.locked ? 'Unlock the figure' : 'Lock the figure';
     this.lockButton.innerHTML = LOCK[this.locked ? 1 : 0];
     if (this.locked) board.setAttribute({ pan: { enabled: false }, zoom: { wheel: false, pinch: false } });
-    if (!view.d3) { board.resizeContainer(width, height, true, true); board.setBoundingBox(target, false); } // (the board may have been made before the page laid it out)
+    if (view.d3) { board.resizeContainer(width, height, true, true); board.setBoundingBox([-7 * asp, 7, 7 * asp, -7], true); }
+    else { board.resizeContainer(width, height, true, true); board.setBoundingBox(target, false); } // (the board may have been made before the page laid it out)
     const bb = board.getBoundingBox(), page = { ...view, x0: bb[0], y1: bb[1], x1: bb[2], y0: bb[3] }; // (where things go on the board itself)
     const solid = view.d3 ? board.create('view3d', [[-5.5, -5.5], [11, 11], [[view.x0, view.x1], [view.y0, view.y1], [view.z0, view.z1]]], look3()) : null;
     this.solid = solid;
