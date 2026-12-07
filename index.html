@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vega</title>
+<meta name="description" content="Vega is a small, fast, space-themed productivity app: a calendar, tasks with due dates, projects and notes, grouped by subject.">
+<style>
+:root{--bg:#f7f8fc;--surface:#ffffff;--text:#121628;--muted:#5a6178;--accent:#3b5bdb;--accent-soft:#e7ecff;--border:#e1e4ef}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0b0e1a;--surface:#141a2e;--text:#eef1fb;--muted:#9aa3bf;--accent:#8ea6ff;--accent-soft:#1d2645;--border:#252d48}}
+:root[data-theme="dark"]{--bg:#0b0e1a;--surface:#141a2e;--text:#eef1fb;--muted:#9aa3bf;--accent:#8ea6ff;--accent-soft:#1d2645;--border:#252d48}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.55}
+a{color:var(--accent)}
+.wrap{max-width:1040px;margin:0 auto;padding:0 16px}
+</style>
+</head>
+<body>
+<header>
+  <div style="max-width:1040px;margin:0 auto;padding:20px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+    <a href="#" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--text);font-weight:700;font-size:1.25rem">
+      <span aria-hidden="true" style="color:var(--accent);font-size:1.5rem;line-height:1">✦</span>
+      Vega
+    </a>
+    <nav style="display:flex;gap:18px;font-size:.95rem">
+      <a href="#features" style="color:var(--muted);text-decoration:none">Features</a>
+      <a href="#data" style="color:var(--muted);text-decoration:none">Your data</a>
+      <a href="#get" style="color:var(--accent);text-decoration:none;font-weight:600">Download</a>
+    </nav>
+  </div>
+  <div style="max-width:1040px;margin:0 auto;padding:56px 16px 72px;text-align:center">
+    <p style="display:inline-block;margin:0 0 18px;padding:4px 12px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-size:.85rem;font-weight:600">For Windows and Linux</p>
+    <h1 style="margin:0 auto 16px;max-width:760px;font-size:clamp(2.2rem,6vw,3.8rem);line-height:1.1;letter-spacing:-.02em">Meet Vega.<br><span style="color:var(--accent)">Your calendar, tasks and notes, in one small app.</span></h1>
+    <p style="margin:0 auto 32px;max-width:620px;color:var(--muted);font-size:1.15rem">A fast, space-themed productivity app that groups everything by subject, from class notes with real maths to projects with a deadline. It all lives in plain files on your own computer.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center">
+      <a href="https://github.com/Logan-TheOlson/Vega/releases/latest" style="padding:12px 22px;border-radius:10px;background:var(--accent);color:var(--bg);text-decoration:none;font-weight:600">Download Vega</a>
+      <a href="#features" style="padding:12px 22px;border-radius:10px;border:1px solid var(--border);color:var(--text);text-decoration:none;font-weight:600">See what it does</a>
+    </div>
+  </div>
+</header>
+
+<style>
+.features{padding:64px 0;background:var(--surface);border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.features h2,.data h2,.get h2{text-align:center;font-size:clamp(1.6rem,4vw,2.2rem);margin:0 0 8px}
+.lede{text-align:center;color:var(--muted);margin:0 auto 40px;max-width:580px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px}
+.card{background:var(--bg);border:1px solid var(--border);border-radius:14px;padding:24px}
+.card .icon{width:40px;height:40px;border-radius:10px;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font-size:1.2rem;margin-bottom:14px}
+.card h3{margin:0 0 6px;font-size:1.1rem}
+.card p{margin:0;color:var(--muted)}
+</style>
+<section class="features" id="features">
+  <div class="wrap">
+    <h2>Everything for the day ahead</h2>
+    <p class="lede">Plan the week, take the notes, and see what needs you now.</p>
+    <div class="grid">
+      <div class="card"><div class="icon">☀</div><h3>Today</h3><p>One page for what needs attention now: a day line with what's next, overdue and due tasks, projects in progress, recent notes, and a few words from the history of astronomy.</p></div>
+      <div class="card"><div class="icon">▦</div><h3>Calendar and tasks</h3><p>Day, week and month views, repeats, quick add, tasks with due dates and times, and a timeline.</p></div>
+      <div class="card"><div class="icon">➚</div><h3>Projects</h3><p>Break a task into steps and Vega spreads their dates out to the deadline, then shows the next step and whether you're on track.</p></div>
+      <div class="card"><div class="icon">✎</div><h3>Notes in live Markdown</h3><p>Headings, lists, tables, code, pictures and links, plus maths with KaTeX: snippets, auto-fractions, matrices and chemistry.</p></div>
+      <div class="card"><div class="icon">◬</div><h3>Figures and sketches</h3><p>Draw inline sketches, or type GeoGebra-style commands for 2D and 3D graphs you can drag. Import PDFs and slides as pictures too.</p></div>
+      <div class="card"><div class="icon">⌕</div><h3>Made to fit you</h3><p>Search across everything, themes, custom snippets and keyboard shortcuts.</p></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.data{padding:64px 0}
+.points{list-style:none;padding:0;margin:0 auto;max-width:720px;display:grid;gap:14px}
+.points li{padding:18px 20px;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
+.points strong{display:block;margin-bottom:2px}
+.points span{color:var(--muted)}
+</style>
+<section class="data" id="data">
+  <div class="wrap">
+    <h2>Your data stays yours</h2>
+    <p class="lede">No account and no cloud. Vega keeps your work in a folder you choose.</p>
+    <ul class="points">
+      <li><strong>Plain files</strong><span>One folder per subject, with notes as Markdown files that other tools can read.</span></li>
+      <li><strong>Easy backups</strong><span>Back up the whole workspace to a zip from Settings, or move it anywhere.</span></li>
+      <li><strong>Updates itself</strong><span>Vega checks for new versions and installs them when you choose Restart now.</span></li>
+    </ul>
+  </div>
+</section>
+
+<style>
+.get{padding:64px 0;background:var(--accent-soft)}
+.get .box{text-align:center}
+.get .btns{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:24px}
+.get .btns a{padding:12px 22px;border-radius:10px;background:var(--accent);color:var(--bg);text-decoration:none;font-weight:600}
+.get .btns a.alt{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+.get .note{color:var(--muted);font-size:.9rem;margin:20px auto 0;max-width:560px}
+</style>
+<section class="get" id="get">
+  <div class="wrap box">
+    <h2>Get Vega</h2>
+    <p class="lede" style="margin-bottom:0">Windows <code>.exe</code> or <code>.msi</code>, Linux <code>.AppImage</code>, <code>.deb</code> or <code>.rpm</code>.</p>
+    <div class="btns">
+      <a href="https://github.com/Logan-TheOlson/Vega/releases/latest">Download the latest release</a>
+      <a class="alt" href="https://github.com/Logan-TheOlson/Vega">View on GitHub</a>
+    </div>
+    <p class="note">The builds aren't code-signed yet, so Windows may show a SmartScreen warning. Choose More info, then Run anyway.</p>
+  </div>
+</section>
+
+<style>
+.foot{padding:28px 0;border-top:1px solid var(--border);color:var(--muted);font-size:.9rem}
+.foot .row{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between}
+</style>
+<footer class="foot">
+  <div class="wrap row">
+    <span>© 2026 Vega · Made by Logan Olson</span>
+    <span><a href="https://github.com/Logan-TheOlson/Vega">GitHub</a> · <a href="https://github.com/Logan-TheOlson/Vega/releases">Releases</a></span>
+  </div>
+</footer>
+</body>
+</html>
