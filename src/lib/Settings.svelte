@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
+  import { getVersion } from '@tauri-apps/api/app';
   import { AUTOSAVE_MINUTES } from './autosave';
   import { autosave } from './autosave.svelte';
   import { ask, open } from '@tauri-apps/plugin-dialog';
@@ -52,12 +53,16 @@
     { id: 'look', label: 'Appearance' },
     { id: 'notes', label: 'Notes & layout' },
     { id: 'data', label: 'Workspace' },
-    { id: 'keys', label: 'Shortcuts' }
+    { id: 'keys', label: 'Shortcuts' },
+    { id: 'about', label: 'About' }
   ] as const;
   let themeName = $state('');
   let group = $state<(typeof GROUPS)[number]['id']>('look');
 
-  onMount(loadUnused);
+  const REPO = 'https://github.com/Logan-TheOlson/Vega';
+  const openUrl = (url: string) => invoke('open_link', { url }).catch(() => {});
+  let version = $state('');
+  onMount(() => { loadUnused(); getVersion().then((v) => (version = v)).catch(() => {}); });
 </script>
 
 <section class="panel settings">
@@ -176,6 +181,19 @@
   <div class="set-block wide">
     <h3>Keyboard shortcuts</h3>
     <Shortcuts />
+  </div>
+    {/if}
+    {#if group === 'about'}
+  <div class="set-block about">
+    <img class="about-icon" src="/favicon.png" alt="" width="64" height="64" />
+    <h3>Vega {version && `v${version}`}</h3>
+    <p class="muted set-note">A small, fast, space-themed place for your notes, tasks, dates and projects. Everything stays in plain files on your computer.</p>
+    <div class="set-actions">
+      <button onclick={() => openUrl(`${REPO}/releases${version ? `/tag/v${version}` : ''}`)}>Release notes</button>
+      <button onclick={() => openUrl(`${REPO}/releases/latest`)}>Check for a newer version</button>
+      <button onclick={() => openUrl(`${REPO}/issues`)}>Report a problem</button>
+    </div>
+    <p class="muted set-path">Math editing adapted from Obsidian Latex Suite (MIT). Other libraries are credited in the project's third-party notices.</p>
   </div>
     {/if}
   </div>

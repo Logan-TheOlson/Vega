@@ -1370,3 +1370,5 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .cm-figure-row.math.editing .cm-figure-row-text { display: block; }
 .cm-figure-row.math.editing .cm-figure-math { display: none; }
 
+.set-block.about { max-width: 460px; }
+.about-icon { display: block; width: 64px; height: 64px; margin-bottom: 8px; border-radius: 14px; }
