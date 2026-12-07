@@ -43,9 +43,19 @@
   const subjectList = $derived([...store.subjects.filter((x) => x.id !== MISC_ID), ...store.subjects.filter((x) => x.id === MISC_ID)]);
   // The sidebar can shrink to icons. Remembered across launches.
   let sbCollapsed = $state((() => { try { return localStorage.getItem('vega.sidebar') === 'collapsed'; } catch { return false; } })());
-  /** Shown as icons only: by choice, or because focus mode is on. */
-  const sbShrunk = $derived(sbCollapsed || focus.active);
+  // In a narrow window (about half a screen) it is icons only, whatever was chosen, until opened with the button.
+  let narrow = $state(typeof matchMedia === 'function' && matchMedia('(max-width: 1000px)').matches);
+  let peek = $state(false);
+  onMount(() => {
+    const q = matchMedia('(max-width: 1000px)');
+    const on = () => { narrow = q.matches; peek = false; };
+    q.addEventListener('change', on);
+    return () => q.removeEventListener('change', on);
+  });
+  /** Shown as icons only: by choice, because the window is narrow, or because focus mode is on. */
+  const sbShrunk = $derived(focus.active || (narrow ? !peek : sbCollapsed));
   function toggleSidebar() {
+    if (narrow && !focus.active) { peek = !peek; return; }
     if (focus.active) { focus.off(); sbCollapsed = false; } else sbCollapsed = !sbCollapsed;
     try { localStorage.setItem('vega.sidebar', sbCollapsed ? 'collapsed' : 'open'); } catch {}
   }

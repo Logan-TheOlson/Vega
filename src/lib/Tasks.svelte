@@ -261,9 +261,11 @@
             </span>
           {/if}
         </button>
-        {#if s && !subject && effGroup !== 'subject'}<span class="tag" style:--c={s.color}>{s.name}</span>{/if}
-        {#if t.repeat}<span class="rep" title={repeatLabel(t.repeat)} role="img" aria-label={repeatLabel(t.repeat)}>↻</span>{/if}
-        {#if t.due && effGroup !== 'due'}<span class="due" class:overdue={overdue(t)}>{label(t)}</span>{/if}
+        <span class="tmeta">
+          {#if s && !subject && effGroup !== 'subject'}<span class="tag" style:--c={s.color}>{s.name}</span>{/if}
+          {#if t.repeat}<span class="rep" title={repeatLabel(t.repeat)} role="img" aria-label={repeatLabel(t.repeat)}>↻</span>{/if}
+          {#if t.due && effGroup !== 'due'}<span class="due" class:overdue={overdue(t)}>{label(t)}</span>{/if}
+        </span>
         <button class="x" onclick={() => store.removeTask(t.id)} aria-label="Delete task">✕</button>
       </div>
     {/if}

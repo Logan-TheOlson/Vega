@@ -45,6 +45,7 @@ body {
 .navitem:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .badge { margin-left: auto; font-size: .72rem; padding: 1px 8px; border-radius: 99px; background: var(--chip); color: var(--text); }
 main { position: relative; padding: 28px 32px; min-width: 0; }
+@media (max-width: 1000px) { main { padding: 20px 16px; } }
 @media (max-width: 640px) { .shell { grid-template-columns: 1fr; } .sidebar { position: static; height: auto; } }
 main > .panel { max-width: 900px; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; backdrop-filter: blur(8px); }
@@ -135,6 +136,7 @@ input[type='checkbox']:focus-visible { outline: 2px solid var(--accent); outline
 /* Task rows: collapsed row with subtitle, expandable editor */
 .list li.task { flex-direction: column; align-items: stretch; gap: 0; padding: 0; }
 .trow { display: flex; align-items: center; gap: 10px; padding: 9px 4px; }
+.tmeta { display: contents; }
 .tmain { flex: 1; min-width: 0; display: grid; gap: 1px; text-align: left; border: 0; padding: 0; background: none; border-radius: 6px; }
 .tmain:hover .title { color: var(--accent); }
 /* justify-self keeps the title box as wide as its text, so the strike-through line matches the text. */
@@ -476,7 +478,7 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 
 .lrow { display: flex; align-items: center; gap: 10px; padding: 5px 2px; cursor: pointer; }
 
-@media (max-width: 900px) {
+@media (max-width: 800px) {
   .dock { flex-direction: column; height: auto; }
   .sp { height: auto; }
   .sp > .dock { flex: none; }
@@ -484,6 +486,12 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
   .dock-group { flex: none !important; min-height: 340px; max-height: 70vh; }
   .vdiv, .hdiv { display: none; }
 }
+
+/* A narrow panel (see narrow.ts): a task's tag, repeat mark and date go on a line under its title */
+.dock-body.narrow .trow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 8px; row-gap: 0; }
+.dock-body.narrow .tmeta { grid-column: 2; grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.dock-body.narrow .trow > .x { grid-column: 3; grid-row: 1; }
+.dock-body.narrow .tmain .title { white-space: normal; overflow-wrap: anywhere; }
 
 /* Locked layout: tabs can still be opened, but not dragged, and the dividers go quiet */
 .dock.locked .dock-tab { cursor: pointer; }

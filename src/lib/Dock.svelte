@@ -2,6 +2,7 @@
   import { focus } from './focus.svelte';
   import type { Snippet } from 'svelte';
   import { layoutStore } from './layout.svelte';
+  import { narrowBelow } from './narrow';
   import { resizePair, type DropTarget, type PanelId } from './layout';
 
   /** Draws the layout: columns of groups, each group a set of tabs. Tabs can be dragged to rearrange, and the lines between panels resized. */
@@ -204,7 +205,7 @@
               {/if}
             </div>
           </div>
-          <div class="dock-body" role="tabpanel" inert={folded}>
+          <div class="dock-body" role="tabpanel" inert={folded} use:narrowBelow={300}>
             {@render panel(g.active)}
           </div>
 
