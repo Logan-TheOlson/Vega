@@ -329,7 +329,7 @@
       {#key shownTab === 'subject' ? subjectId : shownTab}
       <div role="tabpanel" id="panel-{shownTab}" tabindex="-1" class="view">
       {#if shownTab === 'today'}
-        <Today onopen={(_subject, taskId) => taskId ? reveal('task', taskId) : _subject && pickSubject(_subject)} />
+        <Today onopen={(_subject, taskId) => taskId ? reveal('task', taskId) : _subject && pickSubject(_subject)} onnote={(id) => reveal('note', id)} oncalendar={() => go('calendar')} />
       {:else if shownTab === 'subject' && subjectId}
         {#key subjectId}<SubjectPage {subjectId} />{/key}
       {:else if shownTab === 'settings'}

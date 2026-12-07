@@ -1,20 +1,29 @@
 <script lang="ts">
-  import { store, ymd, type Task } from './store.svelte';
+  import { store, ymd, MISC_ID, type Task } from './store.svelte';
   import { formatDue, formatTime, type SubjectEvent } from './model';
-  import { dayChip, dayItems, todayView } from './today';
+  import { ago, dayChip, dayItems, recentNotes, todayView, weekStrip } from './today';
+  import { isProject, nextStep, progress, status, STATUS_LABEL } from './project';
+  import QuickAdd from './QuickAdd.svelte';
+  import Select from './Select.svelte';
   import DayRail from './DayRail.svelte';
   import type { DayItem } from './today';
   import type { StepRef } from './project';
   import { Completion } from './completion.svelte';
 
   /** One page for what needs attention now: overdue tasks, today's tasks and dates, and the coming week. */
-  let { onopen }: { onopen: (subjectId: string | null, taskId?: string) => void } = $props();
+  let { onopen, onnote, oncalendar }: { onopen: (subjectId: string | null, taskId?: string) => void; onnote: (id: string) => void; oncalendar: () => void } = $props();
 
   const today = ymd(new Date());
   const completion = new Completion('.today', () => false, () => {}); // ticking a task off: struck through, then the row slides away
   const view = $derived(todayView(store.tasks, store.events, today));
   const heading = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
   const allDay = $derived(view.today.events.filter((e) => !e.time));
+  const week = $derived(weekStrip(view, today));
+  const projects = $derived(store.tasks.filter((t) => !t.done && isProject(t) && t.steps!.length && t.steps!.some((x) => !x.done)).sort((a, b) => (a.due ?? '9').localeCompare(b.due ?? '9')).slice(0, 4));
+  const recent = $derived(recentNotes(store.notes, 4));
+  let addTo = $state(MISC_ID);
+  const addOptions = $derived(store.subjects.map((s) => ({ value: s.id, label: s.name, color: s.color })));
+  const addTarget = $derived(store.subjects.some((s) => s.id === addTo) ? addTo : (store.subjects[0]?.id ?? MISC_ID));
   const empty = $derived(!view.overdue.length && !view.overdueSteps.length && !view.today.tasks.length && !view.today.events.length && !view.today.steps.length);
 </script>
 
@@ -91,6 +100,24 @@
     </div>
 
     <div class="today-main">
+      <div class="today-card week">
+        <h3 class="today-h">This week</h3>
+        <div class="weekstrip">
+          {#each week as d (d.date)}
+            <button class="wday" class:now={d.today} onclick={oncalendar} title="Open the calendar" aria-label="{d.weekday} {d.n}: {d.events} dates, {d.tasks} tasks">
+              <span>{d.weekday}</span><b>{d.n}</b>
+              <i class="dots">{#if d.events}<em class="ev"></em>{/if}{#if d.tasks}<em class="tk"></em>{/if}</i>
+            </button>
+          {/each}
+        </div>
+      </div>
+
+      <div class="today-card quick">
+        <h3 class="today-h">Quick add</h3>
+        <div class="quick-to"><span class="muted">To</span><Select value={addTarget} options={addOptions} onchange={(v) => v && (addTo = v)} label="Subject to add to" variant="pill" float /></div>
+        {#key addTarget}<QuickAdd subjectId={addTarget} />{/key}
+      </div>
+
       {#if view.overdue.length || view.overdueSteps.length}
         <div class="today-card overdue">
           <h3 class="today-h bad">Overdue</h3>
@@ -113,6 +140,34 @@
         {/if}
       </div>
 
+      {#if projects.length}
+        <div class="today-card">
+          <h3 class="today-h">Projects in progress</h3>
+          {#each projects as p (p.id)}
+            {@const pr = progress(p)}
+            {@const st = status(p, today)}
+            {@const nx = nextStep(p)}
+            {@const sub = store.subject(p.subjectId)}
+            <button class="proj" style:--c={sub?.color ?? 'var(--accent)'} onclick={() => onopen(p.subjectId, p.id)}>
+              <span class="proj-top"><b>{p.title}</b><span class="proj-n">{pr.done}/{pr.total}</span>{#if st && st !== 'ok'}<span class="proj-st {st}">{STATUS_LABEL[st]}</span>{/if}</span>
+              <span class="proj-bar"><i style:width="{pr.pct}%"></i></span>
+              <span class="proj-next muted">{nx ? `Next: ${nx.title}${nx.due ? ` · ${formatDue(nx.due)}` : ''}` : ''}{sub ? ` · ${sub.name}` : ''}</span>
+            </button>
+          {/each}
+        </div>
+      {/if}
+
+      {#if recent.length}
+        <div class="today-card">
+          <h3 class="today-h">Jump back in</h3>
+          {#each recent as n (n.id)}
+            {@const sub = store.subject(n.subjectId)}
+            <button class="soon-row recent" style:--c={sub?.color ?? 'var(--muted)'} onclick={() => onnote(n.id)}>
+              <span class="soon-bar"></span><span class="soon-title">{n.title || 'Untitled'}</span><span class="soon-meta">{sub?.name ?? ''} · {ago(n.updated, Date.now())}</span>
+            </button>
+          {/each}
+        </div>
+      {/if}
     </div>
 
     <aside class="today-soon today-card" aria-label="Coming up">

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SubjectEvent, Task } from './model';
-import { addDays, todayView } from './today';
+import { addDays, ago, recentNotes, todayView, weekStrip } from './today';
 
 const task = (id: string, due: string | null, done = false, created = 0): Task =>
   ({ id, title: id, due, done, created, subjectId: null, description: '', repeat: null });
@@ -77,5 +77,34 @@ describe('dayItems', () => {
     const tk = (id: string, dueTime?: string) => ({ id, title: id, due: '2026-12-07', done: false, created: 0, subjectId: 's', description: '', repeat: null, ...(dueTime && { dueTime }) }) as Task;
     const day = { date: '2026-12-07', events: [ev('late', '16:00'), ev('allday', null), ev('early', '09:00')], tasks: [tk('plain'), tk('noon', '12:00')], steps: [] };
     expect(dayItems(day).map((i) => i.id)).toEqual(['allday', 'early', 'noon', 'late', 'plain']);
+  });
+});
+
+describe('weekStrip', () => {
+  it('has seven days from today with counts', () => {
+    const v = todayView([task('a', '2026-12-06'), task('b', '2026-12-08')], [event('e', '2026-12-08')], '2026-12-06');
+    const w = weekStrip(v, '2026-12-06');
+    expect(w.map((d) => d.n)).toEqual([6, 7, 8, 9, 10, 11, 12]);
+    expect(w[0]).toMatchObject({ today: true, tasks: 1, events: 0 });
+    expect(w[2]).toMatchObject({ tasks: 1, events: 1 });
+  });
+});
+
+describe('recentNotes', () => {
+  const note = (id: string, subjectId: string | null, updated: number) => ({ id, title: id, body: '', updated, subjectId, folderId: null });
+  it('takes the newest note of each subject, up to the count', () => {
+    const r = recentNotes([note('a1', 'a', 5), note('a2', 'a', 9), note('b1', 'b', 7), note('m', null, 6), note('c1', 'c', 1)], 3);
+    expect(r.map((n) => n.id)).toEqual(['a2', 'b1', 'm']);
+  });
+});
+
+describe('ago', () => {
+  it('says it in a few words', () => {
+    const now = Date.UTC(2026, 11, 6, 12);
+    expect(ago(now - 20_000, now)).toBe('just now');
+    expect(ago(now - 5 * 60_000, now)).toBe('5 min ago');
+    expect(ago(now - 3 * 3_600_000, now)).toBe('3 h ago');
+    expect(ago(now - 30 * 3_600_000, now)).toBe('yesterday');
+    expect(ago(now - 4 * 86_400_000, now)).toBe('4 days ago');
   });
 });
