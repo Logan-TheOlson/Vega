@@ -17,7 +17,7 @@ export function topBar(parent: HTMLElement, on: { edit: (() => void) | null; cen
   add('', 'Center the view on the origin', icon('<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>'), on.center);
   add('', 'Zoom out', '−', on.zoomOut);
   add('', 'Fit everything in the view', icon('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'), on.fitAll);
-  add('', 'Back to the original view', icon('<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/>'), on.home);
+  add('cm-figure-home', 'Back to the original view', icon('<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/>'), on.home);
   add('', 'Zoom in', '+', on.zoomIn);
   const lock = add('cm-figure-lock', 'Lock the figure', '', on.lock);
   const heat = add('cm-figure-heat-btn', 'Heatmap: see the surface from above, colored by height', icon('<rect x="4" y="4" width="7" height="7" rx="1" fill="currentColor" fill-opacity=".25"/><rect x="13" y="4" width="7" height="7" rx="1" fill="currentColor" fill-opacity=".7"/><rect x="4" y="13" width="7" height="7" rx="1" fill="currentColor" fill-opacity=".5"/><rect x="13" y="13" width="7" height="7" rx="1" fill="currentColor" fill-opacity=".9"/>'), on.heat);

@@ -22,7 +22,7 @@
   const open = $derived(listOpen && !focus.active);
   /** The list's own button, and anything that needs the list: ends focus mode, since that hides it. */
   function showList(v: boolean) {
-    if (focus.active) { focus.off(); setListOpen(v || listOpen); return; }
+    if (focus.active) { focus.openPanel(); setListOpen(v || listOpen); return; }
     setListOpen(v);
   }
   function setListOpen(v: boolean) {

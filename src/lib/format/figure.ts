@@ -54,6 +54,7 @@ class FigureBoard {
   private resizer: ResizeObserver;
   private gone = false;
   private solid: JSolid | null = null;
+  private turn0 = [0, 0]; // (how a 3D figure first faces)
   private color = ''; // the color the object being made was given (for the legend)
   private bar!: HTMLElement;
   private hint!: HTMLElement;
@@ -71,7 +72,7 @@ class FigureBoard {
     const bar = topBar(this.main, {
       edit: editing ? null : () => this.edit(),
       center: () => this.board && this.center(), zoomOut: () => this.board?.zoomOut(), zoomIn: () => this.board?.zoomIn(), fitAll: () => this.board && this.fitAll(),
-      home: () => { const v = this.home; if (v && this.board) this.board.setBoundingBox(this.homeBox(v), false); },
+      home: () => { const v = this.home; if (this.solid) { this.solid.az_slide.setValue(this.turn0[0]); this.solid.el_slide.setValue(this.turn0[1]); this.board.update(); } else if (v && this.board) this.board.setBoundingBox(this.homeBox(v), false); },
       lock: () => this.write((b) => withLocked(b, !this.locked)),
       heat: () => this.write((b) => withFlag(b, 'heatmap', !this.home?.heatmap))
     });
@@ -127,6 +128,7 @@ class FigureBoard {
   /** The board only listens to the pointer while the figure is clicked on: otherwise every bit of the note's scrolling, which moves things under a still pointer, has the board checking what it is over. */
   private listening() {
     const b = this.board as { addEventHandlers?: () => void; removeEventHandlers?: () => void } | undefined;
+    if (this.solid) return; // (a 3D view turns by dragging, which needs the board's own handlers all the time)
     if (this.engaged) b?.addEventHandlers?.(); else b?.removeEventHandlers?.();
   }
   private panAllowed() {
@@ -325,7 +327,8 @@ class FigureBoard {
         y: { withLabel: !!view.ylabel, name: view.ylabel, label: { position: 'rt', offset: [10, -4], strokeColor: css('--muted', '#889') } }
       }
     }));
-    if (!this.engaged) this.listening(); // (a board made anew starts out deaf to the pointer, like the rest)
+    this.solid = view.d3 ? this.solid : null;
+    if (!this.engaged && !view.d3) this.listening(); // (a board made anew starts out deaf to the pointer, like the rest)
     this.dom.classList.toggle('is3d', view.d3); // (the 3D view has its own turning; the bar keeps only the edit and heatmap buttons)
     this.heatButton.classList.toggle('on', view.d3 && view.heatmap);
     this.home = view;
@@ -339,6 +342,7 @@ class FigureBoard {
     const bb = board.getBoundingBox(), page = { ...view, x0: bb[0], y1: bb[1], x1: bb[2], y0: bb[3] }; // (where things go on the board itself)
     const solid = view.d3 ? board.create('view3d', [[-5.5, -5.5], [11, 11], [[view.x0, view.x1], [view.y0, view.y1], [view.z0, view.z1]]], look3()) : null;
     this.solid = solid;
+    if (solid) this.turn0 = [solid.az_slide.Value(), solid.el_slide.Value()];
     if (solid && turn) { solid.az_slide.setValue(turn[0]); solid.el_slide.setValue(turn[1]); }
     if (view.axes && plan.origin) {
       // axes at the left and bottom, with their labels, as on a plot of data

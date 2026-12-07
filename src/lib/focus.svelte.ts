@@ -4,8 +4,11 @@
  */
 class Focus {
   active = $state(false);
-  toggle() { this.active = !this.active; }
+  /** A panel was opened from focus mode: focus ends, but the sidebar stays as icons until it is opened itself. */
+  rail = $state(false);
+  toggle() { this.active = !this.active; this.rail = false; }
   off() { this.active = false; }
+  openPanel() { this.active = false; this.rail = true; }
 }
 
 export const focus = new Focus();

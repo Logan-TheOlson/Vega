@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
+  import { freezeTextWhileResizing } from '$lib/resizeFreeze';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import { invoke } from '@tauri-apps/api/core';
   import { MISC_ID, store } from '$lib/store.svelte';
@@ -53,13 +54,14 @@
     const q = matchMedia('(max-width: 1000px)');
     const on = () => { narrow = q.matches; peek = false; };
     q.addEventListener('change', on);
-    return () => q.removeEventListener('change', on);
+    const unfreeze = freezeTextWhileResizing();
+    return () => { q.removeEventListener('change', on); unfreeze(); };
   });
   /** Shown as icons only: by choice, because the window is narrow, or because focus mode is on. */
-  const sbShrunk = $derived(focus.active || (narrow ? !peek : sbCollapsed));
+  const sbShrunk = $derived(focus.active || focus.rail || (narrow ? !peek : sbCollapsed));
   function toggleSidebar() {
     if (narrow && !focus.active) { peek = !peek; return; }
-    if (focus.active) { focus.off(); sbCollapsed = false; } else sbCollapsed = !sbCollapsed;
+    if (focus.rail) { focus.rail = false; sbCollapsed = false; } else if (focus.active) { focus.off(); sbCollapsed = false; } else sbCollapsed = !sbCollapsed;
     try { localStorage.setItem('vega.sidebar', sbCollapsed ? 'collapsed' : 'open'); } catch {}
   }
   // ---- drag a subject to reorder (Miscellaneous always stays last) ----

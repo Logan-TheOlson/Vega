@@ -150,7 +150,7 @@
   const isRail = (col: { groups: { id: string; panels: PanelId[] }[] }) => col.groups.length > 0 && col.groups.every(isFolded);
   /** Folding or unfolding a panel by hand. In focus mode that ends focus first, and the panel opens. */
   function toggleFold(id: string) {
-    if (focus.active) { focus.off(); if (layoutStore.isCollapsed(id)) layoutStore.toggleCollapse(id); return; }
+    if (focus.active) { focus.openPanel(); if (layoutStore.isCollapsed(id)) layoutStore.toggleCollapse(id); return; }
     layoutStore.toggleCollapse(id);
   }
 

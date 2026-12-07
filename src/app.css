@@ -1374,7 +1374,7 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .cm-figure.folded .cm-figure-foldall svg { transform: rotate(-90deg); }
 .cm-figure.folded .cm-figure-rows > :not(.slider) { display: none; }
 .cm-figure.locked .cm-figure-bar .cm-figure-tool:not(.cm-figure-lock, .cm-figure-edit) { display: none; }
-.cm-figure.is3d .cm-figure-bar .cm-figure-tool:not(.cm-figure-heat-btn, .cm-figure-edit), .cm-figure:not(.is3d) .cm-figure-heat-btn { display: none; } /* (3D turns by dragging; the heatmap is a 3D view) */
+.cm-figure.is3d .cm-figure-bar .cm-figure-tool:not(.cm-figure-heat-btn, .cm-figure-edit, .cm-figure-home), .cm-figure:not(.is3d) .cm-figure-heat-btn { display: none; } /* (3D turns by dragging; the heatmap is a 3D view) */
 .cm-figure-heat-btn.on { color: var(--accent); background: rgba(var(--accent-rgb), .14); }
 .cm-figure-heatmap { position: absolute; inset: 0; z-index: 2; background: var(--field); } /* the surface from above, over the 3D view */
 .cm-figure.locked .cm-figure-foldall { display: none; }
