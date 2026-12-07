@@ -114,7 +114,7 @@
         </div>
       {/if}
 
-      <div class="today-card">
+      <div class="today-card grow">
         <h3 class="today-h">Due today</h3>
         {#if view.today.tasks.length || view.today.steps.length}
           <ul class="list">

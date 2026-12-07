@@ -766,7 +766,7 @@ main > .panel.today { max-width: 1200px; }
 .wday .dots em { width: 6px; height: 6px; border-radius: 50%; }
 .wday .dots .ev { background: var(--accent); }
 .wday .dots .tk { border: 1.5px solid var(--muted); box-sizing: border-box; border-radius: 2px; }
-.keep { margin-top: auto; }
+.today-card.grow { flex: 1; }
 .keep .today-h + .proj, .keep .today-h + .recent { margin-top: 0; }
 .keep .proj ~ .today-h { margin-top: 16px; padding-top: 10px; border-top: 1px solid rgba(var(--line-rgb), .5); }
 .recent { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 8px; border: 0; border-radius: 7px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
