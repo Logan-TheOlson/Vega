@@ -2,6 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { folderContents, moveFolder, moveNote, type Target } from './folders';
 import { ask, open, save } from '@tauri-apps/plugin-dialog';
 import { moveBefore } from './reorder';
+import { spreadSteps } from './project';
 import { applyScope, type Draft, type Scope } from './eventedit';
 import { applyRenames, assignDirs, diffTree, fromTree, owned, renamesFor, sameTree, toTree, uniqueAttachmentNames, type Files } from './workspace';
 import { settingsSync } from './settingsSync.svelte';
@@ -629,12 +630,18 @@ class Store {
     if (!text) return;
     (t.steps ??= []).push({ id: uid(), title: text, done: false, due });
     t.done = false; // there is something left to do again
+    this.respread(t);
     this.save();
   }
   removeStep(t: Task, id: string) {
     t.steps = (t.steps ?? []).filter((x) => x.id !== id);
     if (t.steps.length && t.steps.every((x) => x.done)) t.done = true;
+    this.respread(t);
     this.save();
+  }
+  /** Spreads dates over the steps that have none (or had one spread for them), from today to the deadline; dates set by hand stay. Call after steps or the deadline change. */
+  respread(t: Task) {
+    if (t.steps && t.due) spreadSteps(t.steps, ymd(new Date()), t.due);
   }
   /** Turns a task into a project (no steps yet), or a project back into a plain task. */
   setProject(t: Task, on: boolean) {

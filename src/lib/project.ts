@@ -56,11 +56,14 @@ export function spreadDates(count: number, from: string, due: string): string[] 
   return Array.from({ length: count }, (_, i) => addDays(from, Math.round((span * (i + 1)) / count)));
 }
 
-/** Spreads the dates of the steps still to do (in the order listed) from `from` to the deadline; steps already done keep theirs. Returns whether anything was set. */
-export function spreadSteps(steps: Step[], from: string, due: string | null): boolean {
-  const todo = steps.filter((s) => !s.done);
+/**
+ * Spreads dates over the steps still to do, in the order listed, from `from` to the deadline. Dates set by hand stay as they are (and
+ * finished steps keep theirs); with `force` every step still to do is given a date. Returns whether anything was set.
+ */
+export function spreadSteps(steps: Step[], from: string, due: string | null, force = false): boolean {
+  const todo = steps.filter((s) => !s.done && (force || s.auto || !s.due));
   const dates = due ? spreadDates(todo.length, from, due) : null;
   if (!dates) return false;
-  todo.forEach((s, i) => (s.due = dates[i]));
+  todo.forEach((s, i) => { s.due = dates[i]; s.auto = true; });
   return true;
 }

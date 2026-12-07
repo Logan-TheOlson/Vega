@@ -254,9 +254,10 @@
             {@const p = progress(t)}
             {@const st = status(t, today)}
             {@const nx = nextStep(t)}
+            {#if nx && !t.done}<span class="pnext"><i>Next</i><b>{nx.title}</b></span>{/if}
             <span class="pline">
               {#if p.total}<span class="pbar sm"><span style:width="{p.pct}%"></span></span><span>{p.done}/{p.total}</span>{:else}<span>No steps yet</span>{/if}
-              {#if nx && !t.done}<span class="pnext">Next: {nx.title}{nx.due ? ` · ${formatDue(nx.due)}` : ''}</span>{/if}
+              {#if t.due}<span>Project due {formatDue(t.due)}</span>{/if}
               {#if st}<span class="pstat {st}">{STATUS_LABEL[st]}</span>{/if}
             </span>
           {/if}
@@ -264,7 +265,10 @@
         <span class="tmeta">
           {#if s && !subject && effGroup !== 'subject'}<span class="tag" style:--c={s.color}>{s.name}</span>{/if}
           {#if t.repeat}<span class="rep" title={repeatLabel(t.repeat)} role="img" aria-label={repeatLabel(t.repeat)}>↻</span>{/if}
-          {#if t.due && effGroup !== 'due'}<span class="due" class:overdue={overdue(t)}>{label(t)}</span>{/if}
+          {#if isProject(t) && !t.done && nextStep(t)?.due}
+            {@const nd = nextStep(t)!.due!}
+            <span class="due" class:overdue={nd < today} title="When the next step is due">{formatDue(nd)}</span>
+          {:else if t.due && effGroup !== 'due'}<span class="due" class:overdue={overdue(t)}>{label(t)}</span>{/if}
         </span>
         <button class="x" onclick={() => store.removeTask(t.id)} aria-label="Delete task">✕</button>
       </div>

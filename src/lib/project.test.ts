@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseData, type Step, type Task } from './model';
+import { normSteps, parseData, type Step, type Task } from './model';
 import { datedSteps, isProject, nextStep, progress, spreadDates, spreadSteps, status } from './project';
 
 const step = (title: string, done = false, due: string | null = null): Step => ({ id: title, title, done, due });
@@ -86,15 +86,39 @@ describe('spreadDates', () => {
 });
 
 describe('spreadSteps', () => {
-  it('sets dates on the steps still to do and leaves finished ones alone', () => {
+  it('spreads the steps without a hand-set date, leaving finished and hand-set ones alone', () => {
     const steps = [step('a', true, '2026-12-01'), step('b'), step('c', false, '2026-12-30'), step('d')];
-    expect(spreadSteps(steps, '2026-12-10', '2026-12-19')).toBe(true);
-    expect(steps.map((s) => s.due)).toEqual(['2026-12-01', '2026-12-13', '2026-12-16', '2026-12-19']);
+    expect(spreadSteps(steps, '2026-12-10', '2026-12-20')).toBe(true);
+    expect(steps.map((s) => s.due)).toEqual(['2026-12-01', '2026-12-15', '2026-12-30', '2026-12-20']);
+    expect(steps.map((s) => !!s.auto)).toEqual([false, true, false, true]);
+  });
+  it('moves dates it set before when spread again', () => {
+    const steps = [step('a'), step('b')];
+    spreadSteps(steps, '2026-12-10', '2026-12-20');
+    expect(steps.map((s) => s.due)).toEqual(['2026-12-15', '2026-12-20']);
+    steps[0].done = true;
+    spreadSteps(steps, '2026-12-12', '2026-12-20');
+    expect(steps.map((s) => s.due)).toEqual(['2026-12-15', '2026-12-20']);
+    steps.push(step('c'));
+    spreadSteps(steps, '2026-12-12', '2026-12-20');
+    expect(steps.map((s) => s.due)).toEqual(['2026-12-15', '2026-12-16', '2026-12-20']);
+  });
+  it('with force gives every unfinished step a date', () => {
+    const steps = [step('a', true, '2026-12-01'), step('b', false, '2026-12-30'), step('c')];
+    spreadSteps(steps, '2026-12-10', '2026-12-19', true);
+    expect(steps.map((s) => s.due)).toEqual(['2026-12-01', '2026-12-15', '2026-12-19']);
   });
   it('changes nothing without a deadline or when it has passed', () => {
     const steps = [step('a')];
     expect(spreadSteps(steps, '2026-12-10', null)).toBe(false);
     expect(spreadSteps(steps, '2026-12-10', '2026-12-01')).toBe(false);
     expect(steps[0].due).toBeNull();
+  });
+});
+
+describe('stored steps', () => {
+  it('keep the mark of a date Vega spread, only while they have one', () => {
+    expect(normSteps([{ id: 'a', title: 'x', done: false, due: '2026-12-15', auto: true }, { id: 'b', title: 'y', done: false, due: null, auto: true }, { id: 'c', title: 'z', done: false, due: '2026-12-16' }]))
+      .toEqual([{ id: 'a', title: 'x', done: false, due: '2026-12-15', auto: true }, { id: 'b', title: 'y', done: false, due: null }, { id: 'c', title: 'z', done: false, due: '2026-12-16' }]);
   });
 });

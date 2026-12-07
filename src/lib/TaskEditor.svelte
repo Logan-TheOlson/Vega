@@ -51,7 +51,7 @@
     const title = newStep.trim();
     if (!title) return;
     if (task) store.addStep(task, title);
-    else nSteps = [...(nSteps ?? []), { id: crypto.randomUUID(), title, done: false, due: null }];
+    else { nSteps = [...(nSteps ?? []), { id: crypto.randomUUID(), title, done: false, due: null }]; spreadDraft(); }
     newStep = '';
   }
   function toggleStep(st: Step) {
@@ -60,13 +60,15 @@
   }
   function removeStep(st: Step) {
     if (task) store.removeStep(task, st.id);
-    else nSteps = nSteps?.filter((x) => x.id !== st.id);
+    else { nSteps = nSteps?.filter((x) => x.id !== st.id); spreadDraft(); }
   }
+  /** Steps of a task not added yet get dates the same way (see store.respread). */
+  const spreadDraft = () => { if (nSteps) spreadSteps(nSteps, ymd(new Date()), nDue); };
   const touchStep = () => task && store.touchTask();
   const dueDate = $derived(task ? task.due : nDue);
   const canSpread = $derived(!!dueDate && dueDate >= ymd(new Date()) && !!steps?.some((s) => !s.done));
   /** Gives the steps still to do dates, evenly from today to the deadline (each date can still be changed). */
-  function spread() { if (steps && spreadSteps(steps, ymd(new Date()), dueDate)) touchStep(); }
+  function spread() { if (steps && spreadSteps(steps, ymd(new Date()), dueDate, true)) touchStep(); }
 
   function setRepeat(next: Repeat | null) {
     // A repeating task needs a due date to repeat from.
@@ -139,10 +141,10 @@
 
       <div class="m-chips">
         {#if task}
-          <DatePicker value={task.due} onchange={(v) => { task.due = v; if (!v) delete task.dueTime; store.touchTask(); }} />
+          <DatePicker value={task.due} onchange={(v) => { task.due = v; if (!v) delete task.dueTime; store.respread(task); store.touchTask(); }} />
           {#if task.due}{@render timeField(task.dueTime ?? null, (t) => { if (t) task.dueTime = t; else delete task.dueTime; store.touchTask(); })}{/if}
         {:else}
-          <DatePicker value={nDue} onchange={(v) => { nDue = v; if (!v) nTime = null; }} />
+          <DatePicker value={nDue} onchange={(v) => { nDue = v; if (!v) nTime = null; spreadDraft(); }} />
           {#if nDue}{@render timeField(nTime, (t) => (nTime = t))}{/if}
         {/if}
         {#if steps}
@@ -165,7 +167,7 @@
         <div class="steps">
           <div class="steps-head">
             <span class="muted">{prog.total ? `${prog.done} of ${prog.total} steps done` : 'Add the steps it takes to finish'}</span>
-            {#if prog.total > prog.done}<button type="button" class="link" disabled={!canSpread} onclick={spread} title={canSpread ? 'Give the steps still to do dates, evenly from today to the deadline. You can change any of them after.' : 'Set a deadline that has not passed first'}>Spread dates</button>{/if}
+            {#if prog.total > prog.done}<button type="button" class="link" disabled={!canSpread} onclick={spread} title={canSpread ? 'Give every step still to do a date again, evenly from today to the deadline (this replaces dates you set). You can change any of them after.' : 'Set a deadline that has not passed first'}>Spread all again</button>{/if}
             <button type="button" class="link" onclick={stopProject} onblur={() => (confirmStop = false)}>{confirmStop ? 'Click again to remove all steps' : 'Remove steps'}</button>
           </div>
           {#if prog.total}<div class="pbar" role="progressbar" aria-valuenow={prog.pct} aria-valuemin="0" aria-valuemax="100"><span style:width="{prog.pct}%"></span></div>{/if}
@@ -174,7 +176,7 @@
               <li class="step" class:done={st.done}>
                 <input type="checkbox" checked={st.done} onchange={() => toggleStep(st)} aria-label="Step done" />
                 <input class="step-title" aria-label="Step" bind:value={st.title} oninput={touchStep} />
-                <DatePicker value={st.due} placeholder="Date" onchange={(v) => { st.due = v; touchStep(); }} />
+                <DatePicker value={st.due} placeholder="Date" onchange={(v) => { st.due = v; delete st.auto; touchStep(); }} />
                 <button class="x" onclick={() => removeStep(st)} aria-label="Delete step">✕</button>
               </li>
             {/each}

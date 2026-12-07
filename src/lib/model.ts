@@ -19,7 +19,8 @@ export type Repeat = {
 };
 
 /** One step of a project. */
-export type Step = { id: string; title: string; done: boolean; due: string | null };
+/** A step of a project. `auto` marks a date Vega spread over the project's time, which may be spread again; a date set by hand is never moved. */
+export type Step = { id: string; title: string; done: boolean; due: string | null; auto?: true };
 
 export type Subject = { id: string; name: string; color: string; created: number };
 export type Task = { id: string; title: string; due: string | null; done: boolean; created: number; subjectId: string | null; description: string;
@@ -121,7 +122,7 @@ export function normSteps(x: unknown): Step[] | undefined {
   if (!Array.isArray(x)) return undefined;
   return x
     .filter((s: any) => s && typeof s === 'object' && typeof s.id === 'string')
-    .map((s: any) => ({ id: s.id, title: typeof s.title === 'string' ? s.title : '', done: s.done === true, due: isYmd(s.due) ? s.due : null }));
+    .map((s: any) => ({ id: s.id, title: typeof s.title === 'string' ? s.title : '', done: s.done === true, due: isYmd(s.due) ? s.due : null, ...(s.auto === true && isYmd(s.due) && { auto: true as const }) }));
 }
 
 const isYmd = (x: unknown): x is string => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x);
