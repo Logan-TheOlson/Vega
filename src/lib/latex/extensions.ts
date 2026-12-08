@@ -61,8 +61,15 @@ class MathWidget extends WidgetType {
       view.dispatch({ selection: { anchor: at + (this.display ? 2 : 1) } });
       view.focus();
     });
+    // The formula's height settles after it is drawn (fonts load late); tell the editor so the lines below do not overlap it.
+    if (this.block) {
+      const ro = new ResizeObserver(() => view.requestMeasure());
+      ro.observe(el);
+      (el as any)._ro = ro;
+    }
     return el;
   }
+  destroy(el: HTMLElement) { (el as any)._ro?.disconnect(); }
   ignoreEvent() { return true; }
 }
 
@@ -89,6 +96,17 @@ function buildMath(state: EditorState): DecorationSet {
   }
   return Decoration.set(out, true);
 }
+
+/** The webview sometimes leaves formulas painted where the old text was when one switches between source and typeset; this repaints the text. */
+const repaintMath = EditorView.updateListener.of((u) => {
+  if (u.state.field(liveMath) === u.startState.field(liveMath)) return;
+  const el = u.view.contentDOM;
+  // (a brief word-spacing change, not a compositing layer, which would paint over the preview popup)
+  requestAnimationFrame(() => {
+    el.style.wordSpacing = '0.001px';
+    requestAnimationFrame(() => { el.style.wordSpacing = ''; });
+  });
+});
 
 // ---------- the preview popup while typing math ----------
 
@@ -147,7 +165,7 @@ const markdownStyle = HighlightStyle.define([
 
 const HIDDEN_MARKS = new Set(['HeaderMark', 'EmphasisMark', 'StrikethroughMark']);
 
-/** Hides the # and * markers of headings and emphasis, except where you are editing. */
+/** Hides the # and * markers of headings, emphasis, strikethrough and code, and draws rules. */
 const hideMarks = ViewPlugin.fromClass(
   class {
     decorations: DecorationSet;
@@ -164,17 +182,15 @@ const hideMarks = ViewPlugin.fromClass(
           from, to,
           enter: (node) => {
             if (node.name === 'HorizontalRule') {
-              // A line of --- (or *** or ___) is drawn as a rule, until the cursor goes onto it.
+              // A line of --- (or *** or ___) is drawn as a rule.
               const hr = state.doc.lineAt(node.from);
-              if (math.some((m) => node.from >= m.from && node.to <= m.to) || touchesSelection(state, hr.from, hr.to)) return;
+              if (math.some((m) => node.from >= m.from && node.to <= m.to)) return;
               out.push(Decoration.line({ class: 'cm-hr' }).range(hr.from), Decoration.replace({}).range(node.from, node.to));
               return;
             }
             if (!HIDDEN_MARKS.has(node.name) && !(node.name === 'CodeMark' && node.node.parent?.name === 'InlineCode')) return;
             if (math.some((m) => node.from >= m.from && node.to <= m.to)) return; // an underscore inside math is not emphasis
-            // a heading's marker shows with its line; emphasis, strikethrough and code show only while the cursor is in that one
-            const line = state.doc.lineAt(node.from), owner = node.name === 'HeaderMark' ? null : node.node.parent;
-            if (owner ? touchesSelection(state, owner.from, owner.to) : touchesSelection(state, line.from, line.to)) return;
+            // the markers are always hidden (only math shows its source while you edit it)
             const end = node.name === 'HeaderMark' && state.doc.sliceString(node.to, node.to + 1) === ' ' ? node.to + 1 : node.to;
             out.push(Decoration.replace({}).range(node.from, end));
           }
@@ -183,7 +199,7 @@ const hideMarks = ViewPlugin.fromClass(
       return Decoration.set(out, true);
     }
   },
-  { decorations: (v) => v.decorations }
+  { decorations: (v) => v.decorations, provide: (p) => EditorView.atomicRanges.of((view) => view.plugin(p)?.decorations ?? Decoration.none) } // (the cursor skips over hidden marks)
 );
 
 // ---------- looks ----------
@@ -262,6 +278,7 @@ export function noteExtensions(o: EditorOptions): Extension[] {
     mathRanges,
     trackFocus,
     liveMath,
+    repaintMath,
     mathPopup,
     tooltips({ parent: document.body }), // so the popup is not clipped by the panel
     history(),

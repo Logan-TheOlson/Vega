@@ -6,7 +6,7 @@
   import { prepareImage } from './format/image';
   import NotesTree from './NotesTree.svelte';
   import { snippetStore } from './latex/snippetStore.svelte';
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { toTabBar } from './tabbar';
   import { nav } from './nav.svelte';
   import { focus } from './focus.svelte';
@@ -29,6 +29,20 @@
     listOpen = v;
     try { localStorage.setItem(OPEN_KEY, v ? '1' : '0'); } catch { /* not remembered */ }
   }
+  // Each subject remembers the note it last had open, and opens it again next time.
+  const LAST_KEY = 'vega.lastNote';
+  const lastNotes = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(LAST_KEY) ?? '{}'); } catch { return {}; } };
+  $effect(() => {
+    const sid = subjectId;
+    if (!sid) return;
+    const id = untrack(() => lastNotes()[sid]);
+    activeId = id && store.notes.some((n) => n.id === id && n.subjectId === sid) ? id : null;
+  });
+  $effect(() => {
+    const id = activeId, sid = subjectId;
+    if (!sid || !id || store.notes.find((n) => n.id === id)?.subjectId !== sid) return;
+    try { localStorage.setItem(LAST_KEY, JSON.stringify({ ...lastNotes(), [sid]: id })); } catch { /* not remembered */ }
+  });
   // Closing a note (opening another, leaving Notes) saves it.
   $effect(() => { activeId; return () => void store.flush(); });
   const active = $derived(store.notes.find((n) => n.id === activeId && (!subjectId || n.subjectId === subjectId)) ?? null);

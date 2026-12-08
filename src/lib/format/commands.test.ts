@@ -4,7 +4,7 @@ import { GFM } from '@lezer/markdown';
 import { describe, expect, it } from 'vitest';
 import {
   activeFormats, blockOf, clearFormatting, indentList, insertBlocks, insertLink, insertTable, moveInTable, setAlign, setBlock, setStyle,
-  setBullet, setNumbered, insertCodeBlock, insertDivider, toggleBold, toggleCode, toggleItalic, toggleStrike, toggleSub, toggleSup, toggleUnderline, type Spec
+  indentText, setBullet, setNumbered, insertCodeBlock, insertDivider, toggleBold, toggleCode, toggleItalic, toggleStrike, toggleSub, toggleSup, toggleUnderline, type Spec
 } from './commands';
 
 /** "ab[cd]ef" is a selection; "ab|cd" is a cursor. */
@@ -246,5 +246,17 @@ describe('bullet styles, code blocks and dividers', () => {
     expect(spec.changes.insert).toBe('\n\n```\n\n```\n\n');
     expect(spec.selection.anchor).toBe(4 + 2 + 4);
     expect((insertDivider(make('text|')) as { changes: { insert: string } }).changes.insert).toBe('\n\n---\n\n');
+  });
+});
+
+describe('tab on ordinary lines', () => {
+  it('indents with two em spaces and takes them back', () => {
+    expect(run('|', (s) => indentText(s, 1))).toBe('\u2003\u2003|');
+    expect(run('a|b', (s) => indentText(s, 1))).toBe('\u2003\u2003a|b');
+    expect(run('\u2003\u2003a|b', (s) => indentText(s, -1))).toBe('a|b');
+    expect(run('a|b', (s) => indentText(s, -1))).toBe(null);
+  });
+  it('leaves code blocks to the normal indent', () => {
+    expect(run('```\nco|de\n```', (s) => indentText(s, 1))).toBe(null);
   });
 });

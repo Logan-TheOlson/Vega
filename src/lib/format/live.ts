@@ -10,7 +10,7 @@ import { Decoration, EditorView, ViewPlugin, WidgetType, keymap, type Decoration
 import { invoke } from '@tauri-apps/api/core';
 import type { MathRange } from '../latex/mathmode';
 import {
-  blockOf, clearFormatting, indentList, insertImage, moveInTable, setAlign, setBlock, stepSize, toggleBold, toggleCode, toggleItalic, toggleStrike,
+  blockOf, clearFormatting, indentList, indentText, insertImage, moveInTable, setAlign, setBlock, stepSize, toggleBold, toggleCode, toggleItalic, toggleStrike,
   toggleSub, toggleSup, toggleUnderline, type Block, type Spec
 } from './commands';
 import { touchesSelection } from './focus';
@@ -149,15 +149,14 @@ function build(view: EditorView, opts: RichTextOptions): DecorationSet {
       pos = line.to + 1;
       if (seen.has(line.number)) continue;
       seen.add(line.number);
-      const active = touches(state, line.from, line.to);
 
       // alignment
       const { from: cFrom, marked } = lineAlign(line.text);
       const align = effectiveAlign(line.text); // a line of pictures is centered unless it says otherwise
       if (align !== 'left' || marked) out.push(Decoration.line({ attributes: { style: `text-align:${align}` } }).range(line.from));
-      if (marked && !active) out.push(Decoration.replace({}).range(line.from + cFrom, line.to));
+      if (marked) out.push(Decoration.replace({}).range(line.from + cFrom, line.to));
 
-      // list markers: shown as a dot, star, dash, number or letter (until the cursor is on them)
+      // list markers: shown as a dot, star, dash, number or letter
       const lm = BULLET.exec(line.text) ?? NUMBER.exec(line.text);
       if (lm) {
         const at = line.from + lm[1].length;
@@ -178,8 +177,7 @@ function build(view: EditorView, opts: RichTextOptions): DecorationSet {
           if (node === 'InlineCode' || node === 'CodeText' || node === 'FencedCode' || node === 'CodeBlock') continue;
           const css = t.tag === 'span' ? styleString(t.style) : TAG_CSS[t.tag];
           if (css && o1 < c0) out.push(Decoration.mark({ attributes: { style: css } }).range(o1, c0));
-          // only the tag the cursor is in (or on) shows its markup, not the whole line
-          if (!touches(state, o0, c1)) out.push(Decoration.replace({}).range(o0, o1), Decoration.replace({}).range(c0, c1));
+          out.push(Decoration.replace({}).range(o0, o1), Decoration.replace({}).range(c0, c1));
         }
       }
 
@@ -225,6 +223,11 @@ function build(view: EditorView, opts: RichTextOptions): DecorationSet {
             if (lead) out.push(Decoration.replace({}).range(first.from, first.from + lead[0].length));
             if (last.number > first.number && /^\s*(?:`{3,}|~{3,})\s*$/.test(last.text) && last.length) out.push(Decoration.replace({}).range(last.from, last.to));
           }
+        } else if (n.name === 'Blockquote') {
+          for (let k = state.doc.lineAt(n.from).number; k <= state.doc.lineAt(n.to).number; k++) out.push(Decoration.line({ class: 'cm-quote-line' }).range(state.doc.line(k).from));
+        } else if (n.name === 'QuoteMark') {
+          if (inMath(math, n.from, n.to)) return;
+          out.push(Decoration.replace({}).range(n.from, state.doc.sliceString(n.to, n.to + 1) === ' ' ? n.to + 1 : n.to));
         } else if (n.name === 'TableDelimiter') {
           out.push(Decoration.mark({ class: 'cm-table-pipe' }).range(n.from, n.to));
         } else if (n.name === 'LinkMark' || n.name === 'URL') {
@@ -317,7 +320,8 @@ const tabKeys = keymap.of([
       if (t) return apply(view, t);
       const kind = blockOf(view.state.doc.lineAt(view.state.selection.main.head).text).kind;
       if (kind === 'bullet' || kind === 'check' || kind === 'number') return apply(view, indentList(view.state, 1)) || true;
-      return indentWithTab.run!(view);
+      const spec = indentText(view.state, 1);
+      return spec ? apply(view, spec) : indentWithTab.run!(view);
     }
   },
   {
@@ -327,7 +331,8 @@ const tabKeys = keymap.of([
       if (t) return apply(view, t);
       const kind = blockOf(view.state.doc.lineAt(view.state.selection.main.head).text).kind;
       if (kind === 'bullet' || kind === 'check' || kind === 'number') return apply(view, indentList(view.state, -1)) || true;
-      return indentWithTab.shift!(view);
+      const spec = indentText(view.state, -1);
+      return spec ? apply(view, spec) : indentWithTab.shift!(view);
     }
   }
 ]);

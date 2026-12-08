@@ -534,7 +534,8 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .cm-tx-b3 { color: var(--danger); }
 .cm-tx-err { color: var(--danger); background: rgba(var(--danger-rgb), .25) !important; border-radius: 2px; }
 .cm-math-src-display { background: rgba(var(--accent2-rgb), .06); }
-.cm-tooltip { color: var(--text) !important; border: 0 !important; background: transparent !important; z-index: 120 !important; }
+.cm-tooltip { color: var(--text) !important; border: 0 !important; background: transparent !important; z-index: 9999 !important; }
+.cm-tooltip.cm-math-popup { background: var(--raise) !important; border: 1px solid var(--line) !important; } /* (CM puts .cm-tooltip on the popup itself, so the rule above made it see-through) */
 .cm-math-popup { max-width: min(70vw, 640px); max-height: 40vh; overflow: auto; padding: 8px 14px; background: var(--raise); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); color: var(--text); }
 .cm-math-popup .katex { color: var(--text); }
 .cm-math-popup .katex-display { margin: .2em 0; }
@@ -609,6 +610,7 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
   background: var(--accent); border: 2px solid var(--bg, #000); box-shadow: 0 0 0 1px var(--line); }
 .cm-img-wrap:hover .cm-img-handle, .cm-img-wrap.resizing .cm-img-handle { opacity: .9; }
 @media (pointer: coarse) { .cm-img-handle { opacity: .6; width: 22px; height: 22px; } }
+.cm-quote-line { padding-left: 12px !important; border-left: 3px solid var(--line); }
 .cm-bullet { display: inline-block; width: 1em; text-align: center; color: var(--accent); }
 .cm-task-box { width: 15px; height: 15px; margin: 0 6px 0 0; vertical-align: -2px; accent-color: var(--accent); cursor: pointer; }
 .cm-task-done { color: var(--muted); }

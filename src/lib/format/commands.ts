@@ -77,7 +77,7 @@ function withChanges(state: EditorState, changes: ChangeSpec[]): Spec {
   const cs = ChangeSet.of(changes, state.doc.length);
   return {
     changes: cs,
-    selection: EditorSelection.create(state.selection.ranges.map((r) => EditorSelection.range(cs.mapPos(r.anchor, r.anchor <= r.head ? 1 : -1), cs.mapPos(r.head, r.anchor <= r.head ? -1 : 1)))),
+    selection: EditorSelection.create(state.selection.ranges.map((r) => r.empty ? EditorSelection.cursor(cs.mapPos(r.head, 1)) : EditorSelection.range(cs.mapPos(r.anchor, r.anchor <= r.head ? 1 : -1), cs.mapPos(r.head, r.anchor <= r.head ? -1 : 1)))),
     scrollIntoView: true,
     userEvent: 'input.format'
   };
@@ -256,6 +256,24 @@ export function indentList(state: EditorState, dir: 1 | -1): Spec {
     else {
       const remove = Math.min(width, b.indent.length);
       if (remove) changes.push({ from: l.from, to: l.from + remove, insert: '' });
+    }
+  }
+  return withChanges(state, changes);
+}
+
+/** One press of Tab on an ordinary line: two em spaces (wide, and unlike four plain spaces they never turn the line into a code block). */
+export const TAB = '\u2003\u2003';
+
+/** Indents (dir = 1) or outdents (dir = -1) the selected ordinary lines. Null inside a code block, or when there is nothing to remove. */
+export function indentText(state: EditorState, dir: 1 | -1): Spec {
+  const tree = syntaxTree(state);
+  const changes: ChangeSpec[] = [];
+  for (const l of linesOf(state)) {
+    if (/CodeBlock|FencedCode|CodeText/.test(tree.resolveInner(l.from, 1).name)) return null;
+    if (dir === 1) changes.push({ from: l.from, insert: TAB });
+    else {
+      const lead = /^\u2003{1,2}/.exec(l.text);
+      if (lead) changes.push({ from: l.from, to: l.from + lead[0].length, insert: '' });
     }
   }
   return withChanges(state, changes);
