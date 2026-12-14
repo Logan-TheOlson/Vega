@@ -29,6 +29,12 @@ fn read_backup(path: String) -> Result<String, String> {
     fs::read_to_string(p).map_err(|e| e.to_string())
 }
 
+/// Writes a text file the user chose in a save dialog (a calendar export).
+#[tauri::command(async)]
+fn write_text_file(path: String, text: String) -> Result<(), String> {
+    fs::write(path, text).map_err(|e| e.to_string())
+}
+
 /// Keeps a copy of the current data (as a backup file) before an import replaces it. Each import gets its own
 /// copy (the newest few are kept), so a second import can't destroy the safety copy of the first.
 #[tauri::command(async)]
@@ -87,7 +93,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             workspace::read_workspace, workspace::write_workspace, workspace::read_legacy, workspace::finish_migration,
             workspace::workspace_location, workspace::set_workspace_location, workspace::backup_workspace, workspace::read_settings, workspace::write_settings,
-            read_backup, save_pre_import,
+            read_backup, write_text_file, save_pre_import,
             convert::read_pdf_file, convert::slides_to_pdf, files::add_file, files::import_backup_files, files::migrate_files, files::trash_file, files::restore_file, files::open_file, files::open_subject_folder, files::open_link, images::save_image, images::read_image, images::prune_images, images::unused_images, images::open_unused_images, images::delete_unused_images
         ])
         .run(tauri::generate_context!())

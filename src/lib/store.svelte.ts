@@ -5,6 +5,7 @@ import { moveBefore } from './reorder';
 import { spreadSteps } from './project';
 import { applyScope, type Draft, type Scope } from './eventedit';
 import { applyRenames, assignDirs, diffTree, fromTree, owned, renamesFor, sameTree, toTree, uniqueAttachmentNames, type Files } from './workspace';
+import type { IcsEvent, IcsTask } from './ics';
 import { settingsSync } from './settingsSync.svelte';
 import { IMAGE_SRC, externalize, imageName, imageNames, inline } from './images';
 import { CURRENT_VERSION, SUBJECT_COLORS, firstOccurrence, formatDue, nextOccurrence, parseData, ymd, type Attachment, type Data, type Folder, type Note, type Repeat, type Step, type Subject, type SubjectEvent, type Task } from './model';
@@ -522,6 +523,21 @@ class Store {
     this.events.splice(index, 1);
     this.save();
     this.showToast('Date deleted', { label: 'Undo', run: () => { this.events.splice(Math.min(index, this.events.length), 0, removed); this.save(); } });
+  }
+
+  /** Adds events and tasks read from a calendar file to a subject, as one step that Undo reverses. */
+  addImported(subjectId: string, events: IcsEvent[], tasks: IcsTask[]) {
+    const evs: SubjectEvent[] = events.map((e) => ({ ...e, id: uid(), subjectId, repeat: e.repeat ? { ...e.repeat } : null }));
+    const tks: Task[] = tasks.map((t) => ({ ...t, id: uid(), subjectId, created: Date.now() }));
+    this.events.push(...evs);
+    this.tasks.unshift(...tks);
+    this.save();
+    const gone = new Set([...evs, ...tks].map((x) => x.id));
+    this.showToast(`Imported ${evs.length} dates and ${tks.length} tasks`, { label: 'Undo', run: () => { this.events = this.events.filter((e) => !gone.has(e.id)); this.tasks = this.tasks.filter((t) => !gone.has(t.id)); this.save(); } });
+  }
+  /** Every calendar-file id already in the workspace (see `uid` on dates and tasks). */
+  get importedUids(): Set<string> {
+    return new Set([...this.events, ...this.tasks].map((x) => x.uid).filter((u): u is string => !!u));
   }
 
   // ---- Files and links ----
