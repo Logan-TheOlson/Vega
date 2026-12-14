@@ -38,6 +38,8 @@ const svgIcon = (name: keyof typeof ICON) => {
   s.append(p);
   return s;
 };
+/** What identifies a stroke well enough to know it has not changed. */
+const strokeKey = (s: Stroke) => `${s.color}|${s.w}|${s.hl ? 1 : 0}|${s.pts.length}|${s.pts[0]},${s.pts[1]}|${s.pts[s.pts.length - 2]},${s.pts[s.pts.length - 1]}`;
 function pathOf(s: Stroke) {
   const p = document.createElementNS(NS, 'path');
   p.setAttribute('d', strokePath(s.pts));
@@ -72,6 +74,7 @@ class SketchCanvas {
   readonly dom = el('div', 'cm-sketch');
   private svg = document.createElementNS(NS, 'svg');
   private paths: SVGPathElement[] = [];
+  private keys: string[] = []; // what each drawn path shows, to tell which strokes changed
   private zoomLabel!: HTMLButtonElement;
   private lockBtn!: HTMLButtonElement;
   private tools = new Map<string, HTMLButtonElement>();
@@ -123,8 +126,15 @@ class SketchCanvas {
   /** Shows these strokes (and this lock and height), keeping the zoom and position. */
   set(sketch: Sketch) {
     this.sketch = sketch;
-    this.paths.forEach((p) => p.remove());
-    this.paths = sketch.strokes.map((s) => this.svg.appendChild(pathOf(s)));
+    // only what differs from the first changed stroke on is drawn again (a new stroke adds one path, not all of them)
+    const keys = sketch.strokes.map(strokeKey);
+    let same = 0;
+    while (same < keys.length && same < this.keys.length && keys[same] === this.keys[same]) same++;
+    this.paths.splice(same).forEach((p) => p.remove());
+    const fresh = document.createDocumentFragment();
+    for (const s of sketch.strokes.slice(same)) { const p = pathOf(s); this.paths.push(p); fresh.append(p); }
+    this.svg.append(fresh);
+    this.keys = keys;
     this.svg.style.height = `${sketch.h}px`;
     this.dom.classList.toggle('locked', !!sketch.locked);
     this.lockBtn.replaceChildren(svgIcon(sketch.locked ? 'locked' : 'unlocked') as unknown as Node);
@@ -300,6 +310,24 @@ class SketchCanvas {
     for (const [n, b] of this.tools) b.classList.toggle('on', n === tool.name);
     this.swatches.forEach((s, i) => s.classList.toggle('on', COLORS[i] === tool.color));
   }
+  /** The background choices, each a little picture of itself at its real spacing: made when the menu is first opened, not for every sketch in the note. */
+  private fillMenu() {
+    if (this.menu.childElementCount) return;
+    const pick = (row: HTMLElement, label: string, bg?: Backdrop) => {
+      const b = el('button', 'cm-sketch-pick', row);
+      b.type = 'button'; b.title = label; b.setAttribute('aria-label', label);
+      b.dataset.bg = bg ? `${bg.kind}:${bg.size}` : '';
+      b.append(preview(bg) as unknown as Node);
+      b.addEventListener('pointerdown', (e) => e.preventDefault());
+      b.addEventListener('click', () => { this.menu.hidden = true; const { bg: _old, ...rest } = this.sketch; this.put(bg ? { ...rest, bg } : rest); });
+    };
+    pick(el('div', 'cm-sketch-row', this.menu), 'Plain');
+    for (const kind of ['grid', 'dots'] as const) {
+      const row = el('div', 'cm-sketch-row', this.menu);
+      SPACINGS.forEach((size, i) => pick(row, `${kind === 'grid' ? 'Grid' : 'Dots'}, ${['close', 'medium', 'wide'][i]}`, { kind, size }));
+    }
+    this.set(this.sketch); // (marks the one in use)
+  }
   private buildBar() {
     const bar = el('div', 'cm-sketch-bar', this.dom);
     for (const [name, title] of [['pen', 'Pen'], ['eraser', 'Eraser'], ['hand', 'Move the view']] as const) {
@@ -314,24 +342,10 @@ class SketchCanvas {
       this.swatches.push(s);
     });
     this.button(bar, 'Undo', 'undo', () => undo(this.view)).classList.add('edit');
-    const bgBtn = this.button(bar, 'Background', 'grid', () => { this.menu.hidden = !this.menu.hidden; });
+    const bgBtn = this.button(bar, 'Background', 'grid', () => { this.fillMenu(); this.menu.hidden = !this.menu.hidden; });
     bgBtn.classList.add('edit');
     this.menu = el('div', 'cm-sketch-menu', this.dom);
     this.menu.hidden = true;
-    // each choice is a little picture of itself, at its real spacing
-    const pick = (row: HTMLElement, label: string, bg?: Backdrop) => {
-      const b = el('button', 'cm-sketch-pick', row);
-      b.type = 'button'; b.title = label; b.setAttribute('aria-label', label);
-      b.dataset.bg = bg ? `${bg.kind}:${bg.size}` : '';
-      b.append(preview(bg) as unknown as Node);
-      b.addEventListener('pointerdown', (e) => e.preventDefault());
-      b.addEventListener('click', () => { this.menu.hidden = true; const { bg: _old, ...rest } = this.sketch; this.put(bg ? { ...rest, bg } : rest); });
-    };
-    pick(el('div', 'cm-sketch-row', this.menu), 'Plain');
-    for (const kind of ['grid', 'dots'] as const) {
-      const row = el('div', 'cm-sketch-row', this.menu);
-      SPACINGS.forEach((size, i) => pick(row, `${kind === 'grid' ? 'Grid' : 'Dots'}, ${['close', 'medium', 'wide'][i]}`, { kind, size }));
-    }
     this.dom.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') this.menu.hidden = true; }); // goes with the bar when the pointer leaves
     this.dom.addEventListener('pointerdown', (e) => { if (!this.menu.hidden && !(e.target as Element).closest('.cm-sketch-menu, .cm-sketch-bar')) this.menu.hidden = true; });
     this.lockBtn = this.button(bar, 'Lock the sketch', 'unlocked', () => this.put({ ...this.sketch, locked: !this.sketch.locked }));
@@ -367,8 +381,10 @@ class SketchCanvas {
 }
 
 class SketchWidget extends WidgetType {
+  private text?: string;
   constructor(readonly sketch: Sketch) { super(); }
-  eq(o: SketchWidget) { return serializeSketch(o.sketch) === serializeSketch(this.sketch); }
+  private get ser() { return (this.text ??= serializeSketch(this.sketch)); } // (once per widget, not on every comparison)
+  eq(o: SketchWidget) { return o.sketch === this.sketch || o.ser === this.ser; }
   get estimatedHeight() { return this.sketch.h; }
   ignoreEvent() { return true; }
   toDOM(view: EditorView) {

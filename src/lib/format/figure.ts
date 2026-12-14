@@ -85,7 +85,7 @@ class FigureBoard {
   /** Whether this is the board of that figure in that note (a parked board is reused rather than drawn again). */
   matches(view: EditorView, body: string, editing: boolean) { return !this.gone && this.view === view && this.body === body && this.editing === editing; }
   /** The note scrolled away from the figure: it is kept as it is, for when it comes back. */
-  park() { this.engage(false); this.select(null); }
+  park() { this.engage(false); this.select(null); this.resizer.disconnect(); this.watching = false; window.removeEventListener('resize', this.onResize); } // (nothing is watched while it is off the page: a detached figure measures its width as nothing, and fitting to that moved its view)
   /** The figure came back into view: its size and what it watches are looked at anew. */
   resume() {
     this.resizer.disconnect(); this.watching = false;
@@ -261,7 +261,7 @@ class FigureBoard {
     return [cx - w / unit / 2, cy + h / unit / 2, cx + w / unit / 2, cy - h / unit / 2];
   }
   private fit() {
-    if (!this.board || this.gone) return;
+    if (!this.board || this.gone || !this.dom.clientWidth) return; // (a figure that is not laid out has no width to fit to: its fallback size shrank the board and moved its view)
     const { w, h } = this.sizes();
     if (Math.abs(w - this.board.canvasWidth) < 1 && Math.abs(h - this.board.canvasHeight) < 1) return;
     this.setSize(h);
@@ -465,14 +465,18 @@ class FigureBoard {
     if (n !== null) this.dom.classList.remove('folded'); // (the list must be open to show it)
     this.list.select(n);
   }
+  private lit = new Set<unknown>(); // the elements now drawn as selected
   private paintSelection() {
-    const sel = this.selected;
+    const sel = this.selected, lit = new Set<unknown>();
     for (const { i, el: e } of this.state?.lines ?? []) {
       const on = this.state!.ops[i].n === sel;
       for (const o of [e, ...(((e as Any).borders as JEl[] | undefined) ?? [])]) {
+        if (on) lit.add(o);
+        if (!this.solid && on === this.lit.has(o)) continue; // (unchanged: restyling an element draws it again, which was half the time of drawing a 2D figure; a 3D view relies on that redraw to be laid out)
         try { (o as Any).setAttribute({ cssClass: on ? 'cm-selected' : '', highlightCssClass: on ? 'cm-selected' : '' }); } catch { /* an element without a drawing of its own */ }
       }
     }
+    this.lit = lit;
   }
 
   /** A free point was moved: its line says where it is now. */

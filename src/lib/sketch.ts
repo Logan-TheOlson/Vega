@@ -43,8 +43,19 @@ export function findSketches(text: string): FoundSketch[] {
   if (!text.includes('```sketch')) return [];
   return [...text.matchAll(BLOCK)].map((m) => {
     const from = m.index!, bodyFrom = text.indexOf('\n', from) + 1;
-    return { from, to: from + m[0].length, bodyFrom, bodyTo: bodyFrom + m[1].length, sketch: parseSketch(m[1]) };
+    return { from, to: from + m[0].length, bodyFrom, bodyTo: bodyFrom + m[1].length, sketch: parseCached(m[1]) };
   });
+}
+/** Blocks that did not change are not read again (typing elsewhere in the note finds every sketch each keystroke). The sketch is shared, so it must not be changed. */
+const parsed = new Map<string, Sketch>();
+function parseCached(body: string): Sketch {
+  let s = parsed.get(body);
+  if (!s) {
+    s = parseSketch(body);
+    if (parsed.size >= 64) parsed.delete(parsed.keys().next().value!);
+    parsed.set(body, s);
+  }
+  return s;
 }
 
 /** The text of a new, empty sketch. */
