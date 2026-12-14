@@ -1,6 +1,8 @@
 mod convert;
 mod files;
 mod images;
+mod modules;
+mod modules_net;
 mod workspace;
 
 use std::{fs, path::{Path, PathBuf}};
@@ -74,7 +76,10 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        // Downloaded modules are served to the app, each file checked against its recorded hash, under their own scheme.
+        .register_uri_scheme_protocol("vegamod", |ctx, req| modules::respond(ctx.app_handle(), req.uri().path()))
         .setup(|app| {
+            modules::manage(app)?;
             #[cfg(target_os = "linux")]
             pinch_to_app(app);
             // Files deleted last session are gone for good now (their Undo has long expired).
@@ -88,6 +93,8 @@ pub fn run() {
             workspace::read_workspace, workspace::write_workspace, workspace::read_legacy, workspace::finish_migration,
             workspace::workspace_location, workspace::set_workspace_location, workspace::backup_workspace, workspace::read_settings, workspace::write_settings,
             read_backup, save_pre_import,
+            modules_net::update_check, modules_net::modules_index, modules_net::modules_install_from_index,
+            modules::modules_state, modules::modules_install_folder, modules::modules_set_enabled, modules::modules_uninstall, modules::modules_verify,
             convert::read_pdf_file, convert::slides_to_pdf, files::add_file, files::import_backup_files, files::migrate_files, files::trash_file, files::restore_file, files::open_file, files::open_subject_folder, files::open_link, images::save_image, images::read_image, images::prune_images, images::unused_images, images::open_unused_images, images::delete_unused_images
         ])
         .run(tauri::generate_context!())

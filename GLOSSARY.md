@@ -1,0 +1,30 @@
+# Glossary
+
+**Module**:
+An installable unit that adds one or more kinds of widget to Vega. Users get modules from the module list and turn them on or off in Settings.
+_Avoid_: sector, plugin, add-on, extension
+
+**Widget**:
+A live, editable thing inside a note, such as a sketch or a figure. A module provides its kinds of widget.
+_Avoid_: block (the older word in code and docs for the same thing)
+
+**Module package**:
+The single file (`.vegamodule`) that holds everything one module needs to work fully once installed.
+
+**Module list**:
+The catalog of available modules, shown under Settings → Modules.
+
+**Installed**:
+A module whose files are on this computer.
+
+**Enabled**:
+An installed module that is active, so its widgets show in notes and appear in the Insert menu.
+
+**Default module**:
+A module installed on first launch (the sketch module). The user can uninstall it, and an update never reinstalls it once they have.
+
+**Dormant widget**:
+A widget in a note whose module is not installed or not enabled. Its text is hidden and a prompt offers to get or enable the module; the note's text is never lost.
+
+**Host**:
+The part of Vega a module talks to: everything the app offers modules, in one place. Modules cannot reach the app any other way.

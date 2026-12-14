@@ -1,6 +1,6 @@
 # Vega test note
 
-A note to paste into Vega to check the formatting, math and figures. #testing
+A note to paste into Vega to check the formatting, math and figures (the figures need the Figure module installed). #testing
 
 ## Text
 

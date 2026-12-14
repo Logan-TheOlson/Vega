@@ -19,7 +19,7 @@ Vega checks for new versions on its own. When one is out, a small box appears at
 - **Maths** is typed quickly with shortcuts, with fractions, matrices and chemistry handled for you.
 - **Pen marks** let you highlight, underline or box words with a pen. The marks stay with the text.
 - **Sketches** are drawing areas right inside a note, with a pen, eraser, colors, zoom and pan.
-- **Figures** are graphs, geometry and 3D shapes you can drag around. Type a few commands, or draw with the tools, and Vega does the rest. See the [figure guide](docs/FIGURES.md).
+- **Figures** (a downloadable module: Settings, then Modules) are graphs, geometry and 3D shapes you can drag around. Type a few commands, or draw with the tools, and Vega does the rest. See the [figure guide](modules/figure/docs.md).
 - **PDFs and slides** can be brought into a note as pictures. (PowerPoint files need LibreOffice.)
 - **Search**, themes, your own snippets and keyboard shortcuts.
 

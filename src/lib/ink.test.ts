@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { bounds, cleanStroke, emptyInk, gesture, isLoop, joinInk, parseInk, resolveMark, serializeInk, simplify, splitInk, strokePath, touches, wobble, type InkDoc } from './ink';
+import { emptyInk, gesture, isLoop, joinInk, parseInk, resolveMark, serializeInk, splitInk, wobble, type InkDoc } from './ink';
+import { bounds, cleanStroke, simplify, strokePath, touches } from './strokes';
 
 const doc = (): InkDoc => ({
   v: 1,

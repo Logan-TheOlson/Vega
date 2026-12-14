@@ -14,12 +14,14 @@
   import Popover from './Popover.svelte';
   import { open } from '@tauri-apps/plugin-dialog';
   import {
-    activeFormats, clearFormatting, indentList, insertBlocks, insertCodeBlock, insertDivider, insertImage, insertLink, insertFigure, insertSketch, insertTable, setAlign, setBlock, setBullet, setNumbered, setStyle, stepSize, toggleBold, toggleCode, toggleItalic,
+    activeFormats, clearFormatting, indentList, insertBlocks, insertCodeBlock, insertDivider, insertImage, insertLink, insertTable, setAlign, setBlock, setBullet, setNumbered, setStyle, stepSize, toggleBold, toggleCode, toggleItalic,
     toggleStrike, toggleSub, toggleSup, toggleUnderline, type Active, type Block, type Bullet, type Delimiter, type Spec
   } from './format/commands';
   import type { NoteImages } from './format/image';
   import type { Align } from './format/inline';
-  import { noteExtensions } from './latex/extensions';
+  import { moduleSlot, noteExtensions } from './latex/extensions';
+  import { setDormant } from './modules/dormantfield';
+  import { modules } from './modules/modules.svelte';
   import type { Compiled } from './latex/input';
 
   /**
@@ -104,7 +106,7 @@
         doc: value,
         extensions: [keepInPlace, inkExtension(() => layer?.moved()), ...noteExtensions({
           // svelte-ignore state_referenced_locally
-          doc: value, snippets, onChange: (doc) => onchange(doc), placeholderText: 'Write something…  (try $x^2$, or type mk)',
+          doc: value, snippets, modules: modules.extensions, moduleActions: { enable: (id) => void modules.setEnabled(id, true), get: (id) => (modules.index?.modules.some((m) => m.id === id) ? void modules.get(id) : modules.openPage(id)), open: (id) => modules.openPage(id) }, onChange: (doc) => onchange(doc), placeholderText: 'Write something…  (try $x^2$, or type mk)',
           onRequestLink: () => (linkOpen = true),
           onError: (m) => onerror(m),
           images: { save: (f) => images ? images.save(f) : Promise.reject(new Error('Pictures can’t be added here.')), url: (s) => images ? images.url(s) : Promise.resolve(null) },
@@ -114,6 +116,12 @@
     });
     inkView = view;
     active = activeFormats(view.state);
+  });
+
+  // A module being installed, switched on or off changes the editor while it is open.
+  $effect(() => {
+    const ext = modules.extensions;
+    view?.dispatch({ effects: [moduleSlot.reconfigure(ext), setDormant.of(modules.dormant)] });
   });
 
   // If the note's text is changed from outside (for example by an Undo), show it.
@@ -189,8 +197,8 @@
   <NoteToolbar {active} {run} focus={() => view?.focus()} bind:linkOpen ondraw={() => (drawing = true)} onpdf={images ? pickPdf : undefined}
     onlink={(url) => apply(insertLink(view!.state, url))}
     onimage={addImage}
-    onsketch={() => apply(insertSketch(view!.state))}
-    onfigure={() => apply(insertFigure(view!.state))}
+    widgets={modules.widgets}
+    oninsertwidget={(text) => apply(insertBlocks(view!.state, text))}
     oncode={() => apply(insertCodeBlock(view!.state))}
     ondivider={() => apply(insertDivider(view!.state))}
     ontable={(r, c) => apply(insertTable(view!.state, r, c))}

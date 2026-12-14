@@ -4,6 +4,7 @@
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import { invoke } from '@tauri-apps/api/core';
   import { MISC_ID, store } from '$lib/store.svelte';
+  import { modules } from '$lib/modules/modules.svelte';
   import { settingsSync } from '$lib/settingsSync.svelte';
   import '$lib/autosave.svelte';
   import FullCalendar from '$lib/FullCalendar.svelte';
@@ -51,6 +52,7 @@
   let narrow = $state(typeof matchMedia === 'function' && matchMedia('(max-width: 1000px)').matches);
   let peek = $state(false);
   onMount(() => {
+    void modules.start(); // (downloaded modules start in the background; the editor picks them up as they arrive)
     const q = matchMedia('(max-width: 1000px)');
     const on = () => { narrow = q.matches; peek = false; };
     q.addEventListener('change', on);
@@ -204,6 +206,7 @@
     tab = id;
     try { localStorage.setItem('vega.tab', id); } catch {}
   }
+  $effect(() => { if (modules.openRequest) go('settings'); }); // (a dormant widget's card asked to see Modules)
   function go(id: TabId) {
     select(id);
   }

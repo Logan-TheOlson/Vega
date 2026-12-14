@@ -1,0 +1,15 @@
+{
+  "id": "sketch",
+  "name": "Sketch",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "description": "Drawing areas inside a note, with a pen, eraser, colors, zoom and pan.",
+  "widgets": [
+    {
+      "fence": "sketch",
+      "label": "Sketch",
+      "icon": "M4 20c3-9 5-9 7-5s4 2 9-10 M3 21h18",
+      "starter": "```sketch\n{\"h\":240,\"s\":[]}\n```"
+    }
+  ]
+}

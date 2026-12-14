@@ -1,0 +1,15 @@
+{
+  "id": "figure",
+  "name": "Figure",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "description": "Graphs, geometry and 3D, drawn from a few lines of text and moved by dragging.",
+  "widgets": [
+    {
+      "fence": "figure",
+      "label": "Figure",
+      "icon": "M4 4v16h16 M7 15c3-9 6-9 8-3s3 3 5-6",
+      "starter": "```figure\nview: -6..6, -6..6\nf(x) = sin(x)\nA = (1, 2)\nB = (4, 0)\ns = Segment(A, B)\n```"
+    }
+  ]
+}

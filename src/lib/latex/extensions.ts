@@ -1,22 +1,21 @@
 // Adapted from Obsidian Latex Suite (MIT, Copyright (c) 2022 artisticat1). See THIRD_PARTY_NOTICES.md.
-import { rowSnippets } from '../format/figurelist';
 import { closeBrackets, closeBracketsKeymap, hasNextSnippetField, snippet } from '@codemirror/autocomplete';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { markdown } from '@codemirror/lang-markdown';
 import { GFM } from '@lezer/markdown';
+import { dormantWidgets, type DormantActions } from '../modules/dormantfield';
+import { noteSnippets } from './snippets';
 import { richText } from '../format/live';
 import type { NoteImages } from '../format/image';
 import { focusState, touchesSelection, trackFocus } from '../format/focus';
 import { HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/language';
-import { EditorState, Prec, StateField, type Extension, type Range } from '@codemirror/state';
+import { Compartment, EditorState, Prec, StateField, type Extension, type Range } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, WidgetType, keymap, placeholder, showTooltip, tooltips, type DecorationSet, type Tooltip, type ViewUpdate } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import katex from 'katex';
 import 'katex/contrib/mhchem';
 import { enlargeChanges, handleExitMatrix, handleNewRow, handleTab, handleTabBack, handleTyped, type Action, type Compiled } from './input';
 import { highlightLatex } from './highlight';
-import { figureField } from '../format/figure';
-import { sketchField } from '../format/sketch';
 import { tableField } from '../format/table';
 import { findMath, mathContextAt, type MathRange } from './mathmode';
 
@@ -259,7 +258,14 @@ function latexSuite(snippets: () => Compiled[]): Extension {
   ]);
 }
 
+/** Where the extensions of downloaded modules go, so they can change while the editor stays open. */
+export const moduleSlot = new Compartment();
+
 export type EditorOptions = {
+  /** The extensions of the modules that are running now. */
+  modules?: Extension[];
+  /** What the cards for widgets whose module is not running can do. */
+  moduleActions?: DormantActions;
   doc: string;
   snippets: () => Compiled[];
   onChange: (doc: string) => void;
@@ -272,7 +278,7 @@ export type EditorOptions = {
 
 /** Everything that makes the note editor: markdown, live math, and the Latex Suite behaviors. */
 export function noteExtensions(o: EditorOptions): Extension[] {
-  rowSnippets.get = o.snippets; // (equations in a figure's list use the same snippets)
+  noteSnippets.get = o.snippets; // (a figure's equation list expands the same snippets)
   return [
     latexSuite(o.snippets),
     mathRanges,
@@ -288,8 +294,8 @@ export function noteExtensions(o: EditorOptions): Extension[] {
     richText({ math: (state) => state.field(mathRanges), onRequestLink: o.onRequestLink ?? (() => {}), onError: o.onError ?? (() => {}), images: o.images }),
     syntaxHighlighting(markdownStyle),
     hideMarks,
-    sketchField,
-    figureField,
+    moduleSlot.of(o.modules ?? []),
+    dormantWidgets(o.moduleActions ?? {}),
     tableField,
     keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap]), // Backspace on an opening ( [ { or $ also removes its pair
     EditorView.lineWrapping,

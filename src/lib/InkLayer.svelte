@@ -2,7 +2,8 @@
   import type { EditorView } from '@codemirror/view';
   import { onMount } from 'svelte';
   import { addMark, currentMarks, cssColor, eraseMarksAt, markField, setMarks, type PlacedMark } from './format/inkmarks';
-  import { emptyInk, gesture, parseInk, resolveMark, serializeInk, simplify, strokePath, round1, type MarkKind } from './ink';
+  import { emptyInk, gesture, parseInk, resolveMark, serializeInk, type MarkKind } from './ink';
+  import { round1, simplify, strokePath } from './strokes';
 
   /**
    * Marking up the note with the pen: a stroke that is plainly an underline, a loop (a box) or a highlighter sweep over words

@@ -1,0 +1,18 @@
+[
+  {
+    "id": "sketch",
+    "name": "Sketch",
+    "fences": [
+      "sketch"
+    ],
+    "icon": "M4 20c3-9 5-9 7-5s4 2 9-10 M3 21h18"
+  },
+  {
+    "id": "figure",
+    "name": "Figure",
+    "fences": [
+      "figure"
+    ],
+    "icon": "M4 4v16h16 M7 15c3-9 6-9 8-3s3 3 5-6"
+  }
+]

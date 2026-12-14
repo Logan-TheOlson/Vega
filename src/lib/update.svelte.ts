@@ -1,7 +1,10 @@
+import { invoke } from '@tauri-apps/api/core';
 import { check, type Update } from '@tauri-apps/plugin-updater';
 import { relaunch } from '@tauri-apps/plugin-process';
 import { store } from './store.svelte';
-import { fraction, shouldCheck } from './updates';
+import { modules } from './modules/modules.svelte';
+import type { CheckResult } from './modules/index';
+import { autoCheckOn, fraction, setAutoCheck, shouldCheck } from './updates';
 
 const LAST_KEY = 'vega.updateCheck';
 const inApp = () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window; // (a plain browser has nothing to update)
@@ -10,7 +13,8 @@ type Status = 'idle' | 'checking' | 'uptodate' | 'available' | 'downloading' | '
 
 /**
  * Finding and installing a new version. The banner asks first ("Update"), downloads it, and then waits for you to choose when
- * to restart. An automatic check (on start, then about every hour and when you come back to the window) stays quiet when there is nothing new or it cannot reach
+ * to restart. One check is one request (the Rust `update_check`): it tells of a new version and brings the signed module list.
+ * Nothing is requested while "Check for updates automatically" is off. An automatic check (on start, then about every hour and when you come back to the window) stays quiet when there is nothing new or it cannot reach
  * the internet; checking by hand says so.
  */
 class Updater {
@@ -20,6 +24,8 @@ class Updater {
   error = $state('');
   /** The banner was put away with "Later" (it comes back at the next check). */
   hidden = $state(false);
+  /** Vega may check by itself (a check started by hand always works). */
+  auto = $state(autoCheckOn());
   #update: Update | null = null;
   #timer: ReturnType<typeof setInterval> | undefined;
 
@@ -27,6 +33,7 @@ class Updater {
   start() {
     if (!inApp() || this.#timer) return;
     const tick = () => {
+      if (!this.auto) return;
       let last: number | null = null;
       try { const v = localStorage.getItem(LAST_KEY); last = v ? Number(v) : null; } catch {}
       if (shouldCheck(last, Date.now())) void this.check(false);
@@ -42,11 +49,13 @@ class Updater {
     this.status = 'checking';
     this.error = '';
     try {
-      const update = await check();
+      const r = await invoke<CheckResult>('update_check');
+      modules.applyCheck(r);
+      if (!r.ok) throw new Error(r.error ?? 'offline');
       try { localStorage.setItem(LAST_KEY, String(Date.now())); } catch {}
-      if (update) {
-        this.#update = update;
-        this.version = update.version;
+      if (r.app) {
+        this.#update = null; // (the installer is fetched when you choose "Update")
+        this.version = r.app.version;
         this.hidden = false;
         this.status = 'available';
       } else this.status = manual ? 'uptodate' : 'idle';
@@ -58,16 +67,20 @@ class Updater {
 
   /** Downloads the new version (it is installed when you choose to restart). */
   async download() {
-    const update = this.#update;
-    if (!update || this.status !== 'available') return;
+    if (this.status !== 'available') return;
     this.status = 'downloading';
     this.progress = 0;
     let total: number | undefined, done = 0;
     try {
+      const update = (this.#update = await check()); // (you asked for it, so this is the one request for the installer's address)
+      if (!update) throw new Error('gone');
       await update.download((e) => {
         if (e.event === 'Started') total = e.data.contentLength;
         else if (e.event === 'Progress') { done += e.data.chunkLength; this.progress = fraction(done, total); }
       });
+      // the modules you have come up to date together with the app, and only then (one that cannot be does not hold the app back)
+      const late = await modules.updateAll();
+      if (late.length) store.showToast(`Could not update ${late.join(', ')}. They stay as they are.`, undefined, 10000);
       this.status = 'ready';
     } catch {
       this.status = 'error';
@@ -89,6 +102,8 @@ class Updater {
   }
 
   later() { this.hidden = true; }
+
+  setAuto(on: boolean) { this.auto = on; setAutoCheck(on); }
 }
 
 export const updater = new Updater();

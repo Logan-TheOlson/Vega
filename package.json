@@ -4,18 +4,19 @@
   "description": "",
   "type": "module",
   "scripts": {
-    "dev": "vite dev",
-    "build": "vite build",
+    "dev": "npm run modules && vite dev",
+    "build": "npm run modules && vite build",
     "preview": "vite preview",
     "prepare": "svelte-kit sync || echo ''",
-    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && tsc -p modules/tsconfig.json",
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "tauri": "tauri",
     "dev:sandbox": "tauri dev --config src-tauri/tauri.sandbox.json",
     "test": "vitest run",
     "release:local": "bash scripts/install-local.sh",
     "release:dev": "VEGA_DEV=1 bash scripts/install-local.sh",
-    "release": "node scripts/release.mjs"
+    "release": "node scripts/release.mjs",
+    "modules": "node scripts/build-modules.mjs"
   },
   "license": "PolyForm-Noncommercial-1.0.0",
   "dependencies": {
@@ -31,7 +32,6 @@
     "@tauri-apps/plugin-dialog": "^2.8.4",
     "@tauri-apps/plugin-process": "^2.4.0",
     "@tauri-apps/plugin-updater": "^2.14.1",
-    "jsxgraph": "^1.14.4",
     "katex": "^0.19.1",
     "pdfjs-dist": "^6.5.438"
   },
@@ -40,6 +40,7 @@
     "@sveltejs/kit": "^2.65.1",
     "@sveltejs/vite-plugin-svelte": "^7.1.2",
     "@tauri-apps/cli": "^2",
+    "jsxgraph": "^1.14.4",
     "svelte": "^5.56.3",
     "svelte-check": "^4.6.0",
     "typescript": "~6.0.3",

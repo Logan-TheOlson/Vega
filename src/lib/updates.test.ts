@@ -22,3 +22,20 @@ describe('fraction', () => {
     expect(fraction(50, 0)).toBe(0);
   });
 });
+
+describe('the automatic check switch', () => {
+  const mem = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }; };
+  it('is on until it is turned off, and remembers', async () => {
+    const { autoCheckOn, setAutoCheck } = await import('./updates');
+    const s = mem();
+    expect(autoCheckOn(s)).toBe(true);
+    setAutoCheck(false, s);
+    expect(autoCheckOn(s)).toBe(false);
+    setAutoCheck(true, s);
+    expect(autoCheckOn(s)).toBe(true);
+  });
+  it('stays on when storage cannot be read', async () => {
+    const { autoCheckOn } = await import('./updates');
+    expect(autoCheckOn({ getItem: () => { throw new Error('no'); } })).toBe(true);
+  });
+});

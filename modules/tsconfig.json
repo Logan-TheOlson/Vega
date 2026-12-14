@@ -1,0 +1,6 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "noEmit": true, "allowImportingTsExtensions": false, "lib": ["ES2023", "DOM", "DOM.Iterable"] },
+  "include": ["./**/*.ts", "../src/lib/**/*.d.ts"],
+  "exclude": ["./**/dist"]
+}

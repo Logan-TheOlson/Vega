@@ -6,17 +6,16 @@
   import { floatBelow } from './float';
   import type { Active, Block } from './format/commands';
 
-  let { active, run, focus, onlink, onimage, ontable, onundo, onredo, ondraw, onpdf, onsketch, onfigure, oncode, ondivider, linkOpen = $bindable(false) }: {
+  let { active, run, focus, onlink, onimage, ontable, onundo, onredo, ondraw, onpdf, widgets = [], oninsertwidget, oncode, ondivider, linkOpen = $bindable(false) }: {
     active: Active;
     /** Runs one formatting command by name. */
     run: (name: string, arg?: string | null) => void;
     focus: () => void;
     onlink: (url: string) => void;
     onimage: (file: File) => void;
-    /** Adds a sketch block to draw in. */
-    onsketch: () => void;
-    /** Adds a figure block (graphs and geometry). */
-    onfigure: () => void;
+    /** What downloaded modules add to the Insert menu, and what to do when one is chosen (put its starter text in the note). */
+    widgets?: { moduleId: string; fence: string; label: string; icon: string; starter: string }[];
+    oninsertwidget?: (starter: string) => void;
     /** Adds a code block. */
     oncode: () => void;
     /** Adds a dividing line. */
@@ -53,8 +52,6 @@
     link: 'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1 M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1',
     pen: 'M4 20l1-4L16 5l3 3L8 19z M14 7l3 3',
     pdf: 'M6 3h9l4 4v14H6z M14 3v5h5 M9 13h6 M9 17h6',
-    sketch: 'M4 20c3-9 5-9 7-5s4 2 9-10 M3 21h18',
-    figure: 'M4 4v16h16 M7 15c3-9 6-9 8-3s3 3 5-6',
     image: 'M4 5h16v14H4z M8.5 10h.01 M20 16l-5-5-8 8',
     table: 'M3 5h18v14H3z M3 10h18 M3 15h18 M9 5v14 M15 5v14',
     clear: 'M7 4h10 M12 4v6 M5 20h14 M8 20l6-10',
@@ -165,6 +162,10 @@
   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={ICON[name]} /></svg>
 {/snippet}
 
+{#snippet pathIcon(d: string)}
+  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path {d} /></svg>
+{/snippet}
+
 {#snippet chev()}
   <svg class="tb-chev" viewBox="0 0 12 8" width="9" height="6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 1.5l5 5 5-5" /></svg>
 {/snippet}
@@ -270,12 +271,11 @@
             <button type="button" role="menuitem" class="tb-item" onmousedown={keep} onclick={() => { pop = null; fileInput?.click(); }}>
               <span class="tb-item-icon">{@render icon('image')}</span><span class="tb-item-label">Picture…</span>
             </button>
-            <button type="button" role="menuitem" class="tb-item" onmousedown={keep} onclick={() => { pop = null; onsketch(); }}>
-              <span class="tb-item-icon">{@render icon('sketch')}</span><span class="tb-item-label">Sketch</span>
-            </button>
-            <button type="button" role="menuitem" class="tb-item" onmousedown={keep} onclick={() => { pop = null; onfigure(); }}>
-              <span class="tb-item-icon">{@render icon('figure')}</span><span class="tb-item-label">Figure</span>
-            </button>
+            {#each widgets as w (w.moduleId + w.fence)}
+              <button type="button" role="menuitem" class="tb-item" onmousedown={keep} onclick={() => { pop = null; oninsertwidget?.(w.starter); }}>
+                <span class="tb-item-icon">{@render pathIcon(w.icon)}</span><span class="tb-item-label">{w.label}</span>
+              </button>
+            {/each}
             {#if onpdf}
               <button type="button" role="menuitem" class="tb-item" onmousedown={keep} onclick={() => { pop = null; onpdf(); }}>
                 <span class="tb-item-icon">{@render icon('pdf')}</span><span class="tb-item-label">PDF or slides…</span>

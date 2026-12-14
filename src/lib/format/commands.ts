@@ -6,8 +6,6 @@
 import { syntaxTree } from '@codemirror/language';
 import { ChangeSet, EditorSelection, type ChangeSpec, type EditorState, type TransactionSpec } from '@codemirror/state';
 import { findMath } from '../latex/mathmode';
-import { newFigureText } from '../figure';
-import { newSketchText } from '../sketch';
 import { effectiveAlign, inlineAt, isImageLine, lineAlign, parseStyle, styleString, type Align, type SimpleTag } from './inline';
 
 export type Spec = TransactionSpec | null;
@@ -343,11 +341,7 @@ export function insertCodeBlock(state: EditorState): Spec {
 /** A horizontal dividing line. */
 export const insertDivider = (state: EditorState): Spec => insertBlocks(state, '---');
 
-/** A starter figure (see `figure.ts`) as its own block. */
-export const insertFigure = (state: EditorState): Spec => insertBlocks(state, newFigureText());
 
-/** An empty sketch (see `sketch.ts`) as its own block. */
-export const insertSketch = (state: EditorState): Spec => insertBlocks(state, newSketchText());
 
 /** A Markdown table with a header row; the cursor lands in the first header cell. */
 export function insertTable(state: EditorState, rows: number, cols: number): Spec {

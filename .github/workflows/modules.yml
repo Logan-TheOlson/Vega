@@ -1,0 +1,24 @@
+name: Modules
+# Publishes the modules without a new app version: builds and signs the packages, puts them on the `modules` release, and
+# puts the new signed module list in the latest published release's latest.json (what the app's update check reads).
+# Run it by hand (Actions tab → Modules → Run workflow) after changing a module and raising its version in its manifest.json.
+# Needs the secret VEGA_MODULES_KEY (the text of the modules signing key; VEGA_MODULES_KEY_PASSWORD too, if it has one).
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: modules, cancel-in-progress: false }
+jobs:
+  publish:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run modules
+      - run: node scripts/publish-modules.mjs publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VEGA_MODULES_KEY: ${{ secrets.VEGA_MODULES_KEY }}
+          VEGA_MODULES_KEY_PASSWORD: ${{ secrets.VEGA_MODULES_KEY_PASSWORD }}

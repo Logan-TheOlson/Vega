@@ -48,6 +48,8 @@ export function allowsWhere(mode: SnippetMode, where: Where): boolean {
 }
 
 export type Compiled = { snippet: Snippet; re: RegExp | null };
+/** Where the note's snippets come from (set by the note editor), for anything else that expands them, such as a figure's equation list. */
+export const noteSnippets = { get: (): Compiled[] => [] };
 
 /** Prepares snippets for matching: drops disabled and broken ones. */
 export function compileSnippets(snippets: Snippet[]): Compiled[] {

@@ -1,0 +1,61 @@
+{
+ "violations": [
+  {
+   "blocked": "asset://localhost/%2Fhome%2Flogan%2F.local%2Fshare%2Fapp.vega.spike%2Fmodules%2Ffigure%2Fsolo.js",
+   "directive": "script-src-elem"
+  },
+  {
+   "blocked": "asset://localhost/%2Fhome%2Flogan%2F.local%2Fshare%2Fapp.vega.spike%2Fmodules%2Ffigure%2Fmain.js",
+   "directive": "script-src-elem"
+  },
+  {
+   "blocked": "vegamod://localhost/figure/main.js",
+   "directive": "script-src-elem"
+  },
+  {
+   "blocked": "blob",
+   "directive": "script-src-elem"
+  },
+  {
+   "blocked": "asset://localhost/%2Fhome%2Flogan%2F.local%2Fshare%2Fapp.vega.spike%2Fmodules%2Ffigure%2Fmain.js?v=2",
+   "directive": "script-src-elem"
+  },
+  {
+   "blocked": "vegamod://localhost/figure/main.js?v=2",
+   "directive": "script-src-elem"
+  }
+ ],
+ "tests": {
+  "A0 asset import, no relative import": {
+   "ok": false,
+   "err": "Importing a module script failed."
+  },
+  "A asset import": {
+   "ok": false,
+   "err": "Importing a module script failed."
+  },
+  "B vegamod import": {
+   "ok": false,
+   "err": "Importing a module script failed."
+  },
+  "C blob import": {
+   "ok": false,
+   "err": "Importing a module script failed."
+  },
+  "D asset after tamper": {
+   "ok": false,
+   "err": "Importing a module script failed."
+  },
+  "E vegamod after tamper": {
+   "ok": false,
+   "err": "Importing a module script failed."
+  }
+ },
+ "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/60.5 Safari/605.1.15",
+ "metaCsp": false,
+ "urls": {
+  "asset": "asset://localhost/%2Fhome%2Flogan%2F.local%2Fshare%2Fapp.vega.spike%2Fmodules%2Ffigure%2Fmain.js",
+  "vegamod": "vegamod://localhost/figure/main.js"
+ },
+ "helperUrl": "asset://localhost/helper.js"
+}

@@ -13,6 +13,8 @@
   import { PANELS, PANEL_LABELS } from './layout';
   import Shortcuts from './Shortcuts.svelte';
   import SnippetsEditor from './SnippetsEditor.svelte';
+  import ModulesPage from './ModulesPage.svelte';
+  import { modules } from './modules/modules.svelte';
   import { snippetStore } from './latex/snippetStore.svelte';
   import { themeStore } from './themes.svelte';
   import { THEMES, BASE_KEYS, HEADING_KEYS, CUSTOM_ID, SYSTEM_ID, type Colors } from './themes';
@@ -56,11 +58,13 @@
     { id: 'look', label: 'Appearance' },
     { id: 'notes', label: 'Notes & layout' },
     { id: 'data', label: 'Workspace' },
+    { id: 'modules', label: 'Modules' },
     { id: 'keys', label: 'Shortcuts' },
     { id: 'about', label: 'About' }
   ] as const;
   let themeName = $state('');
-  let group = $state<(typeof GROUPS)[number]['id']>('look');
+  let group = $state<(typeof GROUPS)[number]['id']>(modules.focus ? 'modules' : 'look');
+  $effect(() => { if (modules.openRequest) group = 'modules'; }); // (a dormant widget's card asked to see Modules)
 
   const REPO = 'https://github.com/Logan-TheOlson/Vega';
   const openUrl = (url: string) => invoke('open_link', { url }).catch(() => {});
@@ -196,6 +200,9 @@
     <Shortcuts />
   </div>
     {/if}
+    {#if group === 'modules'}
+  <div class="set-block wide"><h3>Modules</h3><p class="muted set-note">Widgets you can add to your notes. Download the ones you want; switch them on and off any time.</p><ModulesPage /></div>
+    {/if}
     {#if group === 'about'}
   <div class="set-block about">
     <img class="about-icon" src="/favicon.png" alt="" width="64" height="64" />
@@ -206,6 +213,8 @@
       <button onclick={() => updater.check(true)} disabled={updater.status === 'checking' || updater.status === 'downloading'}>{updater.status === 'checking' ? 'Checking…' : 'Check for updates'}</button>
       <button onclick={() => openUrl(`${REPO}/issues`)}>Report a problem</button>
     </div>
+    <label class="lrow"><input type="checkbox" checked={updater.auto} onchange={(e) => updater.setAuto(e.currentTarget.checked)} />Check for updates automatically</label>
+    <p class="muted set-note">{updater.auto ? 'Vega asks GitHub once, a little after it opens and then about every hour, whether there is a new version or module.' : 'Vega makes no network request on its own. Use the button above to check.'}</p>
     {#if updater.status === 'uptodate'}<p class="muted set-note">You're up to date.</p>
     {:else if updater.status === 'available' || updater.status === 'downloading' || updater.status === 'ready'}<p class="set-note">Vega {updater.version} is available. See the box at the bottom right.</p>
     {:else if updater.status === 'error' && updater.error}<p class="set-note update-err">{updater.error}</p>{/if}
