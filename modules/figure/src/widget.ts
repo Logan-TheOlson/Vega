@@ -8,6 +8,7 @@ import { el, host } from './host';
 import { applyTheme, css, heatColor, loadLibrary, look3, SERIES, type JBoard, type JEl, type JLib, type JSolid } from './figurelib';
 import { foldButton, LOCK, topBar } from './figurebar';
 import { make2d, make3d, type Ctx, type SliderMade } from './figuremake';
+import { drawWhenQuiet } from './figurequeue';
 
 /**
  * Figure blocks (see `figure.ts`) drawn as a board in the note: graphs, geometry, things to move. Points with plain numbers
@@ -19,11 +20,6 @@ type Any = any; // (the library's objects are only loosely typed; see figurelib.
 /** What the fit-to-everything button leaves out: functions (they go on forever) and what is made from them, and the sliders. */
 const SKIP_FIT = new Set(['functiongraph', 'surface', 'fill', 'riemann', 'slider', 'perpendicular', 'parallel', 'bisector', 'arc', 'ellipse', 'angle']);
 const boards = new Set<FigureBoard>();
-/** Runs `fn` when the page has nothing else to do (soon at the latest). */
-const whenIdle = (fn: () => void) => {
-  const ric = (window as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
-  if (ric) ric(fn, { timeout: 250 }); else setTimeout(fn, 30);
-};
 /** The height of the last figure drawn, which is what the next one is probably about (the editor guesses a figure's height until it is drawn). */
 let lastHeight = 420;
 if (typeof document !== 'undefined') {
@@ -82,12 +78,16 @@ class FigureBoard {
   /** Whether this is the board of that figure in that note (a parked board is reused rather than drawn again). */
   matches(view: EditorView, body: string, editing: boolean) { return !this.gone && this.view === view && this.body === body && this.editing === editing; }
   /** The note scrolled away from the figure: it is kept as it is, for when it comes back. */
-  park() { this.engage(false); this.select(null); this.resizer.disconnect(); this.watching = false; window.removeEventListener('resize', this.onResize); } // (nothing is watched while it is off the page: a detached figure measures its width as nothing, and fitting to that moved its view)
+  park() { this.away = true; this.engage(false); this.select(null); this.resizer.disconnect(); this.watching = false; window.removeEventListener('resize', this.onResize); } // (nothing is watched while it is off the page: a detached figure measures its width as nothing, and fitting to that moved its view)
   /** The figure came back into view: its size and what it watches are looked at anew. */
   resume() {
+    this.away = false;
+    if (this.undrawn) { this.undrawn = false; this.rebuild(); return; } // (it left the screen before its turn to be drawn came)
     this.resizer.disconnect(); this.watching = false;
     requestAnimationFrame(() => { if (this.gone) return; this.watch(); this.fit(); });
   }
+  private away = false;    // (scrolled off the page and kept)
+  private undrawn = false;  // (and it was not drawn yet)
   private panBy = { x: 0, y: 0 };
   private panFrame = 0;
   private engaged = false;
@@ -213,8 +213,9 @@ class FigureBoard {
   rebuild(force = false) {
     clearTimeout(this.later);
     const body = this.body, fig = parseFigure(body);
-    loadLibrary().then((JXG) => new Promise<typeof JXG>((go) => (this.state ? go(JXG) : whenIdle(() => go(JXG))))).then((JXG) => { // (the first drawing waits for a quiet moment, so it does not land in the middle of a scroll)
+    loadLibrary().then((JXG) => new Promise<typeof JXG>((go) => (this.state ? go(JXG) : drawWhenQuiet(() => go(JXG))))).then((JXG) => { // (the first drawing waits for a quiet moment, so it does not land in the middle of a scroll)
       if (this.gone || body !== this.body) return;
+      if (this.away && !this.state) { this.undrawn = true; return; } // (not worth drawing while off the page: it is drawn when it comes back)
       this.JXG = JXG;
       this.draw(JXG, body, fig, force);
     }).catch((e) => { this.note.textContent = `The figure could not be drawn: ${e}`; });
@@ -534,9 +535,12 @@ class FigureWidget extends WidgetType {
 const editingIn = (state: EditorState, from: number, to: number) =>
   state.field(host.focus.field, false) !== false && state.selection.ranges.some((r) => r.from >= from && r.to <= to);
 
+let preloaded = false;
 const build = (state: EditorState): DecorationSet => {
   const out: Range<Decoration>[] = [];
-  for (const f of findFigures(state.doc.toString())) {
+  const found = findFigures(state.doc.toString());
+  if (found.length && !preloaded) { preloaded = true; drawWhenQuiet(() => { loadLibrary().catch(() => { preloaded = false; }); }); } // (the library is loaded as the note opens, not when the first figure scrolls into view)
+  for (const f of found) {
     if (editingIn(state, f.from, f.to)) out.push(Decoration.widget({ widget: new FigureWidget(f.body, true), block: true, side: 1 }).range(f.to));
     else out.push(Decoration.replace({ widget: new FigureWidget(f.body, false), block: true }).range(f.from, f.to));
   }

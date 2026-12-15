@@ -488,3 +488,31 @@ describe('color and heatmap edits', () => {
     expect(parseFigure('view: 3d, heatmap\nz = x*y').view.heatmap).toBe(true);
   });
 });
+
+describe('the draw queue', () => {
+  it('draws one at a time, and not while the note is being scrolled', async () => {
+    const { vi } = await import('vitest');
+    vi.useFakeTimers();
+    try {
+      const { drawWhenQuiet, scrolling } = await import('./figurequeue');
+      const ran: string[] = [];
+      vi.advanceTimersByTime(1000); // (long since any scrolling)
+      scrolling();
+      drawWhenQuiet(() => { ran.push('a'); scrolling(); }); // (a scroll begins while it draws)
+      drawWhenQuiet(() => ran.push('b'));
+      vi.advanceTimersByTime(100);
+      scrolling(); // still scrolling
+      vi.advanceTimersByTime(100);
+      expect(ran).toEqual([]);
+      vi.advanceTimersByTime(60);
+      expect(ran).toEqual(['a']); // one per turn
+      vi.advanceTimersByTime(100);
+      expect(ran).toEqual(['a']); // b waits for that scroll to end
+      vi.advanceTimersByTime(60);
+      expect(ran).toEqual(['a', 'b']);
+      drawWhenQuiet(() => ran.push('c')); // nothing scrolling: no wait beyond a turn
+      vi.advanceTimersByTime(1);
+      expect(ran).toEqual(['a', 'b', 'c']);
+    } finally { vi.useRealTimers(); }
+  });
+});
