@@ -5,6 +5,7 @@ import { moveBefore } from './reorder';
 import { spreadSteps } from './project';
 import { applyScope, type Draft, type Scope } from './eventedit';
 import { uniqueAttachmentNames } from './workspace';
+import type { IcsEvent, IcsTask } from './ics';
 import { settingsSync } from './settingsSync.svelte';
 import { history, take } from './undo.svelte';
 import { picturesInUse } from './images';
@@ -312,6 +313,21 @@ class Store {
     if (!gone.items.length) return;
     this.save();
     history.record(() => { gone.restore(); this.save(); }, 'Date deleted');
+  }
+
+  /** Adds events and tasks read from a calendar file to a subject, as one step that Undo reverses. */
+  addImported(subjectId: string, events: IcsEvent[], tasks: IcsTask[]) {
+    const evs: SubjectEvent[] = events.map((e) => ({ ...e, id: uid(), subjectId, repeat: e.repeat ? { ...e.repeat } : null }));
+    const tks: Task[] = tasks.map((t) => ({ ...t, id: uid(), subjectId, created: Date.now() }));
+    this.events.push(...evs);
+    this.tasks.unshift(...tks);
+    this.save();
+    const gone = new Set([...evs, ...tks].map((x) => x.id));
+    history.record(() => { this.events = this.events.filter((e) => !gone.has(e.id)); this.tasks = this.tasks.filter((t) => !gone.has(t.id)); this.save(); }, `Imported ${evs.length} dates and ${tks.length} tasks`);
+  }
+  /** Every calendar-file id already in the workspace (see `uid` on dates and tasks). */
+  get importedUids(): Set<string> {
+    return new Set([...this.events, ...this.tasks].map((x) => x.uid).filter((u): u is string => !!u));
   }
 
   // ---- Files and links ----

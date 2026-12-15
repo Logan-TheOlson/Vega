@@ -17,6 +17,7 @@
   import SnippetsEditor from './SnippetsEditor.svelte';
   import ModulesPage from './ModulesPage.svelte';
   import { modules } from './modules/modules.svelte';
+  import CalendarIo from './CalendarIo.svelte';
   import { snippetStore } from './latex/snippetStore.svelte';
   import { themeStore } from './themes.svelte';
   import { THEMES, BASE_KEYS, HEADING_KEYS, CUSTOM_ID, SYSTEM_ID, type Colors } from './themes';
@@ -187,6 +188,7 @@
     </div>
     {#if workspace}<p class="muted set-path">Folder: {workspace}</p>{/if}
   </div>
+  <CalendarIo />
   <div class="set-block">
     <h3>Pictures</h3>
     <p class="muted set-note">Pictures live in each subject's hidden <code>.images</code> folder. When no note uses a picture any more it is moved to the <b>Unused images</b> folder, where it stays until you delete it. Undo still brings a picture back.{unused ? ` Unused now: ${unused.count} (${size(unused.bytes)}).` : ''}</p>

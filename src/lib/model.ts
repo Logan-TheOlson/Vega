@@ -28,6 +28,8 @@ export type Task = { id: string; title: string; due: string | null; done: boolea
   dueTime?: string;
   /** How this task repeats, or null. */
   repeat: Repeat | null;
+  /** The id it had in the calendar file it was imported from, so importing that file again skips it. */
+  uid?: string;
   /** The next occurrence created when this repeating task was completed. */
   nextId?: string | null;
   /** Present (even if empty) when this task is a project: a big job with a deadline, done in steps. */
@@ -47,7 +49,9 @@ export type SubjectEvent = { id: string; subjectId: string; title: string; date:
   exdates?: string[];
   /** Notes about the date, and a color of its own (otherwise it takes its subject's). */
   description?: string;
-  color?: string };
+  color?: string;
+  /** The id it had in the calendar file it was imported from, so importing that file again skips it. */
+  uid?: string };
 
 /** A file copied into Vega, or a web link, attached to a subject. */
 export type Attachment =
@@ -169,7 +173,8 @@ export function parseData(raw: string): Data {
       ...(isTime(e.time) && isTime(e.endTime) && e.endTime > e.time && { endTime: e.endTime }), repeat: normRepeat(e.repeat),
       ...(Array.isArray(e.exdates) && e.exdates.some(isYmd) && { exdates: e.exdates.filter(isYmd) }),
       ...(typeof e.description === 'string' && e.description.trim() && { description: e.description }),
-      ...(typeof e.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(e.color) && { color: e.color }) }));
+      ...(typeof e.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(e.color) && { color: e.color }),
+      ...(typeof e.uid === 'string' && e.uid && { uid: e.uid }) }));
   const attachments: Attachment[] = list(d.attachments).filter(
     (a: any) =>
       a && typeof a.id === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(a.id) && typeof a.name === 'string' && ref(a.subjectId) &&
