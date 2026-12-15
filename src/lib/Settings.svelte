@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { nav } from './nav.svelte';
   import { onMount } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { getVersion } from '@tauri-apps/api/app';
@@ -64,8 +65,8 @@
     { id: 'about', label: 'About' }
   ] as const;
   let themeName = $state('');
-  let group = $state<(typeof GROUPS)[number]['id']>(modules.focus ? 'modules' : 'look');
-  $effect(() => { if (modules.openRequest) group = 'modules'; }); // (a dormant widget's card asked to see Modules)
+  let group = $state<(typeof GROUPS)[number]['id']>(nav.modulesFocus ? 'modules' : 'look');
+  $effect(() => { if (nav.modulesRequest) group = 'modules'; }); // (a dormant widget's card asked to see Modules)
 
   const REPO = 'https://github.com/Logan-TheOlson/Vega';
   const openUrl = (url: string) => invoke('open_link', { url }).catch(() => {});

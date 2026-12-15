@@ -58,10 +58,6 @@ class Modules {
   get dormant() { void this.rev; return dormantFences(this.list, this.ready, [...(known as Known[]), ...knownFromIndex(this.index).filter((k) => !(known as Known[]).some((s) => s.id === k.id))], this.notes); }
   /** Installed modules the list has a newer version of (brought up to date with the next app update). */
   get updates() { void this.rev; return updatesFor(this.index, this.list); }
-  /** What the Settings page was asked to show: a request counter (so asking again works) and the module to show. */
-  openRequest = $state(0);
-  focus = $state<string | null>(null);
-  openPage(id: string | null = null) { this.focus = id; this.openRequest++; }
   get extensions() { void this.rev; return this.#loader.extensions; }
   start() {
     if (inApp()) {

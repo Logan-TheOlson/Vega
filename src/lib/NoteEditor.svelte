@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { nav } from './nav.svelte';
   import 'katex/dist/katex.min.css';
   import { redo, undo } from '@codemirror/commands';
   import { EditorState, Transaction } from '@codemirror/state';
@@ -106,7 +107,7 @@
         doc: value,
         extensions: [keepInPlace, inkExtension(() => layer?.moved()), ...noteExtensions({
           // svelte-ignore state_referenced_locally
-          doc: value, snippets, modules: modules.extensions, moduleActions: { enable: (id) => void modules.setEnabled(id, true), get: (id) => (modules.index?.modules.some((m) => m.id === id) ? void modules.get(id) : modules.openPage(id)), open: (id) => modules.openPage(id) }, onChange: (doc) => onchange(doc), placeholderText: 'Write something…  (try $x^2$, or type mk)',
+          doc: value, snippets, modules: modules.extensions, moduleActions: { enable: (id) => void modules.setEnabled(id, true), get: (id) => (modules.index?.modules.some((m) => m.id === id) ? void modules.get(id) : nav.openModules(id)), open: (id) => nav.openModules(id) }, onChange: (doc) => onchange(doc), placeholderText: 'Write something…  (try $x^2$, or type mk)',
           onRequestLink: () => (linkOpen = true),
           onError: (m) => onerror(m),
           images: { save: (f) => images ? images.save(f) : Promise.reject(new Error('Pictures can’t be added here.')), url: (s) => images ? images.url(s) : Promise.resolve(null) },

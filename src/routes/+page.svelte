@@ -207,7 +207,7 @@
     tab = id;
     try { localStorage.setItem('vega.tab', id); } catch {}
   }
-  $effect(() => { if (modules.openRequest) go('settings'); }); // (a dormant widget's card asked to see Modules)
+  $effect(() => { if (nav.modulesRequest) go('settings'); }); // (a dormant widget's card asked to see Modules)
   function go(id: TabId) {
     select(id);
   }
