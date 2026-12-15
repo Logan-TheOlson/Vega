@@ -3,7 +3,7 @@
 What each version of Vega changed, newest first. Vega shows this inside the app when it updates (Settings → About → What's new).
 Add the next version's entry here before running `npm run release -- X.Y.Z`; the release is refused without one, and the entry becomes the release's notes.
 
-## 0.2.1
+## 0.2.2
 
 - Graphs and figures: the grid, axes and axis labels now fill the whole figure. Before, a figure could draw only inside a smaller square and cut off the rest.
 - Figures and sketches draw faster, and a figure keeps its view when you scroll away and back.
