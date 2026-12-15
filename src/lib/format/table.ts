@@ -13,17 +13,18 @@ import { inSourceMode } from './visibility';
  * A cell with HTML formatting (color, underline) is drawn with it but can only be edited in source mode.
  */
 
-/** Whether the caret is at the start or the end of a cell's text (collapsed), or neither. */
+/** Whether the caret is at the start or the end of a cell's content (collapsed), or neither. A formula counts as content, however it was drawn. */
 function caretAt(box: HTMLElement): 'start' | 'end' | null {
   const sel = getSelection();
   if (!sel || !sel.rangeCount || !sel.isCollapsed || !box.contains(sel.anchorNode)) return null;
   const r = sel.getRangeAt(0), probe = document.createRange();
+  const has = (range: globalThis.Range) => { const f = range.cloneContents(); return !!f.textContent || !!f.querySelector('[data-math]'); };
   probe.selectNodeContents(box);
   probe.setEnd(r.startContainer, r.startOffset);
-  if (!probe.toString()) return 'start';
+  if (!has(probe)) return 'start';
   probe.selectNodeContents(box);
   probe.setStart(r.endContainer, r.endOffset);
-  return probe.toString() ? null : 'end';
+  return has(probe) ? null : 'end';
 }
 
 /** Where to put the caret once the table has been redrawn after an edit. */
