@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-// A stand-in for the Rust side: a map of paths to text, with the same rules for renames, deletes and writes.
-const disk = new Map<string, string>();
-let legacy = '';
+import { MemoryWorkspace } from './memorydisk';
+
+// A stand-in for the Rust side: the workspace folder in memory (see memorydisk.ts), plus the pictures.
+const mem = new MemoryWorkspace();
+const disk = mem.files;
 const calls: string[] = [];
 const pruned: Record<string, string[]>[] = [];
 const images = new Map<string, Uint8Array>(); // `${dir}/${name}` -> bytes
@@ -12,15 +14,11 @@ const invokeMock = vi.fn(async (cmd: string, args?: any, opts?: any): Promise<an
     case 'prune_images': pruned.push(args.keep); return 0;
     case 'save_image': images.set(`${decodeURIComponent(opts.headers['x-dir'])}/${opts.headers['x-name']}`, args); return;
     case 'read_image': { const b = images.get(`${args.dir}/${args.name}`); if (!b) throw new Error('missing'); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); }
-    case 'read_workspace': return [...disk].map(([path, content]) => ({ path, content }));
-    case 'read_legacy': return legacy;
-    case 'finish_migration': legacy = ''; return;
-    case 'migrate_files': return args.items.map((i: any) => [i.id, `moved-${i.id}.pdf`]);
-    case 'write_workspace': {
-      for (const [from, to] of args.renames) for (const [k, v] of [...disk]) if (k.startsWith(`${from}/`)) { disk.delete(k); disk.set(`${to}/${k.slice(from.length + 1)}`, v); }
-      for (const c of args.changes) { if (c.content === null) disk.delete(c.path); else disk.set(c.path, c.content); }
-      return;
-    }
+    case 'read_workspace': return mem.read();
+    case 'read_legacy': return mem.readLegacy();
+    case 'finish_migration': return mem.finishMigration();
+    case 'migrate_files': return mem.migrateFiles(args.items);
+    case 'write_workspace': return mem.write(args.renames, args.changes);
     default: return '';
   }
 });
@@ -37,7 +35,7 @@ beforeEach(() => {
   disk.clear();
   images.clear();
   pruned.length = 0;
-  legacy = '';
+  mem.legacy = '';
   calls.length = 0;
   invokeMock.mockClear();
   history.clear();
@@ -142,7 +140,7 @@ describe('the workspace folder', () => {
   });
 
   it('moves the old single file into folders, and keeps going if it is run twice', async () => {
-    legacy = JSON.stringify({
+    mem.legacy = JSON.stringify({
       version: 6,
       subjects: [{ id: 's1', name: 'History', color: '#8ab4ff', created: 1 }],
       tasks: [{ id: 't1', title: 'Essay', due: null, done: false, created: 1, subjectId: 's1', description: '', repeat: null }, { id: 't2', title: 'Loose', due: null, done: false, created: 1, subjectId: null, description: '', repeat: null }],
@@ -158,7 +156,7 @@ describe('the workspace folder', () => {
     ]);
     expect(JSON.parse(disk.get('History/attachments.json')!)[0].name).toBe('moved-a1.pdf');
     expect(calls.indexOf('finish_migration')).toBeGreaterThan(calls.lastIndexOf('write_workspace'));
-    expect(legacy).toBe(''); // set aside only after everything was written
+    expect(mem.legacy).toBe(''); // set aside only after everything was written
     // the next launch reads the folders
     reset();
     await store.init();
@@ -167,12 +165,12 @@ describe('the workspace folder', () => {
   });
 
   it('leaves the old file alone if writing the folders fails', async () => {
-    legacy = JSON.stringify({ version: 6, subjects: [{ id: 's1', name: 'History', color: '#fff', created: 1 }], tasks: [], notes: [], folders: [], events: [], attachments: [] });
+    mem.legacy = JSON.stringify({ version: 6, subjects: [{ id: 's1', name: 'History', color: '#fff', created: 1 }], tasks: [], notes: [], folders: [], events: [], attachments: [] });
     const real = invokeMock.getMockImplementation()!;
     invokeMock.mockImplementation(async (cmd, args) => { if (cmd === 'write_workspace') throw new Error('disk full'); return real(cmd, args); });
     await store.init();
     expect(store.error).toMatch(/disk full/);
-    expect(legacy).not.toBe('');
+    expect(mem.legacy).not.toBe('');
     invokeMock.mockImplementation(real);
   });
 

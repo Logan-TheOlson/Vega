@@ -9,6 +9,7 @@ import { settingsSync } from './settingsSync.svelte';
 import { history, take } from './undo.svelte';
 import { picturesInUse } from './images';
 import { Pictures } from './pictures';
+import { tauriWorkspaceDisk as workspaceDisk } from './workspacedisk';
 import { CURRENT_VERSION, SUBJECT_COLORS, firstOccurrence, formatDue, nextOccurrence, parseData, ymd, type Attachment, type Data, type Folder, type Note, type Repeat, type Step, type Subject, type SubjectEvent, type Task } from './model';
 
 export { ymd };
@@ -60,7 +61,7 @@ class Store {
   }
 
   async #readDisk(): Promise<Files> {
-    const entries = await invoke<{ path: string; content: string }[]>('read_workspace');
+    const entries = await workspaceDisk.read();
     return new Map(entries.filter((e) => owned(e.path)).map((e) => [e.path, e.content]));
   }
 
@@ -80,7 +81,7 @@ class Store {
     this.error = '';
     try {
       const files = await this.#readDisk();
-      const legacy = files.has('vega.json') ? '' : await invoke<string>('read_legacy');
+      const legacy = files.has('vega.json') ? '' : await workspaceDisk.readLegacy();
       if (legacy.trim()) {
         // First launch since notes, dates and files moved into one folder per subject: bring the old data across.
         this.#install(parseData(legacy));
@@ -112,7 +113,7 @@ class Store {
   async useWorkspace(path: string) {
     if (!(await this.flush())) throw new Error(this.error || 'could not save first');
     await settingsSync.flush();
-    await this.#serial(() => invoke('set_workspace_location', { path }));
+    await this.#serial(() => workspaceDisk.setLocation(path));
     history.clear();
     this.pictures.clear();
     await this.init();
@@ -123,13 +124,13 @@ class Store {
   async #migrate() {
     this.#dirs = assignDirs(this.subjects, new Map());
     const items = this.attachments.filter((a) => a.kind === 'file').map((a) => ({ id: a.id, dir: this.#dirs.get(a.subjectId)!, name: a.name }));
-    for (const [id, name] of await invoke<[string, string][]>('migrate_files', { items })) {
+    for (const [id, name] of await workspaceDisk.migrateFiles(items)) {
       const a = this.attachments.find((x) => x.id === id);
       if (a) a.name = name;
     }
     this.#dirty = true;
     if (!(await this.flush())) throw new Error(this.error || 'could not write the new folders');
-    await invoke('finish_migration');
+    await workspaceDisk.finishMigration();
   }
 
   /** A plain copy of everything, in the saved shape. */
@@ -207,10 +208,7 @@ class Store {
         if (writes.length || deletes.length || renames.length) {
           // The index goes last, so a save that stops halfway never points at things that are not there.
           writes.sort(([a], [b]) => Number(a === 'vega.json') - Number(b === 'vega.json'));
-          await invoke('write_workspace', {
-            renames,
-            changes: [...deletes.map((path) => ({ path, content: null })), ...writes.map(([path, content]) => ({ path, content }))]
-          });
+          await workspaceDisk.write(renames, [...deletes.map((path) => ({ path, content: null })), ...writes.map(([path, content]) => ({ path, content }))]);
         }
         this.#disk = next;
         this.#diskDirs = dirs;
