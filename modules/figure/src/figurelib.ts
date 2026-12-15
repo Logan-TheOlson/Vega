@@ -16,7 +16,7 @@ export interface JEl {
   point1?: JEl; point2?: JEl; center?: JEl; vertices?: JEl[]; points?: { usrCoords: number[] }[];
 }
 export interface JBoard {
-  objectsList: JEl[]; canvasWidth: number; canvasHeight: number; unitX: number; unitY: number; origin: { scrCoords: number[] };
+  objectsList: JEl[]; renderer: { updateClipPathRect(w: number, h: number): void }; canvasWidth: number; canvasHeight: number; unitX: number; unitY: number; origin: { scrCoords: number[] };
   create(type: string, parents: unknown[], attrs?: object): Any;
   on(event: string, fn: (e: Any) => void): void; update(): void; removeObject(o: JEl): void;
   getBoundingBox(): number[]; setBoundingBox(box: number[], keepAspect: boolean): void; resizeContainer(w: number, h: number, a?: boolean, b?: boolean): void;

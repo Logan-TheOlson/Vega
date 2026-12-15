@@ -257,15 +257,20 @@ class FigureBoard {
     const { w, h } = this.sizes(), unit = Math.min(w, 640) / Math.max(v.x1 - v.x0, v.y1 - v.y0), cx = (v.x0 + v.x1) / 2, cy = (v.y0 + v.y1) / 2;
     return [cx - w / unit / 2, cy + h / unit / 2, cx + w / unit / 2, cy - h / unit / 2];
   }
+  /** Gives the board a size. The library draws everything through a clip the size of the board that it only updates here, so it must follow the canvas whatever else changes the canvas (see `clip`). */
+  private resize(w: number, h: number) { this.board.resizeContainer(w, h, true, true); this.clip(); }
+  /** The clip made to the size the board has now: the library also re-reads the container's size by itself (a figure first drawn before the page laid it out keeps the guessed size's clip, and the grid, axes and labels beyond it vanish). */
+  private clip() { this.board.renderer.updateClipPathRect(this.board.canvasWidth, this.board.canvasHeight); }
   private fit() {
-    if (!this.board || this.gone) return;
+    if (!this.board || this.gone || !this.dom.clientWidth) return; // (not laid out: its size would only be a guess, see `sizes`)
+    this.clip();
     const { w, h } = this.sizes();
     if (Math.abs(w - this.board.canvasWidth) < 1 && Math.abs(h - this.board.canvasHeight) < 1) return;
     this.setSize(h);
-    if (this.solid) { this.board.resizeContainer(w, h, true, true); this.board.setBoundingBox([-7 * (w / h), 7, 7 * (w / h), -7], true); this.board.update(); this.drawHeat(); return; }
+    if (this.solid) { this.resize(w, h); this.board.setBoundingBox([-7 * (w / h), 7, 7 * (w / h), -7], true); this.board.update(); this.drawHeat(); return; }
     // the scale stays; a bigger board shows more of the plane, a smaller one less
     const [x0, y1, x1, y0] = this.board.getBoundingBox(), u = this.board.unitX, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; // (it grows and shrinks about its middle)
-    this.board.resizeContainer(w, h, true, true);
+    this.resize(w, h);
     this.board.setBoundingBox([cx - w / u / 2, cy + h / u / 2, cx + w / u / 2, cy - h / u / 2], false);
   }
 
@@ -335,8 +340,9 @@ class FigureBoard {
     this.lockButton.title = this.locked ? 'Unlock the figure' : 'Lock the figure';
     this.lockButton.innerHTML = LOCK[this.locked ? 1 : 0];
     if (this.locked) board.setAttribute({ pan: { enabled: false }, zoom: { wheel: false, pinch: false } });
-    if (view.d3) { board.resizeContainer(width, height, true, true); board.setBoundingBox([-7 * asp, 7, 7 * asp, -7], true); }
-    else { board.resizeContainer(width, height, true, true); board.setBoundingBox(target, false); } // (the board may have been made before the page laid it out)
+    this.resize(width, height);
+    if (view.d3) board.setBoundingBox([-7 * asp, 7, 7 * asp, -7], true);
+    else board.setBoundingBox(target, false); // (the board may have been made before the page laid it out)
     const bb = board.getBoundingBox(), page = { ...view, x0: bb[0], y1: bb[1], x1: bb[2], y0: bb[3] }; // (where things go on the board itself)
     const solid = view.d3 ? board.create('view3d', [[-5.5, -5.5], [11, 11], [[view.x0, view.x1], [view.y0, view.y1], [view.z0, view.z1]]], look3()) : null;
     this.solid = solid;
@@ -391,7 +397,7 @@ class FigureBoard {
     const info = (this.info = () => this.list.setInfo(new Map(st.lines.map(({ i, el }) => [st.ops[i].n, describe(st.ops[i], el, made)]))));
     let pending = false;
     info();
-    board.on('update', () => { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; if (this.board === board) { info(); this.drawHeat(); } }); } }); // (as things are dragged)
+    board.on('update', () => { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; if (this.board === board) { this.clip(); info(); this.drawHeat(); } }); } }); // (as things are dragged)
     this.dom.classList.toggle('has-sliders', this.sliderDefs.length > 0);
     this.list.update(body, this.colors, plan.problems, new Map(plan.ops.map((o) => [o.n, o.kind])));
     this.paintSelection();
