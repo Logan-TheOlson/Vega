@@ -8,6 +8,7 @@ import { noteSnippets } from './snippets';
 import { richText } from '../format/live';
 import type { NoteImages } from '../format/image';
 import { focusState, touchesSelection, trackFocus } from '../format/focus';
+import { headingIsEmpty } from '../format/marks';
 import { HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/language';
 import { Compartment, EditorState, Prec, StateField, type Extension, type Range } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, WidgetType, keymap, placeholder, showTooltip, tooltips, type DecorationSet, type Tooltip, type ViewUpdate } from '@codemirror/view';
@@ -189,7 +190,8 @@ const hideMarks = ViewPlugin.fromClass(
             }
             if (!HIDDEN_MARKS.has(node.name) && !(node.name === 'CodeMark' && node.node.parent?.name === 'InlineCode')) return;
             if (math.some((m) => node.from >= m.from && node.to <= m.to)) return; // an underscore inside math is not emphasis
-            // the markers are always hidden (only math shows its source while you edit it)
+            // the markers are hidden once they have something to mark (only math shows its source while you edit it)
+            if (node.name === 'HeaderMark' && headingIsEmpty(state.doc.lineAt(node.from).text)) return;
             const end = node.name === 'HeaderMark' && state.doc.sliceString(node.to, node.to + 1) === ' ' ? node.to + 1 : node.to;
             out.push(Decoration.replace({}).range(node.from, end));
           }

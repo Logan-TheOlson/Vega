@@ -14,6 +14,8 @@ import {
   toggleSub, toggleSup, toggleUnderline, type Block, type Spec
 } from './commands';
 import { touchesSelection } from './focus';
+import { quoteMarkHides } from './marks';
+import { stepOverHidden } from './stepover';
 import { imageFiles, type NoteImages } from './image';
 import { IMAGE_SRC, splitAlt, withWidth } from '../images';
 import { bulletGlyph, letterStart, numberMark } from './listmark';
@@ -227,6 +229,8 @@ function build(view: EditorView, opts: RichTextOptions): DecorationSet {
           for (let k = state.doc.lineAt(n.from).number; k <= state.doc.lineAt(n.to).number; k++) out.push(Decoration.line({ class: 'cm-quote-line' }).range(state.doc.line(k).from));
         } else if (n.name === 'QuoteMark') {
           if (inMath(math, n.from, n.to)) return;
+          const ql = state.doc.lineAt(n.from);
+          if (!quoteMarkHides(ql.text, n.to - ql.from)) return; // (nothing to see as a quote yet)
           out.push(Decoration.replace({}).range(n.from, state.doc.sliceString(n.to, n.to + 1) === ' ' ? n.to + 1 : n.to));
         } else if (n.name === 'TableDelimiter') {
           out.push(Decoration.mark({ class: 'cm-table-pipe' }).range(n.from, n.to));
@@ -377,5 +381,5 @@ const letterLists = EditorView.inputHandler.of((view, from, to, text) => {
 });
 
 export function richText(opts: RichTextOptions): Extension[] {
-  return [letterLists, plugin(opts), openLinks, pictures(opts), Prec.high(formatKeymap(opts)), tabKeys];
+  return [letterLists, plugin(opts), openLinks, pictures(opts), Prec.high(formatKeymap(opts)), stepOverHidden, tabKeys];
 }
