@@ -205,6 +205,20 @@ pub fn manage(app: &tauri::App) -> Result<(), String> {
     Ok(())
 }
 
+/// A module's `docs.md` as text, read the same checked way the scheme serves it (empty when it has none or it changed).
+fn docs(root: &Path, reg: &Registry, id: &str) -> String {
+    let Some(e) = reg.modules.get(id) else { return String::new() };
+    match serve(root, reg, &format!("/{id}/{}/docs.md", e.version)) {
+        (200, _, body) => String::from_utf8_lossy(&body).into_owned(),
+        _ => String::new(),
+    }
+}
+
+#[tauri::command(async)]
+pub fn modules_docs(app: AppHandle, state: State<Modules>, id: String) -> String {
+    root(&app).map(|r| docs(&r, &state.0.lock().unwrap(), &id)).unwrap_or_default()
+}
+
 #[tauri::command(async)]
 pub fn modules_state(state: State<Modules>) -> Registry {
     state.0.lock().unwrap().clone()
@@ -249,6 +263,19 @@ mod tests {
         fs::write(dir.join("main.js"), main).unwrap();
         fs::create_dir_all(dir.join("sub")).unwrap();
         fs::write(dir.join("sub/helper.js"), "export const h = 1;").unwrap();
+    }
+
+    #[test]
+    fn docs_are_read_checked_and_empty_when_missing_or_changed() {
+        let (root, src) = (temp("docs"), temp("docs-src"));
+        module(&src, "demo", "1.0.0", "export const activate = () => [];");
+        fs::write(src.join("docs.md"), "# Demo\nHello").unwrap();
+        let mut reg = Registry::default();
+        install_folder(&root, &mut reg, &src).unwrap();
+        assert_eq!(docs(&root, &reg, "demo"), "# Demo\nHello");
+        assert_eq!(docs(&root, &reg, "other"), "");
+        fs::write(root.join("demo/1.0.0/docs.md"), "changed").unwrap();
+        assert_eq!(docs(&root, &reg, "demo"), "");
     }
 
     #[test]

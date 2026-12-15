@@ -4,7 +4,7 @@ import { dormantFences, type Known } from './dormant';
 import { API_VERSION, makeHost } from './host';
 import known from './known.json';
 import { knownFromIndex, updatesFor, type CheckResult, type Index } from './index';
-import { ModuleLoader, moduleUrl, type Loaded } from './loader';
+import { ModuleLoader, type Loaded } from './loader';
 
 const inApp = () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
@@ -91,11 +91,8 @@ class Modules {
   }
 
   /** A module's docs text (empty when it has none). */
-  async docs(id: string, version: string): Promise<string> {
-    try {
-      const r = await fetch(moduleUrl(id, version, 'docs.md', typeof navigator !== 'undefined' && navigator.userAgent.includes('Windows')));
-      return r.ok ? await r.text() : '';
-    } catch { return ''; }
+  async docs(id: string): Promise<string> {
+    try { return inApp() ? await invoke<string>('modules_docs', { id }) : ''; } catch { return ''; }
   }
 
   async get(id: string) {

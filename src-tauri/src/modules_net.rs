@@ -157,7 +157,9 @@ async fn download(url: &str, size: u64) -> Result<Vec<u8>, String> {
     if size > MAX_PACKAGE { return Err("The module is too large.".into()); }
     #[allow(deprecated)] // (the same provider the app's own updater uses)
     if rustls::crypto::CryptoProvider::get_default().is_none() { let _ = rustls::crypto::ring::default_provider().install_default(); }
-    let client = reqwest::Client::builder().user_agent("Vega").build().map_err(|e| e.to_string())?;
+    let client = reqwest::Client::builder().user_agent("Vega")
+        .connect_timeout(std::time::Duration::from_secs(15)).read_timeout(std::time::Duration::from_secs(30)).timeout(std::time::Duration::from_secs(600)) // (a stalled download must end, or it holds up every other module action)
+        .build().map_err(|e| e.to_string())?;
     let resp = client.get(url).send().await.map_err(|_| "Could not reach the download. Are you online?")?;
     if !resp.status().is_success() { return Err(format!("The download failed ({}).", resp.status().as_u16())); }
     if resp.content_length().is_some_and(|n| n > size) { return Err("The download is larger than the module list said.".into()); }

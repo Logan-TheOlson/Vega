@@ -52,6 +52,11 @@ export function indexEntry(manifest, bytes, sha256, signature, base) {
 /** The text that gets signed: the list and a counter that only goes up (the time, in seconds, so nothing has to be remembered). */
 export const listPayload = (modules, now = Date.now()) => JSON.stringify({ counter: Math.floor(now / 1000), modules });
 
+/** The release to put the module list in, from GitHub's list of releases (drafts included, newest first): the one tagged `tag`, or with no tag the newest that is published. */
+export function findRelease(releases, tag) {
+  return releases.find((r) => (tag ? r.tag_name === tag : !r.draft && !r.prerelease)) ?? null;
+}
+
 /** `latest.json` with the signed list in its `modules` section (everything else is left as it is). */
 export function mergeLatest(latest, signedList) {
   return { ...latest, modules: { payload: signedList.payload, signature: signedList.signature } };

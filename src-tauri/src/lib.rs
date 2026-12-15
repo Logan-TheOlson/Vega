@@ -94,6 +94,7 @@ pub fn run() {
             workspace::workspace_location, workspace::set_workspace_location, workspace::backup_workspace, workspace::read_settings, workspace::write_settings,
             read_backup, save_pre_import,
             modules_net::update_check, modules_net::modules_index, modules_net::modules_install_from_index,
+            modules::modules_docs,
             modules::modules_state, modules::modules_install_folder, modules::modules_set_enabled, modules::modules_uninstall, modules::modules_verify,
             convert::read_pdf_file, convert::slides_to_pdf, files::add_file, files::import_backup_files, files::migrate_files, files::trash_file, files::restore_file, files::open_file, files::open_subject_folder, files::open_link, images::save_image, images::read_image, images::prune_images, images::unused_images, images::open_unused_images, images::delete_unused_images
         ])

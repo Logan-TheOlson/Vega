@@ -1,14 +1,14 @@
 // Packages, signs and publishes the modules:
 //   node scripts/publish-modules.mjs pack <outDir>              packages and signs every built module, and the list (run  npm run modules  first)
 //   node scripts/publish-modules.mjs publish [<tag>]            pack, put the packages on the `modules` release, and put the list in latest.json
-//                                                               of release <tag> (default: the latest published one)
+//                                                               of release <tag> (a draft is fine; default: the latest published one)
 // The signing key is the modules key, never the app's: VEGA_MODULES_KEY (its text) and VEGA_MODULES_KEY_PASSWORD.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { indexEntry, listPayload, mergeLatest, packageName, zipFiles } from './modulepack.mjs';
+import { findRelease, indexEntry, listPayload, mergeLatest, packageName, zipFiles } from './modulepack.mjs';
 
 const REPO = 'Logan-TheOlson/Vega';
 const BASE = `https://github.com/${REPO}/releases/download/modules`;
@@ -61,13 +61,18 @@ function publish(tag) {
     try { gh('release', 'view', 'modules', '--repo', REPO); }
     catch { gh('release', 'create', 'modules', '--repo', REPO, '--title', 'Modules', '--notes', 'Module packages. Vega reads them through the module list in latest.json; nothing here needs to be downloaded by hand.', '--latest=false'); }
     gh('release', 'upload', 'modules', ...made, '--repo', REPO, '--clobber');
-    const target = tag ?? JSON.parse(gh('release', 'list', '--repo', REPO, '--exclude-drafts', '--exclude-pre-releases', '--limit', '1', '--json', 'tagName')).at(0)?.tagName;
-    if (!target) throw new Error('There is no release to put the module list in.');
+    // The release is found in the list of releases and its file handled by id, because a draft (which is what a tagged build makes)
+    // cannot be reached by its tag.
+    const target = findRelease(JSON.parse(gh('api', `repos/${REPO}/releases?per_page=50`)), tag);
+    if (!target) throw new Error(tag ? `There is no release tagged ${tag}.` : 'There is no published release to put the module list in.');
+    const old = target.assets.find((a) => a.name === 'latest.json');
+    if (!old) throw new Error(`Release ${target.tag_name} has no latest.json (is the app build finished?).`);
+    const latest = JSON.parse(gh('api', '-H', 'Accept: application/octet-stream', `repos/${REPO}/releases/assets/${old.id}`));
     const latestFile = join(work, 'latest.json');
-    gh('release', 'download', target, '--repo', REPO, '--pattern', 'latest.json', '--dir', work, '--clobber');
-    writeFileSync(latestFile, JSON.stringify(mergeLatest(JSON.parse(readFileSync(latestFile, 'utf8')), list), null, 2));
-    gh('release', 'upload', target, latestFile, '--repo', REPO, '--clobber');
-    console.log(`the module list is in ${target}/latest.json`);
+    writeFileSync(latestFile, JSON.stringify(mergeLatest(latest, list), null, 2));
+    gh('api', '--method', 'DELETE', `repos/${REPO}/releases/assets/${old.id}`);
+    gh('api', '--method', 'POST', '-H', 'Content-Type: application/json', '--input', latestFile, `https://uploads.github.com/repos/${REPO}/releases/${target.id}/assets?name=latest.json`);
+    console.log(`the module list is in ${target.tag_name}/latest.json`);
   } finally { rmSync(work, { recursive: true, force: true }); }
 }
 

@@ -1,7 +1,7 @@
 import { inflateRawSync, crc32 } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error (plain script, no types)
-import { indexEntry, listPayload, mergeLatest, packageName, zipFiles } from './modulepack.mjs';
+import { findRelease, indexEntry, listPayload, mergeLatest, packageName, zipFiles } from './modulepack.mjs';
 
 /** A small zip reader, as strict as the app's: finds the end, walks the directory, and checks sizes and checksums. */
 function unzip(buf: Buffer): Record<string, string> {
@@ -57,4 +57,11 @@ describe('the module list', () => {
     expect(merged).toEqual({ ...latest, modules: { payload: 'p', signature: 'g' } });
     expect(latest.modules.payload).toBe('old');
   });
+});
+
+describe('finding the release for the module list', () => {
+  const releases = [{ tag_name: 'v0.3.0', draft: true, prerelease: false }, { tag_name: 'v0.2.0', draft: false, prerelease: false }, { tag_name: 'v0.2.0-rc', draft: false, prerelease: true }];
+  it('finds a draft by its tag', () => expect(findRelease(releases, 'v0.3.0')?.draft).toBe(true));
+  it('with no tag takes the newest published one, not a draft or a pre-release', () => expect(findRelease(releases, undefined)?.tag_name).toBe('v0.2.0'));
+  it('says when there is none', () => { expect(findRelease(releases, 'v9')).toBeNull(); expect(findRelease([releases[0]], undefined)).toBeNull(); });
 });

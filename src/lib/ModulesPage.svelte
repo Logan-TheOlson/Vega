@@ -27,7 +27,8 @@
   let docs = $state<Record<string, string>>({});
   async function toggleOpen(m: Loaded) {
     open = open === m.id ? null : m.id;
-    if (open && docs[m.id] === undefined) docs[m.id] = await modules.docs(m.id, m.version);
+    const key = `${m.id}@${m.version}`;
+    if (open && docs[key] === undefined) docs[key] = await modules.docs(m.id);
   }
 
   // Arriving from a dormant widget's card: show that module, opened.
@@ -37,6 +38,8 @@
     const m = modules.list.find((x) => x.id === id);
     if (m && open !== id) void toggleOpen(m);
     void tick().then(() => document.getElementById(`module-${id}`)?.scrollIntoView({ block: 'center' }));
+    const t = setTimeout(() => { if (modules.focus === id) modules.focus = null; }, 3000); // (the highlight is for a moment; Settings does not keep opening here)
+    return () => clearTimeout(t);
   });
   const note = (id: string) => modules.notes[id];
 </script>
@@ -63,7 +66,7 @@
       {#if open === m.id}
         <div class="mp-detail">
           {#if m.manifest?.description}<p>{m.manifest.description}</p>{/if}
-          {#if docs[m.id]}<pre class="mp-docs">{docs[m.id]}</pre>{/if}
+          {#if docs[`${m.id}@${m.version}`]}<pre class="mp-docs">{docs[`${m.id}@${m.version}`]}</pre>{/if}
           {#if m.error}<p class="err">{m.error}</p>{/if}
           {#if newerVersion(m.id)}<p class="muted">Version {newerVersion(m.id)} comes with the next Vega update{updater.version ? ` (${updater.version})` : ''}.</p>{/if}
           {#if m.manifest}<p class="muted">Adds {m.manifest.widgets.map((w) => `the ${w.fence} widget`).join(', ')} to the Insert menu.</p>{/if}
