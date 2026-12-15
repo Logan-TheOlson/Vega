@@ -10,7 +10,7 @@
 
 {#if show}
   <aside class="update" role="status" aria-live="polite">
-    <b>{updater.status === 'ready' ? `Vega ${updater.version} is ready` : `Vega ${updater.version} is available`}</b>
+    <b>{updater.status === 'ready' ? `${updater.modulesOnly ? '' : 'Vega '}${updater.version} is ready` : `${updater.modulesOnly ? '' : 'Vega '}${updater.version} is available`}</b>
     {#if updater.status === 'downloading'}
       <div class="pbar" role="progressbar" aria-valuenow={Math.round(updater.progress * 100)} aria-valuemin="0" aria-valuemax="100"><span style:width="{Math.max(4, updater.progress * 100)}%"></span></div>
       <p class="muted">Downloading…</p>
@@ -23,7 +23,7 @@
       {#if updater.status === 'available'}<button class="primary" onclick={() => updater.download()}>Update</button>
       {:else if updater.status === 'ready'}<button class="primary" onclick={() => updater.restart()}>Restart now</button>{/if}
       {#if updater.status !== 'downloading'}<button onclick={() => updater.later()}>Later</button>{/if}
-      <button class="update-news" onclick={() => invoke('open_link', { url: `https://github.com/Logan-TheOlson/Vega/releases/tag/v${updater.version}` }).catch(() => {})}>What's new</button>
+      {#if !updater.modulesOnly}<button class="update-news" onclick={() => invoke('open_link', { url: `https://github.com/Logan-TheOlson/Vega/releases/tag/v${updater.version}` }).catch(() => {})}>What's new</button>{/if}
     </div>
   </aside>
 {/if}

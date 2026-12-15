@@ -71,7 +71,7 @@
           {#if m.manifest?.description}<p>{m.manifest.description}</p>{/if}
           {#if docs[`${m.id}@${m.version}`]}<pre class="mp-docs">{docs[`${m.id}@${m.version}`]}</pre>{/if}
           {#if m.error}<p class="err">{m.error}</p>{/if}
-          {#if newerVersion(m.id)}<p class="muted">Version {newerVersion(m.id)} comes with the next Vega update{updater.version ? ` (${updater.version})` : ''}.</p>{/if}
+          {#if newerVersion(m.id)}<p class="muted">Version {newerVersion(m.id)} comes with the next Vega update{updater.version && !updater.modulesOnly ? ` (${updater.version})` : ''}: use Update in the banner.</p>{/if}
           {#if m.manifest}<p class="muted">Adds {m.manifest.widgets.map((w) => `the ${w.fence} widget`).join(', ')} to the Insert menu.</p>{/if}
           <div class="set-actions">
             {#if m.status === 'failed' && listed(m.id)}<button onclick={() => void modules.get(m.id)} disabled={!!note(m.id)}>{note(m.id) ?? 'Reinstall'}</button>{/if}
