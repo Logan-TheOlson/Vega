@@ -4,8 +4,9 @@ import { build } from 'vite';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-/** Modules the app installs by itself on first launch. */
+/** Modules the app installs by itself on first launch. A dev build (`dev:sandbox`, `release:dev`) carries every module, so a module's own changes show up without publishing it. */
 const DEFAULT = ['sketch'];
+const ALL = process.env.VEGA_ALL_MODULES === '1' || process.env.VEGA_DEV === '1';
 const root = resolve('modules');
 const bundled = resolve('src-tauri/default-modules');
 
@@ -43,5 +44,5 @@ for (const id of readdirSync(root, { withFileTypes: true }).filter((d) => d.isDi
   for (const f of ['manifest.json', 'docs.md']) if (existsSync(join(dir, f))) cpSync(join(dir, f), join(out, f));
   const version = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')).version;
   console.log(`built ${id} ${version}`);
-  if (DEFAULT.includes(id)) cpSync(out, join(bundled, id), { recursive: true });
+  if (ALL || DEFAULT.includes(id)) cpSync(out, join(bundled, id), { recursive: true });
 }

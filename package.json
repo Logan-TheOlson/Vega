@@ -11,7 +11,7 @@
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && tsc -p modules/tsconfig.json",
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "tauri": "tauri",
-    "dev:sandbox": "tauri dev --config src-tauri/tauri.sandbox.json",
+    "dev:sandbox": "VEGA_ALL_MODULES=1 tauri dev --config src-tauri/tauri.sandbox.json",
     "test": "vitest run",
     "release:local": "bash scripts/install-local.sh",
     "release:dev": "VEGA_DEV=1 bash scripts/install-local.sh",

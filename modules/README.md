@@ -16,7 +16,8 @@ modules/<id>/
   copy. Everything else a module needs it bundles itself.
 - **Build:** `npm run modules` builds each module into `modules/<id>/dist` (what a package will hold). The default modules
   (listed in `scripts/build-modules.mjs`) are also copied to `src-tauri/default-modules/`, which the app carries and installs on
-  first launch. `npm run dev` and `npm run build` do this first.
+  first launch. `npm run dev` and `npm run build` do this first. A dev build (`dev:sandbox`, `release:dev`) carries every module, so
+  your edits show up in it: raise the module's `version` in its `manifest.json` (the app installs a carried module only when it is newer).
 - **Work on one:** edit, run `npm run modules`, then restart the app (a module is read when the app starts, or when it is
   switched off and on). Tests sit beside the source and run with `npm test`; `npm run check` also type-checks `modules/`.
 - **Rules:** no `eval`; no network; a fence belongs to one module; raise `apiVersion` only to a version the app has.
