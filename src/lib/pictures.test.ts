@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Pictures, type PictureDisk } from './pictures';
 import { bytesToBase64 } from './images';
 
@@ -62,6 +62,8 @@ describe('adding a picture', () => {
 });
 
 describe('showing a picture', () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it('gives an address for a stored picture, reading the file once', async () => {
     const src = await pictures.add('s', png, 'image/png');
     expect(await pictures.url('s', src)).toMatch(/^blob:/);
@@ -72,6 +74,15 @@ describe('showing a picture', () => {
   it('gives null for a missing picture and for a link that is not one of ours', async () => {
     expect(await pictures.url('s', 'images/0000000000000000.png')).toBeNull();
     expect(await pictures.url('s', 'https://x.test/a.png')).toBeNull();
+  });
+
+  it('gives back the addresses it handed out when cleared', async () => {
+    const revoke = vi.spyOn(URL, 'revokeObjectURL');
+    const src = await pictures.add('s', png, 'image/png');
+    const url = await pictures.url('s', src);
+    pictures.clear();
+    expect(revoke).toHaveBeenCalledWith(url);
+    revoke.mockRestore();
   });
 
   it('reads again after clear()', async () => {

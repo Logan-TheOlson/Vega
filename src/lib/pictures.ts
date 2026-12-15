@@ -110,6 +110,9 @@ export class Pictures {
     return this.d.serial(() => this.#disk.prune(keep));
   }
 
-  /** Forgets the addresses given out, for when the workspace changes. */
-  clear() { this.#urls.clear(); }
+  /** Gives back the addresses handed out, for when the workspace changes. */
+  clear() {
+    for (const url of this.#urls.values()) URL.revokeObjectURL(url);
+    this.#urls.clear();
+  }
 }
