@@ -8,6 +8,7 @@ import { noteSnippets } from './snippets';
 import { richText } from '../format/live';
 import type { NoteImages } from '../format/image';
 import { focusState, touchesSelection, trackFocus } from '../format/focus';
+import { blockNavigation } from '../format/blocknav';
 import { deletionKeys } from '../format/deletion';
 import { clipboardHandlers } from '../format/clipboard';
 import { inSourceMode, sourceMode, syntaxVisibility } from '../format/visibility';
@@ -287,6 +288,7 @@ export function noteExtensions(o: EditorOptions): Extension[] {
     moduleSlot.of(o.modules ?? []),
     dormantWidgets(o.moduleActions ?? {}),
     tableField,
+    blockNavigation,
     keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap]), // Backspace on an opening ( [ { or $ also removes its pair
     EditorView.lineWrapping,
     placeholder(o.placeholderText ?? ''),

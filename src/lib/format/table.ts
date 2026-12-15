@@ -13,6 +13,19 @@ import { inSourceMode } from './visibility';
  * A cell with HTML formatting (color, underline) is drawn with it but can only be edited in source mode.
  */
 
+/** Whether the caret is at the start or the end of a cell's text (collapsed), or neither. */
+function caretAt(box: HTMLElement): 'start' | 'end' | null {
+  const sel = getSelection();
+  if (!sel || !sel.rangeCount || !sel.isCollapsed || !box.contains(sel.anchorNode)) return null;
+  const r = sel.getRangeAt(0), probe = document.createRange();
+  probe.selectNodeContents(box);
+  probe.setEnd(r.startContainer, r.startOffset);
+  if (!probe.toString()) return 'start';
+  probe.selectNodeContents(box);
+  probe.setStart(r.endContainer, r.endOffset);
+  return probe.toString() ? null : 'end';
+}
+
 /** Where to put the caret once the table has been redrawn after an edit. */
 let pending: { from: number; row: number; col: number } | null = null;
 
@@ -96,6 +109,9 @@ class TableWidget extends WidgetType {
       const next = current();
       let { from, to } = range();
       if (next !== grid && !done) { const md = serialize(next); done = true; view.dispatch({ changes: { from, to, insert: md }, userEvent: 'input.type' }); to = from + md.length; }
+      // (a table at the very start or end of the note gets an empty line to step out to)
+      if (after && to >= view.state.doc.length) view.dispatch({ changes: { from: to, insert: '\n' } });
+      if (!after && from === 0) { view.dispatch({ changes: { from: 0, insert: '\n' } }); view.dispatch({ selection: { anchor: 0 }, scrollIntoView: true }); view.focus(); return; }
       const at = after ? Math.min(view.state.doc.length, to + 1) : Math.max(0, from - 1);
       view.dispatch({ selection: { anchor: at }, scrollIntoView: true });
       view.focus();
@@ -139,8 +155,14 @@ class TableWidget extends WidgetType {
         if (e.key === 'Enter') { e.preventDefault(); go(row + 1, col, true); }
         else if (e.key === 'Tab') { e.preventDefault(); const k = row * grid.head.length + col + (e.shiftKey ? -1 : 1), n = grid.head.length; go(Math.floor(k / n), ((k % n) + n) % n, !e.shiftKey); }
         else if (e.key === 'Escape') { e.preventDefault(); leave(true); }
-        else if (e.key === 'ArrowUp' && row === 0) { e.preventDefault(); leave(false); }
-        else if (e.key === 'ArrowDown' && row === rows - 1) { e.preventDefault(); leave(true); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); if (row === 0) leave(false); else go(row - 1, col, false); }
+        else if (e.key === 'ArrowDown') { e.preventDefault(); if (row === rows - 1) leave(true); else go(row + 1, col, false); }
+        else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.shiftKey && !mod && !e.altKey && caretAt(c) === (e.key === 'ArrowLeft' ? 'start' : 'end')) {
+          // at the edge of a cell's text, the arrow goes on to the next cell (and out of the table at its ends)
+          e.preventDefault();
+          const k = row * grid.head.length + col + (e.key === 'ArrowLeft' ? -1 : 1), n = grid.head.length;
+          if (k < 0) leave(false); else if (k >= n * rows) leave(true); else go(Math.floor(k / n), k % n, false);
+        }
       });
       return td;
     };
