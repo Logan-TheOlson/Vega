@@ -645,7 +645,7 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .note-editor .cm-content .cm-code-last.cm-fence-hidden { padding: 0; line-height: 8px; font-size: 0; }
 /* a table drawn as a table */
 .cm-table-render { margin: 6px 0; overflow-x: auto; }
-.cm-table-render table { border-collapse: collapse; min-width: 50%; font-size: .95em; }
+.cm-table-render table { border-collapse: collapse; min-width: 50%; font-size: .95em; margin: 0 auto; } /* (centered unless it fills the width) */
 .cm-table-render th, .cm-table-render td { padding: 6px 12px; border: 1px solid var(--line); text-align: left; }
 .cm-table-render th { background: rgba(var(--accent-rgb), .1); font-weight: 600; }
 .cm-table-render tbody tr:nth-child(even) td { background: rgba(var(--accent-rgb), .04); }

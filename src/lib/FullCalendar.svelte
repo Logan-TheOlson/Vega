@@ -531,6 +531,13 @@
     const r = gridEl?.querySelector<HTMLElement>(`.wk-col[data-date="${date}"]`)?.getBoundingClientRect();
     return r ? { left: r.left, right: r.right, top: r.top + (a / 60) * HOUR_PX, bottom: r.top + (b / 60) * HOUR_PX } : undefined;
   }
+  /** Whether the day (and, in the time grid, the stretch of it) a new date is being made for is still on screen. */
+  function slotShown(d: { date: string; time: string | null; endTime: string | null }): boolean {
+    if (!d.time) return true; // (a whole day: the window stays where the day cell was)
+    const a = anchorFor(d.date, toMinutes(d.time), d.endTime ? toMinutes(d.endTime) : toMinutes(d.time) + 60);
+    const clip = scrollEl?.getBoundingClientRect();
+    return !!a && !!clip && a.right > clip.left && a.left < clip.right && a.bottom > clip.top && a.top < clip.bottom;
+  }
   function colDouble(e: MouseEvent, date: string) {
     if (e.target !== e.currentTarget) return;
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -737,9 +744,10 @@
 {/if}
 
 {#if dialog && !('eventId' in dialog)}
-  <QuickDate date={dialog.date} time={dialog.time} endTime={dialog.endTime} anchor={dialog.anchor ?? middle()} closeOnScroll onclose={() => (dialog = null)} />
+  {@const slot = { date: dialog.date, time: dialog.time, endTime: dialog.endTime }}
+  <QuickDate date={dialog.date} time={dialog.time} endTime={dialog.endTime} anchor={dialog.anchor ?? middle()} stillShown={() => slotShown(slot)} onclose={() => (dialog = null)} />
 {:else if dialog}
-  <Popover anchor={dialog.anchor ?? middle()} width={340} label="Edit date" closeOnScroll onclose={() => (dialog = null)}>
+  <Popover anchor={dialog.anchor ?? middle()} width={340} label="Edit date" onclose={() => (dialog = null)}>
     <EventEditor eventId={dialog.eventId} occurrence={dialog.occurrence} proposed={dialog.proposed ?? null} onclose={() => (dialog = null)} />
   </Popover>
 {/if}
