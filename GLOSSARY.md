@@ -48,3 +48,11 @@ Something to do, with an optional due day and time. A task can repeat; completin
 
 **Project**:
 A task that is done in steps. Its steps get dates spread evenly from today to its deadline, except dates set by hand, which stay where they are.
+
+**Normal mode**:
+How a note is shown by default: no markdown syntax is ever visible. Bold, headings, links, lists, tables and code blocks look like what they are, and the data behind them (a link's address, a table's cells, a code block's language) is changed with a popover, a menu or by typing in place. Only math shows its source while you edit it.
+_Avoid_: preview, rendered view, WYSIWYG mode
+
+**Source mode**:
+The note shown as its raw markdown, every character visible and nothing drawn in its place. Turned on from the toolbar or with Ctrl+Shift+M, for the open window only; it is not saved with the note.
+_Avoid_: view code, raw mode, markdown mode (the toolbar button is labelled "View code")
