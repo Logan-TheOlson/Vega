@@ -209,7 +209,7 @@ class TableWidget extends WidgetType {
     // the menu: rows, columns, alignment, and removing the table
     const tools = wrap.appendChild(document.createElement('div'));
     tools.className = 'cm-table-tools';
-    const svg = (d: string) => `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+    const svg = (d: string) => `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
     const tool = (icon: string, title: string, run: (t: Table, row: number, col: number) => Table | null, gap = false) => {
       const b = tools.appendChild(document.createElement('button'));
       b.type = 'button'; b.innerHTML = icon; b.title = title; b.setAttribute('aria-label', title);

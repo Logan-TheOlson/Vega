@@ -129,28 +129,62 @@ class ImageWidget extends WidgetType {
 
 const LANGUAGES = ['', 'python', 'javascript', 'typescript', 'java', 'c', 'cpp', 'csharp', 'go', 'rust', 'sql', 'bash', 'html', 'css', 'json', 'yaml', 'markdown', 'latex', 'r', 'matlab'];
 
-/** The code block's language, as a menu where its opening fence was. */
+/** The code block's language, as a menu where its opening fence was. The menu is drawn here (a native one ignores the theme). */
 class LanguageWidget extends WidgetType {
   constructor(readonly lang: string) { super(); }
   eq(o: LanguageWidget) { return o.lang === this.lang; }
   toDOM(view: EditorView) {
-    const sel = document.createElement('select');
-    sel.className = 'cm-code-lang';
-    sel.setAttribute('aria-label', 'Code language');
-    for (const l of LANGUAGES.includes(this.lang) ? LANGUAGES : [...LANGUAGES, this.lang]) {
-      const o = document.createElement('option');
-      o.value = l; o.textContent = l || 'plain text';
-      sel.append(o);
-    }
-    sel.value = this.lang;
-    sel.addEventListener('mousedown', (e) => e.stopPropagation());
-    sel.addEventListener('change', () => {
-      const from = view.posAtDOM(sel), line = view.state.doc.lineAt(from);
-      const m = /^(\s*(?:`{3,}|~{3,}))\s*[^\s`]*/.exec(line.text);
-      if (m) view.dispatch({ changes: { from: line.from, to: line.from + m[0].length, insert: m[1] + sel.value }, userEvent: 'input.format' });
-      view.focus();
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'cm-code-lang';
+    btn.setAttribute('aria-label', 'Code language');
+    btn.setAttribute('aria-haspopup', 'listbox');
+    btn.textContent = this.lang || 'plain text';
+    btn.addEventListener('mousedown', (e) => { e.preventDefault(); e.stopPropagation(); });
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const open = document.querySelector('.cm-lang-menu');
+      if (open) { open.remove(); return; }
+      const menu = document.createElement('div');
+      menu.className = 'cm-lang-menu';
+      menu.setAttribute('role', 'listbox');
+      const choose = (lang: string) => {
+        close();
+        const from = view.posAtDOM(btn), line = view.state.doc.lineAt(from);
+        const m = /^(\s*(?:`{3,}|~{3,}))\s*[^\s`]*/.exec(line.text);
+        if (m) view.dispatch({ changes: { from: line.from, to: line.from + m[0].length, insert: m[1] + lang }, userEvent: 'input.format' });
+        view.focus();
+      };
+      for (const l of LANGUAGES.includes(this.lang) ? LANGUAGES : [...LANGUAGES, this.lang]) {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.setAttribute('role', 'option');
+        item.setAttribute('aria-selected', String(l === this.lang));
+        item.textContent = l || 'plain text';
+        item.addEventListener('mousedown', (ev) => ev.preventDefault());
+        item.addEventListener('click', () => choose(l));
+        menu.append(item);
+      }
+      const close = () => { menu.remove(); document.removeEventListener('pointerdown', away, true); document.removeEventListener('keydown', key, true); };
+      const away = (ev: Event) => { if (!menu.contains(ev.target as Node) && ev.target !== btn) close(); };
+      const key = (ev: KeyboardEvent) => {
+        if (ev.key === 'Escape') { ev.preventDefault(); close(); return; }
+        if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return;
+        ev.preventDefault();
+        const items = [...menu.children] as HTMLElement[], i = items.indexOf(document.activeElement as HTMLElement);
+        items[(i + (ev.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
+      };
+      document.addEventListener('pointerdown', away, true);
+      document.addEventListener('keydown', key, true);
+      document.body.append(menu);
+      const r = btn.getBoundingClientRect();
+      menu.style.left = `${Math.min(r.left, innerWidth - menu.offsetWidth - 8)}px`;
+      const room = innerHeight - r.bottom - 12;
+      menu.style.maxHeight = `${Math.max(160, Math.min(320, room))}px`;
+      menu.style.top = room >= 160 ? `${r.bottom + 4}px` : `${Math.max(8, r.top - Math.min(320, menu.scrollHeight) - 4)}px`;
+      (menu.querySelector('[aria-selected="true"]') as HTMLElement | null)?.scrollIntoView({ block: 'nearest' });
     });
-    return sel;
+    return btn;
   }
   ignoreEvent() { return true; }
 }
