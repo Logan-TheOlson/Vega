@@ -56,7 +56,7 @@ export const NODE_POLICY: Record<string, Policy> = {
 // ---------- the pure core ----------
 
 /** One run of syntax characters that does not show. `collapse` says its whole line goes with it. */
-export type Hidden = { from: number; to: number; node: string; collapse?: 'rule' | 'line' };
+export type Hidden = { from: number; to: number; node: string; collapse?: 'rule' | 'line'; /** The span the mark belongs to (an emphasis's opening and closing marks share one). */ owner?: { from: number; to: number } };
 
 const within = (math: MathRange[], from: number, to: number) => math.some((m) => from >= m.from && to <= m.to);
 
@@ -74,7 +74,8 @@ export function hiddenMarks(state: EditorState, from: number, to: number, math: 
         if (headingIsEmpty(state.doc.lineAt(n.from).text)) return; // (nothing to make a heading of yet)
         out.push({ from: n.from, to: state.doc.sliceString(n.to, n.to + 1) === ' ' ? n.to + 1 : n.to, node: name });
       } else if (name === 'EmphasisMark' || name === 'StrikethroughMark' || (name === 'CodeMark' && parent === 'InlineCode')) {
-        out.push({ from: n.from, to: n.to, node: name });
+        const o = n.node.parent;
+        out.push({ from: n.from, to: n.to, node: name, owner: o ? { from: o.from, to: o.to } : undefined });
       } else if (name === 'Escape') {
         out.push({ from: n.from, to: n.from + 1, node: name }); // the backslash; the escaped character stays
       } else if (name === 'LinkMark' && parent === 'Autolink') {

@@ -8,6 +8,8 @@ import { noteSnippets } from './snippets';
 import { richText } from '../format/live';
 import type { NoteImages } from '../format/image';
 import { focusState, touchesSelection, trackFocus } from '../format/focus';
+import { deletionKeys } from '../format/deletion';
+import { clipboardHandlers } from '../format/clipboard';
 import { inSourceMode, sourceMode, syntaxVisibility } from '../format/visibility';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { Compartment, EditorState, Prec, StateField, type Extension, type Range } from '@codemirror/state';
@@ -256,6 +258,8 @@ export function noteExtensions(o: EditorOptions): Extension[] {
     richText({ math: (state) => state.field(mathRanges), onRequestLink: o.onRequestLink ?? (() => {}), onError: o.onError ?? (() => {}), images: o.images }),
     syntaxHighlighting(markdownStyle),
     sourceMode,
+    deletionKeys((state) => state.field(mathRanges)),
+    clipboardHandlers((state) => state.field(mathRanges)),
     syntaxVisibility((state) => state.field(mathRanges)),
     moduleSlot.of(o.modules ?? []),
     dormantWidgets(o.moduleActions ?? {}),
