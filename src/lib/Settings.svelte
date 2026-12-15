@@ -3,6 +3,7 @@
   import { onMount } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { getVersion } from '@tauri-apps/api/app';
+  import { whatsNew } from './whatsnew.svelte';
   import { updater } from './update.svelte';
   import { AUTOSAVE_MINUTES } from './autosave';
   import { autosave } from './autosave.svelte';
@@ -213,7 +214,7 @@
     <h3>Vega {version && `v${version}`}</h3>
     <p class="muted set-note">A small, fast, space-themed place for your notes, tasks, dates and projects. Everything stays in plain files on your computer.</p>
     <div class="set-actions about-actions">
-      <button onclick={() => openUrl(`${REPO}/releases${version ? `/tag/v${version}` : ''}`)}>Release notes</button>
+      <button onclick={() => whatsNew.recent()}>What's new</button>
       <button onclick={() => updater.check(true)} disabled={updater.status === 'checking' || updater.status === 'downloading'}>{updater.status === 'checking' ? 'Checking…' : 'Check for updates'}</button>
       <button onclick={() => openUrl(`${REPO}/issues`)}>Report a problem</button>
     </div>

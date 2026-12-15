@@ -1,0 +1,20 @@
+# What's new
+
+What each version of Vega changed, newest first. Vega shows this inside the app when it updates (Settings → About → What's new).
+Add the next version's entry here before running `npm run release -- X.Y.Z`; the release is refused without one, and the entry becomes the release's notes.
+
+## 0.2.1
+
+- Graphs and figures: the grid, axes and axis labels now fill the whole figure. Before, a figure could draw only inside a smaller square and cut off the rest.
+- Figures and sketches draw faster, and a figure keeps its view when you scroll away and back.
+- Calendar: import and export dates and tasks as .ics files (Settings).
+- Calendar: touchpad scrolling is gentler, and the new-date window only closes when its day or time slot scrolls off screen.
+- Editor: the arrow keys step over hidden marks, and # and > stay visible until there is something to render.
+- Tables are centered, and the button on a missing-module card is readable.
+- A new version of a module now arrives like a Vega update: you are offered it at the bottom right and choose when to restart.
+- What's new shows inside Vega instead of opening a web page.
+
+## 0.2.0
+
+- Sketches and figures are now modules: separate downloads you can switch on and off under Settings → Modules.
+- A note keeps its sketches and figures even when their module is off; a card offers to get or switch on the module.

@@ -21,6 +21,8 @@ type Status = 'idle' | 'checking' | 'uptodate' | 'available' | 'downloading' | '
 class Updater {
   status = $state<Status>('idle');
   version = $state('');
+  /** The new version's release notes (the release's text), if it came with any. */
+  notes = $state('');
   progress = $state(0);
   /** What is new is only modules: the banner then names them (`version`), and updating just brings them up to date, as an app update would. */
   modulesOnly = $state(false);
@@ -60,11 +62,13 @@ class Updater {
         this.#update = null; // (the installer is fetched when you choose "Update")
         this.modulesOnly = false;
         this.version = r.app.version;
+        this.notes = r.app.notes ?? '';
         this.hidden = false;
         this.status = 'available';
       } else if (modules.updates.length) { // a newer module counts as a new version of Vega: it is offered, and installed, the same way
         this.#update = null;
         this.modulesOnly = true;
+        this.notes = '';
         this.version = modules.updates.map((e) => `${e.name} ${e.version}`).join(', ');
         this.hidden = false;
         this.status = 'available';

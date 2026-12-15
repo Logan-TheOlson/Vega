@@ -2,6 +2,14 @@
   import { onMount } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { updater } from './update.svelte';
+  import { whatsNew } from './whatsnew.svelte';
+  import { bullets } from './whatsnew';
+  /** What's new in the version on offer, from its release notes: in the app when it came with some, else on its page. */
+  function news() {
+    const items = bullets(updater.notes);
+    if (items.length) whatsNew.show(`Vega ${updater.version}`, [{ version: updater.version, items }]);
+    else invoke('open_link', { url: `https://github.com/Logan-TheOlson/Vega/releases/tag/v${updater.version}` }).catch(() => {});
+  }
 
   /** A new version, offered at the bottom right: Update downloads it, then you choose when to restart. */
   onMount(() => updater.start());
@@ -23,7 +31,7 @@
       {#if updater.status === 'available'}<button class="primary" onclick={() => updater.download()}>Update</button>
       {:else if updater.status === 'ready'}<button class="primary" onclick={() => updater.restart()}>Restart now</button>{/if}
       {#if updater.status !== 'downloading'}<button onclick={() => updater.later()}>Later</button>{/if}
-      {#if !updater.modulesOnly}<button class="update-news" onclick={() => invoke('open_link', { url: `https://github.com/Logan-TheOlson/Vega/releases/tag/v${updater.version}` }).catch(() => {})}>What's new</button>{/if}
+      {#if !updater.modulesOnly}<button class="update-news" onclick={news}>What's new</button>{/if}
     </div>
   </aside>
 {/if}

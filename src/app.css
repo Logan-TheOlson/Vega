@@ -1262,4 +1262,12 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .update-news { margin-left: auto; border: 0; background: none; color: var(--muted); }
 .update-news:hover { color: var(--accent); }
 .update-err { color: var(--danger); }
+.whatsnew { width: min(480px, 92vw); max-height: 75vh; display: flex; flex-direction: column; gap: 10px; padding: 20px 22px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); box-shadow: 0 20px 60px rgba(0, 0, 0, .25); outline: none; }
+.whatsnew h3 { margin: 0; }
+.wn-body { overflow-y: auto; font-size: .88rem; line-height: 1.5; }
+.wn-body h4 { margin: 12px 0 2px; color: var(--muted); font-size: .76rem; letter-spacing: .06em; text-transform: uppercase; }
+.wn-body h4:first-child { margin-top: 0; }
+.wn-body ul { margin: 4px 0 0; padding-left: 18px; }
+.wn-body li { margin: 3px 0; }
+.wn-actions { display: flex; align-items: center; justify-content: space-between; }
 .update-actions { display: flex; gap: 8px; margin-top: 4px; }

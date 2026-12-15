@@ -2,9 +2,11 @@
 // Then  git push --follow-tags  starts the Release workflow, which builds the installers into a draft GitHub release.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { entryFor } from './release-notes.mjs';
 
 const version = process.argv[2];
 if (!/^\d+\.\d+\.\d+$/.test(version ?? '')) { console.error('Usage: npm run release -- X.Y.Z (three numbers, like 0.2.0)'); process.exit(1); }
+if (!entryFor(readFileSync('CHANGELOG.md', 'utf8'), version)) { console.error(`Write what is new in CHANGELOG.md first: add a "## ${version}" heading with a line for each change.`); process.exit(1); }
 const git = (...a) => execFileSync('git', a, { encoding: 'utf8' }).trim();
 if (git('status', '--porcelain')) { console.error('Commit or stash your changes first.'); process.exit(1); }
 if (git('tag', '--list', `v${version}`)) { console.error(`v${version} already exists.`); process.exit(1); }
