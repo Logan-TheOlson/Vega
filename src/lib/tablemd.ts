@@ -3,7 +3,9 @@
  * (bold, italic, strikethrough, code, maths between dollar signs), which `inlineParts` splits for drawing.
  */
 export type Align = 'left' | 'center' | 'right' | null;
-export type Table = { head: string[]; align: Align[]; rows: string[][] };
+/** Sizes a person dragged: one width per column and one height per row (header first), in pixels; null is automatic. */
+export type Sizes = { cols: (number | null)[]; rows: (number | null)[] };
+export type Table = { head: string[]; align: Align[]; rows: string[][]; sizes?: Sizes };
 
 /** The cells of one row: split at pipes that are not escaped, without the empty ends a leading or trailing pipe makes. */
 export function cells(line: string): string[] {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addCol, addRow, cellMarkdown, removeCol, removeRow, serialize, setAlign, setCell } from './tableedit';
+import { parseSizes, resizeCol, resizeRow, addCol, addRow, cellMarkdown, removeCol, removeRow, serialize, setAlign, setCell } from './tableedit';
 import { parseTable } from './tablemd';
 
 const t = () => parseTable(['| a | b |', '|---|:-:|', '| 1 | 2 |', '| 3 | 4 |'])!;
@@ -29,4 +29,26 @@ describe('cellMarkdown', () => {
     expect(cellMarkdown([{ tag: 'b', kids: [{ text: ' hi ' }] }, { text: 'a|b' }, { tag: 'i', kids: [{ text: ' ' }] }])).toBe('**hi** a\\|b');
   });
   it('treats line breaks as spaces', () => { expect(cellMarkdown([{ text: 'a' }, { br: true }, { text: 'b' }])).toBe('a b'); });
+});
+
+describe('dragged sizes', () => {
+  it('writes a sizes line above the table and reads it back', () => {
+    const sized = resizeRow(resizeCol(t(), 1, 200), 2, 60);
+    const md = serialize(sized);
+    expect(md.split('\n')[0]).toBe('<!--table:|200|,,60-->'.replace('|200|', ',200|'));
+    expect(parseSizes(md.split('\n')[0])).toEqual({ cols: [null, 200], rows: [null, null, 60] });
+  });
+  it('writes no line for a table with no dragged sizes, or when they are all reset', () => {
+    expect(serialize(t()).startsWith('|')).toBe(true);
+    expect(serialize(resizeCol(resizeCol(t(), 0, 90), 0, null)).startsWith('|')).toBe(true);
+  });
+  it('keeps a minimum size', () => { expect(resizeCol(t(), 0, 3).sizes!.cols[0]).toBe(40); });
+  it('keeps sizes with their columns and rows when some are added or removed', () => {
+    const s = resizeRow(resizeCol(t(), 1, 200), 2, 60);
+    expect(addCol(s, 0).sizes!.cols).toEqual([null, null, 200]);
+    expect(removeCol(s, 0).sizes!.cols).toEqual([200]);
+    expect(addRow(s, 0).sizes!.rows).toEqual([null, null, null, 60]);
+    expect(removeRow(s, 1).sizes!.rows).toEqual([null, 60]);
+  });
+  it('ignores lines that are not a sizes line', () => { expect(parseSizes('<!--center-->')).toBe(null); });
 });

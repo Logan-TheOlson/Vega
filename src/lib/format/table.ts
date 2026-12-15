@@ -3,7 +3,7 @@ import katex from 'katex';
 import { StateField, type EditorState, type Range } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
 import { inlineParts, parseTable, type Align, type Table } from '../tablemd';
-import { addCol, addRow, cellMarkdown, removeCol, removeRow, serialize, setAlign, setCell, type CellNode } from '../tableedit';
+import { addCol, addRow, cellMarkdown, parseSizes, removeCol, removeRow, resizeCol, resizeRow, serialize, setAlign, setCell, type CellNode } from '../tableedit';
 import { scanInline, styleString, TAG_CSS } from './inline';
 import { inSourceMode } from './visibility';
 
@@ -79,7 +79,8 @@ class TableWidget extends WidgetType {
     const el = wrap.appendChild(document.createElement('table'));
     let last = { row: 0, col: 0 };
     const range = () => { const from = view.posAtDOM(wrap); return { from, to: from + this.text.length }; };
-    const cellAt = (row: number, col: number) => el.rows[row]?.cells[col] as HTMLElement | undefined;
+    const textOf = (td: HTMLElement) => td.querySelector('.cm-cell-text') as HTMLElement;
+    const cellAt = (row: number, col: number) => { const td = el.rows[row]?.cells[col] as HTMLElement | undefined; return td && textOf(td); };
 
     /** Writes `next` into the note; the caret then goes to `focus` once the table is redrawn. */
     let done = false;
@@ -104,7 +105,7 @@ class TableWidget extends WidgetType {
       let t = grid;
       for (let r = 0; r < el.rows.length; r++) {
         for (let c = 0; c < el.rows[r].cells.length; c++) {
-          const cell = el.rows[r].cells[c];
+          const cell = textOf(el.rows[r].cells[c]);
           if (cell.contentEditable !== 'true') continue;
           const md = cellMarkdown(nodesOf(cell));
           const old = r === 0 ? t.head[c] : t.rows[r - 1][c];
@@ -116,10 +117,13 @@ class TableWidget extends WidgetType {
     const rows = grid.rows.length + 1;
 
     const cell = (tag: 'th' | 'td', text: string, align: Align, row: number, col: number) => {
-      const c = document.createElement(tag);
-      if (align) c.style.textAlign = align;
+      const td = document.createElement(tag);
+      if (align) td.style.textAlign = align;
+      // the text sits in its own box, so the resize grips on the cell are not part of what is typed in
+      const c = td.appendChild(document.createElement('div'));
+      c.className = 'cm-cell-text';
       fillCell(c, text);
-      if (hasHtml(text)) { c.title = 'Formatted text: edit it in source view'; return c; }
+      if (hasHtml(text)) { td.title = 'Formatted text: edit it in source view'; return td; }
       c.contentEditable = 'true';
       c.spellcheck = true;
       c.addEventListener('focus', () => { last = { row, col }; wrap.classList.add('editing'); });
@@ -138,7 +142,7 @@ class TableWidget extends WidgetType {
         else if (e.key === 'ArrowUp' && row === 0) { e.preventDefault(); leave(false); }
         else if (e.key === 'ArrowDown' && row === rows - 1) { e.preventDefault(); leave(true); }
       });
-      return c;
+      return td;
     };
     /** Moves to a cell, adding a row when going past the last. */
     const go = (row: number, col: number, grow: boolean) => {
@@ -149,17 +153,67 @@ class TableWidget extends WidgetType {
       else commit(next, { row, col });
     };
 
+    // dragged sizes: columns by a colgroup, rows by their height
+    const sz = grid.sizes;
+    const colgroup = el.appendChild(document.createElement('colgroup'));
+    grid.head.forEach((_, i) => { const w = sz?.cols[i]; const c = colgroup.appendChild(document.createElement('col')); if (w) c.style.width = `${w}px`; });
+    const fitWidth = () => {
+      const ws = [...colgroup.children].map((c) => parseFloat((c as HTMLElement).style.width) || 0);
+      if (ws.some(Boolean)) { el.style.tableLayout = 'fixed'; el.style.width = `${ws.reduce((a, w) => a + (w || 120), 0)}px`; } else { el.style.tableLayout = ''; el.style.width = ''; }
+    };
+    fitWidth();
+    /** A drag on a grip: `apply` shows the size as it follows the pointer, `done` writes it into the note (a double-click resets it). */
+    const grip = (cls: string, title: string, start: () => number, axis: 'x' | 'y', apply: (v: number) => void, done: (v: number | null) => void) => {
+      const g = document.createElement('span');
+      g.className = `cm-tbl-grip ${cls}`;
+      g.title = title;
+      g.contentEditable = 'false';
+      g.addEventListener('mousedown', (e) => { e.preventDefault(); e.stopPropagation(); });
+      g.addEventListener('dblclick', (e) => { e.preventDefault(); e.stopPropagation(); done(null); });
+      g.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const p0 = axis === 'x' ? e.clientX : e.clientY, v0 = start();
+        let v = v0, frame = 0;
+        g.setPointerCapture(e.pointerId);
+        wrap.classList.add('resizing');
+        const show = () => { frame = 0; apply(v); };
+        const move = (m: PointerEvent) => { v = Math.max(axis === 'x' ? 40 : 24, v0 + (axis === 'x' ? m.clientX : m.clientY) - p0); if (!frame) frame = requestAnimationFrame(show); };
+        const up = () => {
+          g.removeEventListener('pointermove', move); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up);
+          cancelAnimationFrame(frame);
+          wrap.classList.remove('resizing');
+          apply(v);
+          done(Math.round(v));
+        };
+        g.addEventListener('pointermove', move); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
+      });
+      return g;
+    };
+    const colGrip = (col: number) => grip('cm-tbl-col', 'Drag to resize the column (double-click for automatic)', () => (el.rows[0].cells[col] as HTMLElement).getBoundingClientRect().width, 'x',
+      (v) => { (colgroup.children[col] as HTMLElement).style.width = `${v}px`; fitWidth(); }, (v) => commit(resizeCol(current(), col, v)));
+    const rowGrip = (row: number) => grip('cm-tbl-row', 'Drag to resize the row (double-click for automatic)', () => el.rows[row].getBoundingClientRect().height, 'y',
+      (v) => { el.rows[row].style.height = `${v}px`; }, (v) => commit(resizeRow(current(), row, v)));
+
     const head = el.createTHead().insertRow();
-    grid.head.forEach((h, i) => head.append(cell('th', h, grid.align[i], 0, i)));
+    grid.head.forEach((h, i) => { const c = cell('th', h, grid.align[i], 0, i); c.append(colGrip(i)); head.append(c); });
+    if (sz?.rows[0]) head.style.height = `${sz.rows[0]}px`;
     const body = el.createTBody();
-    grid.rows.forEach((r, j) => { const tr = body.insertRow(); r.forEach((c, i) => tr.append(cell('td', c, grid.align[i], j + 1, i))); });
+    grid.rows.forEach((r, j) => {
+      const tr = body.insertRow();
+      r.forEach((c, i) => tr.append(cell('td', c, grid.align[i], j + 1, i)));
+      if (sz?.rows[j + 1]) tr.style.height = `${sz.rows[j + 1]}px`;
+    });
+    // a row's grip sits on the bottom edge of its first cell, and the header's too
+    for (let r = 0; r < el.rows.length; r++) el.rows[r].cells[0].append(rowGrip(r));
 
     // the menu: rows, columns, alignment, and removing the table
     const tools = wrap.appendChild(document.createElement('div'));
     tools.className = 'cm-table-tools';
-    const tool = (label: string, title: string, run: (t: Table, row: number, col: number) => Table | null) => {
+    const svg = (d: string) => `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+    const tool = (icon: string, title: string, run: (t: Table, row: number, col: number) => Table | null, gap = false) => {
       const b = tools.appendChild(document.createElement('button'));
-      b.type = 'button'; b.textContent = label; b.title = title; b.setAttribute('aria-label', title);
+      b.type = 'button'; b.innerHTML = icon; b.title = title; b.setAttribute('aria-label', title);
+      if (gap) b.className = 'gap';
       b.addEventListener('mousedown', (e) => e.preventDefault()); // (keeps the caret in its cell)
       b.addEventListener('click', () => {
         const t = current(), { row, col } = last;
@@ -168,14 +222,14 @@ class TableWidget extends WidgetType {
         else { const { from, to } = range(); view.dispatch({ changes: { from, to: Math.min(view.state.doc.length, to + 1) }, userEvent: 'delete' }); }
       });
     };
-    tool('+ row', 'Add a row below', (t, r) => addRow(t, r));
-    tool('+ col', 'Add a column after', (t, _r, c) => addCol(t, c + 1));
-    tool('− row', 'Remove this row', (t, r) => removeRow(t, r));
-    tool('− col', 'Remove this column', (t, _r, c) => removeCol(t, c));
-    tool('⇤', 'Align left', (t, _r, c) => setAlign(t, c, 'left'));
-    tool('↔', 'Center', (t, _r, c) => setAlign(t, c, 'center'));
-    tool('⇥', 'Align right', (t, _r, c) => setAlign(t, c, 'right'));
-    tool('✕', 'Delete the table', () => null);
+    tool(svg('M4 6h16M4 12h10M4 18h16M19 9v6M16 12h6'), 'Add a row below', (t, r) => addRow(t, r));
+    tool(svg('M4 6h16M4 12h10M4 18h16M16 12h6'), 'Remove this row', (t, r) => removeRow(t, r));
+    tool(svg('M6 4v16M12 4v10M18 4v16M9 19h6M12 16v6'), 'Add a column after', (t, _r, c) => addCol(t, c + 1), true);
+    tool(svg('M6 4v16M12 4v10M18 4v16M9 19h6'), 'Remove this column', (t, _r, c) => removeCol(t, c));
+    tool(svg('M4 6h16M4 10h10M4 14h16M4 18h10'), 'Align left', (t, _r, c) => setAlign(t, c, 'left'), true);
+    tool(svg('M4 6h16M7 10h10M4 14h16M7 18h10'), 'Center', (t, _r, c) => setAlign(t, c, 'center'));
+    tool(svg('M4 6h16M10 10h10M4 14h16M10 18h10'), 'Align right', (t, _r, c) => setAlign(t, c, 'right'));
+    tool(svg('M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13'), 'Delete the table', () => null, true);
 
     const want = pending;
     if (want) {
@@ -199,8 +253,11 @@ const build = (state: EditorState): DecorationSet => {
   syntaxTree(state).iterate({
     enter: (n) => {
       if (n.name !== 'Table') return;
-      const text = state.sliceDoc(n.from, n.to), table = parseTable(text.split('\n'));
-      if (table) out.push(Decoration.replace({ widget: new TableWidget(text, table), block: true }).range(n.from, n.to));
+      // a comment line right above holds the sizes that were dragged; it belongs to the table
+      const above = n.from > 0 ? state.doc.lineAt(n.from - 1) : null, sizes = above ? parseSizes(above.text) : null;
+      const from = sizes && above ? above.from : n.from;
+      const lines = state.sliceDoc(from, n.to).split('\n'), table = parseTable(sizes ? lines.slice(1) : lines);
+      if (table) out.push(Decoration.replace({ widget: new TableWidget(lines.join('\n'), sizes ? { ...table, sizes } : table), block: true }).range(from, n.to));
       return false;
     }
   });
