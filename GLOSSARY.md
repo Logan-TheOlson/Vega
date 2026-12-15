@@ -35,3 +35,6 @@ The changes made this session that can still be reversed, newest first. Ctrl+Z, 
 **Picture**:
 An image placed in a note. It is kept in its subject's hidden folder and named after its content, so the same picture added twice is stored once. A picture no note uses any more is moved to the Unused images folder.
 _Avoid_: image (the older word in code and in some settings text for the same thing)
+
+**Workspace**:
+The folder that holds all of someone's subjects, notes and files, which they can switch to another folder in Settings. Vega reads it at launch and keeps it up to date as they work.
