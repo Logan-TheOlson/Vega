@@ -28,6 +28,8 @@ export function fromMinutes(m: number): string {
   return `${String(Math.floor(c / 60)).padStart(2, '0')}:${String(c % 60).padStart(2, '0')}`;
 }
 export const snap = (m: number, step = STEP_MIN) => Math.round(m / step) * step;
+/** The time a stretch ending at minute `m` ends: the last minute of the day rather than midnight. */
+export const endOf = (m: number) => (m >= 24 * 60 ? '23:59' : fromMinutes(m));
 
 /** Where a timed date sits in its day, in minutes (end is capped at midnight). Null for an all-day date. */
 export function eventSpan(ev: Pick<SubjectEvent, 'time' | 'endTime'>): { start: number; end: number } | null {
