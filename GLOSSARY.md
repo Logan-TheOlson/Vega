@@ -28,3 +28,6 @@ A widget in a note whose module is not installed or not enabled. Its text is hid
 
 **Host**:
 The part of Vega a module talks to: everything the app offers modules, in one place. Modules cannot reach the app any other way.
+
+**Undo history**:
+The changes made this session that can still be reversed, newest first. Ctrl+Z, or the Undo on a message, reverses the newest. It is emptied when the workspace changes and is not kept after Vega closes.

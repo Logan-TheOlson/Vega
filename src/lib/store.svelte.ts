@@ -6,6 +6,7 @@ import { spreadSteps } from './project';
 import { applyScope, type Draft, type Scope } from './eventedit';
 import { applyRenames, assignDirs, diffTree, fromTree, owned, renamesFor, sameTree, toTree, uniqueAttachmentNames, type Files } from './workspace';
 import { settingsSync } from './settingsSync.svelte';
+import { take } from './undo.svelte';
 import { IMAGE_SRC, externalize, imageName, imageNames, inline } from './images';
 import { CURRENT_VERSION, SUBJECT_COLORS, firstOccurrence, formatDue, nextOccurrence, parseData, ymd, type Attachment, type Data, type Folder, type Note, type Repeat, type Step, type Subject, type SubjectEvent, type Task } from './model';
 
@@ -444,43 +445,38 @@ class Store {
    * its dates, files and links always go with it (files are moved to the trash, so Undo brings everything back).
    */
   removeSubject(id: string, withContents = false) {
-    const index = this.subjects.findIndex((s) => s.id === id);
-    if (index < 0 || id === MISC_ID) return;
-    const removed = $state.snapshot(this.subjects[index]) as Subject;
+    const subject = this.subjects.find((s) => s.id === id);
+    if (!subject || id === MISC_ID) return;
     const tasks = this.tasks.filter((t) => t.subjectId === id).map((t) => t.id);
     const notes = this.notes.filter((n) => n.subjectId === id).map((n) => n.id);
     const folders = this.folders.filter((f) => f.subjectId === id).map((f) => f.id);
-    const events = $state.snapshot(this.events.filter((e) => e.subjectId === id)) as SubjectEvent[];
-    const attachments = $state.snapshot(this.attachments.filter((a) => a.subjectId === id)) as Attachment[];
     const dir = this.#dirFor(id);
+    const inSubject = (x: { subjectId: string | null }) => x.subjectId === id;
 
-    const gone = withContents ? ($state.snapshot({ tasks: this.tasks.filter((t) => t.subjectId === id), notes: this.notes.filter((n) => n.subjectId === id), folders: this.folders.filter((f) => f.subjectId === id) }) as { tasks: Task[]; notes: Note[]; folders: Folder[] }) : null;
-    if (gone) {
-      this.tasks = this.tasks.filter((t) => t.subjectId !== id);
-      this.notes = this.notes.filter((n) => n.subjectId !== id);
-      this.folders = this.folders.filter((f) => f.subjectId !== id);
-    } else {
-      for (const t of this.tasks) if (t.subjectId === id) t.subjectId = null;
-      for (const n of this.notes) if (n.subjectId === id) n.subjectId = null;
-      for (const f of this.folders) if (f.subjectId === id) f.subjectId = null;
+    const contents = withContents ? [take(() => this.tasks, inSubject), take(() => this.notes, inSubject), take(() => this.folders, inSubject)] : [];
+    if (!withContents) {
+      for (const t of this.tasks) if (inSubject(t)) t.subjectId = null;
+      for (const n of this.notes) if (inSubject(n)) n.subjectId = null;
+      for (const f of this.folders) if (inSubject(f)) f.subjectId = null;
     }
-    this.events = this.events.filter((e) => e.subjectId !== id);
-    this.attachments = this.attachments.filter((a) => a.subjectId !== id);
-    this.subjects = this.subjects.filter((s) => s.id !== id);
-    for (const a of attachments) if (a.kind === 'file') this.#fileCall('trash_file', dir, a.name);
+    const events = take(() => this.events, inSubject);
+    const attachments = take(() => this.attachments, inSubject);
+    const files = attachments.items.filter((a) => a.kind === 'file');
+    const goneSubject = take(() => this.subjects, (s) => s.id === id);
+    for (const a of files) this.#fileCall('trash_file', dir, a.name);
     this.save();
 
-    this.showToast(`Subject “${removed.name}” deleted`, {
+    this.showToast(`Subject “${subject.name}” deleted`, {
       label: 'Undo',
       run: () => {
-        this.subjects.splice(Math.min(index, this.subjects.length), 0, removed);
-        if (gone) { this.tasks.push(...gone.tasks); this.notes.push(...gone.notes); this.folders.push(...gone.folders); }
-        for (const t of this.tasks) if (tasks.includes(t.id) && t.subjectId === MISC_ID) t.subjectId = removed.id;
-        for (const n of this.notes) if (notes.includes(n.id) && n.subjectId === MISC_ID) n.subjectId = removed.id;
-        for (const f of this.folders) if (folders.includes(f.id) && f.subjectId === MISC_ID) f.subjectId = removed.id;
-        this.events.push(...events);
-        this.attachments.push(...attachments);
-        for (const a of attachments) if (a.kind === 'file') this.#fileCall('restore_file', dir, a.name);
+        goneSubject.restore();
+        for (const c of contents) c.restore();
+        for (const t of this.tasks) if (tasks.includes(t.id) && t.subjectId === MISC_ID) t.subjectId = id;
+        for (const n of this.notes) if (notes.includes(n.id) && n.subjectId === MISC_ID) n.subjectId = id;
+        for (const f of this.folders) if (folders.includes(f.id) && f.subjectId === MISC_ID) f.subjectId = id;
+        events.restore();
+        attachments.restore();
+        for (const a of files) this.#fileCall('restore_file', dir, a.name);
         this.save();
       }
     });
@@ -516,12 +512,10 @@ class Store {
   /** Call after editing an event's fields in place. */
   touchEvent() { this.save(); }
   removeEvent(id: string) {
-    const index = this.events.findIndex((e) => e.id === id);
-    if (index < 0) return;
-    const removed = $state.snapshot(this.events[index]) as SubjectEvent;
-    this.events.splice(index, 1);
+    const gone = take(() => this.events, (e) => e.id === id);
+    if (!gone.items.length) return;
     this.save();
-    this.showToast('Date deleted', { label: 'Undo', run: () => { this.events.splice(Math.min(index, this.events.length), 0, removed); this.save(); } });
+    this.showToast('Date deleted', { label: 'Undo', run: () => { gone.restore(); this.save(); } });
   }
 
   // ---- Files and links ----
@@ -592,17 +586,17 @@ class Store {
   }
 
   removeAttachment(id: string) {
-    const index = this.attachments.findIndex((a) => a.id === id);
-    if (index < 0) return;
-    const removed = $state.snapshot(this.attachments[index]) as Attachment;
-    const dir = this.#dirFor(removed.subjectId);
-    this.attachments.splice(index, 1);
+    const found = this.attachments.find((a) => a.id === id);
+    if (!found) return;
+    const dir = this.#dirFor(found.subjectId);
+    const gone = take(() => this.attachments, (a) => a.id === id);
+    const removed = gone.items[0];
     if (removed.kind === 'file') this.#fileCall('trash_file', dir, removed.name);
     this.save();
     this.showToast(removed.kind === 'file' ? 'File removed' : 'Link removed', {
       label: 'Undo',
       run: () => {
-        this.attachments.splice(Math.min(index, this.attachments.length), 0, removed);
+        gone.restore();
         if (removed.kind === 'file') this.#fileCall('restore_file', dir, removed.name);
         this.save();
       }
@@ -703,23 +697,16 @@ class Store {
     if (id && this.tasks.some((x) => x.id === id && !x.done)) this.tasks = this.tasks.filter((x) => x.id !== id);
   }
   removeTask(id: string) {
-    const index = this.tasks.findIndex((t) => t.id === id);
-    if (index < 0) return;
-    const removed = $state.snapshot(this.tasks[index]) as Task;
-    this.tasks.splice(index, 1);
+    const gone = take(() => this.tasks, (t) => t.id === id);
+    if (!gone.items.length) return;
     this.save();
-    this.showToast('Task deleted', { label: 'Undo', run: () => { this.tasks.splice(Math.min(index, this.tasks.length), 0, removed); this.save(); } });
+    this.showToast('Task deleted', { label: 'Undo', run: () => { gone.restore(); this.save(); } });
   }
   clearDone() {
-    const removed = this.tasks.map((t, i) => ({ t: $state.snapshot(t) as Task, i })).filter((x) => x.t.done);
-    if (!removed.length) return;
-    this.tasks = this.tasks.filter((t) => !t.done);
+    const gone = take(() => this.tasks, (t) => t.done);
+    if (!gone.items.length) return;
     this.save();
-    // Re-insert in original order so every task returns to its old position.
-    this.showToast(`${plural(removed.length, 'completed task')} cleared`, {
-      label: 'Undo',
-      run: () => { for (const { t, i } of removed) this.tasks.splice(Math.min(i, this.tasks.length), 0, t); this.save(); }
-    });
+    this.showToast(`${plural(gone.items.length, 'completed task')} cleared`, { label: 'Undo', run: () => { gone.restore(); this.save(); } });
   }
 
   /** A new note at the top of a subject (null = Unfiled), or inside a folder (which decides its subject). */
@@ -739,12 +726,10 @@ class Store {
   /** Set from the Saving setting: note edits are saved after a short pause (otherwise on close and at an interval). */
   saveNotesAtOnce = true;
   removeNote(id: string) {
-    const index = this.notes.findIndex((n) => n.id === id);
-    if (index < 0) return;
-    const removed = $state.snapshot(this.notes[index]) as Note;
-    this.notes.splice(index, 1);
+    const gone = take(() => this.notes, (n) => n.id === id);
+    if (!gone.items.length) return;
     this.save();
-    this.showToast('Note deleted', { label: 'Undo', run: () => { this.notes.splice(Math.min(index, this.notes.length), 0, removed); this.save(); } });
+    this.showToast('Note deleted', { label: 'Undo', run: () => { gone.restore(); this.save(); } });
   }
 
   // ---- Note folders ----
@@ -788,17 +773,16 @@ class Store {
   removeFolder(id: string) {
     const { folders, notes } = this.folderContents(id);
     if (!folders.length) return;
-    const gone = $state.snapshot({ folders, notes }) as { folders: Folder[]; notes: Note[] };
     const folderIds = new Set(folders.map((f) => f.id));
     const noteIds = new Set(notes.map((n) => n.id));
     const name = this.folder(id)!.name;
-    this.folders = this.folders.filter((f) => !folderIds.has(f.id));
-    this.notes = this.notes.filter((n) => !noteIds.has(n.id));
+    const goneFolders = take(() => this.folders, (f) => folderIds.has(f.id));
+    const goneNotes = take(() => this.notes, (n) => noteIds.has(n.id));
     this.save();
     const what = notes.length ? ` and ${plural(notes.length, 'note')}` : '';
     this.showToast(`Folder “${name}”${what} deleted`, {
       label: 'Undo',
-      run: () => { this.folders.push(...gone.folders); this.notes.push(...gone.notes); this.save(); }
+      run: () => { goneFolders.restore(); goneNotes.restore(); this.save(); }
     });
   }
 }
