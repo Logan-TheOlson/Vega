@@ -38,7 +38,7 @@ A **spec and a working build** of a module system for note widgets. `sketch` (dr
 
 ## Not yet specified
 
-- Windows and macOS: waiting for you to run [the checklist](checklist-windows-macos.md) (it starts with the first real release). Anything that differs becomes a fix in the loader, scheme or bundling.
+- Windows and macOS: Linux is proven end to end on the published v0.2.0 (update, Get Figure, graphs render). Waiting for you to run [the checklist](checklist-windows-macos.md) (it starts with the first real release). Anything that differs becomes a fix in the loader, scheme or bundling.
 
 - Further widgets beyond sketch and figure (tables, ink, images, PDF/slides) become modules later; each needs its own look at what it shares with core.
 - Whether a module's own format changes need a migration story (module version vs. note text).
