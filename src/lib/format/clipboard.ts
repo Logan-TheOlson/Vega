@@ -5,7 +5,7 @@
 import { EditorView } from '@codemirror/view';
 import type { EditorState } from '@codemirror/state';
 import type { MathRange } from '../latex/mathmode';
-import { hiddenMarks, inSourceMode, type Hidden } from './visibility';
+import { headingBeingEdited, hiddenMarks, inSourceMode, type Hidden } from './visibility';
 
 let lastPlain = '';
 
@@ -29,7 +29,7 @@ export function copyOf(state: EditorState, math: MathRange[]): { plain: string; 
   const r = state.selection.main;
   if (r.empty) return null;
   const raw = state.sliceDoc(r.from, r.to);
-  const plain = renderedText(raw, r.from, hiddenMarks(state, r.from, r.to, math));
+  const plain = renderedText(raw, r.from, hiddenMarks(state, r.from, r.to, math, headingBeingEdited(state)));
   return plain === raw ? null : { plain, raw };
 }
 

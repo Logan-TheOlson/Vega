@@ -8,9 +8,9 @@ import { setSourceMode, sourceMode } from './visibility';
 const make = (doc: string, from: number, to: number) => EditorState.create({ doc, selection: EditorSelection.range(from, to), extensions: [markdown({ extensions: GFM }), sourceMode] });
 
 describe('copy', () => {
-  it('copies what you see, with the markdown kept for pasting back', () => {
+  it('copies what you see (a heading being edited shows its #), with the markdown kept for pasting back', () => {
     const c = copyOf(make('# Hi **there** `x`', 0, 18), []);
-    expect(c).toEqual({ plain: 'Hi there x', raw: '# Hi **there** `x`' });
+    expect(c).toEqual({ plain: '# Hi there x', raw: '# Hi **there** `x`' });
   });
   it('has nothing to change in plain text', () => { expect(copyOf(make('plain text', 0, 5), [])).toBe(null); });
   it('copies a part of a mark pair cleanly', () => { expect(copyOf(make('a **bold** b', 5, 12), [])?.plain).toBe('old b'); });

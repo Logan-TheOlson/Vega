@@ -8,7 +8,7 @@ import { Prec, findClusterBreak, type EditorState, type TransactionSpec } from '
 import { EditorView, keymap } from '@codemirror/view';
 import type { MathRange } from '../latex/mathmode';
 import { blockOf, indentList, setBlock } from './commands';
-import { hiddenMarks, inSourceMode, type Hidden } from './visibility';
+import { headingBeingEdited, hiddenMarks, inSourceMode, type Hidden } from './visibility';
 
 /** The edit a Backspace (or Delete, if `forward`) at `head` makes, or null to leave it to the default. `hidden` are the marks hidden near `head`. */
 export function deletion(state: EditorState, head: number, hidden: Hidden[], forward: boolean): TransactionSpec | null {
@@ -67,7 +67,7 @@ export function deletionKeys(math: (state: EditorState) => MathRange[]) {
     const r = state.selection.main;
     if (inSourceMode(state) || state.selection.ranges.length > 1 || !r.empty) return false;
     const line = state.doc.lineAt(r.head);
-    const near = hiddenMarks(state, Math.max(0, line.from - 1), Math.min(state.doc.length, line.to + 1), math(state));
+    const near = hiddenMarks(state, Math.max(0, line.from - 1), Math.min(state.doc.length, line.to + 1), math(state), headingBeingEdited(state));
     const spec = (!forward && blockStart(state)) || deletion(state, r.head, near, forward);
     if (!spec) return false;
     view.dispatch(spec);

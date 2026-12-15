@@ -82,3 +82,13 @@ describe('source mode', () => {
     expect(inSourceMode(s)).toBe(false);
   });
 });
+
+describe('the heading being edited', () => {
+  it('keeps its # showing while its line is being edited, and hides the others', () => {
+    const state = make('# One\n## Two');
+    const on = (line: number) => (pos: number) => state.doc.lineAt(pos).number === line;
+    expect(hiddenMarks(state, 0, state.doc.length, [], on(1)).map((h) => state.sliceDoc(h.from, h.to))).toEqual(['## ']);
+    expect(hiddenMarks(state, 0, state.doc.length, [], on(2)).map((h) => state.sliceDoc(h.from, h.to))).toEqual(['# ']);
+    expect(hiddenMarks(state, 0, state.doc.length, [])).toHaveLength(2);
+  });
+});

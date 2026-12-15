@@ -1,8 +1,8 @@
 /**
  * Which markdown syntax shows in a note. One module owns the answer.
  *
- * Normal mode: syntax is never visible. The only reveal-on-cursor exception is math (LaTeX is not markdown); see
- * docs/adr/0001-syntax-visibility.md.
+ * Normal mode: syntax is never visible. The only reveal-on-cursor exceptions are math (LaTeX is not markdown) and the
+ * `#`s of the heading line the cursor is on; see docs/adr/0001-syntax-visibility.md.
  * Source mode: the whole note is raw; nothing is hidden or drawn.
  *
  * The pure core is `hiddenMarks(state, from, to, math)`; the plugin, the arrow keys, Backspace and copy are built on it.
@@ -11,6 +11,7 @@ import { syntaxTree } from '@codemirror/language';
 import { StateEffect, StateField, type EditorState, type Range } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import type { MathRange } from '../latex/mathmode';
+import { touchesSelection } from './focus';
 import { headingIsEmpty } from './marks';
 
 // ---------- mode ----------
@@ -60,8 +61,17 @@ export type Hidden = { from: number; to: number; node: string; collapse?: 'rule'
 
 const within = (math: MathRange[], from: number, to: number) => math.some((m) => from >= m.from && to <= m.to);
 
-/** The marks hidden in [from, to] in normal mode (headings, emphasis, strike, inline code, escapes, autolink brackets, rules). */
-export function hiddenMarks(state: EditorState, from: number, to: number, math: MathRange[]): Hidden[] {
+/**
+ * The second reveal-on-cursor exception: a heading's `#`s show while the cursor (or a selection) is anywhere on its line,
+ * so the level can be seen and changed. Pass this as `hiddenMarks`'s last argument wherever the marks are looked at.
+ */
+export const headingBeingEdited = (state: EditorState) => (from: number) => {
+  const line = state.doc.lineAt(from);
+  return touchesSelection(state, line.from, line.to);
+};
+
+/** The marks hidden in [from, to] in normal mode (headings, emphasis, strike, inline code, escapes, autolink brackets, rules). `editing(pos)` says a heading line is being edited, so its marks stay. */
+export function hiddenMarks(state: EditorState, from: number, to: number, math: MathRange[], editing: (pos: number) => boolean = () => false): Hidden[] {
   const out: Hidden[] = [];
   syntaxTree(state).iterate({
     from, to,
@@ -71,7 +81,7 @@ export function hiddenMarks(state: EditorState, from: number, to: number, math: 
       if (name === 'HorizontalRule') { out.push({ from: n.from, to: n.to, node: name, collapse: 'rule' }); return false; }
       if (name === 'HeaderMark') {
         if (parent.startsWith('Setext')) { out.push({ from: n.from, to: n.to, node: name, collapse: 'line' }); return; }
-        if (headingIsEmpty(state.doc.lineAt(n.from).text)) return; // (nothing to make a heading of yet)
+        if (headingIsEmpty(state.doc.lineAt(n.from).text) || editing(n.from)) return; // (nothing to make a heading of yet; or its line is being edited)
         out.push({ from: n.from, to: state.doc.sliceString(n.to, n.to + 1) === ' ' ? n.to + 1 : n.to, node: name });
       } else if (name === 'EmphasisMark' || name === 'StrikethroughMark' || (name === 'CodeMark' && parent === 'InlineCode')) {
         const o = n.node.parent;
@@ -111,13 +121,13 @@ export const syntaxVisibility = (math: (state: EditorState) => MathRange[]) => V
       const modeChanged = u.transactions.some((t) => t.effects.some((e) => e.is(setSourceMode)));
       // While a composition (IME) is open, rebuilding could interrupt it: the old marks just follow the edit, and it is redone when it ends.
       if (u.view.composing && !modeChanged) { this.decorations = this.decorations.map(u.changes); return; }
-      if (u.docChanged || u.viewportChanged || modeChanged ) this.decorations = this.build(u.view);
+      if (u.docChanged || u.viewportChanged || modeChanged || u.selectionSet || u.focusChanged) this.decorations = this.build(u.view);
     }
     build(view: EditorView): DecorationSet {
       const { state } = view;
       if (inSourceMode(state)) return Decoration.none;
       const out: Range<Decoration>[] = [];
-      for (const { from, to } of view.visibleRanges) out.push(...markDecorations(hiddenMarks(state, from, to, math(state)), state));
+      for (const { from, to } of view.visibleRanges) out.push(...markDecorations(hiddenMarks(state, from, to, math(state), headingBeingEdited(state)), state));
       return Decoration.set(out, true);
     }
   },
