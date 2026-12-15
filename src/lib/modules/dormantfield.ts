@@ -1,6 +1,7 @@
 import { Facet, StateEffect, StateField, type EditorState, type Extension, type Range } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
 import { el } from '../format/dom';
+import { inSourceMode } from '../format/visibility';
 import { findFenced, STATE_ACTION, STATE_TEXT, type Dormant } from './dormant';
 
 /** What the card's buttons do; one that is missing leaves its button off. */
@@ -45,6 +46,7 @@ class Card extends WidgetType {
 const actionsFacet = Facet.define<DormantActions, DormantActions>({ combine: (v) => v[0] ?? {} });
 
 function build(state: EditorState): DecorationSet {
+  if (inSourceMode(state)) return Decoration.none; // (source mode: the text shows)
   const info = state.field(infoField), actions = state.facet(actionsFacet);
   const out: Range<Decoration>[] = [];
   for (const b of findFenced(state.doc.toString(), new Set(info.dormant.keys()))) {
@@ -71,7 +73,7 @@ const infoField = StateField.define<Info>({
 /** The cards (and, where the text is shown, the bars above it) as the editor draws them. */
 export const dormantDecorations = StateField.define<DecorationSet>({
   create: build,
-  update: (set, tr) => (tr.docChanged || tr.effects.some((e) => e.is(setDormant) || e.is(toggleText)) ? build(tr.state) : set),
+  update: (set, tr) => (tr.docChanged || inSourceMode(tr.state) !== inSourceMode(tr.startState) || tr.effects.some((e) => e.is(setDormant) || e.is(toggleText)) ? build(tr.state) : set),
   provide: (f) => [EditorView.decorations.from(f), EditorView.atomicRanges.of((view) => view.state.field(f).update({ filter: (_a, _b, d) => !d.spec.widget?.shown }))]
 });
 

@@ -28,6 +28,7 @@ describe('what a module is handed', () => {
       katex: { renderToString: 'function' },
       pinch: { addTarget: 'function' },
       scroll: { owns: 'function', registerOwner: 'function' },
+      source: { active: 'function', field: 'object' },
       snippets: { current: 'function', find: 'function' },
       strokes: { COLOR: 'object', bounds: 'function', cleanStroke: 'function', distToSegment: 'function', round1: 'function', simplify: 'function', strokePath: 'function', touches: 'function' }
     });

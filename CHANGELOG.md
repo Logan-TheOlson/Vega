@@ -6,6 +6,8 @@ Add the next version's entry here before running `npm run release -- X.Y.Z`; the
 ## 0.2.3
 
 - Graphs and figures no longer freeze scrolling as they appear: they are drawn one at a time, once you stop scrolling, and the graph library loads as the note opens.
+- Notes no longer show any markdown symbols (`**`, `#`, link addresses, code fences). Links, tables and code blocks are edited with a popover, a menu or in place. The new "View code" button (Ctrl+Shift+M) shows the note as raw text, including figures and sketches.
+- Backspace and Delete next to bold, italic and other formatting now remove what you can see, and never leave a stray mark behind. Copying gives the text without symbols.
 
 ## 0.2.2
 

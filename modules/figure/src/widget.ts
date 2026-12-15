@@ -538,6 +538,7 @@ const editingIn = (state: EditorState, from: number, to: number) =>
 let preloaded = false;
 const build = (state: EditorState): DecorationSet => {
   const out: Range<Decoration>[] = [];
+  if (host.source?.active(state)) return Decoration.none; // (source mode: the text shows)
   const found = findFigures(state.doc.toString());
   if (found.length && !preloaded) { preloaded = true; drawWhenQuiet(() => { loadLibrary().catch(() => { preloaded = false; }); }); } // (the library is loaded as the note opens, not when the first figure scrolls into view)
   for (const f of found) {
@@ -548,6 +549,6 @@ const build = (state: EditorState): DecorationSet => {
 };
 export const figureField = StateField.define<DecorationSet>({
   create: build,
-  update: (set, tr) => (tr.docChanged || tr.selection || tr.state.field(host.focus.field, false) !== tr.startState.field(host.focus.field, false) ? build(tr.state) : set),
+  update: (set, tr) => (tr.docChanged || tr.selection || tr.state.field(host.focus.field, false) !== tr.startState.field(host.focus.field, false) || host.source?.active(tr.state) !== host.source?.active(tr.startState) ? build(tr.state) : set),
   provide: (f) => EditorView.decorations.from(f)
 });

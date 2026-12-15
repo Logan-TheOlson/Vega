@@ -5,6 +5,7 @@ import katex from 'katex';
 import { insertBlocks } from '../format/commands';
 import { el } from '../format/dom';
 import { focusState, touchesSelection } from '../format/focus';
+import { inSourceMode, sourceMode } from '../format/visibility';
 import { cssColor } from '../format/inkmarks';
 import { addPinchTarget } from '../format/pinch';
 import { ownsScroll, registerScrollOwner } from '../format/scroll';
@@ -34,6 +35,8 @@ export function makeHost() {
     scroll: { registerOwner: registerScrollOwner, owns: ownsScroll },
     /** Whether the editor has focus (`field`), and whether the selection touches a range while it does. */
     focus: { field: focusState, touches: touchesSelection },
+    /** Whether the note is shown as raw markdown (`field` changes when it is switched; `active(state)` asks). A widget draws nothing then, so its text shows. Absent on Vega versions before source mode. */
+    source: { field: sourceMode, active: inSourceMode },
     /** Turns a stroke or theme color (`text`, `accent`, `#rrggbb`) into CSS. */
     color: { css: cssColor },
     /** Typesets math. */

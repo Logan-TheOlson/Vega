@@ -400,11 +400,12 @@ class SketchWidget extends WidgetType {
 }
 
 const build = (state: EditorState): DecorationSet => {
+  if (host.source?.active(state)) return Decoration.none; // (source mode: the text shows)
   const out: Range<Decoration>[] = findSketches(state.doc.toString()).map((f) => Decoration.replace({ widget: new SketchWidget(f.sketch), block: true }).range(f.from, f.to));
   return Decoration.set(out);
 };
 export const sketchField = StateField.define<DecorationSet>({
   create: build,
-  update: (set, tr) => (tr.docChanged ? build(tr.state) : set),
+  update: (set, tr) => (tr.docChanged || host.source?.active(tr.state) !== host.source?.active(tr.startState) ? build(tr.state) : set),
   provide: (f) => [EditorView.decorations.from(f), EditorView.atomicRanges.of((view) => view.state.field(f))]
 });
