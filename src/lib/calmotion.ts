@@ -69,6 +69,9 @@ export function landMonth(base: string, pan: number, rowH: number): { monthStart
   return { monthStart, cursor: monthOf(monthStart), pan: pan + weeks * rowH };
 }
 
+/** How much of a wheel or two-finger scroll turns into sliding: touchpads send a lot of movement for a light brush. */
+export const WHEEL_GAIN = 0.5;
+
 /**
  * How far a wheel or two-finger scroll slides the calendar (px, in the direction the content moves), or null when it
  * is not for sliding: in the day views a mostly up-and-down scroll scrolls the hours, unless Shift is held.
@@ -78,9 +81,9 @@ export function wheelSlide(view: 'month' | 'days', e: { deltaX: number; deltaY: 
   const dx = e.deltaX * unit, dy = e.deltaY * unit;
   if (view === 'month') {
     const d = Math.abs(dy) >= Math.abs(dx) ? dy : dx;
-    return d ? -d : null;
+    return d ? -d * WHEEL_GAIN : null;
   }
   const d = e.shiftKey && !dx ? dy : dx;
   if (!d || (!e.shiftKey && Math.abs(dx) <= Math.abs(dy))) return null;
-  return -d;
+  return -d * WHEEL_GAIN;
 }

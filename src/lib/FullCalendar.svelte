@@ -737,9 +737,9 @@
 {/if}
 
 {#if dialog && !('eventId' in dialog)}
-  <QuickDate date={dialog.date} time={dialog.time} endTime={dialog.endTime} anchor={dialog.anchor ?? middle()} onclose={() => (dialog = null)} />
+  <QuickDate date={dialog.date} time={dialog.time} endTime={dialog.endTime} anchor={dialog.anchor ?? middle()} closeOnScroll onclose={() => (dialog = null)} />
 {:else if dialog}
-  <Popover anchor={dialog.anchor ?? middle()} width={340} label="Edit date" onclose={() => (dialog = null)}>
+  <Popover anchor={dialog.anchor ?? middle()} width={340} label="Edit date" closeOnScroll onclose={() => (dialog = null)}>
     <EventEditor eventId={dialog.eventId} occurrence={dialog.occurrence} proposed={dialog.proposed ?? null} onclose={() => (dialog = null)} />
   </Popover>
 {/if}

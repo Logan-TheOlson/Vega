@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, monthAt, monthOf, nearestMonthStart, parseKey } from './calendar';
-import { FLING_MIN_SPEED, Flick, flingStep, landDays, landMonth, slideDays, slideMonth, wheelSlide } from './calmotion';
+import { FLING_MIN_SPEED, Flick, flingStep, landDays, landMonth, slideDays, slideMonth, WHEEL_GAIN, wheelSlide } from './calmotion';
 
 // The arithmetic as it was written in FullCalendar.svelte, on plain variables: what the new functions must agree with.
 const oldMoveDays = (cursor: string, panX: number, px: number, colW: number) => {
@@ -131,21 +131,25 @@ describe('momentum', () => {
 describe('two-finger scrolling', () => {
   const ev = (deltaX: number, deltaY: number, extra: { deltaMode?: number; shiftKey?: boolean } = {}) => ({ deltaX, deltaY, deltaMode: 0, shiftKey: false, ...extra });
   it('in the month, slides by the bigger of the two directions', () => {
-    expect(wheelSlide('month', ev(0, 30))).toBe(-30);
-    expect(wheelSlide('month', ev(40, 30))).toBe(-40);
+    expect(wheelSlide('month', ev(0, 30))).toBe(-30 * WHEEL_GAIN);
+    expect(wheelSlide('month', ev(40, 30))).toBe(-40 * WHEEL_GAIN);
     expect(wheelSlide('month', ev(0, 0))).toBeNull();
   });
   it('in the day views, only a mostly sideways scroll slides; up and down scrolls the hours', () => {
-    expect(wheelSlide('days', ev(30, 5))).toBe(-30);
+    expect(wheelSlide('days', ev(30, 5))).toBe(-30 * WHEEL_GAIN);
     expect(wheelSlide('days', ev(5, 30))).toBeNull();
     expect(wheelSlide('days', ev(0, 30))).toBeNull();
   });
   it('with Shift, the wheel slides through the days', () => {
-    expect(wheelSlide('days', ev(0, 30, { shiftKey: true }))).toBe(-30);
-    expect(wheelSlide('days', ev(8, 30, { shiftKey: true }))).toBe(-8);
+    expect(wheelSlide('days', ev(0, 30, { shiftKey: true }))).toBe(-30 * WHEEL_GAIN);
+    expect(wheelSlide('days', ev(8, 30, { shiftKey: true }))).toBe(-8 * WHEEL_GAIN);
+  });
+  it('slides less than the fingers scrolled, so a light brush does not fly across the calendar', () => {
+    expect(WHEEL_GAIN).toBeLessThan(1);
+    expect(WHEEL_GAIN).toBeGreaterThan(0);
   });
   it('reads lines and pages as pixels', () => {
-    expect(wheelSlide('month', ev(0, 2, { deltaMode: 1 }))).toBe(-32);
-    expect(wheelSlide('month', ev(0, 1, { deltaMode: 2 }))).toBe(-400);
+    expect(wheelSlide('month', ev(0, 2, { deltaMode: 1 }))).toBe(-32 * WHEEL_GAIN);
+    expect(wheelSlide('month', ev(0, 1, { deltaMode: 2 }))).toBe(-400 * WHEEL_GAIN);
   });
 });

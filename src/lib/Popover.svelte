@@ -2,8 +2,8 @@
   import { onMount, tick, type Snippet } from 'svelte';
 
   export type Anchor = { left: number; right: number; top: number; bottom: number };
-  /** A small window that opens just under a spot on screen (or above it when there is no room), stays on screen, and closes on Escape or a click outside. */
-  let { anchor, width = 340, label, onclose, children }: { anchor: Anchor; width?: number; label: string; onclose: () => void; children: Snippet } = $props();
+  /** A small window that opens just under a spot on screen (or above it when there is no room), stays on screen, and closes on Escape or a click outside. With `closeOnScroll` it also closes when anything outside it is scrolled or panned, because the spot it points at then moves away. */
+  let { anchor, width = 340, label, onclose, closeOnScroll = false, children }: { anchor: Anchor; width?: number; label: string; onclose: () => void; closeOnScroll?: boolean; children: Snippet } = $props();
 
   const GAP = 8;
   let el = $state<HTMLElement>();
@@ -18,8 +18,15 @@
   onMount(() => {
     void tick().then(place);
     const away = (e: PointerEvent) => { if (el && !el.contains(e.target as Node)) onclose(); };
+    const moved = (e: Event) => { if (closeOnScroll && !(e.target instanceof Node && el?.contains(e.target))) onclose(); };
     window.addEventListener('pointerdown', away, true);
-    return () => window.removeEventListener('pointerdown', away, true);
+    window.addEventListener('scroll', moved, true);
+    window.addEventListener('wheel', moved, { capture: true, passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', away, true);
+      window.removeEventListener('scroll', moved, true);
+      window.removeEventListener('wheel', moved, true);
+    };
   });
 </script>
 

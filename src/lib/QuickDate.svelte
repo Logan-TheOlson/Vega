@@ -7,8 +7,8 @@
   import Popover, { type Anchor } from './Popover.svelte';
 
   /** A small window for adding a date, placed just under the stretch of time that was picked. Everything about the date is set here. */
-  let { date: startDate, time: startTime, endTime: startEnd, anchor, onclose }: {
-    date: string; time: string | null; endTime: string | null; anchor: Anchor; onclose: () => void;
+  let { date: startDate, time: startTime, endTime: startEnd, anchor, onclose, closeOnScroll = false }: {
+    date: string; time: string | null; endTime: string | null; anchor: Anchor; onclose: () => void; closeOnScroll?: boolean;
   } = $props();
 
   // svelte-ignore state_referenced_locally
@@ -37,7 +37,7 @@
   }
 </script>
 
-<Popover {anchor} width={340} label="New date" {onclose}>
+<Popover {anchor} width={340} label="New date" {onclose} {closeOnScroll}>
   <!-- svelte-ignore a11y_autofocus -->
   <input class="qd-title" autofocus placeholder="Add a title" aria-label="Title" bind:value={title} onkeydown={(e) => e.key === 'Enter' && add()} />
   <div class="m-chips">
