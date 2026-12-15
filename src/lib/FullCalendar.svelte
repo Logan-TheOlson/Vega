@@ -2,7 +2,6 @@
   import { flushSync, onMount, tick } from 'svelte';
   import { onPinch } from './format/pinch';
   import { store, ymd } from './store.svelte';
-  import { history } from './undo.svelte';
   import { formatTime, type SubjectEvent } from './model';
   import { hasModifier, isTyping } from './keys';
   import EventEditor from './EventEditor.svelte';
@@ -260,13 +259,13 @@
         else {
           const time = fromMinutes(d.start), endTime = d.ev.endTime ? endOf(d.start + d.len) : null;
           if (d.ev.repeat) dialog = { eventId: d.ev.id, occurrence: d.occ, anchor: anchorFor(d.date, d.start, d.start + d.len), proposed: { date: d.date, time, endTime } }; // asks which dates
-          else patchEvent(d.ev.id, { date: d.date, time, endTime });
+          else store.moveDate(d.ev.id, { date: d.date, time, endTime });
         }
       } else if (d.kind === 'resize') {
         if (d.moved) {
           const endTime = endOf(d.end);
           if (d.ev.repeat) dialog = { eventId: d.ev.id, occurrence: d.date, anchor: anchorFor(d.date, d.start, d.end), proposed: { date: d.date, time: d.ev.time, endTime } };
-          else patchEvent(d.ev.id, { endTime });
+          else store.moveDate(d.ev.id, { endTime });
         }
       } else if (d.moved) {
         if (d.over && d.over !== d.item.date) reschedule(d.item, d.over);
@@ -453,39 +452,11 @@
     return { destroy: () => node.removeEventListener('wheel', onWheel) };
   }
 
-  /** Changes a one-off date's day and/or time, and registers Ctrl+Z to put it back. */
-  function patchEvent(id: string, to: { date?: string; time?: string | null; endTime?: string | null }) {
-    const ev = store.events.find((e) => e.id === id);
-    if (!ev) return;
-    const old = { date: ev.date, time: ev.time, endTime: ev.endTime };
-    const put = (v: typeof old) => {
-      const cur = store.events.find((e) => e.id === id);
-      if (!cur) return;
-      cur.date = v.date; cur.time = v.time;
-      if (v.endTime) cur.endTime = v.endTime; else delete cur.endTime;
-      store.touchEvent();
-    };
-    put({ ...old, ...to, endTime: to.endTime === undefined ? old.endTime : to.endTime });
-    history.record(() => put(old));
-  }
-
   function reschedule(it: CalItem, date: string) {
     if (it.kind === 'event') {
       if (it.event.repeat) dialog = { eventId: it.event.id, occurrence: it.date, anchor: cellAnchor(date), proposed: { date, time: it.event.time, endTime: it.event.endTime ?? null } };
-      else patchEvent(it.event.id, { date });
-    } else {
-      const task = store.tasks.find((t) => t.id === it.task.id);
-      if (!task) return;
-      const step = it.kind === 'step' ? task.steps?.find((x) => x.id === it.step.id) : undefined;
-      const old = step ? step.due : task.due;
-      const set = (v: string | null) => {
-        const t = store.tasks.find((x) => x.id === task.id);
-        const target = step ? t?.steps?.find((x) => x.id === step.id) : t;
-        if (target) { target.due = v; store.touchTask(); }
-      };
-      set(date);
-      history.record(() => set(old));
-    }
+      else store.moveDate(it.event.id, { date });
+    } else store.setDue(it.task.id, it.kind === 'step' ? it.step.id : null, date);
   }
 
   function chipDown(e: PointerEvent, item: CalItem) {
@@ -498,14 +469,9 @@
   function complete(item: CalItem) {
     if (item.kind === 'event' || completing.includes(item.key)) return;
     const taskId = item.task.id, stepId = item.kind === 'step' ? item.step.id : null;
-    const flip = () => {
-      const t = store.tasks.find((x) => x.id === taskId);
-      if (!t) return;
-      if (stepId) { const st = t.steps?.find((x) => x.id === stepId); if (st) store.toggleStep(t, st); } else store.toggleTask(t);
-    };
     completing = [...completing, item.key]; // strikes it through for a moment before it leaves the calendar
     setTimeout(() => {
-      flip(); // (ticking registers its own undo)
+      store.tick(taskId, stepId); // (ticking registers its own undo)
       completing = completing.filter((k) => k !== item.key);
     }, 320);
   }

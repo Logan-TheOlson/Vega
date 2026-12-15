@@ -292,6 +292,21 @@ class Store {
   }
   /** Call after editing an event's fields in place. */
   touchEvent() { this.save(); }
+  /** Moves a one-off date to another day and/or time, or changes its end (null takes the end away). Undo puts it back. */
+  moveDate(id: string, to: { date?: string; time?: string | null; endTime?: string | null }) {
+    const ev = this.events.find((e) => e.id === id);
+    if (!ev) return;
+    const old = { date: ev.date, time: ev.time, endTime: ev.endTime };
+    const put = (v: typeof old) => {
+      const cur = this.events.find((e) => e.id === id);
+      if (!cur) return;
+      cur.date = v.date; cur.time = v.time;
+      if (v.endTime) cur.endTime = v.endTime; else delete cur.endTime;
+      this.save();
+    };
+    put({ ...old, ...to, endTime: to.endTime === undefined ? old.endTime : to.endTime });
+    history.record(() => put(old));
+  }
   removeEvent(id: string) {
     const gone = take(() => this.events, (e) => e.id === id);
     if (!gone.items.length) return;
@@ -438,6 +453,45 @@ class Store {
   }
   /** Call after editing a task's fields in place. */
   touchTask() { this.save(); }
+  /**
+   * Gives a task, or one of a project's steps, another due day. A project's steps are spread again over its new
+   * deadline; a step moved by hand is kept where it was put. Undo restores the dates it changed.
+   */
+  setDue(taskId: string, stepId: string | null, date: string) {
+    const task = this.tasks.find((t) => t.id === taskId);
+    if (!task || (stepId && !task.steps?.some((x) => x.id === stepId))) return;
+    const dates = () => ({ due: task.due, steps: (task.steps ?? []).map((x) => ({ id: x.id, due: x.due, auto: x.auto })) });
+    const old = dates();
+    if (stepId) {
+      const step = task.steps!.find((x) => x.id === stepId)!;
+      step.due = date;
+      delete step.auto; // a date set by hand is never spread over again
+    } else {
+      task.due = date;
+      this.respread(task);
+    }
+    this.save();
+    history.record(() => {
+      const t = this.tasks.find((x) => x.id === taskId);
+      if (!t) return;
+      t.due = old.due;
+      for (const o of old.steps) {
+        const x = t.steps?.find((y) => y.id === o.id);
+        if (!x) continue;
+        x.due = o.due;
+        if (o.auto) x.auto = true; else delete x.auto;
+      }
+      this.save();
+    });
+  }
+  /** Ticks a task, or one of a project's steps, by its id. Does nothing if it is gone. */
+  tick(taskId: string, stepId: string | null) {
+    const task = this.tasks.find((t) => t.id === taskId);
+    if (!task) return;
+    if (!stepId) return this.toggleTask(task);
+    const step = task.steps?.find((x) => x.id === stepId);
+    if (step) this.toggleStep(task, step);
+  }
   /**
    * Ticks a task on or off. Completing a repeating task creates its next occurrence; un-ticking it
    * removes that occurrence again (unless it has already been completed itself).

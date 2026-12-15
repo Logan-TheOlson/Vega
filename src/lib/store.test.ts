@@ -356,6 +356,102 @@ describe('subject hubs', () => {
   });
 });
 
+describe('moving things on the calendar', () => {
+  const day = (id: string) => store.events.find((e) => e.id === id)!;
+  const project = () => {
+    const id = store.addTask('Paper', '2026-12-20', null, '', null, [{ id: 'a', title: 'Outline', done: false, due: null }, { id: 'b', title: 'Draft', done: false, due: null }]);
+    const t = store.tasks.find((x) => x.id === id)!;
+    store.respread(t);
+    return t;
+  };
+  beforeEach(() => { vi.setSystemTime(new Date('2026-12-01T12:00:00')); history.clear(); });
+
+  it('moves a date to another day and time, and Undo puts it back', () => {
+    const id = store.addEvent(store.addSubject('Math'), 'Quiz', '2026-12-10', '09:00', null, '10:00');
+    store.moveDate(id, { date: '2026-12-12', time: '14:00', endTime: '15:00' });
+    expect(day(id)).toMatchObject({ date: '2026-12-12', time: '14:00', endTime: '15:00' });
+    history.undo();
+    expect(day(id)).toMatchObject({ date: '2026-12-10', time: '09:00', endTime: '10:00' });
+  });
+
+  it('keeps the end time unless told otherwise, and null takes it away', () => {
+    const id = store.addEvent(store.addSubject('Math'), 'Quiz', '2026-12-10', '09:00', null, '10:00');
+    store.moveDate(id, { date: '2026-12-11' });
+    expect(day(id).endTime).toBe('10:00');
+    store.moveDate(id, { endTime: null });
+    expect(day(id).endTime).toBeUndefined();
+    history.undo();
+    expect(day(id).endTime).toBe('10:00');
+  });
+
+  it('does nothing for a date that is gone', () => {
+    store.moveDate('nope', { date: '2026-12-12' });
+    expect(history.undo()).toBe(false);
+  });
+
+  it('gives a task another due day, and Undo puts it back', () => {
+    const id = store.addTask('Read', '2026-12-05');
+    store.setDue(id, null, '2026-12-07');
+    expect(store.tasks.find((t) => t.id === id)!.due).toBe('2026-12-07');
+    history.undo();
+    expect(store.tasks.find((t) => t.id === id)!.due).toBe('2026-12-05');
+  });
+
+  it('moving a project\'s deadline spreads its steps again, keeping the ones set by hand, and Undo restores them all', () => {
+    const t = project();
+    t.steps![1].due = '2026-12-05'; // set by hand
+    delete t.steps![1].auto;
+    const before = JSON.parse(JSON.stringify(t.steps));
+    store.setDue(t.id, null, '2026-12-30');
+    expect(t.due).toBe('2026-12-30');
+    expect(t.steps![0]).toMatchObject({ due: '2026-12-30', auto: true }); // the one step still to spread lands on the new deadline
+    expect(t.steps![1].due).toBe('2026-12-05');
+    history.undo();
+    expect(t.due).toBe('2026-12-20');
+    expect(t.steps).toEqual(before);
+  });
+
+  it('a step moved to another day counts as set by hand, so a later spread leaves it', () => {
+    const t = project();
+    expect(t.steps![0].auto).toBe(true);
+    store.setDue(t.id, 'a', '2026-12-03');
+    expect(t.steps![0].due).toBe('2026-12-03');
+    expect(t.steps![0].auto).toBeUndefined();
+    store.setDue(t.id, null, '2026-12-30');
+    expect(t.steps![0].due).toBe('2026-12-03');
+    history.undo();
+    history.undo();
+    expect(t.steps![0]).toMatchObject({ auto: true });
+    expect(t.due).toBe('2026-12-20');
+  });
+
+  it('does nothing for a task or step that is gone', () => {
+    const t = project();
+    store.setDue('nope', null, '2026-12-30');
+    store.setDue(t.id, 'nope', '2026-12-30');
+    expect(history.undo()).toBe(false);
+  });
+
+  it('ticks a task or a step by its id, each as one change', () => {
+    const t = project();
+    store.tick(t.id, 'a');
+    expect(t.steps![0].done).toBe(true);
+    store.tick(t.id, null);
+    expect(t.done).toBe(true);
+    history.undo();
+    expect(t.done).toBe(false);
+    history.undo();
+    expect(t.steps![0].done).toBe(false);
+    expect(history.undo()).toBe(false);
+  });
+
+  it('ticks nothing for an id that is gone', () => {
+    store.tick('nope', null);
+    store.tick(project().id, 'nope');
+    expect(history.undo()).toBe(false);
+  });
+});
+
 describe('note folders', () => {
   it('makes folders at the top of a subject and inside other folders', () => {
     const s = store.addSubject('Physics');

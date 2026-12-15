@@ -38,3 +38,13 @@ _Avoid_: image (the older word in code and in some settings text for the same th
 
 **Workspace**:
 The folder that holds all of someone's subjects, notes and files, which they can switch to another folder in Settings. Vega reads it at launch and keeps it up to date as they work.
+
+**Date**:
+An entry in a subject that has a day, such as an exam, a deadline or a class meeting. It can have a start and end time, or last the whole day, and it can repeat.
+_Avoid_: event (the older word in code for the same thing), a calendar day (say "day")
+
+**Task**:
+Something to do, with an optional due day and time. A task can repeat; completing a repeating task creates its next one.
+
+**Project**:
+A task that is done in steps. Its steps get dates spread evenly from today to its deadline, except dates set by hand, which stay where they are.
