@@ -1,8 +1,8 @@
 /**
  * Which markdown syntax shows in a note. One module owns the answer.
  *
- * Normal mode: syntax is never visible. The only reveal-on-cursor exception is math (LaTeX is not markdown), plus the
- * nodes marked 'editor' below, which stay until each has its own editor (see docs/adr/0001-syntax-visibility.md).
+ * Normal mode: syntax is never visible. The only reveal-on-cursor exception is math (LaTeX is not markdown); see
+ * docs/adr/0001-syntax-visibility.md.
  * Source mode: the whole note is raw; nothing is hidden or drawn.
  *
  * The pure core is `hiddenMarks(state, from, to, math)`; the plugin, the arrow keys, Backspace and copy are built on it.
@@ -34,10 +34,10 @@ export const toggleSourceMode = (view: EditorView) => {
 
 /**
  * - `content`: the writer's own text (or a container of it); nothing to hide.
- * - `hidden`: syntax that never shows in normal mode (hidden outright, or drawn as a widget in its place).
- * - `editor`: syntax that still shows while the cursor is in it, until a dedicated editor replaces that (tables, links, code fences).
+ * - `hidden`: syntax that never shows in normal mode: hidden outright, or drawn as a widget in its place (list marker, checkbox,
+ *   picture, table, language menu). Its data is edited by a popover, a menu or the widget itself (links: linkedit.ts; tables: table.ts).
  */
-export type Policy = 'content' | 'hidden' | 'editor';
+export type Policy = 'content' | 'hidden';
 
 export const NODE_POLICY: Record<string, Policy> = {
   Document: 'content', Paragraph: 'content', Blockquote: 'content', BulletList: 'content', OrderedList: 'content', ListItem: 'content',
@@ -49,8 +49,8 @@ export const NODE_POLICY: Record<string, Policy> = {
   HorizontalRule: 'hidden',
   HeaderMark: 'hidden', EmphasisMark: 'hidden', StrikethroughMark: 'hidden', CodeMark: 'hidden', QuoteMark: 'hidden', ListMark: 'hidden',
   TaskMarker: 'hidden', Escape: 'hidden',
-  LinkMark: 'editor', URL: 'editor', LinkTitle: 'editor', LinkLabel: 'editor', CodeInfo: 'editor',
-  Table: 'editor', TableHeader: 'editor', TableRow: 'editor', TableCell: 'editor', TableDelimiter: 'editor'
+  LinkMark: 'hidden', URL: 'hidden', LinkTitle: 'hidden', LinkLabel: 'hidden', CodeInfo: 'hidden',
+  Table: 'hidden', TableHeader: 'hidden', TableRow: 'hidden', TableCell: 'hidden', TableDelimiter: 'hidden'
 };
 
 // ---------- the pure core ----------

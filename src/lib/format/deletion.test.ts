@@ -34,3 +34,7 @@ describe('Backspace at the start of a block', () => {
   it('moves a nested item out a level', () => { expect(press('- a\n  - |b')).toBe('- a\n- b'); });
   it('turns a quote into a paragraph', () => { expect(press('> |q')).toBe('q'); });
 });
+
+describe('Backspace in an empty code block', () => {
+  it('removes the whole block, since its fences are hidden', () => { expect(press('a\n\n```\n|\n```\nb')).toBe('a\n\nb'); });
+});

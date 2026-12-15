@@ -3,6 +3,7 @@
  * caret, never a hidden `*` or `#`. When that leaves a pair of marks with nothing between, the pair goes too, so no lone
  * mark is left behind. At the start of a block's text, Backspace takes off the block formatting (see commands.ts).
  */
+import { syntaxTree } from '@codemirror/language';
 import { Prec, findClusterBreak, type EditorState, type TransactionSpec } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import type { MathRange } from '../latex/mathmode';
@@ -36,10 +37,23 @@ export function deletion(state: EditorState, head: number, hidden: Hidden[], for
   return { changes: { from, to }, selection: { anchor: from }, userEvent: forward ? 'delete.forward' : 'delete.backward', scrollIntoView: true };
 }
 
+/** The fenced code block with nothing in it that the caret is in (its fences are hidden, so Backspace removes it whole). */
+function emptyCodeBlock(state: EditorState, pos: number): { from: number; to: number } | null {
+  for (let n: ReturnType<typeof syntaxTree>['topNode'] | null = syntaxTree(state).resolveInner(pos, 0); n; n = n.parent) {
+    if (n.name !== 'FencedCode') continue;
+    const first = state.doc.lineAt(n.from), last = state.doc.lineAt(n.to);
+    const body = state.sliceDoc(first.to, last.from).trim();
+    return !body && pos > first.to - 0 && last.number - first.number <= 2 ? { from: n.from, to: n.to } : null;
+  }
+  return null;
+}
+
 /** At the start of a block's text, Backspace takes the block formatting off: a nested item moves out a level; anything else becomes a paragraph. */
 export function blockStart(state: EditorState): TransactionSpec | null {
   const sel = state.selection.main;
   if (!sel.empty) return null;
+  const empty = emptyCodeBlock(state, sel.head);
+  if (empty) return { changes: { from: empty.from, to: Math.min(state.doc.length, empty.to + 1) }, selection: { anchor: empty.from }, userEvent: 'delete.backward' };
   const line = state.doc.lineAt(sel.head);
   const b = blockOf(line.text);
   if (b.kind === 'p' || sel.head !== line.from + b.indent.length + b.markerLength) return null;

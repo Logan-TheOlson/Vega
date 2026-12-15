@@ -15,6 +15,7 @@ import {
   toggleSub, toggleSup, toggleUnderline, type Block, type Spec
 } from './commands';
 import { touchesSelection } from './focus';
+import { focusLinkPopover, linkEditing } from './linkedit';
 import { inSourceMode, setSourceMode, toggleSourceMode } from './visibility';
 import { quoteMarkHides } from './marks';
 import { stepOverHidden } from './stepover';
@@ -126,6 +127,34 @@ class ImageWidget extends WidgetType {
   ignoreEvent() { return true; }
 }
 
+const LANGUAGES = ['', 'python', 'javascript', 'typescript', 'java', 'c', 'cpp', 'csharp', 'go', 'rust', 'sql', 'bash', 'html', 'css', 'json', 'yaml', 'markdown', 'latex', 'r', 'matlab'];
+
+/** The code block's language, as a menu where its opening fence was. */
+class LanguageWidget extends WidgetType {
+  constructor(readonly lang: string) { super(); }
+  eq(o: LanguageWidget) { return o.lang === this.lang; }
+  toDOM(view: EditorView) {
+    const sel = document.createElement('select');
+    sel.className = 'cm-code-lang';
+    sel.setAttribute('aria-label', 'Code language');
+    for (const l of LANGUAGES.includes(this.lang) ? LANGUAGES : [...LANGUAGES, this.lang]) {
+      const o = document.createElement('option');
+      o.value = l; o.textContent = l || 'plain text';
+      sel.append(o);
+    }
+    sel.value = this.lang;
+    sel.addEventListener('mousedown', (e) => e.stopPropagation());
+    sel.addEventListener('change', () => {
+      const from = view.posAtDOM(sel), line = view.state.doc.lineAt(from);
+      const m = /^(\s*(?:`{3,}|~{3,}))\s*[^\s`]*/.exec(line.text);
+      if (m) view.dispatch({ changes: { from: line.from, to: line.from + m[0].length, insert: m[1] + sel.value }, userEvent: 'input.format' });
+      view.focus();
+    });
+    return sel;
+  }
+  ignoreEvent() { return true; }
+}
+
 /** A list marker drawn as a dot, star, dash, number or letter (see listmark.ts). */
 class MarkWidget extends WidgetType {
   constructor(readonly text: string) { super(); }
@@ -206,28 +235,17 @@ function build(view: EditorView, opts: RichTextOptions): DecorationSet {
           const checked = /x/i.test(state.doc.sliceString(n.from, n.to));
           out.push(Decoration.replace({ widget: new CheckboxWidget(checked) }).range(n.from, n.to));
           if (checked) out.push(Decoration.line({ class: 'cm-task-done' }).range(state.doc.lineAt(n.from).from));
-        } else if (n.name === 'Table') {
-          const first = state.doc.lineAt(n.from).number;
-          const last = state.doc.lineAt(n.to).number;
-          for (let k = first; k <= last; k++) {
-            const l = state.doc.line(k);
-            const kind = k === first ? 'cm-table-head' : k === first + 1 ? 'cm-table-rule' : '';
-            out.push(Decoration.line({ class: `cm-table-line ${kind}` }).range(l.from));
-          }
         } else if (n.name === 'FencedCode') {
-          // one block: a shared background, with the fences (and their language) tucked away unless it is being edited
+          // one block: a shared background, the fences gone, and the language chosen from a menu in the corner
           const first = state.doc.lineAt(n.from), last = state.doc.lineAt(n.to);
-          const open = touches(state, n.from, n.to);
           for (let k = first.number; k <= last.number; k++) {
             const l = state.doc.line(k);
             const edge = k === first.number ? ' cm-code-first' : k === last.number ? ' cm-code-last' : '';
-            out.push(Decoration.line({ class: `cm-codeblock${edge}${open ? '' : edge ? ' cm-fence-hidden' : ''}` }).range(l.from));
+            out.push(Decoration.line({ class: `cm-codeblock${edge}${edge ? ' cm-fence-hidden' : ''}` }).range(l.from));
           }
-          if (!open) {
-            const lead = /^\s*(?:`{3,}|~{3,})/.exec(first.text);
-            if (lead) out.push(Decoration.replace({}).range(first.from, first.from + lead[0].length));
-            if (last.number > first.number && /^\s*(?:`{3,}|~{3,})\s*$/.test(last.text) && last.length) out.push(Decoration.replace({}).range(last.from, last.to));
-          }
+          const lead = /^\s*(?:`{3,}|~{3,})\s*([^\s`]*)/.exec(first.text);
+          if (lead) out.push(Decoration.replace({ widget: new LanguageWidget(lead[1]) }).range(first.from, first.from + lead[0].length));
+          if (last.number > first.number && /^\s*(?:`{3,}|~{3,})\s*$/.test(last.text) && last.length) out.push(Decoration.replace({}).range(last.from, last.to));
         } else if (n.name === 'Blockquote') {
           for (let k = state.doc.lineAt(n.from).number; k <= state.doc.lineAt(n.to).number; k++) out.push(Decoration.line({ class: 'cm-quote-line' }).range(state.doc.line(k).from));
         } else if (n.name === 'QuoteMark') {
@@ -235,12 +253,10 @@ function build(view: EditorView, opts: RichTextOptions): DecorationSet {
           const ql = state.doc.lineAt(n.from);
           if (!quoteMarkHides(ql.text, n.to - ql.from)) return; // (nothing to see as a quote yet)
           out.push(Decoration.replace({}).range(n.from, state.doc.sliceString(n.to, n.to + 1) === ' ' ? n.to + 1 : n.to));
-        } else if (n.name === 'TableDelimiter') {
-          out.push(Decoration.mark({ class: 'cm-table-pipe' }).range(n.from, n.to));
-        } else if (n.name === 'LinkMark' || n.name === 'URL') {
+        } else if (n.name === 'LinkMark' || n.name === 'URL' || n.name === 'LinkTitle' || n.name === 'LinkLabel') {
           const parent = n.node.parent;
           if (!parent || parent.name !== 'Link') return;
-          if (touches(state, parent.from, parent.to) || inMath(math, n.from, n.to)) return;
+          if (inMath(math, n.from, n.to)) return;
           out.push(Decoration.replace({}).range(n.from, n.to));
         }
       }
@@ -300,7 +316,7 @@ function formatKeymap(opts: RichTextOptions) {
     { key: 'Mod-`', run: cmd(toggleCode), preventDefault: true },
     { key: 'Mod-.', run: cmd(toggleSup), preventDefault: true },
     { key: 'Mod-,', run: cmd(toggleSub), preventDefault: true },
-    { key: 'Mod-k', run: () => (opts.onRequestLink(), true), preventDefault: true },
+    { key: 'Mod-k', run: (view) => focusLinkPopover(view) || (opts.onRequestLink(), true), preventDefault: true },
     { key: 'Mod-e', run: cmd((s) => setAlign(s, 'center')), preventDefault: true },
     { key: 'Mod-l', run: cmd((s) => setAlign(s, 'left')), preventDefault: true },
     { key: 'Mod-r', run: cmd((s) => setAlign(s, 'right')), preventDefault: true },
@@ -385,5 +401,5 @@ const letterLists = EditorView.inputHandler.of((view, from, to, text) => {
 });
 
 export function richText(opts: RichTextOptions): Extension[] {
-  return [letterLists, plugin(opts), openLinks, pictures(opts), Prec.high(formatKeymap(opts)), stepOverHidden, tabKeys];
+  return [letterLists, linkEditing, plugin(opts), openLinks, pictures(opts), Prec.high(formatKeymap(opts)), stepOverHidden, tabKeys];
 }

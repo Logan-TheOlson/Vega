@@ -1272,3 +1272,19 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .wn-body li { margin: 3px 0; }
 .wn-actions { display: flex; align-items: center; justify-content: space-between; }
 .update-actions { display: flex; gap: 8px; margin-top: 4px; }
+
+/* ---------- tables edited in place, the link popover, the code language menu ---------- */
+.cm-table-render { position: relative; }
+.cm-table-render th[contenteditable="true"], .cm-table-render td[contenteditable="true"] { outline: none; cursor: text; }
+.cm-table-render th[contenteditable="true"]:focus, .cm-table-render td[contenteditable="true"]:focus { box-shadow: inset 0 0 0 2px var(--accent); }
+.cm-table-render th[title] { cursor: default; }
+.cm-table-tools { position: absolute; top: -2px; right: 0; display: none; gap: 2px; padding: 2px; background: var(--panel, #20232a); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,.25); z-index: 2; }
+.cm-table-render:hover .cm-table-tools, .cm-table-render.editing .cm-table-tools { display: flex; }
+.cm-table-tools button { font: inherit; font-size: .75rem; padding: 2px 7px; border: 0; border-radius: 5px; background: transparent; color: var(--text); cursor: pointer; }
+.cm-table-tools button:hover { background: rgba(var(--accent-rgb), .18); }
+.cm-link-pop { display: grid; gap: 6px; padding: 8px; min-width: 260px; background: var(--panel, #20232a); color: var(--text); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.3); }
+.cm-link-field { display: grid; grid-template-columns: 60px 1fr; align-items: center; gap: 6px; font-size: .8rem; color: var(--muted); }
+.cm-link-field input { font: inherit; color: var(--text); background: rgba(var(--accent-rgb), .08); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
+.cm-link-buttons { display: flex; gap: 6px; justify-content: flex-end; }
+.cm-link-buttons button { font: inherit; font-size: .8rem; padding: 3px 10px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--text); cursor: pointer; }
+.cm-code-lang { font: inherit; font-size: .76em; color: var(--muted); background: transparent; border: 0; cursor: pointer; }
