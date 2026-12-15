@@ -127,7 +127,7 @@ class ImageWidget extends WidgetType {
   ignoreEvent() { return true; }
 }
 
-const LANGUAGES = ['', 'python', 'javascript', 'typescript', 'java', 'c', 'cpp', 'csharp', 'go', 'rust', 'sql', 'bash', 'html', 'css', 'json', 'yaml', 'markdown', 'latex', 'r', 'matlab'];
+export const LANGUAGES = ['', 'python', 'javascript', 'typescript', 'java', 'c', 'cpp', 'csharp', 'go', 'rust', 'sql', 'bash', 'html', 'css', 'json', 'yaml', 'markdown', 'latex', 'r', 'matlab'];
 
 /** The code block's language, as a menu where its opening fence was. The menu is drawn here (a native one ignores the theme). */
 class LanguageWidget extends WidgetType {

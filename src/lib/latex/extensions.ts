@@ -11,7 +11,8 @@ import { focusState, touchesSelection, trackFocus } from '../format/focus';
 import { deletionKeys } from '../format/deletion';
 import { clipboardHandlers } from '../format/clipboard';
 import { inSourceMode, sourceMode, syntaxVisibility } from '../format/visibility';
-import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
+import { HighlightStyle, LanguageDescription, syntaxHighlighting } from '@codemirror/language';
+import { languages } from '@codemirror/language-data';
 import { Compartment, EditorState, Prec, StateField, type Extension, type Range } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType, keymap, placeholder, showTooltip, tooltips, type DecorationSet, type Tooltip } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
@@ -147,6 +148,27 @@ const mathPopup = StateField.define<Tooltip | null>({
 
 // ---------- markdown that renders as you type ----------
 
+/** The parser for the language named on a code block's fence; each is loaded when first needed. A block with no name, or an unknown one, stays plain. */
+export const codeLanguage = (info: string) => {
+  const first = info.trim().split(/\s+/)[0].toLowerCase();
+  const name = ({ matlab: 'octave' } as Record<string, string>)[first] ?? first; // (MATLAB code reads as Octave)
+  return name ? LanguageDescription.matchLanguageName(languages, name, true) : null;
+};
+
+/** Code colors, drawn from the theme's own colors so every theme has them. */
+const codeStyle = HighlightStyle.define([
+  { tag: [tags.keyword, tags.controlKeyword, tags.moduleKeyword, tags.operatorKeyword, tags.definitionKeyword], color: 'var(--accent2)' },
+  { tag: [tags.string, tags.special(tags.string), tags.regexp], color: 'color-mix(in srgb, var(--accent) 45%, #5fd49a)' },
+  { tag: [tags.number, tags.bool, tags.null, tags.atom], color: 'color-mix(in srgb, var(--danger) 65%, #ffb86b)' },
+  { tag: [tags.comment, tags.lineComment, tags.blockComment, tags.docComment], color: 'var(--muted)', fontStyle: 'italic' },
+  { tag: [tags.function(tags.variableName), tags.function(tags.propertyName), tags.macroName], color: 'var(--accent)' },
+  { tag: [tags.typeName, tags.className, tags.namespace], color: 'color-mix(in srgb, var(--accent2) 55%, var(--text))' },
+  { tag: [tags.propertyName, tags.attributeName], color: 'color-mix(in srgb, var(--accent) 60%, var(--text))' },
+  { tag: [tags.operator, tags.punctuation, tags.separator, tags.bracket], color: 'color-mix(in srgb, var(--text) 70%, var(--muted))' },
+  { tag: [tags.meta, tags.annotation, tags.processingInstruction], color: 'color-mix(in srgb, var(--danger) 45%, var(--muted))' },
+  { tag: tags.invalid, color: 'var(--danger)' }
+]);
+
 const markdownStyle = HighlightStyle.define([
   // Each level has its own color (--h1 … --h6, set in Settings).
   { tag: tags.heading1, fontSize: '1.7em', fontWeight: '600', color: 'var(--h1)' },
@@ -254,9 +276,10 @@ export function noteExtensions(o: EditorOptions): Extension[] {
     history(),
     closeBrackets(),
     EditorState.languageData.of(() => [{ closeBrackets: { brackets: ['(', '[', '{', '$'] } }]),
-    markdown({ extensions: GFM }),
+    markdown({ extensions: GFM, codeLanguages: codeLanguage }),
     richText({ math: (state) => state.field(mathRanges), onRequestLink: o.onRequestLink ?? (() => {}), onError: o.onError ?? (() => {}), images: o.images }),
     syntaxHighlighting(markdownStyle),
+    syntaxHighlighting(codeStyle),
     sourceMode,
     deletionKeys((state) => state.field(mathRanges)),
     clipboardHandlers((state) => state.field(mathRanges)),
