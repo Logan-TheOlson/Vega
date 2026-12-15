@@ -4,6 +4,10 @@ Everything about modules was built and checked on Linux. This list is what is le
 
 Use an **installed build** (the setup `.exe` or `.msi` on Windows, the app from a build on macOS), not only `tauri dev`: the content security policy is only enforced in a built app, and the bundled Sketch is found differently there. Use a copy of your notes you don't mind, or a fresh workspace.
 
+## Done on Linux (2026-12-15)
+
+Part 1 below is done: v0.2.0 was released and published, the `modules` job ran, and on the Linux install the app updated to 0.2.0, Figure was fetched with Get from GitHub, and figures draw. Items A to D are therefore proven on Linux only; E (a second release) is still untested anywhere.
+
 ## Part 1: on GitHub, once (not platform-specific, and it comes first because Part 2 needs it)
 
 Modules reach a computer only through a published release, so there is nothing to Get until this is done.
