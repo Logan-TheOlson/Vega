@@ -42,13 +42,16 @@
     return () => clearTimeout(t);
   });
   const note = (id: string) => modules.notes[id];
+  const checking = $derived(updater.status === 'checking');
 </script>
 
 {#snippet icon(d: string)}<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path {d} /></svg>{/snippet}
 
 <p class="muted set-note">Modules update together with Vega: when you update the app, the modules you have are brought up to date too. Nothing changes on its own.</p>
 {#if !modules.index}
-  <p class="muted set-note">No module list yet. It arrives with the update check (Settings → About), so there is nothing new to download until then.</p>
+  <p class="muted set-note">Vega doesn't have the list of modules yet. It comes with the update check{updater.auto ? '' : ' (automatic checks are off, in Settings → About)'}.
+    <button onclick={() => updater.check(true)} disabled={checking}>{checking ? 'Checking…' : 'Check now'}</button>
+    {#if updater.status === 'error' && updater.error}<span class="err"> {updater.error}</span>{/if}</p>
 {:else if modules.indexError}
   <p class="set-note update-err">{modules.indexError}</p>
 {/if}
@@ -89,7 +92,7 @@
       <span class="mp-name"><b>{r.name}</b> <span class="muted">{r.size ? `${sizeText(r.size)} · ` : ''}{r.description}</span>{#if note(r.id) && note(r.id) !== 'Downloading…'}<span class="err"> · {note(r.id)}</span>{/if}</span>
       {#if note(r.id) === 'Downloading…'}<span class="muted">Downloading…</span>
       {:else if r.apiVersion && r.apiVersion > API_VERSION}<span class="muted">Needs a newer Vega</span>
-      {:else if !listed(r.id)}<span class="muted">Needs the update check</span>
+      {:else if !listed(r.id)}<button onclick={() => updater.check(true)} disabled={checking}>{checking ? 'Checking…' : 'Check now'}</button>
       {:else}<button class="primary" onclick={() => void modules.get(r.id)}>Get</button>{/if}
     </li>
   {/each}
