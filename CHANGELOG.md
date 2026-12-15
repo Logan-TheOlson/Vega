@@ -7,6 +7,9 @@ Add the next version's entry here before running `npm run release -- X.Y.Z`; the
 
 - Graphs and figures no longer freeze scrolling as they appear: they are drawn one at a time, once you stop scrolling, and the graph library loads as the note opens.
 - Notes no longer show any markdown symbols (`**`, `#`, link addresses, code fences). Links, tables and code blocks are edited with a popover, a menu or in place. The new "View code" button (Ctrl+Shift+M) shows the note as raw text, including figures and sketches.
+- Tables are edited right in the table: type in a cell, move with Tab and the arrow keys, drag a column or row edge to resize it, and use the small menu to add or remove rows and columns and align a column.
+- A heading shows its `#` marks while the cursor is on its line.
+- The arrow keys now move cleanly through tables and code blocks.
 - Code blocks are coloured like an editor, in the language chosen on the block (Python, JavaScript, Rust, SQL and more).
 - Backspace and Delete next to bold, italic and other formatting now remove what you can see, and never leave a stray mark behind. Copying gives the text without symbols.
 
