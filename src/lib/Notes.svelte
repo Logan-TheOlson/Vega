@@ -1,5 +1,6 @@
 <script lang="ts">
   import { store } from './store.svelte';
+  import { history } from './undo.svelte';
   import { hasModifier, isTyping } from './keys';
   import Select from './Select.svelte';
   import NoteEditor from './NoteEditor.svelte';
@@ -133,7 +134,7 @@
         {#key active.id}
           <NoteEditor value={active.body} snippets={() => snippetStore.compiled}
             onchange={(doc) => { active.body = doc; store.touchNote(active); }}
-            onerror={(m) => store.showToast(m)}
+            onerror={(m) => history.notify(m)}
             attachSource={active.subjectId ? async (p) => { await store.addFiles(active.subjectId!, [p]); } : undefined}
             ink={active.ink}
             oninkchange={(s) => { if (s) active.ink = s; else delete active.ink; store.touchNote(active); }}

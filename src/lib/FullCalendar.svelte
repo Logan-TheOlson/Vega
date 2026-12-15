@@ -2,6 +2,7 @@
   import { flushSync, onMount, tick } from 'svelte';
   import { onPinch } from './format/pinch';
   import { store, ymd } from './store.svelte';
+  import { history } from './undo.svelte';
   import { formatTime, type SubjectEvent } from './model';
   import { hasModifier, isTyping } from './keys';
   import EventEditor from './EventEditor.svelte';
@@ -465,7 +466,7 @@
       store.touchEvent();
     };
     put({ ...old, ...to, endTime: to.endTime === undefined ? old.endTime : to.endTime });
-    store.pushUndo(() => put(old));
+    history.record(() => put(old));
   }
 
   function reschedule(it: CalItem, date: string) {
@@ -483,7 +484,7 @@
         if (target) { target.due = v; store.touchTask(); }
       };
       set(date);
-      store.pushUndo(() => set(old));
+      history.record(() => set(old));
     }
   }
 
@@ -504,9 +505,8 @@
     };
     completing = [...completing, item.key]; // strikes it through for a moment before it leaves the calendar
     setTimeout(() => {
-      flip();
+      flip(); // (ticking registers its own undo)
       completing = completing.filter((k) => k !== item.key);
-      store.pushUndo(flip);
     }, 320);
   }
   const tickOff = (e: Event, item: CalItem) => { e.stopPropagation(); complete(item); };

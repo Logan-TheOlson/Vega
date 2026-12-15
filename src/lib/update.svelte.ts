@@ -2,6 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { check, type Update } from '@tauri-apps/plugin-updater';
 import { relaunch } from '@tauri-apps/plugin-process';
 import { store } from './store.svelte';
+import { history } from './undo.svelte';
 import { modules } from './modules/modules.svelte';
 import type { CheckResult } from './modules/index';
 import { autoCheckOn, fraction, setAutoCheck, shouldCheck } from './updates';
@@ -80,7 +81,7 @@ class Updater {
       });
       // the modules you have come up to date together with the app, and only then (one that cannot be does not hold the app back)
       const late = await modules.updateAll();
-      if (late.length) store.showToast(`Could not update ${late.join(', ')}. They stay as they are.`, undefined, 10000);
+      if (late.length) history.notify(`Could not update ${late.join(', ')}. They stay as they are.`, 10000);
       this.status = 'ready';
     } catch {
       this.status = 'error';

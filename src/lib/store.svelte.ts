@@ -6,7 +6,7 @@ import { spreadSteps } from './project';
 import { applyScope, type Draft, type Scope } from './eventedit';
 import { applyRenames, assignDirs, diffTree, fromTree, owned, renamesFor, sameTree, toTree, uniqueAttachmentNames, type Files } from './workspace';
 import { settingsSync } from './settingsSync.svelte';
-import { take } from './undo.svelte';
+import { history, take } from './undo.svelte';
 import { IMAGE_SRC, externalize, imageName, imageNames, inline } from './images';
 import { CURRENT_VERSION, SUBJECT_COLORS, firstOccurrence, formatDue, nextOccurrence, parseData, ymd, type Attachment, type Data, type Folder, type Note, type Repeat, type Step, type Subject, type SubjectEvent, type Task } from './model';
 
@@ -19,9 +19,6 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 /** The subject that holds everything not filed under another one. It can't be deleted. */
 export const MISC_ID = 'misc';
 
-/** A short message at the bottom of the window, optionally with an action such as Undo. */
-export type Toast = { id: number; message: string; action?: { label: string; run: () => void } };
-
 class Store {
   subjects = $state<Subject[]>([]);
   tasks = $state<Task[]>([]);
@@ -33,9 +30,6 @@ class Store {
   error = $state('');
   /** Where saving stands, for the note's "Saving…" / "Saved" label: changes waiting, being written, all on disk, or failed. */
   saveStatus = $state<'saved' | 'pending' | 'saving' | 'error'>('saved');
-  toast = $state<Toast | null>(null);
-  #toastTimer: ReturnType<typeof setTimeout> | undefined;
-  #toastId = 0;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #dirty = false;
   /** Set when loading failed on a file we must not overwrite. */
@@ -118,9 +112,8 @@ class Store {
     if (!(await this.flush())) throw new Error(this.error || 'could not save first');
     await settingsSync.flush();
     await this.#serial(() => invoke('set_workspace_location', { path }));
-    this.#undoStack = [];
+    history.clear();
     this.#imageUrls.clear();
-    this.dismissToast();
     await this.init();
     await settingsSync.load(false);
   }
@@ -300,44 +293,14 @@ class Store {
         this.#disk = files;
         this.#diskDirs = r.dirs;
         this.#dirs = new Map(r.dirs);
-        this.#undoStack = []; // they point at things that were just replaced
-        this.dismissToast();
+        history.clear(); // they point at things that were just replaced
         if (this.adoptStrays(true) || r.adopted) this.save();
         return 'updated' as const;
       });
     } catch (e) {
-      this.showToast(`Could not read the folder: ${e}`, undefined, 10000);
+      history.notify(`Could not read the folder: ${e}`, 10000);
       return 'failed';
     }
-  }
-
-  // ---- Toasts and undo ----
-
-  /** Shows a message. One with an action (Undo) also goes on the undo stack, so Ctrl+Z still reverses it after the message has gone. */
-  showToast(message: string, action?: Toast['action'], ms = 6000) {
-    clearTimeout(this.#toastTimer);
-    if (action) this.pushUndo(action.run);
-    this.toast = { id: ++this.#toastId, message, action };
-    this.#toastTimer = setTimeout(() => (this.toast = null), ms);
-  }
-  dismissToast() {
-    clearTimeout(this.#toastTimer);
-    this.toast = null;
-  }
-  /** Reverses the most recent undoable change (a delete, a tick, an add, a move…), however long ago in this session. Returns whether anything ran. */
-  undo(): boolean {
-    const run = this.#undoStack.pop();
-    if (!run) return false;
-    this.dismissToast();
-    run();
-    this.showToast('Undone', undefined, 1500);
-    return true;
-  }
-  #undoStack: (() => void)[] = [];
-  /** Registers how to reverse a change; Ctrl+Z runs the most recent one. (Messages with an Undo button register themselves.) */
-  pushUndo(run: () => void) {
-    this.#undoStack.push(run);
-    if (this.#undoStack.length > 50) this.#undoStack.shift();
   }
 
   // ---- Backup ----
@@ -356,15 +319,15 @@ class Store {
       const path = await save({ title: 'Save a zip of the workspace', defaultPath: `vega-workspace-${ymd(new Date())}.zip`, filters: [{ name: 'Zip file', extensions: ['zip'] }] });
       if (!path) return;
       await this.#serial(() => invoke('backup_workspace', { path }));
-      this.showToast('Workspace saved as a zip');
+      history.notify('Workspace saved as a zip');
     } catch (e) {
-      this.showToast(`Could not save the zip: ${e}`, undefined, 10000);
+      history.notify(`Could not save the zip: ${e}`, 10000);
     }
   }
 
   async importBackup() {
     if (this.#readOnly) {
-      this.showToast("Vega couldn't read your data file, so importing is turned off to protect it.", undefined, 10000);
+      history.notify("Vega couldn't read your data file, so importing is turned off to protect it.", 10000);
       return;
     }
     try {
@@ -391,9 +354,9 @@ class Store {
       if (missing.length) incoming.attachments = incoming.attachments.filter((a) => !missing.includes(a.id));
       this.#replaceAll(incoming);
       const lost = missing.length ? `; ${plural(missing.length, 'file')} not found beside the backup, so left out` : '';
-      this.showToast(`Backup imported (${summary})${lost}`, { label: 'Undo', run: () => this.#replaceAll(prev) }, 10000);
+      history.record(() => this.#replaceAll(prev), `Backup imported (${summary})${lost}`, 10000);
     } catch (e) {
-      this.showToast(`Could not import backup: ${e}`, undefined, 10000);
+      history.notify(`Could not import backup: ${e}`, 10000);
     }
   }
 
@@ -430,7 +393,7 @@ class Store {
     const before = this.subjects.map((x) => x.id);
     this.subjects = next;
     this.save();
-    this.pushUndo(() => {
+    history.record(() => {
       const byId = new Map(this.subjects.map((x) => [x.id, x]));
       this.subjects = [...before.map((i) => byId.get(i)), ...this.subjects.filter((x) => !before.includes(x.id))].filter((x): x is Subject => !!x);
       this.save();
@@ -466,20 +429,17 @@ class Store {
     for (const a of files) this.#fileCall('trash_file', dir, a.name);
     this.save();
 
-    this.showToast(`Subject “${subject.name}” deleted`, {
-      label: 'Undo',
-      run: () => {
-        goneSubject.restore();
-        for (const c of contents) c.restore();
-        for (const t of this.tasks) if (tasks.includes(t.id) && t.subjectId === MISC_ID) t.subjectId = id;
-        for (const n of this.notes) if (notes.includes(n.id) && n.subjectId === MISC_ID) n.subjectId = id;
-        for (const f of this.folders) if (folders.includes(f.id) && f.subjectId === MISC_ID) f.subjectId = id;
-        events.restore();
-        attachments.restore();
-        for (const a of files) this.#fileCall('restore_file', dir, a.name);
-        this.save();
-      }
-    });
+    history.record(() => {
+      goneSubject.restore();
+      for (const c of contents) c.restore();
+      for (const t of this.tasks) if (tasks.includes(t.id) && t.subjectId === MISC_ID) t.subjectId = id;
+      for (const n of this.notes) if (notes.includes(n.id) && n.subjectId === MISC_ID) n.subjectId = id;
+      for (const f of this.folders) if (folders.includes(f.id) && f.subjectId === MISC_ID) f.subjectId = id;
+      events.restore();
+      attachments.restore();
+      for (const a of files) this.#fileCall('restore_file', dir, a.name);
+      this.save();
+    }, `Subject “${subject.name}” deleted`);
   }
 
   // ---- Dates / events ----
@@ -501,7 +461,7 @@ class Store {
     const created = next.filter((e) => !before.some((b) => b.id === e.id)).map((e) => e.id);
     const old = before.find((b) => b.id === id);
     const at = before.findIndex((b) => b.id === id);
-    this.pushUndo(() => {
+    history.record(() => {
       this.events = this.events.filter((e) => !created.includes(e.id));
       const now = this.events.findIndex((e) => e.id === id);
       if (old && now >= 0) this.events[now] = old;
@@ -515,14 +475,14 @@ class Store {
     const gone = take(() => this.events, (e) => e.id === id);
     if (!gone.items.length) return;
     this.save();
-    this.showToast('Date deleted', { label: 'Undo', run: () => { gone.restore(); this.save(); } });
+    history.record(() => { gone.restore(); this.save(); }, 'Date deleted');
   }
 
   // ---- Files and links ----
 
   /** Fire-and-forget call to the file commands; failures are reported but never block the UI. */
   #fileCall(cmd: 'trash_file' | 'restore_file', dir: string, name: string) {
-    this.#serial(() => invoke(cmd, { dir, name })).catch((e) => this.showToast(`Could not update a file: ${e}`, undefined, 8000));
+    this.#serial(() => invoke(cmd, { dir, name })).catch((e) => history.notify(`Could not update a file: ${e}`, 8000));
   }
 
   /** Adds a web or mail link. A bare address like "example.com" gets https:// in front. Returns false if it isn't a usable link. */
@@ -552,8 +512,8 @@ class Store {
       }
     }
     if (added) this.save();
-    if (failures.length) this.showToast(`Could not add ${plural(failures.length, 'file')}. ${failures[0]}`, undefined, 10000);
-    else if (added) this.showToast(`${plural(added, 'file')} added`);
+    if (failures.length) history.notify(`Could not add ${plural(failures.length, 'file')}. ${failures[0]}`, 10000);
+    else if (added) history.notify(`${plural(added, 'file')} added`);
   }
 
   /** Opens the system file picker and attaches whatever was chosen. */
@@ -563,7 +523,7 @@ class Store {
       if (!picked) return;
       await this.addFiles(subjectId, Array.isArray(picked) ? picked : [picked]);
     } catch (e) {
-      this.showToast(`Could not add files: ${e}`, undefined, 10000);
+      history.notify(`Could not add files: ${e}`, 10000);
     }
   }
 
@@ -572,7 +532,7 @@ class Store {
       if (a.kind === 'file') await this.#serial(() => invoke('open_file', { dir: this.#dirFor(a.subjectId), name: a.name }));
       else await invoke('open_link', { url: a.url });
     } catch (e) {
-      this.showToast(String(e), undefined, 8000);
+      history.notify(String(e), 8000);
     }
   }
 
@@ -581,7 +541,7 @@ class Store {
     try {
       await this.#serial(() => invoke('open_subject_folder', { dir: this.#dirFor(subjectId) }));
     } catch (e) {
-      this.showToast(String(e), undefined, 8000);
+      history.notify(String(e), 8000);
     }
   }
 
@@ -593,14 +553,11 @@ class Store {
     const removed = gone.items[0];
     if (removed.kind === 'file') this.#fileCall('trash_file', dir, removed.name);
     this.save();
-    this.showToast(removed.kind === 'file' ? 'File removed' : 'Link removed', {
-      label: 'Undo',
-      run: () => {
-        gone.restore();
-        if (removed.kind === 'file') this.#fileCall('restore_file', dir, removed.name);
-        this.save();
-      }
-    });
+    history.record(() => {
+      gone.restore();
+      if (removed.kind === 'file') this.#fileCall('restore_file', dir, removed.name);
+      this.save();
+    }, removed.kind === 'file' ? 'File removed' : 'Link removed');
   }
 
   addTask(title: string, due: string | null, subjectId: string | null = null, description = '', repeat: Repeat | null = null, steps?: Step[], dueTime: string | null = null): string {
@@ -627,7 +584,7 @@ class Store {
   toggleStep(t: Task, s: Step) {
     const was = { step: s.done, task: t.done };
     this.#flipStep(t, s);
-    this.pushUndo(() => { s.done = was.step; t.done = was.task; this.save(); });
+    history.record(() => { s.done = was.step; t.done = was.task; this.save(); });
   }
   #flipStep(t: Task, s: Step) {
     s.done = !s.done;
@@ -665,23 +622,29 @@ class Store {
    * removes that occurrence again (unless it has already been completed itself).
    */
   toggleTask(t: Task) {
-    const shown = this.#toastId;
-    this.#flipTask(t);
-    if (this.#toastId === shown) this.pushUndo(() => this.#flipTask(t)); // (a repeat's message already has its own Undo)
+    history.record(this.#undoFlip(t), this.#flipTask(t));
   }
-  #flipTask(t: Task) {
+  /** Reverses a tick. If that itself ticks a repeating task, it is a change of its own, so it too can be undone. */
+  #undoFlip(t: Task) {
+    return () => {
+      const notice = this.#flipTask(t);
+      if (notice) history.record(this.#undoFlip(t), notice);
+    };
+  }
+  /** Flips a task, and says what that did to a repeat, if anything. */
+  #flipTask(t: Task): string | undefined {
     t.done = !t.done;
-    if (t.done && t.repeat) this.#spawnNext(t);
-    else if (!t.done && t.nextId) this.#dropSpawned(t);
+    const notice = t.done && t.repeat ? this.#spawnNext(t) : undefined;
+    if (!t.done && t.nextId) this.#dropSpawned(t);
     this.save();
+    return notice;
   }
-  #spawnNext(t: Task) {
+  #spawnNext(t: Task): string | undefined {
     if (t.nextId && this.tasks.some((x) => x.id === t.nextId && !x.done)) return; // already scheduled
     const due = nextOccurrence(t.repeat!, t.due, ymd(new Date()));
     if (t.repeat!.until && due > t.repeat!.until) {
       // The series has reached its end date: this was the last occurrence.
-      this.showToast(`That was the last one: the repeat ends ${formatDue(t.repeat!.until)}`, { label: 'Undo', run: () => this.#flipTask(t) });
-      return;
+      return `That was the last one: the repeat ends ${formatDue(t.repeat!.until)}`;
     }
     const next: Task = {
       id: uid(), title: t.title, description: t.description, subjectId: t.subjectId,
@@ -689,7 +652,7 @@ class Store {
     };
     this.tasks.unshift(next);
     t.nextId = next.id;
-    this.showToast(`Repeats: next one is due ${formatDue(due)}`, { label: 'Undo', run: () => this.#flipTask(t) });
+    return `Repeats: next one is due ${formatDue(due)}`;
   }
   #dropSpawned(t: Task) {
     const id = t.nextId;
@@ -700,13 +663,13 @@ class Store {
     const gone = take(() => this.tasks, (t) => t.id === id);
     if (!gone.items.length) return;
     this.save();
-    this.showToast('Task deleted', { label: 'Undo', run: () => { gone.restore(); this.save(); } });
+    history.record(() => { gone.restore(); this.save(); }, 'Task deleted');
   }
   clearDone() {
     const gone = take(() => this.tasks, (t) => t.done);
     if (!gone.items.length) return;
     this.save();
-    this.showToast(`${plural(gone.items.length, 'completed task')} cleared`, { label: 'Undo', run: () => { gone.restore(); this.save(); } });
+    history.record(() => { gone.restore(); this.save(); }, `${plural(gone.items.length, 'completed task')} cleared`);
   }
 
   /** A new note at the top of a subject (null = Unfiled), or inside a folder (which decides its subject). */
@@ -729,7 +692,7 @@ class Store {
     const gone = take(() => this.notes, (n) => n.id === id);
     if (!gone.items.length) return;
     this.save();
-    this.showToast('Note deleted', { label: 'Undo', run: () => { gone.restore(); this.save(); } });
+    history.record(() => { gone.restore(); this.save(); }, 'Note deleted');
   }
 
   // ---- Note folders ----
@@ -780,10 +743,7 @@ class Store {
     const goneNotes = take(() => this.notes, (n) => noteIds.has(n.id));
     this.save();
     const what = notes.length ? ` and ${plural(notes.length, 'note')}` : '';
-    this.showToast(`Folder “${name}”${what} deleted`, {
-      label: 'Undo',
-      run: () => { goneFolders.restore(); goneNotes.restore(); this.save(); }
-    });
+    history.record(() => { goneFolders.restore(); goneNotes.restore(); this.save(); }, `Folder “${name}”${what} deleted`);
   }
 }
 

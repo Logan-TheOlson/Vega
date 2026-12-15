@@ -11,6 +11,7 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke: (cmd: string, args?: any) => in
 vi.mock('@tauri-apps/plugin-dialog', () => ({ ask: vi.fn(), open: vi.fn(), save: vi.fn() }));
 
 const { store, MISC_ID } = await import('./store.svelte');
+const { history } = await import('./undo.svelte');
 import type { Repeat } from './model';
 
 /** Lets the queued disk calls run. */
@@ -19,7 +20,7 @@ const titles = () => store.tasks.map((t) => t.title);
 
 beforeEach(() => {
   vi.useFakeTimers();
-  store.dismissToast();
+  history.clear();
   store.tasks = [];
   store.subjects = [];
   store.notes = [];
@@ -35,10 +36,10 @@ describe('undo', () => {
   it('restores a deleted task in its original position', () => {
     store.removeTask(store.tasks[1].id);
     expect(titles()).toEqual(['a', 'c', 'd']);
-    expect(store.toast?.message).toBe('Task deleted');
-    expect(store.undo()).toBe(true);
+    expect(history.toast?.message).toBe('Task deleted');
+    expect(history.undo()).toBe(true);
     expect(titles()).toEqual(['a', 'b', 'c', 'd']);
-    expect(store.toast?.message).toBe('Undone');
+    expect(history.toast?.message).toBe('Undone');
   });
 
   it('restores cleared completed tasks to their old positions', () => {
@@ -46,16 +47,16 @@ describe('undo', () => {
     store.tasks[3].done = true;
     store.clearDone();
     expect(titles()).toEqual(['a', 'c']);
-    expect(store.toast?.message).toBe('2 completed tasks cleared');
-    store.undo();
+    expect(history.toast?.message).toBe('2 completed tasks cleared');
+    history.undo();
     expect(titles()).toEqual(['a', 'b', 'c', 'd']);
     expect(store.tasks[1].done).toBe(true);
   });
 
   it('does nothing and reports no toast when there is nothing to clear', () => {
     store.clearDone();
-    expect(store.toast).toBeNull();
-    expect(store.undo()).toBe(false);
+    expect(history.toast).toBeNull();
+    expect(history.undo()).toBe(false);
   });
 
   it('restores a deleted subject and re-links its tasks', () => {
@@ -65,7 +66,7 @@ describe('undo', () => {
     store.removeSubject(id);
     expect(store.subjects.map((s) => s.id)).toEqual([MISC_ID]);
     expect(store.tasks.every((t) => t.subjectId === MISC_ID)).toBe(true);
-    store.undo();
+    history.undo();
     expect(store.subjects.map((s) => s.name)).toEqual(['Miscellaneous', 'Math']);
     expect(store.tasks.map((t) => t.subjectId)).toEqual([id, MISC_ID, id, MISC_ID]);
   });
@@ -81,7 +82,7 @@ describe('undo', () => {
     expect(store.tasks).toHaveLength(other - 1);
     expect(store.notes.find((n) => n.id === note)).toBeUndefined();
     expect(store.folder(folder)).toBeUndefined();
-    store.undo();
+    history.undo();
     expect(store.tasks).toHaveLength(other);
     expect(store.tasks.filter((t) => t.subjectId === id)).toHaveLength(1);
     expect(store.notes.find((n) => n.id === note)?.subjectId).toBe(id);
@@ -94,39 +95,51 @@ describe('undo', () => {
     n.title = 'Keep me';
     store.removeNote(n.id);
     expect(store.notes).toHaveLength(0);
-    store.undo();
+    history.undo();
     expect(store.notes.map((x) => x.title)).toEqual(['Keep me']);
   });
 
   it('undoes deletes one at a time, most recent first', () => {
     store.removeTask(store.tasks[0].id); // a
     store.removeTask(store.tasks[0].id); // b
-    store.undo();
+    history.undo();
     expect(titles()).toEqual(['b', 'c', 'd']);
-    store.undo();
+    history.undo();
     expect(titles()).toEqual(['a', 'b', 'c', 'd']);
-    expect(store.undo()).toBe(false);
+    expect(history.undo()).toBe(false);
   });
 
   it('still undoes after the message has gone', () => {
     store.removeTask(store.tasks[0].id);
     vi.advanceTimersByTime(6100);
-    expect(store.toast).toBeNull();
-    expect(store.undo()).toBe(true);
+    expect(history.toast).toBeNull();
+    expect(history.undo()).toBe(true);
     expect(titles()).toEqual(['a', 'b', 'c', 'd']);
   });
 
   it('undoes ticking a task, and ticking a step', () => {
     store.toggleTask(store.tasks[0]);
     expect(store.tasks[0].done).toBe(true);
-    store.undo();
+    history.undo();
     expect(store.tasks[0].done).toBe(false);
     const t = store.tasks[1];
     store.addStep(t, 'one');
     store.toggleStep(t, t.steps![0]);
     expect([t.steps![0].done, t.done]).toEqual([true, true]);
-    store.undo();
+    history.undo();
     expect([t.steps![0].done, t.done]).toEqual([false, false]);
+  });
+
+  it('one tick is one undo, for a task and for a step', () => {
+    history.clear();
+    store.toggleTask(store.tasks[0]);
+    expect(history.undo()).toBe(true);
+    expect(history.undo()).toBe(false);
+    const t = store.tasks[1];
+    store.addStep(t, 'one');
+    store.toggleStep(t, t.steps![0]);
+    expect(history.undo()).toBe(true);
+    expect(history.undo()).toBe(false);
   });
 });
 
@@ -153,7 +166,7 @@ describe('repeating tasks', () => {
     expect(next.due).toBe('2026-11-25'); // Mon -> Wed
     expect(next).toMatchObject({ title: 'Lab', description: 'notes', done: false, repeat: W(1, 3) });
     expect(t.done).toBe(true);
-    expect(store.toast?.message).toContain('Wed');
+    expect(history.toast?.message).toContain('Wed');
   });
 
   it('monthly tasks keep their day across short months', () => {
@@ -173,8 +186,8 @@ describe('repeating tasks', () => {
     expect(next.repeat?.until).toBe('2026-12-09'); // the end date carries over
     store.toggleTask(next);
     expect(store.tasks).toHaveLength(2); // no third task
-    expect(store.toast?.message).toContain('last one');
-    store.undo();
+    expect(history.toast?.message).toContain('last one');
+    history.undo();
     expect(next.done).toBe(false);
   });
 
@@ -191,7 +204,7 @@ describe('repeating tasks', () => {
     const t = add('2026-11-23', null);
     store.toggleTask(t);
     expect(store.tasks).toHaveLength(1);
-    expect(store.toast).toBeNull();
+    expect(history.toast).toBeNull();
   });
 
   it('never schedules the next occurrence in the past', () => {
@@ -213,7 +226,7 @@ describe('repeating tasks', () => {
   it('Undo on the toast un-ticks the task', () => {
     const t = add('2026-11-23', W(1));
     store.toggleTask(t);
-    store.undo();
+    history.undo();
     expect(t.done).toBe(false);
     expect(store.tasks).toHaveLength(1);
   });
@@ -245,8 +258,8 @@ describe('subject hubs', () => {
     store.touchEvent();
     store.removeEvent(id);
     expect(store.events).toHaveLength(0);
-    expect(store.toast?.message).toBe('Date deleted');
-    store.undo();
+    expect(history.toast?.message).toBe('Date deleted');
+    history.undo();
     expect(store.events[0]).toMatchObject({ title: 'Midterm 1', date: '2026-12-10', time: '09:30' });
   });
 
@@ -270,8 +283,8 @@ describe('subject hubs', () => {
     await store.addFiles(s, ['/home/me/syllabus.pdf', '/home/me/boom.pdf', '/home/me/slides.pptx']);
     expect(store.attachments.map((a) => (a.kind === 'file' ? a.name : ''))).toEqual(['syllabus.pdf', 'slides.pptx']);
     expect(store.attachments[0]).toMatchObject({ kind: 'file', size: 1234, subjectId: s });
-    expect(store.toast?.message).toContain('Could not add 1 file');
-    expect(store.toast?.message).toContain('disk full');
+    expect(history.toast?.message).toContain('Could not add 1 file');
+    expect(history.toast?.message).toContain('disk full');
   });
 
   it('removing a file moves it to the trash and Undo brings it back', async () => {
@@ -283,7 +296,7 @@ describe('subject hubs', () => {
     await settle();
     expect(store.attachments).toHaveLength(0);
     expect(invokeMock).toHaveBeenCalledWith('trash_file', { dir: 'Math', name: 'a.pdf' });
-    store.undo();
+    history.undo();
     await settle();
     expect(store.attachments).toHaveLength(1);
     expect(invokeMock).toHaveBeenCalledWith('restore_file', { dir: 'Math', name: 'a.pdf' });
@@ -295,7 +308,7 @@ describe('subject hubs', () => {
     invokeMock.mockClear();
     store.removeAttachment(store.attachments[0].id);
     expect(invokeMock).not.toHaveBeenCalled();
-    store.undo();
+    history.undo();
     expect(store.attachments).toHaveLength(1);
   });
 
@@ -311,7 +324,7 @@ describe('subject hubs', () => {
     expect(invokeMock).toHaveBeenCalledWith('open_file', { dir: 'Math', name: 'a.pdf' });
     invokeMock.mockRejectedValueOnce(new Error('the file is missing'));
     await store.openAttachment(file);
-    expect(store.toast?.message).toContain('missing');
+    expect(history.toast?.message).toContain('missing');
   });
 
   it('deleting a subject keeps tasks and notes but removes its dates and files, and Undo restores all of it', async () => {
@@ -332,7 +345,7 @@ describe('subject hubs', () => {
     await settle();
     expect(invokeMock).toHaveBeenCalledWith('trash_file', { dir: 'Math', name: 'a.pdf' });
 
-    store.undo();
+    history.undo();
     await settle();
     expect(store.subjects.map((x) => x.name)).toEqual(['Miscellaneous', 'Math']);
     expect(store.tasks[0].subjectId).toBe(s);
@@ -377,8 +390,8 @@ describe('note folders', () => {
     store.removeFolder(f);
     expect(store.folders).toEqual([]);
     expect(store.notes.length).toBe(1);
-    expect(store.toast?.message).toContain('1 note');
-    store.undo();
+    expect(history.toast?.message).toContain('1 note');
+    history.undo();
     expect(store.folders.length).toBe(2);
     expect(store.notes.length).toBe(2);
   });
@@ -389,7 +402,7 @@ describe('note folders', () => {
     store.removeSubject(s);
     expect(store.folder(f)!.subjectId).toBe(MISC_ID);
     expect(store.notes.find((x) => x.id === n)).toMatchObject({ subjectId: MISC_ID, folderId: f });
-    store.undo();
+    history.undo();
     expect(store.folder(f)!.subjectId).toBe(s);
     expect(store.notes.find((x) => x.id === n)!.subjectId).toBe(s);
   });

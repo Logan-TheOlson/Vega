@@ -4,6 +4,7 @@
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import { invoke } from '@tauri-apps/api/core';
   import { MISC_ID, store } from '$lib/store.svelte';
+  import { history } from '$lib/undo.svelte';
   import { modules } from '$lib/modules/modules.svelte';
   import { settingsSync } from '$lib/settingsSync.svelte';
   import '$lib/autosave.svelte';
@@ -161,7 +162,7 @@
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
       const el = e.target as HTMLElement;
       if (el.closest('input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, select, [contenteditable="true"]')) return; // (a tick box that was just clicked still has the focus)
-      if (store.undo()) e.preventDefault();
+      if (history.undo()) e.preventDefault();
     }
   }
 
@@ -197,7 +198,7 @@
     const [result] = await Promise.all([store.refresh().then(async (r) => { await settingsSync.load(true); return r; }), new Promise((r) => setTimeout(r, 600))]);
     refreshing = false;
     const say = { same: 'Already up to date', updated: 'Updated from the folder', busy: 'You were editing, so nothing was replaced. Try again', failed: store.error || '' }[result];
-    if (say) store.showToast(say, undefined, result === 'same' ? 1800 : 3500);
+    if (say) history.notify(say, result === 'same' ? 1800 : 3500);
   }
   const openTotal = $derived(store.tasks.filter((t) => !t.done).length);
   const openIn = (id: string) => store.tasks.filter((t) => !t.done && t.subjectId === id).length;
@@ -374,12 +375,12 @@
 
 <UpdateBanner />
 
-{#if store.toast}
-  {#key store.toast.id}
+{#if history.toast}
+  {#key history.toast.id}
     <div class="toast" role="status" aria-live="polite">
-      <span>{store.toast.message}</span>
-      {#if store.toast.action}<button class="toast-act" onclick={() => store.undo()}>{store.toast.action.label}</button>{/if}
-      <button class="x" aria-label="Dismiss" onclick={() => store.dismissToast()}>✕</button>
+      <span>{history.toast.message}</span>
+      {#if history.toast.undoable}<button class="toast-act" onclick={() => history.undo()}>Undo</button>{/if}
+      <button class="x" aria-label="Dismiss" onclick={() => history.dismiss()}>✕</button>
     </div>
   {/key}
 {/if}

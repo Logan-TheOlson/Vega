@@ -28,6 +28,7 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke: (cmd: string, args?: any, opts?
 vi.mock('@tauri-apps/plugin-dialog', () => ({ ask: vi.fn(), open: vi.fn(), save: vi.fn() }));
 
 const { store } = await import('./store.svelte');
+const { history } = await import('./undo.svelte');
 
 const reset = () => { store.subjects = []; store.tasks = []; store.notes = []; store.folders = []; store.events = []; store.attachments = []; };
 const keys = () => [...disk.keys()].sort();
@@ -39,7 +40,7 @@ beforeEach(() => {
   legacy = '';
   calls.length = 0;
   invokeMock.mockClear();
-  store.dismissToast();
+  history.clear();
   reset();
 });
 

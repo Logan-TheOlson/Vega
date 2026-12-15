@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { take } from './undo.svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { history, take } from './undo.svelte';
 
 type Item = { id: string; done?: boolean };
 const ids = (l: Item[]) => l.map((x) => x.id);
@@ -60,5 +60,99 @@ describe('take', () => {
     second.restore();
     first.restore();
     expect(ids(list)).toEqual(['a', 'b', 'c', 'd']);
+  });
+});
+
+describe('history', () => {
+  beforeEach(() => { vi.useFakeTimers(); history.clear(); });
+  afterEach(() => vi.useRealTimers());
+
+  it('a recorded change with a message shows an Undo message, and undo() runs it', () => {
+    const ran = vi.fn();
+    history.record(ran, 'Task deleted');
+    expect(history.toast).toMatchObject({ message: 'Task deleted', undoable: true });
+    expect(history.undo()).toBe(true);
+    expect(ran).toHaveBeenCalledOnce();
+    expect(history.toast).toMatchObject({ message: 'Undone', undoable: false });
+  });
+
+  it('a recorded change without a message is undoable but shows nothing', () => {
+    const ran = vi.fn();
+    history.record(ran);
+    expect(history.toast).toBeNull();
+    expect(history.undo()).toBe(true);
+    expect(ran).toHaveBeenCalledOnce();
+  });
+
+  it('a plain notice is not undoable', () => {
+    history.notify('Saved');
+    expect(history.toast).toMatchObject({ message: 'Saved', undoable: false });
+    expect(history.undo()).toBe(false);
+  });
+
+  it('undoes the newest change first, and reports false when none are left', () => {
+    const order: number[] = [];
+    history.record(() => order.push(1));
+    history.record(() => order.push(2));
+    history.undo();
+    history.undo();
+    expect(order).toEqual([2, 1]);
+    expect(history.undo()).toBe(false);
+  });
+
+  it('keeps the last 50 changes', () => {
+    const ran: number[] = [];
+    for (let i = 0; i < 55; i++) history.record(() => ran.push(i));
+    while (history.undo());
+    expect(ran).toHaveLength(50);
+    expect(ran[49]).toBe(5);
+  });
+
+  it('a message goes away after its time, but its change can still be undone', () => {
+    const ran = vi.fn();
+    history.record(ran, 'Note deleted');
+    vi.advanceTimersByTime(6000);
+    expect(history.toast).toBeNull();
+    expect(history.undo()).toBe(true);
+    expect(ran).toHaveBeenCalledOnce();
+  });
+
+  it('a message can ask to stay longer', () => {
+    history.notify('Could not save', 10000);
+    vi.advanceTimersByTime(9000);
+    expect(history.toast).not.toBeNull();
+    vi.advanceTimersByTime(1000);
+    expect(history.toast).toBeNull();
+  });
+
+  it('each message is new, so the screen can animate it', () => {
+    history.notify('a');
+    const first = history.toast!.id;
+    history.notify('b');
+    expect(history.toast!.id).not.toBe(first);
+  });
+
+  it('dismiss() hides the message and keeps the history', () => {
+    const ran = vi.fn();
+    history.record(ran, 'Gone');
+    history.dismiss();
+    expect(history.toast).toBeNull();
+    expect(history.undo()).toBe(true);
+  });
+
+  it('clear() empties the history and hides the message', () => {
+    history.record(vi.fn(), 'Gone');
+    history.clear();
+    expect(history.toast).toBeNull();
+    expect(history.undo()).toBe(false);
+  });
+
+  it('a change recorded while undoing is kept (a repeating task ticked again by Undo)', () => {
+    const redo = vi.fn();
+    history.record(() => history.record(redo, 'Repeats: next one is due Wed'));
+    history.undo();
+    expect(history.toast).toMatchObject({ message: 'Undone' });
+    expect(history.undo()).toBe(true);
+    expect(redo).toHaveBeenCalledOnce();
   });
 });
