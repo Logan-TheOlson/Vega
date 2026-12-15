@@ -33,6 +33,10 @@ describe('sketch blocks', () => {
     expect(found[1].sketch.strokes).toHaveLength(2);
     expect(findSketches('no blocks here')).toEqual([]);
   });
+  it('reads an unchanged block once (the same sketch comes back)', () => {
+    const doc = newSketchText();
+    expect(findSketches(doc)[0].sketch).toBe(findSketches(`text\n\n${doc}`)[0].sketch);
+  });
 });
 
 describe('the sketch module\'s manifest', () => {
