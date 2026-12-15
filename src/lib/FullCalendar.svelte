@@ -12,7 +12,7 @@
   import Popover, { type Anchor } from './Popover.svelte';
   import { settingsSync } from './settingsSync.svelte';
   import {
-    HOUR_PX, STEP_MIN, addDays, addMonths, endOf, fromMinutes, itemsByDay, layoutColumns, monthOf, monthStartFor, inkOn, monthAt, nearestMonthStart, parseKey, rangeTitle, snap, toMinutes, weekDays, weeksFrom,
+    HOUR_PX, STEP_MIN, addDays, addMonths, endOf, fromMinutes, itemsByDay, layoutColumns, monthStartFor, inkOn, monthAt, parseKey, rangeTitle, snap, toMinutes, weekDays, weeksFrom,
     type CalItem
   } from './calendar';
 
