@@ -1253,7 +1253,7 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .cm-dormant:has(.cm-dormant-error) { flex-wrap: wrap; }
 .cm-dormant-btn { flex: none; padding: 3px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; font-size: .8rem; cursor: pointer; }
 .cm-dormant-btn:hover { border-color: var(--accent); }
-.cm-dormant-btn.primary { border-color: var(--accent); color: var(--accent); }
+.cm-dormant-btn.primary { border: 0; color: var(--deep); font-weight: 500; } /* (the filled look comes from button.primary; its text must be the dark one) */
 .cm-dormant[data-state='starting'] { opacity: .7; }
 
 /* A new version, offered at the bottom right */
