@@ -195,9 +195,9 @@
   async function refreshNow() {
     if (refreshing) return;
     refreshing = true;
-    const [result] = await Promise.all([store.refresh().then(async (r) => { await settingsSync.load(true); return r; }), new Promise((r) => setTimeout(r, 600))]);
+    const [result] = await Promise.all([store.workspace.refresh().then(async (r) => { await settingsSync.load(true); return r; }), new Promise((r) => setTimeout(r, 600))]);
     refreshing = false;
-    const say = { same: 'Already up to date', updated: 'Updated from the folder', busy: 'You were editing, so nothing was replaced. Try again', failed: store.error || '' }[result];
+    const say = { same: 'Already up to date', updated: 'Updated from the folder', busy: 'You were editing, so nothing was replaced. Try again', failed: store.workspace.error || '' }[result];
     if (say) history.notify(say, result === 'same' ? 1800 : 3500);
   }
   const openTotal = $derived(store.tasks.filter((t) => !t.done).length);
@@ -229,8 +229,8 @@
       .onCloseRequested(async (e) => {
         e.preventDefault();
         await settingsSync.flush();
-        if (!(await store.flush())) {
-          const quit = await ask(`Vega couldn't save your latest changes (${store.error}).\n\nClose anyway and lose them?`, {
+        if (!(await store.workspace.flush())) {
+          const quit = await ask(`Vega couldn't save your latest changes (${store.workspace.error}).\n\nClose anyway and lose them?`, {
             title: 'Unsaved changes', kind: 'warning', okLabel: 'Close anyway', cancelLabel: 'Keep open'
           });
           if (!quit) return;
@@ -238,7 +238,7 @@
         await getCurrentWindow().destroy();
       })
       .then((u) => (unlisten = u));
-    const onHide = () => document.visibilityState === 'hidden' && store.flush();
+    const onHide = () => document.visibilityState === 'hidden' && store.workspace.flush();
     document.addEventListener('visibilitychange', onHide);
     return () => {
       unlisten?.();
@@ -249,7 +249,7 @@
 
 <svelte:window onclick={onWindowClick} onkeydown={onWindowKey} />
 <div class="stars" aria-hidden="true"></div>
-{#if store.loaded}
+{#if store.workspace.loaded}
   <div class="shell" class:sb-collapsed={sbShrunk}>
     <aside class="sidebar">
       <div class="brand">
@@ -350,7 +350,7 @@
       </button>
     </aside>
     <main>
-      {#if store.error}<p class="err">{store.error}</p>{/if}
+      {#if store.workspace.error}<p class="err">{store.workspace.error}</p>{/if}
       {#key shownTab === 'subject' ? subjectId : shownTab}
       <div role="tabpanel" id="panel-{shownTab}" tabindex="-1" class="view">
       {#if shownTab === 'today'}

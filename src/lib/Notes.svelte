@@ -44,7 +44,7 @@
     try { localStorage.setItem(LAST_KEY, JSON.stringify({ ...lastNotes(), [sid]: id })); } catch { /* not remembered */ }
   });
   // Closing a note (opening another, leaving Notes) saves it.
-  $effect(() => { activeId; return () => void store.flush(); });
+  $effect(() => { activeId; return () => void store.workspace.flush(); });
   const active = $derived(store.notes.find((n) => n.id === activeId && (!subjectId || n.subjectId === subjectId)) ?? null);
   const subjectOptions = $derived([
     ...store.subjects.map((s) => ({ value: s.id, label: s.name, color: s.color }))
@@ -145,6 +145,6 @@
     {/if}
   </div>
   {#if active}
-    <div class="save-state" aria-live="polite"><span class:err={store.saveStatus === 'error'} class:busy={store.saveStatus === 'saving' || (store.saveStatus === 'pending' && store.saveNotesAtOnce)}>{store.saveStatus === 'error' ? 'Not saved' : store.saveStatus === 'saved' ? 'Saved' : store.saveStatus === 'pending' && !store.saveNotesAtOnce ? 'Not saved yet' : 'Saving…'}</span></div>
+    <div class="save-state" aria-live="polite"><span class:err={store.workspace.status === 'error'} class:busy={store.workspace.status === 'saving' || (store.workspace.status === 'pending' && store.saveNotesAtOnce)}>{store.workspace.status === 'error' ? 'Not saved' : store.workspace.status === 'saved' ? 'Saved' : store.workspace.status === 'pending' && !store.saveNotesAtOnce ? 'Not saved yet' : 'Saving…'}</span></div>
   {/if}
 </section>

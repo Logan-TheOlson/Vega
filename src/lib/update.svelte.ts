@@ -93,7 +93,7 @@ class Updater {
   async restart() {
     if (!this.#update || this.status !== 'ready') return;
     try {
-      await store.flush(); // (everything is saved before the app closes)
+      await store.workspace.flush(); // (everything is saved before the app closes)
       await this.#update.install();
       await relaunch();
     } catch {

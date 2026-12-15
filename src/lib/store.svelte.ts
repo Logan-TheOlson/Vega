@@ -4,12 +4,12 @@ import { ask, open, save } from '@tauri-apps/plugin-dialog';
 import { moveBefore } from './reorder';
 import { spreadSteps } from './project';
 import { applyScope, type Draft, type Scope } from './eventedit';
-import { applyRenames, assignDirs, diffTree, fromTree, owned, renamesFor, sameTree, toTree, uniqueAttachmentNames, type Files } from './workspace';
+import { uniqueAttachmentNames } from './workspace';
 import { settingsSync } from './settingsSync.svelte';
 import { history, take } from './undo.svelte';
 import { picturesInUse } from './images';
 import { Pictures } from './pictures';
-import { tauriWorkspaceDisk as workspaceDisk } from './workspacedisk';
+import { Workspace } from './workspace.svelte';
 import { CURRENT_VERSION, SUBJECT_COLORS, firstOccurrence, formatDue, nextOccurrence, parseData, ymd, type Attachment, type Data, type Folder, type Note, type Repeat, type Step, type Subject, type SubjectEvent, type Task } from './model';
 
 export { ymd };
@@ -28,42 +28,18 @@ class Store {
   folders = $state<Folder[]>([]);
   events = $state<SubjectEvent[]>([]);
   attachments = $state<Attachment[]>([]);
-  loaded = $state(false);
-  error = $state('');
-  /** Where saving stands, for the note's "Saving…" / "Saved" label: changes waiting, being written, all on disk, or failed. */
-  saveStatus = $state<'saved' | 'pending' | 'saving' | 'error'>('saved');
-  #timer: ReturnType<typeof setTimeout> | undefined;
-  #dirty = false;
-  /** Set when loading failed on a file we must not overwrite. */
-  #readOnly = false;
-
-  /** The text on disk as last read or written, keyed by path (see workspace.ts). */
-  #disk: Files = new Map();
-  /** The folder of each subject that exists on disk. */
-  #diskDirs = new Map<string, string>();
-  /** Folders chosen for subjects not on disk yet (files can be added to them before they are saved). */
-  #dirs = new Map<string, string>();
-  #io: Promise<unknown> = Promise.resolve();
-
-  /** Runs disk work one piece at a time, so a save, a refresh and a file copy never overlap. */
-  #serial<T>(fn: () => Promise<T>): Promise<T> {
-    const run = this.#io.then(fn, fn);
-    this.#io = run.catch(() => {});
-    return run;
-  }
-
-  /** The folder a subject's files live in. */
-  #dirFor(subjectId: string): string {
-    const d = this.#diskDirs.get(subjectId);
-    if (d) return d;
-    this.#dirs = assignDirs(this.subjects, this.#dirs);
-    return this.#dirs.get(subjectId)!;
-  }
-
-  async #readDisk(): Promise<Files> {
-    const entries = await workspaceDisk.read();
-    return new Map(entries.filter((e) => owned(e.path)).map((e) => [e.path, e.content]));
-  }
+  /** The workspace folder and the app's data kept in step (reading, saving, folder names). */
+  readonly workspace = new Workspace({
+    snapshot: () => this.#snapshot(),
+    subjects: () => this.subjects,
+    install: (d, adopted) => {
+      this.#install(d);
+      history.clear(); // anything to undo pointed at what was just replaced
+      return this.adoptStrays(true) || adopted;
+    },
+    onSaved: () => this.#schedulePrune(),
+    notify: (message, ms) => history.notify(message, ms)
+  });
 
   #install(d: Data) {
     this.subjects = d.subjects;
@@ -74,36 +50,10 @@ class Store {
     this.attachments = d.attachments;
   }
 
-  /** Reads everything from the workspace folder. Runs at every launch, so changes made outside the app show up. */
+  /** Reads everything from the workspace folder (see `Workspace.init`), then tidies up what only the Store knows about. */
   async init() {
-    let adopted = false;
-    this.#readOnly = false;
-    this.error = '';
-    try {
-      const files = await this.#readDisk();
-      const legacy = files.has('vega.json') ? '' : await workspaceDisk.readLegacy();
-      if (legacy.trim()) {
-        // First launch since notes, dates and files moved into one folder per subject: bring the old data across.
-        this.#install(parseData(legacy));
-        this.#disk = files;
-        adopted = this.adoptStrays(true);
-        await this.#migrate();
-      } else {
-        const r = fromTree(files);
-        this.#install(r.data);
-        this.#disk = files;
-        this.#diskDirs = r.dirs;
-        this.#dirs = new Map(r.dirs);
-        adopted = this.adoptStrays(true) || r.adopted;
-      }
-    } catch (e) {
-      // Never overwrite what we couldn't understand.
-      this.#readOnly = true;
-      this.error = `Could not load data (changes won't be saved): ${e}`;
-    }
-    this.loaded = true;
-    if (adopted) this.save();
-    if (!this.#readOnly) void this.#moveImagesOut();
+    await this.workspace.init();
+    if (this.workspace.writable) void this.#moveImagesOut();
   }
 
   /**
@@ -111,26 +61,13 @@ class Store {
    * settings included. Throws if the folder is not usable.
    */
   async useWorkspace(path: string) {
-    if (!(await this.flush())) throw new Error(this.error || 'could not save first');
+    if (!(await this.workspace.flush())) throw new Error(this.workspace.error || 'could not save first');
     await settingsSync.flush();
-    await this.#serial(() => workspaceDisk.setLocation(path));
+    await this.workspace.setLocation(path);
     history.clear();
     this.pictures.clear();
     await this.init();
     await settingsSync.load(false);
-  }
-
-  /** Moves the single-file data into the workspace. The old file is kept aside, so nothing is lost if this stops halfway. */
-  async #migrate() {
-    this.#dirs = assignDirs(this.subjects, new Map());
-    const items = this.attachments.filter((a) => a.kind === 'file').map((a) => ({ id: a.id, dir: this.#dirs.get(a.subjectId)!, name: a.name }));
-    for (const [id, name] of await workspaceDisk.migrateFiles(items)) {
-      const a = this.attachments.find((x) => x.id === id);
-      if (a) a.name = name;
-    }
-    this.#dirty = true;
-    if (!(await this.flush())) throw new Error(this.error || 'could not write the new folders');
-    await workspaceDisk.finishMigration();
   }
 
   /** A plain copy of everything, in the saved shape. */
@@ -150,15 +87,15 @@ class Store {
 
   /** The pictures in notes. Which folders exist, and when to prune, are decided here. */
   readonly pictures = new Pictures({
-    serial: (fn) => this.#serial(fn),
-    dirOf: (subjectId) => this.#dirFor(subjectId),
-    writable: () => !this.#readOnly
+    serial: (fn) => this.workspace.serial(fn),
+    dirOf: (subjectId) => this.workspace.dirFor(subjectId),
+    writable: () => this.workspace.writable
   });
 
   /** At launch: pictures kept inside note text move into the images folder. */
   async #moveImagesOut() {
     try {
-      if (await this.pictures.externalize(this.notes, (id) => this.#dirFor(id))) this.save();
+      if (await this.pictures.externalize(this.notes, (id) => this.workspace.dirFor(id))) this.save();
     } catch { /* they stay in the text, and it is tried again next time */ }
     this.#schedulePrune(0);
   }
@@ -171,8 +108,8 @@ class Store {
   }
   /** Never runs on data that did not load, or while there are unsaved changes: only saved notes decide what is used. */
   async pruneImages() {
-    if (!this.loaded || this.#readOnly || this.#dirty) return;
-    const keep = picturesInUse(this.notes, (id) => this.#diskDirs.get(id));
+    if (!this.workspace.settled) return;
+    const keep = picturesInUse(this.notes, (id) => this.workspace.diskDirFor(id));
     try { await this.pictures.prune(keep); } catch { /* tried again after the next save */ }
   }
 
@@ -184,73 +121,7 @@ class Store {
   /** Queues a save shortly after the last change. */
   save() {
     this.adoptStrays();
-    if (!this.loaded || this.#readOnly) return;
-    this.#dirty = true;
-    this.saveStatus = 'pending';
-    clearTimeout(this.#timer);
-    this.#timer = setTimeout(() => this.flush(), 300);
-  }
-
-  /** Writes any pending changes now. Safe to call anytime (e.g. on window close). Returns false if the save failed. */
-  async flush(): Promise<boolean> {
-    clearTimeout(this.#timer);
-    if (!this.#dirty || this.#readOnly) return true;
-    this.#dirty = false;
-    this.saveStatus = 'saving';
-    try {
-      await this.#serial(async () => {
-        const snap = this.#snapshot();
-        const was = new Map([...this.#dirs, ...this.#diskDirs]);
-        const dirs = assignDirs(snap.subjects, was);
-        const renames = renamesFor(was, dirs);
-        const next = toTree(snap, dirs);
-        const { writes, deletes } = diffTree(applyRenames(this.#disk, renames), next);
-        if (writes.length || deletes.length || renames.length) {
-          // The index goes last, so a save that stops halfway never points at things that are not there.
-          writes.sort(([a], [b]) => Number(a === 'vega.json') - Number(b === 'vega.json'));
-          await workspaceDisk.write(renames, [...deletes.map((path) => ({ path, content: null })), ...writes.map(([path, content]) => ({ path, content }))]);
-        }
-        this.#disk = next;
-        this.#diskDirs = dirs;
-        this.#dirs = new Map(dirs);
-      });
-      this.error = '';
-      if (!this.#dirty) this.saveStatus = 'saved'; // (edits made while writing are still waiting)
-      this.#schedulePrune();
-      return true;
-    } catch (e) {
-      this.#dirty = true;
-      this.saveStatus = 'error';
-      this.error = `Could not save: ${e}`;
-      return false;
-    }
-  }
-
-  /**
-   * Looks at the workspace folder again and picks up changes made outside the app (a synced folder, another
-   * editor). Pending edits are saved first. Resolves to what happened.
-   */
-  async refresh(): Promise<'same' | 'updated' | 'busy' | 'failed'> {
-    if (this.#readOnly) return 'failed';
-    if (!(await this.flush())) return 'failed';
-    try {
-      return await this.#serial(async () => {
-        const files = await this.#readDisk();
-        if (sameTree(files, this.#disk)) return 'same' as const;
-        if (this.#dirty) return 'busy' as const; // edited while reading: those edits win, and will be saved
-        const r = fromTree(files);
-        this.#install(r.data);
-        this.#disk = files;
-        this.#diskDirs = r.dirs;
-        this.#dirs = new Map(r.dirs);
-        history.clear(); // they point at things that were just replaced
-        if (this.adoptStrays(true) || r.adopted) this.save();
-        return 'updated' as const;
-      });
-    } catch (e) {
-      history.notify(`Could not read the folder: ${e}`, 10000);
-      return 'failed';
-    }
+    this.workspace.changed();
   }
 
   // ---- Backup ----
@@ -264,11 +135,11 @@ class Store {
   /** A one-time copy of the whole workspace (notes, settings, files, pictures) as a zip file, wherever the user puts it. */
   async backupWorkspace() {
     try {
-      await this.flush();
+      await this.workspace.flush();
       await settingsSync.flush();
       const path = await save({ title: 'Save a zip of the workspace', defaultPath: `vega-workspace-${ymd(new Date())}.zip`, filters: [{ name: 'Zip file', extensions: ['zip'] }] });
       if (!path) return;
-      await this.#serial(() => invoke('backup_workspace', { path }));
+      await this.workspace.serial(() => invoke('backup_workspace', { path }));
       history.notify('Workspace saved as a zip');
     } catch (e) {
       history.notify(`Could not save the zip: ${e}`, 10000);
@@ -276,7 +147,7 @@ class Store {
   }
 
   async importBackup() {
-    if (this.#readOnly) {
+    if (!this.workspace.writable) {
       history.notify("Vega couldn't read your data file, so importing is turned off to protect it.", 10000);
       return;
     }
@@ -289,16 +160,16 @@ class Store {
         title: 'Import backup', kind: 'warning', okLabel: 'Replace', cancelLabel: 'Cancel'
       });
       if (!ok) return;
-      await this.flush();
+      await this.workspace.flush();
       const prev = this.#snapshot();
       await invoke('save_pre_import', { json: JSON.stringify(await this.#backupSnapshot(prev)) });
       // The files of a subject share one folder, so their names must not clash.
       uniqueAttachmentNames(incoming);
-      const dirs = assignDirs(incoming.subjects, new Map([...this.#dirs, ...this.#diskDirs]));
+      const dirs = this.workspace.planDirs(incoming.subjects);
       const items = incoming.attachments.filter((a) => a.kind === 'file').map((a) => ({ id: a.id, dir: dirs.get(a.subjectId)!, name: a.name }));
       let missing: string[] = [];
-      if (items.length) missing = await this.#serial(() => invoke<string[]>('import_backup_files', { path, items }));
-      this.#dirs = dirs;
+      if (items.length) missing = await this.workspace.serial(() => invoke<string[]>('import_backup_files', { path, items }));
+      this.workspace.adoptDirs(dirs);
       await this.pictures.externalize(incoming.notes, (id) => dirs.get(id));
       // Files that came with neither the backup nor this computer can't be opened, so their entries are dropped.
       if (missing.length) incoming.attachments = incoming.attachments.filter((a) => !missing.includes(a.id));
@@ -363,7 +234,7 @@ class Store {
     const tasks = this.tasks.filter((t) => t.subjectId === id).map((t) => t.id);
     const notes = this.notes.filter((n) => n.subjectId === id).map((n) => n.id);
     const folders = this.folders.filter((f) => f.subjectId === id).map((f) => f.id);
-    const dir = this.#dirFor(id);
+    const dir = this.workspace.dirFor(id);
     const inSubject = (x: { subjectId: string | null }) => x.subjectId === id;
 
     const contents = withContents ? [take(() => this.tasks, inSubject), take(() => this.notes, inSubject), take(() => this.folders, inSubject)] : [];
@@ -432,7 +303,7 @@ class Store {
 
   /** Fire-and-forget call to the file commands; failures are reported but never block the UI. */
   #fileCall(cmd: 'trash_file' | 'restore_file', dir: string, name: string) {
-    this.#serial(() => invoke(cmd, { dir, name })).catch((e) => history.notify(`Could not update a file: ${e}`, 8000));
+    this.workspace.serial(() => invoke(cmd, { dir, name })).catch((e) => history.notify(`Could not update a file: ${e}`, 8000));
   }
 
   /** Adds a web or mail link. A bare address like "example.com" gets https:// in front. Returns false if it isn't a usable link. */
@@ -454,7 +325,7 @@ class Store {
     for (const source of paths) {
       const id = uid();
       try {
-        const info = await this.#serial(() => invoke<{ name: string; size: number }>('add_file', { dir: this.#dirFor(subjectId), source }));
+        const info = await this.workspace.serial(() => invoke<{ name: string; size: number }>('add_file', { dir: this.workspace.dirFor(subjectId), source }));
         this.attachments.push({ id, subjectId, kind: 'file', name: info.name, size: info.size, added: Date.now() });
         added++;
       } catch (e) {
@@ -479,7 +350,7 @@ class Store {
 
   async openAttachment(a: Attachment) {
     try {
-      if (a.kind === 'file') await this.#serial(() => invoke('open_file', { dir: this.#dirFor(a.subjectId), name: a.name }));
+      if (a.kind === 'file') await this.workspace.serial(() => invoke('open_file', { dir: this.workspace.dirFor(a.subjectId), name: a.name }));
       else await invoke('open_link', { url: a.url });
     } catch (e) {
       history.notify(String(e), 8000);
@@ -489,7 +360,7 @@ class Store {
   /** Shows a subject's folder in the file manager. */
   async openSubjectFolder(subjectId: string) {
     try {
-      await this.#serial(() => invoke('open_subject_folder', { dir: this.#dirFor(subjectId) }));
+      await this.workspace.serial(() => invoke('open_subject_folder', { dir: this.workspace.dirFor(subjectId) }));
     } catch (e) {
       history.notify(String(e), 8000);
     }
@@ -498,7 +369,7 @@ class Store {
   removeAttachment(id: string) {
     const found = this.attachments.find((a) => a.id === id);
     if (!found) return;
-    const dir = this.#dirFor(found.subjectId);
+    const dir = this.workspace.dirFor(found.subjectId);
     const gone = take(() => this.attachments, (a) => a.id === id);
     const removed = gone.items[0];
     if (removed.kind === 'file') this.#fileCall('trash_file', dir, removed.name);
@@ -634,7 +505,7 @@ class Store {
   touchNote(n: Note) {
     n.updated = Date.now();
     if (this.saveNotesAtOnce) this.save();
-    else if (this.loaded && !this.#readOnly) { this.#dirty = true; this.saveStatus = 'pending'; }
+    else this.workspace.changed({ soon: false });
   }
   /** Set from the Saving setting: note edits are saved after a short pause (otherwise on close and at an interval). */
   saveNotesAtOnce = true;
