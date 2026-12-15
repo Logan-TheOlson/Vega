@@ -1,25 +1,20 @@
 <script lang="ts">
   import { nav } from './nav.svelte';
   import { tick } from 'svelte';
-  import known from './modules/known.json';
   import { API_VERSION } from './modules/host';
   import { modules } from './modules/modules.svelte';
   import { updater } from './update.svelte';
   import type { Loaded } from './modules/loader';
 
-  type Row = { id: string; name: string; description: string; icon: string; size?: number; apiVersion?: number };
   const nameOf = (m: Loaded) => m.manifest?.name ?? m.id;
   const iconOf = (m: Loaded) => m.manifest?.widgets[0]?.icon ?? '';
   const sizeText = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`);
   const stateText = (m: Loaded) => (m.status === 'incompatible' ? 'made for a newer Vega' : m.status === 'failed' ? 'could not start' : m.status === 'loading' ? 'starting…' : '');
 
   /** What can be got: what the module list has, and the first-party modules this Vega knows of (these wait for a list). */
-  const available = $derived.by<Row[]>(() => {
+  const available = $derived.by(() => {
     const have = new Set(modules.list.map((m) => m.id));
-    const fromList: Row[] = (modules.index?.modules ?? []).filter((e) => !have.has(e.id)).map((e) => ({ id: e.id, name: e.name, description: e.description, icon: e.icon, size: e.size, apiVersion: e.apiVersion }));
-    const listed = new Set((modules.index?.modules ?? []).map((e) => e.id));
-    const rest: Row[] = known.filter((k) => !have.has(k.id) && !listed.has(k.id)).map((k) => ({ id: k.id, name: k.name, description: '', icon: k.icon }));
-    return [...fromList, ...rest];
+    return modules.catalog.filter((k) => !have.has(k.id));
   });
   const listed = (id: string) => !!modules.index?.modules.some((e) => e.id === id);
   const newerVersion = (id: string) => modules.updates.find((u) => u.id === id)?.version;
