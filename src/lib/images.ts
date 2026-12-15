@@ -48,6 +48,18 @@ export function imageNames(body: string): string[] {
   return [...new Set([...body.matchAll(REF)].map((m) => m[2]))];
 }
 
+/** For each subject folder, the pictures its notes link to: what must be kept when the rest is put in the trash. Subjects without a folder on disk yet are left out. */
+export function picturesInUse(notes: { subjectId: string | null; body: string }[], dirOf: (subjectId: string) => string | undefined): Record<string, string[]> {
+  const keep: Record<string, string[]> = {};
+  for (const n of notes) {
+    const dir = n.subjectId ? dirOf(n.subjectId) : undefined;
+    if (!dir) continue;
+    const used = (keep[dir] ??= []);
+    for (const name of imageNames(n.body)) if (!used.includes(name)) used.push(name);
+  }
+  return keep;
+}
+
 /**
  * Moves the pictures that sit inside a note's text (as data addresses) into files: `save` stores one and returns its
  * name. A picture that cannot be stored is left where it is.

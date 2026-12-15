@@ -31,3 +31,7 @@ The part of Vega a module talks to: everything the app offers modules, in one pl
 
 **Undo history**:
 The changes made this session that can still be reversed, newest first. Ctrl+Z, or the Undo on a message, reverses the newest. It is emptied when the workspace changes and is not kept after Vega closes.
+
+**Picture**:
+An image placed in a note. It is kept in its subject's hidden folder and named after its content, so the same picture added twice is stored once. A picture no note uses any more is moved to the Unused images folder.
+_Avoid_: image (the older word in code and in some settings text for the same thing)

@@ -186,13 +186,13 @@ describe('pictures in notes', () => {
   it('stores a picture in the subject\'s images folder and finds it again', async () => {
     await store.init();
     const s = store.addSubject('Math & Physics');
-    const src = await store.saveImage(s, png, 'image/png');
+    const src = await store.pictures.add(s, png, 'image/png');
     expect(src).toMatch(/^images\/[0-9a-f]{16}\.png$/);
     expect([...images.keys()]).toEqual([`Math & Physics/${src.slice('images/'.length)}`]);
-    expect(await store.saveImage(s, png, 'image/png')).toBe(src); // the same picture, the same file
-    expect(await store.imageUrl(s, src)).toMatch(/^blob:/);
-    expect(await store.imageUrl(s, 'images/0000000000000000.png')).toBeNull();
-    expect(await store.imageUrl(s, 'https://x.test/a.png')).toBeNull();
+    expect(await store.pictures.add(s, png, 'image/png')).toBe(src); // the same picture, the same file
+    expect(await store.pictures.url(s, src)).toMatch(/^blob:/);
+    expect(await store.pictures.url(s, 'images/0000000000000000.png')).toBeNull();
+    expect(await store.pictures.url(s, 'https://x.test/a.png')).toBeNull();
   });
 
   it('moves pictures out of older notes at launch', async () => {
@@ -213,7 +213,7 @@ describe('pictures in notes', () => {
   it('asks for unused pictures to be trashed once the notes are saved, keeping the ones still linked', async () => {
     await store.init();
     const s = store.addSubject('Math');
-    const a = await store.saveImage(s, png, 'image/png');
+    const a = await store.pictures.add(s, png, 'image/png');
     const n = store.addNote(s);
     store.notes.find((x) => x.id === n)!.body = `![p](${a})`;
     await store.flush();

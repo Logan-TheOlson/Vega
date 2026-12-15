@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { splitAlt, withWidth, bytesToBase64, externalize, fromDiskBody, imageName, imageNames, inline, toDiskBody } from './images';
+import { splitAlt, withWidth, bytesToBase64, externalize, fromDiskBody, imageName, imageNames, inline, picturesInUse, toDiskBody } from './images';
 
 const png = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
 const uri = `data:image/png;base64,${bytesToBase64(png)}`;
@@ -61,5 +61,24 @@ describe('picture size', () => {
     expect(withWidth('cap|100', 200)).toBe('cap|200');
     expect(withWidth('cap|100', null)).toBe('cap');
     expect(withWidth('', 200)).toBe('|200');
+  });
+});
+
+describe('pictures in use', () => {
+  const dirs: Record<string, string> = { m: 'Math', p: 'Physics' };
+  const dirOf = (id: string) => dirs[id];
+
+  it('lists, per folder, the pictures its notes link to', () => {
+    const notes = [
+      { subjectId: 'm', body: '![a](images/0123456789abcdef.png) and ![b](images/fedcba9876543210.jpg)' },
+      { subjectId: 'm', body: '![a](images/0123456789abcdef.png)' },
+      { subjectId: 'p', body: 'none' }
+    ];
+    expect(picturesInUse(notes, dirOf)).toEqual({ Math: ['0123456789abcdef.png', 'fedcba9876543210.jpg'], Physics: [] });
+  });
+
+  it('skips notes without a subject and subjects without a folder yet', () => {
+    const notes = [{ subjectId: null, body: '![a](images/0123456789abcdef.png)' }, { subjectId: 'x', body: '![a](images/0123456789abcdef.png)' }];
+    expect(picturesInUse(notes, dirOf)).toEqual({});
   });
 });

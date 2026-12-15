@@ -4,7 +4,6 @@
   import { hasModifier, isTyping } from './keys';
   import Select from './Select.svelte';
   import NoteEditor from './NoteEditor.svelte';
-  import { prepareImage } from './format/image';
   import NotesTree from './NotesTree.svelte';
   import { snippetStore } from './latex/snippetStore.svelte';
   import { tick, untrack } from 'svelte';
@@ -138,14 +137,7 @@
             attachSource={active.subjectId ? async (p) => { await store.addFiles(active.subjectId!, [p]); } : undefined}
             ink={active.ink}
             oninkchange={(s) => { if (s) active.ink = s; else delete active.ink; store.touchNote(active); }}
-            images={{
-              save: async (file) => {
-                if (!active?.subjectId) throw new Error('Put this note in a subject to add pictures.');
-                const { bytes, mime } = await prepareImage(file);
-                return store.saveImage(active.subjectId, bytes, mime);
-              },
-              url: async (src) => (active?.subjectId ? store.imageUrl(active.subjectId, src) : null)
-            }} />
+            images={store.pictures.forSubject(active.subjectId)} />
         {/key}
       </div>
     {:else}
