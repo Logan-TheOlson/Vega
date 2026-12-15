@@ -1102,9 +1102,7 @@ body.cal-dragging, body.cal-dragging * { cursor: grabbing !important; user-selec
 /* Calendar: alternating columns and motion */
 .mcell.weekend:hover, .mcell.today:hover { background: var(--raise); }
 /* Days of the other months are darker, so the month in focus stands out. */
-.mcell.out:not(.today), .mcell.out.weekend:not(.today) { background: var(--shade, var(--deep)); }
 .mcell.out .mday { opacity: .7; }
-.mcell.out:not(.today):hover { background: color-mix(in srgb, var(--shade) 88%, var(--text)); }
 .wk-ad.alt, .wk-col.alt { background-color: rgba(var(--accent-rgb), .035); }
 .wk-col.today, .wk-col.today.alt { background-color: rgba(var(--accent-rgb), .08); }
 .wk-dh.alt { background: rgba(var(--accent-rgb), .035); border-radius: 8px 8px 0 0; }
@@ -1186,7 +1184,11 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .hbtns .focusbtn.on { color: var(--accent); }
 .mcell { cursor: grab; }
 /* The shading fades as a month moves in or out of focus. */
-.mo-grid .mcell { transition: background-color .3s var(--ease); }
+.mo-grid .mcell { transition: background-color .3s var(--ease); isolation: isolate; }
+/* A month out of focus is a darker layer that fades in and out (a background swap cannot be eased smoothly), so scrolling blends from one month to the next. */
+.mcell::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--shade, var(--deep)); opacity: 0; pointer-events: none; transition: opacity .5s var(--ease); }
+.mcell.out::before { opacity: .9; }
+.mcell.out:hover::before { opacity: .55; }
 
 /* The small window for adding a date, under the picked time */
 .pop { position: fixed; z-index: 60; display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); box-shadow: 0 10px 30px rgba(0, 0, 0, .17); animation: fade-in .12s var(--ease); }
@@ -1204,8 +1206,6 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .mcell { background: transparent; border-left: 1px solid rgba(var(--line-rgb), .5); border-top: 1px solid rgba(var(--line-rgb), .5); }
 .mcell.alt { background: rgba(var(--accent-rgb), .035); }
 .mcell.today { background: rgba(var(--accent-rgb), .08); }
-.mcell.out.alt:not(.today) { background: linear-gradient(rgba(var(--accent-rgb), .035), rgba(var(--accent-rgb), .035)), var(--shade, var(--deep)); }
-.mcell.out.today { background: linear-gradient(rgba(var(--accent-rgb), .08), rgba(var(--accent-rgb), .08)), var(--shade, var(--deep)); }
 
 /* ---- Ink: pen drawings and marks on a note ---- */
 .ink-layer { position: absolute; top: 0; left: 0; right: 0; z-index: 3; pointer-events: none; overflow: hidden; touch-action: none; }
