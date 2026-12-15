@@ -25,7 +25,7 @@ class Autosave {
     clearInterval(this.#timer);
     store.saveNotesAtOnce = this.minutes === 0;
     if (this.minutes === 0) return;
-    this.#timer = setInterval(() => void store.flush(), this.minutes * 60_000);
+    this.#timer = setInterval(() => void store.workspace.flush(), this.minutes * 60_000);
   }
 }
 

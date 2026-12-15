@@ -1,5 +1,6 @@
 <script lang="ts">
   import { store, ymd } from './store.svelte';
+  import { history } from './undo.svelte';
   import { describeQuick, parseQuickAdd, type QuickKind } from './quickadd';
   import { hasModifier, isTyping } from './keys';
 
@@ -45,7 +46,7 @@
     }
   }
   function done(what: QuickKind, id: string, title: string) {
-    store.showToast(`Added ${what === 'date' ? 'a date' : `a ${what}`}: ${title}`, { label: 'Undo', run: () => store.discard(what, id) });
+    history.record(() => store.discard(what, id), `Added ${what === 'date' ? 'a date' : `a ${what}`}: ${title}`);
     text = '';
     override = null;
     input?.focus();

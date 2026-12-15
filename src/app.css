@@ -645,7 +645,7 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .note-editor .cm-content .cm-code-last.cm-fence-hidden { padding: 0; line-height: 8px; font-size: 0; }
 /* a table drawn as a table */
 .cm-table-render { margin: 6px 0; overflow-x: auto; }
-.cm-table-render table { border-collapse: collapse; min-width: 50%; font-size: .95em; }
+.cm-table-render table { border-collapse: collapse; min-width: 50%; font-size: .95em; margin: 0 auto; } /* (centered unless it fills the width) */
 .cm-table-render th, .cm-table-render td { padding: 6px 12px; border: 1px solid var(--line); text-align: left; }
 .cm-table-render th { background: rgba(var(--accent-rgb), .1); font-weight: 600; }
 .cm-table-render tbody tr:nth-child(even) td { background: rgba(var(--accent-rgb), .04); }
@@ -1253,7 +1253,7 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .cm-dormant:has(.cm-dormant-error) { flex-wrap: wrap; }
 .cm-dormant-btn { flex: none; padding: 3px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; font-size: .8rem; cursor: pointer; }
 .cm-dormant-btn:hover { border-color: var(--accent); }
-.cm-dormant-btn.primary { border-color: var(--accent); color: var(--accent); }
+.cm-dormant-btn.primary { border: 0; color: var(--deep); font-weight: 500; } /* (the filled look comes from button.primary; its text must be the dark one) */
 .cm-dormant[data-state='starting'] { opacity: .7; }
 
 /* A new version, offered at the bottom right */

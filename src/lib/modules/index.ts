@@ -31,5 +31,11 @@ export function updatesFor(index: Index | null, list: Loaded[]): IndexEntry[] {
   return (index?.modules ?? []).filter((e) => list.some((m) => m.id === e.id && newerVersion(e.version, m.version)));
 }
 
-/** The list's modules, as far as cards need them (for modules the shipped snapshot does not cover). */
-export const knownFromIndex = (index: Index | null): Known[] => (index?.modules ?? []).map((e) => ({ id: e.id, name: e.name, fences: e.fences, icon: e.icon }));
+/** A module Vega knows of, installed or not: what a card or a row needs to name it (the rest only when the list has it). */
+export type Available = Known & { description: string; size?: number; apiVersion?: number };
+
+/** Every module Vega knows of: the downloaded list's, then those only the shipped snapshot has. The list is newer, so it wins. */
+export function knownModules(index: Index | null, shipped: Known[]): Available[] {
+  const listed: Available[] = (index?.modules ?? []).map((e) => ({ id: e.id, name: e.name, fences: e.fences, icon: e.icon, description: e.description, size: e.size, apiVersion: e.apiVersion }));
+  return [...listed, ...shipped.filter((k) => !listed.some((e) => e.id === k.id)).map((k) => ({ ...k, description: '' }))];
+}

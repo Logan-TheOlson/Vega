@@ -1,24 +1,20 @@
 <script lang="ts">
+  import { nav } from './nav.svelte';
   import { tick } from 'svelte';
-  import known from './modules/known.json';
   import { API_VERSION } from './modules/host';
   import { modules } from './modules/modules.svelte';
   import { updater } from './update.svelte';
   import type { Loaded } from './modules/loader';
 
-  type Row = { id: string; name: string; description: string; icon: string; size?: number; apiVersion?: number };
   const nameOf = (m: Loaded) => m.manifest?.name ?? m.id;
   const iconOf = (m: Loaded) => m.manifest?.widgets[0]?.icon ?? '';
   const sizeText = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`);
   const stateText = (m: Loaded) => (m.status === 'incompatible' ? 'made for a newer Vega' : m.status === 'failed' ? 'could not start' : m.status === 'loading' ? 'starting…' : '');
 
   /** What can be got: what the module list has, and the first-party modules this Vega knows of (these wait for a list). */
-  const available = $derived.by<Row[]>(() => {
+  const available = $derived.by(() => {
     const have = new Set(modules.list.map((m) => m.id));
-    const fromList: Row[] = (modules.index?.modules ?? []).filter((e) => !have.has(e.id)).map((e) => ({ id: e.id, name: e.name, description: e.description, icon: e.icon, size: e.size, apiVersion: e.apiVersion }));
-    const listed = new Set((modules.index?.modules ?? []).map((e) => e.id));
-    const rest: Row[] = known.filter((k) => !have.has(k.id) && !listed.has(k.id)).map((k) => ({ id: k.id, name: k.name, description: '', icon: k.icon }));
-    return [...fromList, ...rest];
+    return modules.catalog.filter((k) => !have.has(k.id));
   });
   const listed = (id: string) => !!modules.index?.modules.some((e) => e.id === id);
   const newerVersion = (id: string) => modules.updates.find((u) => u.id === id)?.version;
@@ -33,12 +29,12 @@
 
   // Arriving from a dormant widget's card: show that module, opened.
   $effect(() => {
-    const id = modules.focus;
+    const id = nav.modulesFocus;
     if (!id) return;
     const m = modules.list.find((x) => x.id === id);
     if (m && open !== id) void toggleOpen(m);
     void tick().then(() => document.getElementById(`module-${id}`)?.scrollIntoView({ block: 'center' }));
-    const t = setTimeout(() => { if (modules.focus === id) modules.focus = null; }, 3000); // (the highlight is for a moment; Settings does not keep opening here)
+    const t = setTimeout(() => { if (nav.modulesFocus === id) nav.modulesFocus = null; }, 3000); // (the highlight is for a moment; Settings does not keep opening here)
     return () => clearTimeout(t);
   });
   const note = (id: string) => modules.notes[id];
@@ -59,7 +55,7 @@
 <h4 class="mp-h">Installed</h4>
 <ul class="mp">
   {#each modules.list as m (m.id)}
-    <li id="module-{m.id}" class:focus={modules.focus === m.id}>
+    <li id="module-{m.id}" class:focus={nav.modulesFocus === m.id}>
       <span class="mp-ic">{@render icon(iconOf(m))}</span>
       <span class="mp-name"><b>{nameOf(m)}</b> <span class="muted">v{m.version}</span>{#if stateText(m)}<span class="err"> · {stateText(m)}</span>{/if}</span>
       <label class="mp-sw" title={m.enabled ? 'Switch off' : 'Switch on'}>
@@ -87,7 +83,7 @@
 <h4 class="mp-h">Get more</h4>
 <ul class="mp">
   {#each available as r (r.id)}
-    <li id="module-{r.id}" class:focus={modules.focus === r.id}>
+    <li id="module-{r.id}" class:focus={nav.modulesFocus === r.id}>
       <span class="mp-ic">{@render icon(r.icon)}</span>
       <span class="mp-name"><b>{r.name}</b> <span class="muted">{r.size ? `${sizeText(r.size)} · ` : ''}{r.description}</span>{#if note(r.id) && note(r.id) !== 'Downloading…'}<span class="err"> · {note(r.id)}</span>{/if}</span>
       {#if note(r.id) === 'Downloading…'}<span class="muted">Downloading…</span>

@@ -4,13 +4,15 @@
   import { store, ymd } from './store.svelte';
   import { formatTime, type SubjectEvent } from './model';
   import { hasModifier, isTyping } from './keys';
+  import { dropAction, type Drag, type DropAction } from './caldrop';
+  import { FLING_MIN_SPEED, Flick, flingStep, landDays, landMonth, slideDays, slideMonth, wheelSlide } from './calmotion';
   import EventEditor from './EventEditor.svelte';
   import CalPreview from './CalPreview.svelte';
   import QuickDate from './QuickDate.svelte';
   import Popover, { type Anchor } from './Popover.svelte';
   import { settingsSync } from './settingsSync.svelte';
   import {
-    HOUR_PX, STEP_MIN, addDays, addMonths, fromMinutes, itemsByDay, layoutColumns, monthOf, monthStartFor, inkOn, monthAt, nearestMonthStart, parseKey, rangeTitle, snap, toMinutes, weekDays, weeksFrom,
+    HOUR_PX, STEP_MIN, addDays, addMonths, endOf, fromMinutes, itemsByDay, layoutColumns, monthStartFor, inkOn, monthAt, parseKey, rangeTitle, snap, toMinutes, weekDays, weeksFrom,
     type CalItem
   } from './calendar';
 
@@ -104,13 +106,6 @@
   const monthName = (key: string) => parseKey(key).toLocaleDateString(undefined, { month: 'short' });
 
   // ---------- dragging ----------
-  type Drag =
-    | { kind: 'mpan'; y0: number; x0: number; start0: string; rowH: number; moved: boolean }
-    | { kind: 'create'; date: string; anchor: number; to: number; moved: boolean }
-    | { kind: 'pan'; x0: number; y0: number; top0: number; cursor0: string; colW: number; moved: boolean }
-    | { kind: 'move'; ev: SubjectEvent; date: string; occ: string; start: number; len: number; offY: number; x0: number; y0: number; moved: boolean }
-    | { kind: 'resize'; ev: SubjectEvent; date: string; start: number; end: number; moved: boolean }
-    | { kind: 'chip'; item: CalItem; x: number; y: number; x0: number; y0: number; moved: boolean; over: string | null };
   let drag = $state<Drag | null>(null);
   let gridEl = $state<HTMLElement>();
   let scrollEl = $state<HTMLElement>();
@@ -141,7 +136,6 @@
     }
     return null;
   }
-  const endOf = (m: number) => (m >= 24 * 60 ? '23:59' : fromMinutes(m));
 
   function listen() {
     window.addEventListener('pointermove', onMove);
@@ -240,11 +234,7 @@
     if (!d) return endDrag();
     try {
       if (d.moved) { justDragged = true; setTimeout(() => (justDragged = false), 0); }
-      if (d.kind === 'create') {
-        let a = Math.min(d.anchor, d.to), b = Math.max(d.anchor, d.to);
-        if (b - a < STEP_MIN * 2) { a = Math.min(d.anchor, 24 * 60 - 60); b = a + 60; } // just held and let go: an hour
-        dialog = { date: d.date, time: fromMinutes(a), endTime: endOf(b), anchor: anchorFor(d.date, a, b) };
-      } else if (d.kind === 'pan') {
+      if (d.kind === 'pan') {
         if (d.moved) {
           // Land on the nearest day: move the view by whole days and keep what is left over as a slide that eases out.
           fling(flickSpeed(), (px) => moveDays(px, d.colW), () => landX(d.colW, cursor));
@@ -254,92 +244,80 @@
           // Land on the nearest month: the grid moves by whole weeks and the rest slides out.
           fling(flickSpeed(), (px) => moveMonth(px, d.rowH), () => landY(d.rowH, monthStart));
         }
-      } else if (d.kind === 'move') {
-        if (!d.moved) dialog = { eventId: d.ev.id, occurrence: d.occ, anchor: anchorFor(d.date, d.start, d.start + d.len) };
-        else {
-          const time = fromMinutes(d.start), endTime = d.ev.endTime ? endOf(d.start + d.len) : null;
-          if (d.ev.repeat) dialog = { eventId: d.ev.id, occurrence: d.occ, anchor: anchorFor(d.date, d.start, d.start + d.len), proposed: { date: d.date, time, endTime } }; // asks which dates
-          else patchEvent(d.ev.id, { date: d.date, time, endTime });
-        }
-      } else if (d.kind === 'resize') {
-        if (d.moved) {
-          const endTime = endOf(d.end);
-          if (d.ev.repeat) dialog = { eventId: d.ev.id, occurrence: d.date, anchor: anchorFor(d.date, d.start, d.end), proposed: { date: d.date, time: d.ev.time, endTime } };
-          else patchEvent(d.ev.id, { endTime });
-        }
-      } else if (d.moved) {
-        if (d.over && d.over !== d.item.date) reschedule(d.item, d.over);
+      } else {
+        const action = dropAction(d);
+        if (action) apply(action);
       }
     } finally {
       endDrag();
     }
   }
 
+  /** Carries out what letting go asked for (see `dropAction`): the small window goes where the stretch or day cell is. */
+  function apply(a: DropAction) {
+    if (a.kind === 'new') dialog = { date: a.spot.date, time: fromMinutes(a.spot.start), endTime: endOf(a.spot.end), anchor: anchorFor(a.spot.date, a.spot.start, a.spot.end) };
+    else if (a.kind === 'open') dialog = { eventId: a.eventId, occurrence: a.occurrence, anchor: anchorFor(a.spot.date, a.spot.start, a.spot.end) };
+    else if (a.kind === 'ask') dialog = { eventId: a.eventId, occurrence: a.occurrence, anchor: 'cell' in a.at ? cellAnchor(a.at.cell) : anchorFor(a.at.date, a.at.start, a.at.end), proposed: a.proposed };
+    else if (a.kind === 'move') store.moveDate(a.eventId, a.to);
+    else store.setDue(a.taskId, a.stepId, a.date);
+  }
+
   /**
    * Momentum: the recent movement (in pixels, as the content moved) says how fast the fingers were going on letting go;
    * the view then keeps going at that speed, slowing down gradually, so a harder flick goes proportionally further.
    */
-  let flicks: { t: number; d: number }[] = [];
-  function trackFlick(d: number) {
-    const t = performance.now();
-    flicks.push({ t, d });
-    while (flicks.length > 1 && t - flicks[0].t > 100) flicks.shift();
-  }
+  const flick = new Flick();
+  const trackFlick = (d: number) => flick.track(d, performance.now());
   /** Pixels per millisecond just before letting go; 0 if the fingers had already stopped. */
-  function flickSpeed(): number {
-    const recent = flicks;
-    flicks = [];
-    const last = recent[recent.length - 1];
-    if (!last || recent.length < 2 || performance.now() - last.t > 160) return 0;
-    return recent.slice(1).reduce((sum, f) => sum + f.d, 0) / Math.max(40, last.t - recent[0].t);
-  }
+  const flickSpeed = () => flick.speed(performance.now());
   let flingFrame = 0;
   const stopFling = () => { cancelAnimationFrame(flingFrame); flingFrame = 0; };
   /** Keeps moving by `move(pixels)` at `v` px/ms, slowing down, then calls `land` (which snaps to a day or month). */
   function fling(v: number, move: (px: number) => void, land: () => void) {
     stopFling();
-    if (Math.abs(v) < 0.25) return land();
+    if (Math.abs(v) < FLING_MIN_SPEED) return land();
     let last = performance.now();
     const step = (t: number) => {
-      const dt = Math.min(32, t - last);
+      const s = flingStep(v, t - last);
       last = t;
-      move(v * dt);
-      v *= Math.exp(-dt / 220);
-      if (Math.abs(v) < 0.05) { flingFrame = 0; land(); } else flingFrame = requestAnimationFrame(step);
+      move(s.px);
+      v = s.v;
+      if (s.done) { flingFrame = 0; land(); } else flingFrame = requestAnimationFrame(step);
     };
     flingFrame = requestAnimationFrame(step);
   }
   /** Moves the month grid by `px`, rebasing by whole weeks so it can go on without a limit. */
   function moveMonth(px: number, rowH: number) {
     hold(EXTRA_ROWS);
-    panY = Math.max(-EXTRA_ROWS * rowH, Math.min(EXTRA_ROWS * rowH, panY + px));
-    const whole = Math.trunc(panY / rowH);
-    if (whole) { monthStart = addDays(monthStart, -whole * 7); cursor = monthOf(monthStart); refocus(); panY -= whole * rowH; }
-    focus = monthAt(monthStart, -panY / rowH).slice(0, 7);
+    const r = slideMonth(monthStart, panY, px, rowH, EXTRA_ROWS);
+    monthStart = r.monthStart;
+    panY = r.pan;
+    if (r.cursor) cursor = r.cursor;
+    focus = r.focus;
     paint();
   }
   function moveDays(px: number, colW: number) {
     hold();
-    panX += px;
-    const whole = Math.trunc(panX / colW);
-    if (whole) { cursor = addDays(cursor, -whole); panX -= whole * colW; }
+    const r = slideDays(cursor, panX, px, colW);
+    cursor = r.cursor;
+    panX = r.pan;
     paint();
   }
   /** Lands on the nearest day: the view moves by whole days from `base` and what is left over eases out. */
   function landX(colW: number, base: string) {
-    const shift = Math.round(panX / colW);
-    cursor = addDays(base, -shift);
-    panX -= shift * colW;
+    const r = landDays(base, panX, colW);
+    cursor = r.cursor;
+    panX = r.pan;
     paint();
     easeOut();
   }
   /** Lands on the nearest month, likewise: its first week ends up at the top. */
   function landY(rowH: number, base: string) {
-    monthStart = nearestMonthStart(base, -panY / rowH);
-    const weeks = Math.round((parseKey(monthStart).getTime() - parseKey(base).getTime()) / (7 * 86_400_000));
-    cursor = monthOf(monthStart);
+    const r = landMonth(base, panY, rowH);
+    monthStart = r.monthStart;
+    cursor = r.cursor;
     refocus();
-    panY += weeks * rowH;
+    panY = r.pan;
     paint();
     easeOut();
     releaseRows();
@@ -354,29 +332,21 @@
   function onWheel(e: WheelEvent) {
     if (e.ctrlKey) { e.preventDefault(); return; }
     if (drag || e.metaKey) return;
-    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
-    const dx = e.deltaX * unit, dy = e.deltaY * unit;
-    if (view === 'month') {
-      const d = Math.abs(dy) >= Math.abs(dx) ? dy : dx;
-      if (!d) return;
-      e.preventDefault();
-      const rowH = (gridEl?.querySelector<HTMLElement>('.mo-clip')?.getBoundingClientRect().height ?? 600) / 6;
-      stopFling();
-      trackFlick(-d);
-      moveMonth(-d, rowH);
-      clearTimeout(wheelTimer);
-      wheelTimer = setTimeout(() => fling(flickSpeed(), (px) => moveMonth(px, rowH), () => landY(rowH, monthStart)), 100);
-      return;
-    }
-    const d = e.shiftKey && !dx ? dy : dx;
-    if (!d || (!e.shiftKey && Math.abs(dx) <= Math.abs(dy))) return; // mostly vertical: the hours scroll as usual
+    const px = wheelSlide(view === 'month' ? 'month' : 'days', e);
+    if (px === null) return; // mostly vertical in the day views: the hours scroll as usual
     e.preventDefault();
-    const colW = gridEl?.querySelector<HTMLElement>('.wk-col')?.getBoundingClientRect().width || 100;
     stopFling();
-    trackFlick(-d);
-    moveDays(-d, colW);
+    trackFlick(px);
     clearTimeout(wheelTimer);
-    wheelTimer = setTimeout(() => fling(flickSpeed(), (px) => moveDays(px, colW), () => landX(colW, cursor)), 100);
+    if (view === 'month') {
+      const rowH = (gridEl?.querySelector<HTMLElement>('.mo-clip')?.getBoundingClientRect().height ?? 600) / 6;
+      moveMonth(px, rowH);
+      wheelTimer = setTimeout(() => fling(flickSpeed(), (d) => moveMonth(d, rowH), () => landY(rowH, monthStart)), 100);
+    } else {
+      const colW = gridEl?.querySelector<HTMLElement>('.wk-col')?.getBoundingClientRect().width || 100;
+      moveDays(px, colW);
+      wheelTimer = setTimeout(() => fling(flickSpeed(), (d) => moveDays(d, colW), () => landX(colW, cursor)), 100);
+    }
   }
   /**
    * Pinching zooms like a map: the view grows under the fingers while the next one (month → week → 3 days, or back up)
@@ -452,41 +422,6 @@
     return { destroy: () => node.removeEventListener('wheel', onWheel) };
   }
 
-  /** Changes a one-off date's day and/or time, and registers Ctrl+Z to put it back. */
-  function patchEvent(id: string, to: { date?: string; time?: string | null; endTime?: string | null }) {
-    const ev = store.events.find((e) => e.id === id);
-    if (!ev) return;
-    const old = { date: ev.date, time: ev.time, endTime: ev.endTime };
-    const put = (v: typeof old) => {
-      const cur = store.events.find((e) => e.id === id);
-      if (!cur) return;
-      cur.date = v.date; cur.time = v.time;
-      if (v.endTime) cur.endTime = v.endTime; else delete cur.endTime;
-      store.touchEvent();
-    };
-    put({ ...old, ...to, endTime: to.endTime === undefined ? old.endTime : to.endTime });
-    store.pushUndo(() => put(old));
-  }
-
-  function reschedule(it: CalItem, date: string) {
-    if (it.kind === 'event') {
-      if (it.event.repeat) dialog = { eventId: it.event.id, occurrence: it.date, anchor: cellAnchor(date), proposed: { date, time: it.event.time, endTime: it.event.endTime ?? null } };
-      else patchEvent(it.event.id, { date });
-    } else {
-      const task = store.tasks.find((t) => t.id === it.task.id);
-      if (!task) return;
-      const step = it.kind === 'step' ? task.steps?.find((x) => x.id === it.step.id) : undefined;
-      const old = step ? step.due : task.due;
-      const set = (v: string | null) => {
-        const t = store.tasks.find((x) => x.id === task.id);
-        const target = step ? t?.steps?.find((x) => x.id === step.id) : t;
-        if (target) { target.due = v; store.touchTask(); }
-      };
-      set(date);
-      store.pushUndo(() => set(old));
-    }
-  }
-
   function chipDown(e: PointerEvent, item: CalItem) {
     if (e.button !== 0) return;
     drag = { kind: 'chip', item, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, moved: false, over: null };
@@ -497,16 +432,10 @@
   function complete(item: CalItem) {
     if (item.kind === 'event' || completing.includes(item.key)) return;
     const taskId = item.task.id, stepId = item.kind === 'step' ? item.step.id : null;
-    const flip = () => {
-      const t = store.tasks.find((x) => x.id === taskId);
-      if (!t) return;
-      if (stepId) { const st = t.steps?.find((x) => x.id === stepId); if (st) store.toggleStep(t, st); } else store.toggleTask(t);
-    };
     completing = [...completing, item.key]; // strikes it through for a moment before it leaves the calendar
     setTimeout(() => {
-      flip();
+      store.tick(taskId, stepId); // (ticking registers its own undo)
       completing = completing.filter((k) => k !== item.key);
-      store.pushUndo(flip);
     }, 320);
   }
   const tickOff = (e: Event, item: CalItem) => { e.stopPropagation(); complete(item); };
@@ -601,6 +530,13 @@
   function anchorFor(date: string, a: number, b: number): Anchor | undefined {
     const r = gridEl?.querySelector<HTMLElement>(`.wk-col[data-date="${date}"]`)?.getBoundingClientRect();
     return r ? { left: r.left, right: r.right, top: r.top + (a / 60) * HOUR_PX, bottom: r.top + (b / 60) * HOUR_PX } : undefined;
+  }
+  /** Whether the day (and, in the time grid, the stretch of it) a new date is being made for is still on screen. */
+  function slotShown(d: { date: string; time: string | null; endTime: string | null }): boolean {
+    if (!d.time) return true; // (a whole day: the window stays where the day cell was)
+    const a = anchorFor(d.date, toMinutes(d.time), d.endTime ? toMinutes(d.endTime) : toMinutes(d.time) + 60);
+    const clip = scrollEl?.getBoundingClientRect();
+    return !!a && !!clip && a.right > clip.left && a.left < clip.right && a.bottom > clip.top && a.top < clip.bottom;
   }
   function colDouble(e: MouseEvent, date: string) {
     if (e.target !== e.currentTarget) return;
@@ -808,7 +744,8 @@
 {/if}
 
 {#if dialog && !('eventId' in dialog)}
-  <QuickDate date={dialog.date} time={dialog.time} endTime={dialog.endTime} anchor={dialog.anchor ?? middle()} onclose={() => (dialog = null)} />
+  {@const slot = { date: dialog.date, time: dialog.time, endTime: dialog.endTime }}
+  <QuickDate date={dialog.date} time={dialog.time} endTime={dialog.endTime} anchor={dialog.anchor ?? middle()} stillShown={() => slotShown(slot)} onclose={() => (dialog = null)} />
 {:else if dialog}
   <Popover anchor={dialog.anchor ?? middle()} width={340} label="Edit date" onclose={() => (dialog = null)}>
     <EventEditor eventId={dialog.eventId} occurrence={dialog.occurrence} proposed={dialog.proposed ?? null} onclose={() => (dialog = null)} />

@@ -3,7 +3,7 @@ import { importModule } from './dynamic';
 import { dormantFences, type Known } from './dormant';
 import { API_VERSION, makeHost } from './host';
 import known from './known.json';
-import { knownFromIndex, updatesFor, type CheckResult, type Index } from './index';
+import { knownModules, updatesFor, type CheckResult, type Index } from './index';
 import { ModuleLoader, type Loaded } from './loader';
 
 const inApp = () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
@@ -55,13 +55,11 @@ class Modules {
   /** The Insert-menu entries of the running modules. */
   get widgets() { void this.rev; return this.#loader.widgets; }
   /** The widget fences that are not live right now, and why (for the cards that stand in for them). */
-  get dormant() { void this.rev; return dormantFences(this.list, this.ready, [...(known as Known[]), ...knownFromIndex(this.index).filter((k) => !(known as Known[]).some((s) => s.id === k.id))], this.notes); }
+  get dormant() { void this.rev; return dormantFences(this.list, this.ready, this.catalog, this.notes); }
+  /** Every module Vega knows of, installed or not (see `knownModules`). */
+  get catalog() { void this.rev; return knownModules(this.index, known as Known[]); }
   /** Installed modules the list has a newer version of (brought up to date with the next app update). */
   get updates() { void this.rev; return updatesFor(this.index, this.list); }
-  /** What the Settings page was asked to show: a request counter (so asking again works) and the module to show. */
-  openRequest = $state(0);
-  focus = $state<string | null>(null);
-  openPage(id: string | null = null) { this.focus = id; this.openRequest++; }
   get extensions() { void this.rev; return this.#loader.extensions; }
   start() {
     if (inApp()) {

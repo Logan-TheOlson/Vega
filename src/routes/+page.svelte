@@ -4,6 +4,7 @@
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import { invoke } from '@tauri-apps/api/core';
   import { MISC_ID, store } from '$lib/store.svelte';
+  import { history } from '$lib/undo.svelte';
   import { modules } from '$lib/modules/modules.svelte';
   import { settingsSync } from '$lib/settingsSync.svelte';
   import '$lib/autosave.svelte';
@@ -161,7 +162,7 @@
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
       const el = e.target as HTMLElement;
       if (el.closest('input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, select, [contenteditable="true"]')) return; // (a tick box that was just clicked still has the focus)
-      if (store.undo()) e.preventDefault();
+      if (history.undo()) e.preventDefault();
     }
   }
 
@@ -194,10 +195,10 @@
   async function refreshNow() {
     if (refreshing) return;
     refreshing = true;
-    const [result] = await Promise.all([store.refresh().then(async (r) => { await settingsSync.load(true); return r; }), new Promise((r) => setTimeout(r, 600))]);
+    const [result] = await Promise.all([store.workspace.refresh().then(async (r) => { await settingsSync.load(true); return r; }), new Promise((r) => setTimeout(r, 600))]);
     refreshing = false;
-    const say = { same: 'Already up to date', updated: 'Updated from the folder', busy: 'You were editing, so nothing was replaced. Try again', failed: store.error || '' }[result];
-    if (say) store.showToast(say, undefined, result === 'same' ? 1800 : 3500);
+    const say = { same: 'Already up to date', updated: 'Updated from the folder', busy: 'You were editing, so nothing was replaced. Try again', failed: store.workspace.error || '' }[result];
+    if (say) history.notify(say, result === 'same' ? 1800 : 3500);
   }
   const openTotal = $derived(store.tasks.filter((t) => !t.done).length);
   const openIn = (id: string) => store.tasks.filter((t) => !t.done && t.subjectId === id).length;
@@ -206,7 +207,7 @@
     tab = id;
     try { localStorage.setItem('vega.tab', id); } catch {}
   }
-  $effect(() => { if (modules.openRequest) go('settings'); }); // (a dormant widget's card asked to see Modules)
+  $effect(() => { if (nav.modulesRequest) go('settings'); }); // (a dormant widget's card asked to see Modules)
   function go(id: TabId) {
     select(id);
   }
@@ -228,8 +229,8 @@
       .onCloseRequested(async (e) => {
         e.preventDefault();
         await settingsSync.flush();
-        if (!(await store.flush())) {
-          const quit = await ask(`Vega couldn't save your latest changes (${store.error}).\n\nClose anyway and lose them?`, {
+        if (!(await store.workspace.flush())) {
+          const quit = await ask(`Vega couldn't save your latest changes (${store.workspace.error}).\n\nClose anyway and lose them?`, {
             title: 'Unsaved changes', kind: 'warning', okLabel: 'Close anyway', cancelLabel: 'Keep open'
           });
           if (!quit) return;
@@ -237,7 +238,7 @@
         await getCurrentWindow().destroy();
       })
       .then((u) => (unlisten = u));
-    const onHide = () => document.visibilityState === 'hidden' && store.flush();
+    const onHide = () => document.visibilityState === 'hidden' && store.workspace.flush();
     document.addEventListener('visibilitychange', onHide);
     return () => {
       unlisten?.();
@@ -248,7 +249,7 @@
 
 <svelte:window onclick={onWindowClick} onkeydown={onWindowKey} />
 <div class="stars" aria-hidden="true"></div>
-{#if store.loaded}
+{#if store.workspace.loaded}
   <div class="shell" class:sb-collapsed={sbShrunk}>
     <aside class="sidebar">
       <div class="brand">
@@ -349,7 +350,7 @@
       </button>
     </aside>
     <main>
-      {#if store.error}<p class="err">{store.error}</p>{/if}
+      {#if store.workspace.error}<p class="err">{store.workspace.error}</p>{/if}
       {#key shownTab === 'subject' ? subjectId : shownTab}
       <div role="tabpanel" id="panel-{shownTab}" tabindex="-1" class="view">
       {#if shownTab === 'today'}
@@ -374,12 +375,12 @@
 
 <UpdateBanner />
 
-{#if store.toast}
-  {#key store.toast.id}
+{#if history.toast}
+  {#key history.toast.id}
     <div class="toast" role="status" aria-live="polite">
-      <span>{store.toast.message}</span>
-      {#if store.toast.action}<button class="toast-act" onclick={() => store.undo()}>{store.toast.action.label}</button>{/if}
-      <button class="x" aria-label="Dismiss" onclick={() => store.dismissToast()}>✕</button>
+      <span>{history.toast.message}</span>
+      {#if history.toast.undoable}<button class="toast-act" onclick={() => history.undo()}>Undo</button>{/if}
+      <button class="x" aria-label="Dismiss" onclick={() => history.dismiss()}>✕</button>
     </div>
   {/key}
 {/if}

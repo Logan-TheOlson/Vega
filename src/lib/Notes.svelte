@@ -1,9 +1,9 @@
 <script lang="ts">
   import { store } from './store.svelte';
+  import { history } from './undo.svelte';
   import { hasModifier, isTyping } from './keys';
   import Select from './Select.svelte';
   import NoteEditor from './NoteEditor.svelte';
-  import { prepareImage } from './format/image';
   import NotesTree from './NotesTree.svelte';
   import { snippetStore } from './latex/snippetStore.svelte';
   import { tick, untrack } from 'svelte';
@@ -44,7 +44,7 @@
     try { localStorage.setItem(LAST_KEY, JSON.stringify({ ...lastNotes(), [sid]: id })); } catch { /* not remembered */ }
   });
   // Closing a note (opening another, leaving Notes) saves it.
-  $effect(() => { activeId; return () => void store.flush(); });
+  $effect(() => { activeId; return () => void store.workspace.flush(); });
   const active = $derived(store.notes.find((n) => n.id === activeId && (!subjectId || n.subjectId === subjectId)) ?? null);
   const subjectOptions = $derived([
     ...store.subjects.map((s) => ({ value: s.id, label: s.name, color: s.color }))
@@ -133,18 +133,11 @@
         {#key active.id}
           <NoteEditor value={active.body} snippets={() => snippetStore.compiled}
             onchange={(doc) => { active.body = doc; store.touchNote(active); }}
-            onerror={(m) => store.showToast(m)}
+            onerror={(m) => history.notify(m)}
             attachSource={active.subjectId ? async (p) => { await store.addFiles(active.subjectId!, [p]); } : undefined}
             ink={active.ink}
             oninkchange={(s) => { if (s) active.ink = s; else delete active.ink; store.touchNote(active); }}
-            images={{
-              save: async (file) => {
-                if (!active?.subjectId) throw new Error('Put this note in a subject to add pictures.');
-                const { bytes, mime } = await prepareImage(file);
-                return store.saveImage(active.subjectId, bytes, mime);
-              },
-              url: async (src) => (active?.subjectId ? store.imageUrl(active.subjectId, src) : null)
-            }} />
+            images={store.pictures.forSubject(active.subjectId)} />
         {/key}
       </div>
     {:else}
@@ -152,6 +145,6 @@
     {/if}
   </div>
   {#if active}
-    <div class="save-state" aria-live="polite"><span class:err={store.saveStatus === 'error'} class:busy={store.saveStatus === 'saving' || (store.saveStatus === 'pending' && store.saveNotesAtOnce)}>{store.saveStatus === 'error' ? 'Not saved' : store.saveStatus === 'saved' ? 'Saved' : store.saveStatus === 'pending' && !store.saveNotesAtOnce ? 'Not saved yet' : 'Saving…'}</span></div>
+    <div class="save-state" aria-live="polite"><span class:err={store.workspace.status === 'error'} class:busy={store.workspace.status === 'saving' || (store.workspace.status === 'pending' && store.saveNotesAtOnce)}>{store.workspace.status === 'error' ? 'Not saved' : store.workspace.status === 'saved' ? 'Saved' : store.workspace.status === 'pending' && !store.saveNotesAtOnce ? 'Not saved yet' : 'Saving…'}</span></div>
   {/if}
 </section>

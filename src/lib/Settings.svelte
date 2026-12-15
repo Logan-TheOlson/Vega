@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { nav } from './nav.svelte';
   import { onMount } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { getVersion } from '@tauri-apps/api/app';
@@ -9,6 +10,7 @@
   import { TYPEWRITER_MODES, TYPEWRITER_LABELS } from './typewriter';
   import { ask, open } from '@tauri-apps/plugin-dialog';
   import { store } from './store.svelte';
+  import { history } from './undo.svelte';
   import { layoutStore } from './layout.svelte';
   import { PANELS, PANEL_LABELS } from './layout';
   import Shortcuts from './Shortcuts.svelte';
@@ -26,13 +28,13 @@
   const loadUnused = async () => { try { unused = await invoke<{ count: number; bytes: number }>('unused_images'); } catch { unused = null; } };
   const size = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`);
   async function openUnused() {
-    try { await invoke('open_unused_images'); } catch (e) { store.showToast(`${e}`, undefined, 10000); }
+    try { await invoke('open_unused_images'); } catch (e) { history.notify(`${e}`, 10000); }
   }
   async function deleteUnused() {
     if (!unused?.count) return;
     const ok = await ask(`Delete ${unused.count} unused picture${unused.count === 1 ? '' : 's'} (${size(unused.bytes)}) for good? This cannot be undone.`, { title: 'Delete unused pictures', kind: 'warning', okLabel: 'Delete', cancelLabel: 'Cancel' });
     if (!ok) return;
-    try { await invoke('delete_unused_images'); store.showToast('Unused pictures deleted'); } catch (e) { store.showToast(`${e}`, undefined, 10000); }
+    try { await invoke('delete_unused_images'); history.notify('Unused pictures deleted'); } catch (e) { history.notify(`${e}`, 10000); }
     await loadUnused();
   }
 
@@ -48,9 +50,9 @@
       switching = true;
       await store.useWorkspace(picked);
       workspace = picked;
-      store.showToast('Workspace changed');
+      history.notify('Workspace changed');
     } catch (e) {
-      store.showToast(`${e}`, undefined, 10000);
+      history.notify(`${e}`, 10000);
     } finally { switching = false; }
   }
 
@@ -63,8 +65,8 @@
     { id: 'about', label: 'About' }
   ] as const;
   let themeName = $state('');
-  let group = $state<(typeof GROUPS)[number]['id']>(modules.focus ? 'modules' : 'look');
-  $effect(() => { if (modules.openRequest) group = 'modules'; }); // (a dormant widget's card asked to see Modules)
+  let group = $state<(typeof GROUPS)[number]['id']>(nav.modulesFocus ? 'modules' : 'look');
+  $effect(() => { if (nav.modulesRequest) group = 'modules'; }); // (a dormant widget's card asked to see Modules)
 
   const REPO = 'https://github.com/Logan-TheOlson/Vega';
   const openUrl = (url: string) => invoke('open_link', { url }).catch(() => {});

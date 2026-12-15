@@ -14,9 +14,13 @@ const mod = (id: string, status: Loaded['status'], fences: string[], error?: str
 });
 
 describe('the shipped list of known modules', () => {
-  it('matches the manifests of the modules the app carries', () => {
-    const w = sketchManifest.widgets[0];
-    expect(known.find((k) => k.id === 'sketch')).toEqual({ id: 'sketch', name: sketchManifest.name, fences: [w.fence], icon: w.icon });
+  const manifests = Object.entries(import.meta.glob('../../../modules/*/manifest.json', { eager: true, import: 'default' })) as [string, typeof sketchManifest][];
+  it('has every module the app carries, and only those', () => {
+    expect(known.map((k) => k.id).sort()).toEqual(manifests.map(([, m]) => m.id).sort());
+  });
+  it.each(manifests)('matches the manifest of %s', (_path, m) => {
+    const w = m.widgets[0];
+    expect(known.find((k) => k.id === m.id)).toEqual({ id: m.id, name: m.name, fences: m.widgets.map((x) => x.fence), icon: w.icon });
   });
 });
 

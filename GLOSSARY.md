@@ -28,3 +28,23 @@ A widget in a note whose module is not installed or not enabled. Its text is hid
 
 **Host**:
 The part of Vega a module talks to: everything the app offers modules, in one place. Modules cannot reach the app any other way.
+
+**Undo history**:
+The changes made this session that can still be reversed, newest first. Ctrl+Z, or the Undo on a message, reverses the newest. It is emptied when the workspace changes and is not kept after Vega closes.
+
+**Picture**:
+An image placed in a note. It is kept in its subject's hidden folder and named after its content, so the same picture added twice is stored once. A picture no note uses any more is moved to the Unused images folder.
+_Avoid_: image (the older word in code and in some settings text for the same thing)
+
+**Workspace**:
+The folder that holds all of someone's subjects, notes and files, which they can switch to another folder in Settings. Vega reads it at launch and keeps it up to date as they work.
+
+**Date**:
+An entry in a subject that has a day, such as an exam, a deadline or a class meeting. It can have a start and end time, or last the whole day, and it can repeat.
+_Avoid_: event (the older word in code for the same thing), a calendar day (say "day")
+
+**Task**:
+Something to do, with an optional due day and time. A task can repeat; completing a repeating task creates its next one.
+
+**Project**:
+A task that is done in steps. Its steps get dates spread evenly from today to its deadline, except dates set by hand, which stay where they are.
