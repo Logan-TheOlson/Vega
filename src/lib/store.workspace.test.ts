@@ -178,6 +178,84 @@ describe('the workspace folder', () => {
 
 });
 
+describe('when saving and reading go wrong or overlap', () => {
+  /** Runs `hook` just before the named command, once, then lets the fake disk do its work. */
+  const before = (cmd: string, hook: () => void | Promise<void>) => {
+    const real = invokeMock.getMockImplementation()!;
+    let done = false;
+    invokeMock.mockImplementation(async (c, args, opts) => {
+      if (c === cmd && !done) { done = true; await hook(); }
+      return real(c, args, opts);
+    });
+    return () => invokeMock.mockImplementation(real);
+  };
+
+  it('a failed write is reported, leaves the folder as it was, and is retried by the next save', async () => {
+    await store.init();
+    const s = store.addSubject('Math');
+    store.addTask('keep me', null, s);
+    const restore = before('write_workspace', () => { throw new Error('disk full'); });
+    expect(await store.flush()).toBe(false);
+    expect(store.saveStatus).toBe('error');
+    expect(store.error).toMatch(/Could not save: .*disk full/);
+    expect(keys()).toEqual([]);
+    expect(await store.flush()).toBe(true);
+    restore();
+    expect(store.saveStatus).toBe('saved');
+    expect(store.error).toBe('');
+    expect(disk.get('Math/tasks.json')).toContain('keep me');
+  });
+
+  it('refresh does not replace what was edited while it was reading', async () => {
+    await store.init();
+    const s = store.addSubject('Math');
+    await store.flush();
+    const restore = before('read_workspace', () => {
+      disk.set('Math/notes/Outside.md', 'from elsewhere\n');
+      store.addTask('typed during the read', null, s);
+    });
+    expect(await store.refresh()).toBe('busy');
+    restore();
+    expect(store.notes).toEqual([]); // the outside change was not taken yet
+    expect(store.tasks.map((t) => t.title)).toEqual(['typed during the read']); // and the edit was not lost
+    expect(await store.flush()).toBe(true);
+    expect(disk.get('Math/tasks.json')).toContain('typed during the read');
+  });
+
+  it('writes the index last, after the deletes, so a save that stops halfway never points at missing things', async () => {
+    await store.init();
+    const old = store.addSubject('Old');
+    const n = store.addNote(old);
+    store.notes.find((x) => x.id === n)!.title = 'Gone soon';
+    await store.flush();
+    store.removeNote(n);
+    const s = store.addSubject('New');
+    store.addTask('t', null, s);
+    invokeMock.mockClear();
+    await store.flush();
+    const { changes } = invokeMock.mock.calls.find((c) => c[0] === 'write_workspace')![1];
+    const paths = changes.map((c: any) => c.path);
+    expect(paths[paths.length - 1]).toBe('vega.json');
+    expect(changes.findIndex((c: any) => c.content === null)).toBeLessThan(changes.findIndex((c: any) => c.content !== null));
+  });
+
+  it('an edit made while a save is being written stays waiting, and is written by the next save', async () => {
+    await store.init();
+    const s = store.addSubject('Math');
+    await store.flush();
+    store.addTask('first', null, s);
+    const restore = before('write_workspace', () => { store.addTask('late', null, s); });
+    expect(await store.flush()).toBe(true);
+    restore();
+    expect(store.saveStatus).toBe('pending'); // not "saved": the late edit is still waiting
+    expect(disk.get('Math/tasks.json')).toContain('first');
+    expect(disk.get('Math/tasks.json')).not.toContain('late');
+    expect(await store.flush()).toBe(true);
+    expect(disk.get('Math/tasks.json')).toContain('late');
+    expect(store.saveStatus).toBe('saved');
+  });
+});
+
 describe('pictures in notes', () => {
   const png = new Uint8Array([137, 80, 78, 71, 9, 8, 7]);
   const uri = `data:image/png;base64,${btoa(String.fromCharCode(...png))}`;
