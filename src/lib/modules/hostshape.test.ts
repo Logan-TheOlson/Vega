@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest';
+import { API_VERSION, makeHost } from './host';
+
+const kind = (v: unknown) => (typeof v === 'function' ? 'function' : typeof v);
+/** The names a module can reach and what each is, one level into a namespace. The editor libraries (`cm`) are not ours: only their three names count; likewise KaTeX, of which modules use `renderToString`. */
+function shape(host: Record<string, unknown>): Record<string, unknown> {
+  const names = (o: Record<string, unknown>) => Object.keys(o).sort();
+  return Object.fromEntries(names(host).map((k) => {
+    const v = host[k] as Record<string, unknown>;
+    if (k === 'cm') return [k, names(v)];
+    if (k === 'katex') return [k, { renderToString: kind(v.renderToString) }];
+    return [k, v && typeof v === 'object' ? Object.fromEntries(names(v).map((n) => [n, kind(v[n])])) : kind(v)];
+  }));
+}
+
+describe('what a module is handed', () => {
+  it('has the shape the modules already installed were made for', () => {
+    // If this fails, an installed module may break. Adding a name is fine (update this); renaming, removing or changing
+    // what a name is, is a break: raise API_VERSION in host.ts and say so in modules/README.md.
+    expect(API_VERSION).toBe(1);
+    expect(shape(makeHost() as never)).toEqual({
+      apiVersion: 'number',
+      cm: ['commands', 'state', 'view'],
+      color: { css: 'function' },
+      el: 'function',
+      focus: { field: 'object', touches: 'function' },
+      insert: { blocks: 'function' },
+      katex: { renderToString: 'function' },
+      pinch: { addTarget: 'function' },
+      scroll: { owns: 'function', registerOwner: 'function' },
+      snippets: { current: 'function', find: 'function' },
+      strokes: { COLOR: 'object', bounds: 'function', cleanStroke: 'function', distToSegment: 'function', round1: 'function', simplify: 'function', strokePath: 'function', touches: 'function' }
+    });
+  });
+});
