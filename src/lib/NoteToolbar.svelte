@@ -6,7 +6,7 @@
   import { floatBelow } from './float';
   import type { Active, Block } from './format/commands';
 
-  let { active, run, focus, onlink, onimage, ontable, onundo, onredo, ondraw, onpdf, widgets = [], oninsertwidget, oncode, ondivider, linkOpen = $bindable(false) }: {
+  let { active, run, focus, onlink, onimage, ontable, onundo, onredo, ondraw, onpdf, onsource, source = false, widgets = [], oninsertwidget, oncode, ondivider, linkOpen = $bindable(false) }: {
     active: Active;
     /** Runs one formatting command by name. */
     run: (name: string, arg?: string | null) => void;
@@ -27,6 +27,9 @@
     ondraw?: () => void;
     /** Chooses a PDF or slides to bring in page by page. */
     onpdf?: () => void;
+    /** Switches between the note and its raw markdown. */
+    onsource?: () => void;
+    source?: boolean;
     linkOpen?: boolean;
   } = $props();
 
@@ -257,6 +260,7 @@
   </div>
 
   <div class="tb-group tb-end">
+    {#if onsource}<button type="button" class="tb" class:on={source} title="View code (Ctrl+Shift+M)" aria-label="View code" aria-pressed={source} onclick={onsource}>{@render pathIcon('M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16')}</button>{/if}
     {#if ondraw}<button type="button" class="tb" title="Mark up the text" aria-label="Mark up the text" onclick={ondraw}>{@render icon('pen')}</button>{/if}
     <span class="tb-pop-host">
       <button type="button" class="tb tb-drop" title="Insert: link, picture, table" aria-label="Insert" aria-haspopup="menu" aria-expanded={pop === 'insert'} onmousedown={keep} onclick={() => openMenu('insert')}>

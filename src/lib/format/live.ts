@@ -1,7 +1,8 @@
 /**
  * Draws the formatting of a note as you type: underline, colors, fonts and sizes, alignment, checkboxes,
- * tables, images and links, and the Word keyboard shortcuts. Like the Markdown marks, the tags are hidden
- * except on the line you are editing.
+ * lists, images and links, and the Word keyboard shortcuts. What shows or hides is decided by visibility.ts:
+ * the tags and markers never show in normal mode (links and code fences still reveal while edited, until
+ * they have their own editors), and nothing is drawn in source mode.
  */
 import { indentWithTab } from '@codemirror/commands';
 import { syntaxTree } from '@codemirror/language';
@@ -14,6 +15,7 @@ import {
   toggleSub, toggleSup, toggleUnderline, type Block, type Spec
 } from './commands';
 import { touchesSelection } from './focus';
+import { inSourceMode, setSourceMode, toggleSourceMode } from './visibility';
 import { quoteMarkHides } from './marks';
 import { stepOverHidden } from './stepover';
 import { imageFiles, type NoteImages } from './image';
@@ -140,6 +142,7 @@ const NUMBER = /^(\s*)(\d+)([.)]) /;
 
 function build(view: EditorView, opts: RichTextOptions): DecorationSet {
   const { state } = view;
+  if (inSourceMode(state)) return Decoration.none;
   const math = opts.math(state);
   const tree = syntaxTree(state);
   const out: Range<Decoration>[] = [];
@@ -163,7 +166,7 @@ function build(view: EditorView, opts: RichTextOptions): DecorationSet {
       if (lm) {
         const at = line.from + lm[1].length;
         const len = lm[0].length - lm[1].length - 1;
-        if (!inMath(math, at, at + len) && !inCode(tree.resolveInner(at, 1).name) && !touches(state, at, at + len)) {
+        if (!inMath(math, at, at + len) && !inCode(tree.resolveInner(at, 1).name)) {
           const level = Math.floor(lm[1].length / 2);
           const text = lm[3] ? numberMark(Number(lm[2]), lm[3], level) : bulletGlyph(lm[2], level);
           out.push(Decoration.replace({ widget: new MarkWidget(text) }).range(at, at + len));
@@ -252,7 +255,7 @@ function plugin(opts: RichTextOptions) {
       decorations: DecorationSet;
       constructor(view: EditorView) { this.decorations = build(view, opts); }
       update(u: ViewUpdate) {
-        if (u.docChanged || u.selectionSet || u.viewportChanged || u.focusChanged) this.decorations = build(u.view, opts);
+        if (u.docChanged || u.selectionSet || u.viewportChanged || u.focusChanged || u.transactions.some((t) => t.effects.some((e) => e.is(setSourceMode)))) this.decorations = build(u.view, opts);
       }
     },
     { decorations: (v) => v.decorations, provide: (p) => EditorView.atomicRanges.of((view) => view.plugin(p)?.decorations ?? Decoration.none) }
@@ -311,7 +314,8 @@ function formatKeymap(opts: RichTextOptions) {
     { key: 'Mod-Shift-9', run: block('check'), preventDefault: true },
     { key: 'Mod-Shift-.', run: cmd((s) => stepSize(s, 1)), preventDefault: true },
     { key: 'Mod-Shift-,', run: cmd((s) => stepSize(s, -1)), preventDefault: true },
-    { key: 'Mod-\\', run: cmd(clearFormatting), preventDefault: true }
+    { key: 'Mod-\\', run: cmd(clearFormatting), preventDefault: true },
+    { key: 'Mod-Shift-m', run: toggleSourceMode, preventDefault: true }
   ]);
 }
 

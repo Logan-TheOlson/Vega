@@ -8,10 +8,10 @@ import { noteSnippets } from './snippets';
 import { richText } from '../format/live';
 import type { NoteImages } from '../format/image';
 import { focusState, touchesSelection, trackFocus } from '../format/focus';
-import { headingIsEmpty } from '../format/marks';
-import { HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/language';
+import { inSourceMode, sourceMode, syntaxVisibility } from '../format/visibility';
+import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { Compartment, EditorState, Prec, StateField, type Extension, type Range } from '@codemirror/state';
-import { Decoration, EditorView, ViewPlugin, WidgetType, keymap, placeholder, showTooltip, tooltips, type DecorationSet, type Tooltip, type ViewUpdate } from '@codemirror/view';
+import { Decoration, EditorView, WidgetType, keymap, placeholder, showTooltip, tooltips, type DecorationSet, type Tooltip } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import katex from 'katex';
 import 'katex/contrib/mhchem';
@@ -76,7 +76,7 @@ class MathWidget extends WidgetType {
 /** Formulas the cursor is not in turn into typeset math; the one being edited shows its source. */
 const liveMath = StateField.define<DecorationSet>({
   create: (state) => buildMath(state),
-  update: (deco, tr) => (tr.docChanged || tr.selection || tr.startState.field(focusState) !== tr.state.field(focusState) || tr.startState.field(mathRanges) !== tr.state.field(mathRanges) ? buildMath(tr.state) : deco),
+  update: (deco, tr) => (tr.docChanged || tr.selection || tr.startState.field(focusState) !== tr.state.field(focusState) || inSourceMode(tr.startState) !== inSourceMode(tr.state) || tr.startState.field(mathRanges) !== tr.state.field(mathRanges) ? buildMath(tr.state) : deco),
   provide: (f) => EditorView.decorations.from(f)
 });
 
@@ -84,7 +84,7 @@ function buildMath(state: EditorState): DecorationSet {
   const out: Range<Decoration>[] = [];
   for (const r of state.field(mathRanges)) {
     const src = state.doc.sliceString(r.innerFrom, r.innerTo);
-    if (touchesSelection(state, r.from, r.to)) {
+    if (inSourceMode(state) || touchesSelection(state, r.from, r.to)) {
       out.push(Decoration.mark({ class: r.display ? 'cm-math-src cm-math-src-display' : 'cm-math-src' }).range(r.from, r.to));
       for (const t of highlightLatex(src)) out.push(Decoration.mark({ class: `cm-tx-${t.kind}` }).range(r.innerFrom + t.from, r.innerFrom + t.to));
       continue;
@@ -162,46 +162,6 @@ const markdownStyle = HighlightStyle.define([
   { tag: tags.quote, color: 'var(--muted)', fontStyle: 'italic' },
   { tag: [tags.processingInstruction, tags.contentSeparator], color: 'var(--muted)' }
 ]);
-
-const HIDDEN_MARKS = new Set(['HeaderMark', 'EmphasisMark', 'StrikethroughMark']);
-
-/** Hides the # and * markers of headings, emphasis, strikethrough and code, and draws rules. */
-const hideMarks = ViewPlugin.fromClass(
-  class {
-    decorations: DecorationSet;
-    constructor(view: EditorView) { this.decorations = this.build(view); }
-    update(u: ViewUpdate) {
-      if (u.docChanged || u.selectionSet || u.viewportChanged || u.focusChanged) this.decorations = this.build(u.view);
-    }
-    build(view: EditorView): DecorationSet {
-      const { state } = view;
-      const math = state.field(mathRanges);
-      const out: Range<Decoration>[] = [];
-      for (const { from, to } of view.visibleRanges) {
-        syntaxTree(state).iterate({
-          from, to,
-          enter: (node) => {
-            if (node.name === 'HorizontalRule') {
-              // A line of --- (or *** or ___) is drawn as a rule.
-              const hr = state.doc.lineAt(node.from);
-              if (math.some((m) => node.from >= m.from && node.to <= m.to)) return;
-              out.push(Decoration.line({ class: 'cm-hr' }).range(hr.from), Decoration.replace({}).range(node.from, node.to));
-              return;
-            }
-            if (!HIDDEN_MARKS.has(node.name) && !(node.name === 'CodeMark' && node.node.parent?.name === 'InlineCode')) return;
-            if (math.some((m) => node.from >= m.from && node.to <= m.to)) return; // an underscore inside math is not emphasis
-            // the markers are hidden once they have something to mark (only math shows its source while you edit it)
-            if (node.name === 'HeaderMark' && headingIsEmpty(state.doc.lineAt(node.from).text)) return;
-            const end = node.name === 'HeaderMark' && state.doc.sliceString(node.to, node.to + 1) === ' ' ? node.to + 1 : node.to;
-            out.push(Decoration.replace({}).range(node.from, end));
-          }
-        });
-      }
-      return Decoration.set(out, true);
-    }
-  },
-  { decorations: (v) => v.decorations, provide: (p) => EditorView.atomicRanges.of((view) => view.plugin(p)?.decorations ?? Decoration.none) } // (the cursor skips over hidden marks)
-);
 
 // ---------- looks ----------
 
@@ -295,7 +255,8 @@ export function noteExtensions(o: EditorOptions): Extension[] {
     markdown({ extensions: GFM }),
     richText({ math: (state) => state.field(mathRanges), onRequestLink: o.onRequestLink ?? (() => {}), onError: o.onError ?? (() => {}), images: o.images }),
     syntaxHighlighting(markdownStyle),
-    hideMarks,
+    sourceMode,
+    syntaxVisibility((state) => state.field(mathRanges)),
     moduleSlot.of(o.modules ?? []),
     dormantWidgets(o.moduleActions ?? {}),
     tableField,
@@ -305,7 +266,7 @@ export function noteExtensions(o: EditorOptions): Extension[] {
     theme,
     EditorView.updateListener.of((u) => {
       if (u.docChanged) o.onChange(u.state.doc.toString());
-      if (u.docChanged || u.selectionSet) o.onUpdate?.(u.view);
+      if (u.docChanged || u.selectionSet || inSourceMode(u.startState) !== inSourceMode(u.state)) o.onUpdate?.(u.view);
     })
   ];
 }

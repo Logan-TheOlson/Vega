@@ -19,6 +19,7 @@
     toggleStrike, toggleSub, toggleSup, toggleUnderline, type Active, type Block, type Bullet, type Delimiter, type Spec
   } from './format/commands';
   import type { NoteImages } from './format/image';
+  import { inSourceMode, toggleSourceMode } from './format/visibility';
   import type { Align } from './format/inline';
   import { moduleSlot, noteExtensions } from './latex/extensions';
   import { setDormant } from './modules/dormantfield';
@@ -111,7 +112,7 @@
           onRequestLink: () => (linkOpen = true),
           onError: (m) => onerror(m),
           images: { save: (f) => images ? images.save(f) : Promise.reject(new Error('Pictures can’t be added here.')), url: (s) => images ? images.url(s) : Promise.resolve(null) },
-          onUpdate: (v) => (active = activeFormats(v.state))
+          onUpdate: (v) => { active = activeFormats(v.state); source = inSourceMode(v.state); }
         })]
       })
     });
@@ -168,6 +169,9 @@
     }
   }
 
+  /** Whether the note shows its raw markdown. */
+  let source = $state(false);
+
   /** The PDF or slide file being brought in, once chosen. */
   let importing = $state<string | null>(null);
   async function pickPdf() {
@@ -195,7 +199,7 @@
     <InkBar bind:tool bind:penColor bind:hlColor canUndo={layer.undoable()} canRedo={layer.redoable()}
       onundo={() => layer?.undo()} onredo={() => layer?.redo()} ondone={() => (drawing = false)} />
   {:else}
-  <NoteToolbar {active} {run} focus={() => view?.focus()} bind:linkOpen ondraw={() => (drawing = true)} onpdf={images ? pickPdf : undefined}
+  <NoteToolbar {active} {run} focus={() => view?.focus()} bind:linkOpen ondraw={() => (drawing = true)} source={source} onsource={() => view && toggleSourceMode(view)} onpdf={images ? pickPdf : undefined}
     onlink={(url) => apply(insertLink(view!.state, url))}
     onimage={addImage}
     widgets={modules.widgets}

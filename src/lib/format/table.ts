@@ -4,6 +4,7 @@ import { StateField, type EditorState, type Range } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
 import { drawable, inlineParts, parseTable, type Table } from '../tablemd';
 import { focusState, touchesSelection } from './focus';
+import { inSourceMode } from './visibility';
 
 /**
  * Tables shown as real tables. While the cursor is in one (or you click it) it turns back into its Markdown to edit; away
@@ -53,7 +54,7 @@ const build = (state: EditorState): DecorationSet => {
   syntaxTree(state).iterate({
     enter: (n) => {
       if (n.name !== 'Table') return;
-      if (!touchesSelection(state, n.from, n.to)) {
+      if (!inSourceMode(state) && !touchesSelection(state, n.from, n.to)) {
         const text = state.sliceDoc(n.from, n.to), table = parseTable(text.split('\n'));
         if (table && drawable(table)) out.push(Decoration.replace({ widget: new TableWidget(text, table), block: true }).range(n.from, n.to));
       }
@@ -66,7 +67,7 @@ const build = (state: EditorState): DecorationSet => {
 export const tableField = StateField.define<DecorationSet>({
   create: build,
   update: (set, tr) =>
-    tr.docChanged || tr.selection || syntaxTree(tr.state) !== syntaxTree(tr.startState) || tr.state.field(focusState, false) !== tr.startState.field(focusState, false)
+    tr.docChanged || tr.selection || syntaxTree(tr.state) !== syntaxTree(tr.startState) || tr.state.field(focusState, false) !== tr.startState.field(focusState, false) || inSourceMode(tr.state) !== inSourceMode(tr.startState)
       ? build(tr.state) : set,
   provide: (f) => EditorView.decorations.from(f)
 });
