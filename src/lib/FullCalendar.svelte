@@ -5,6 +5,7 @@
   import { formatTime, type SubjectEvent } from './model';
   import { hasModifier, isTyping } from './keys';
   import { dropAction, type Drag, type DropAction } from './caldrop';
+  import { FLING_MIN_SPEED, Flick, flingStep, landDays, landMonth, slideDays, slideMonth, wheelSlide } from './calmotion';
   import EventEditor from './EventEditor.svelte';
   import CalPreview from './CalPreview.svelte';
   import QuickDate from './QuickDate.svelte';
@@ -265,67 +266,58 @@
    * Momentum: the recent movement (in pixels, as the content moved) says how fast the fingers were going on letting go;
    * the view then keeps going at that speed, slowing down gradually, so a harder flick goes proportionally further.
    */
-  let flicks: { t: number; d: number }[] = [];
-  function trackFlick(d: number) {
-    const t = performance.now();
-    flicks.push({ t, d });
-    while (flicks.length > 1 && t - flicks[0].t > 100) flicks.shift();
-  }
+  const flick = new Flick();
+  const trackFlick = (d: number) => flick.track(d, performance.now());
   /** Pixels per millisecond just before letting go; 0 if the fingers had already stopped. */
-  function flickSpeed(): number {
-    const recent = flicks;
-    flicks = [];
-    const last = recent[recent.length - 1];
-    if (!last || recent.length < 2 || performance.now() - last.t > 160) return 0;
-    return recent.slice(1).reduce((sum, f) => sum + f.d, 0) / Math.max(40, last.t - recent[0].t);
-  }
+  const flickSpeed = () => flick.speed(performance.now());
   let flingFrame = 0;
   const stopFling = () => { cancelAnimationFrame(flingFrame); flingFrame = 0; };
   /** Keeps moving by `move(pixels)` at `v` px/ms, slowing down, then calls `land` (which snaps to a day or month). */
   function fling(v: number, move: (px: number) => void, land: () => void) {
     stopFling();
-    if (Math.abs(v) < 0.25) return land();
+    if (Math.abs(v) < FLING_MIN_SPEED) return land();
     let last = performance.now();
     const step = (t: number) => {
-      const dt = Math.min(32, t - last);
+      const s = flingStep(v, t - last);
       last = t;
-      move(v * dt);
-      v *= Math.exp(-dt / 220);
-      if (Math.abs(v) < 0.05) { flingFrame = 0; land(); } else flingFrame = requestAnimationFrame(step);
+      move(s.px);
+      v = s.v;
+      if (s.done) { flingFrame = 0; land(); } else flingFrame = requestAnimationFrame(step);
     };
     flingFrame = requestAnimationFrame(step);
   }
   /** Moves the month grid by `px`, rebasing by whole weeks so it can go on without a limit. */
   function moveMonth(px: number, rowH: number) {
     hold(EXTRA_ROWS);
-    panY = Math.max(-EXTRA_ROWS * rowH, Math.min(EXTRA_ROWS * rowH, panY + px));
-    const whole = Math.trunc(panY / rowH);
-    if (whole) { monthStart = addDays(monthStart, -whole * 7); cursor = monthOf(monthStart); refocus(); panY -= whole * rowH; }
-    focus = monthAt(monthStart, -panY / rowH).slice(0, 7);
+    const r = slideMonth(monthStart, panY, px, rowH, EXTRA_ROWS);
+    monthStart = r.monthStart;
+    panY = r.pan;
+    if (r.cursor) cursor = r.cursor;
+    focus = r.focus;
     paint();
   }
   function moveDays(px: number, colW: number) {
     hold();
-    panX += px;
-    const whole = Math.trunc(panX / colW);
-    if (whole) { cursor = addDays(cursor, -whole); panX -= whole * colW; }
+    const r = slideDays(cursor, panX, px, colW);
+    cursor = r.cursor;
+    panX = r.pan;
     paint();
   }
   /** Lands on the nearest day: the view moves by whole days from `base` and what is left over eases out. */
   function landX(colW: number, base: string) {
-    const shift = Math.round(panX / colW);
-    cursor = addDays(base, -shift);
-    panX -= shift * colW;
+    const r = landDays(base, panX, colW);
+    cursor = r.cursor;
+    panX = r.pan;
     paint();
     easeOut();
   }
   /** Lands on the nearest month, likewise: its first week ends up at the top. */
   function landY(rowH: number, base: string) {
-    monthStart = nearestMonthStart(base, -panY / rowH);
-    const weeks = Math.round((parseKey(monthStart).getTime() - parseKey(base).getTime()) / (7 * 86_400_000));
-    cursor = monthOf(monthStart);
+    const r = landMonth(base, panY, rowH);
+    monthStart = r.monthStart;
+    cursor = r.cursor;
     refocus();
-    panY += weeks * rowH;
+    panY = r.pan;
     paint();
     easeOut();
     releaseRows();
@@ -340,29 +332,21 @@
   function onWheel(e: WheelEvent) {
     if (e.ctrlKey) { e.preventDefault(); return; }
     if (drag || e.metaKey) return;
-    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
-    const dx = e.deltaX * unit, dy = e.deltaY * unit;
-    if (view === 'month') {
-      const d = Math.abs(dy) >= Math.abs(dx) ? dy : dx;
-      if (!d) return;
-      e.preventDefault();
-      const rowH = (gridEl?.querySelector<HTMLElement>('.mo-clip')?.getBoundingClientRect().height ?? 600) / 6;
-      stopFling();
-      trackFlick(-d);
-      moveMonth(-d, rowH);
-      clearTimeout(wheelTimer);
-      wheelTimer = setTimeout(() => fling(flickSpeed(), (px) => moveMonth(px, rowH), () => landY(rowH, monthStart)), 100);
-      return;
-    }
-    const d = e.shiftKey && !dx ? dy : dx;
-    if (!d || (!e.shiftKey && Math.abs(dx) <= Math.abs(dy))) return; // mostly vertical: the hours scroll as usual
+    const px = wheelSlide(view === 'month' ? 'month' : 'days', e);
+    if (px === null) return; // mostly vertical in the day views: the hours scroll as usual
     e.preventDefault();
-    const colW = gridEl?.querySelector<HTMLElement>('.wk-col')?.getBoundingClientRect().width || 100;
     stopFling();
-    trackFlick(-d);
-    moveDays(-d, colW);
+    trackFlick(px);
     clearTimeout(wheelTimer);
-    wheelTimer = setTimeout(() => fling(flickSpeed(), (px) => moveDays(px, colW), () => landX(colW, cursor)), 100);
+    if (view === 'month') {
+      const rowH = (gridEl?.querySelector<HTMLElement>('.mo-clip')?.getBoundingClientRect().height ?? 600) / 6;
+      moveMonth(px, rowH);
+      wheelTimer = setTimeout(() => fling(flickSpeed(), (d) => moveMonth(d, rowH), () => landY(rowH, monthStart)), 100);
+    } else {
+      const colW = gridEl?.querySelector<HTMLElement>('.wk-col')?.getBoundingClientRect().width || 100;
+      moveDays(px, colW);
+      wheelTimer = setTimeout(() => fling(flickSpeed(), (d) => moveDays(d, colW), () => landX(colW, cursor)), 100);
+    }
   }
   /**
    * Pinching zooms like a map: the view grows under the fingers while the next one (month → week → 3 days, or back up)
