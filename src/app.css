@@ -43,6 +43,13 @@ body {
 }
 .navitem.within { color: var(--text); }
 .navitem:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.syncdot { flex: none; width: 10px; height: 10px; margin: 4px; border-radius: 50%; background: var(--muted); }
+.syncdot.idle { background: var(--accent); }
+.syncdot.syncing { background: var(--accent2); animation: syncpulse 1.2s ease-in-out infinite; }
+.syncdot.error { background: var(--danger); }
+.syncdot.offline, .syncdot.off { background: transparent; border: 2px solid var(--muted); }
+@keyframes syncpulse { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .syncdot.syncing { animation: none; } }
 .badge { margin-left: auto; font-size: .72rem; padding: 1px 8px; border-radius: 99px; background: var(--chip); color: var(--text); }
 main { position: relative; padding: 28px 32px; min-width: 0; }
 @media (max-width: 1000px) { main { padding: 20px 16px; } }

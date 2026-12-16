@@ -28,3 +28,88 @@ export function describeSync(r: SyncSummary, at: Date): string {
   if (r.tooLarge.length) line += ` Left out as too large (over 100 MB): ${r.tooLarge.join(', ')}.`;
   return line;
 }
+
+/** The drive could not be reached (the backend says so in these words). */
+export const isOffline = (message: string) => /are you online/i.test(message);
+
+export type SyncKind = 'none' | 'off' | 'syncing' | 'offline' | 'error' | 'idle';
+export type SyncState = { connected: boolean; auto: boolean; syncing: boolean; offline: boolean; error: string; last: Date | null };
+
+/** What the status indicator shows: a short word for the sidebar, and a sentence for its tooltip. */
+export function syncStatus(s: SyncState): { kind: SyncKind; label: string; detail: string } {
+  const time = s.last?.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  if (!s.connected) return { kind: 'none', label: '', detail: '' };
+  if (s.syncing) return { kind: 'syncing', label: 'Syncing…', detail: 'Syncing with your drive.' };
+  if (s.error) return { kind: 'error', label: 'Sync error', detail: `Sync stopped: ${s.error}` };
+  if (s.offline) return { kind: 'offline', label: 'Offline', detail: 'Cannot reach your drive. It will sync when you are back online.' };
+  if (!s.auto) return { kind: 'off', label: 'Sync off', detail: `Automatic sync is off.${time ? ` Last synced ${time}.` : ''}` };
+  return { kind: 'idle', label: time ? 'Synced' : 'Sync on', detail: time ? `Last synced ${time}.` : 'Syncs automatically.' };
+}
+
+export type Timers = { set: (fn: () => void, ms: number) => unknown; clear: (handle: unknown) => void };
+export type SchedulerOptions = {
+  /** Syncs once. Errors are its own business to show. */
+  run: () => Promise<void>;
+  /** Should automatic syncs happen at all right now (an account is connected, and the setting is on)? */
+  active: () => boolean;
+  online: () => boolean;
+  timers?: Timers;
+  /** After the last save, how long to wait before syncing. */
+  debounceMs?: number;
+  /** How often to check the drive for changes made elsewhere. */
+  intervalMs?: number;
+  /** How long after launch the first sync waits. */
+  startMs?: number;
+};
+
+/**
+ * When to sync by itself: soon after launch, a little after you stop saving, on a timer, and when the connection comes
+ * back. One sync runs at a time: a request that arrives during a run makes it go once more when it ends.
+ */
+export class Scheduler {
+  #o: Required<SchedulerOptions>;
+  #running = false;
+  #again = false;
+  #debounce: unknown;
+  #tick: unknown;
+  #start: unknown;
+
+  constructor(o: SchedulerOptions) {
+    this.#o = { timers: { set: (f, ms) => setTimeout(f, ms), clear: (h) => clearTimeout(h as ReturnType<typeof setTimeout>) }, debounceMs: 15_000, intervalMs: 300_000, startMs: 5_000, ...o };
+  }
+
+  start() {
+    this.stop();
+    this.#start = this.#o.timers.set(() => this.request(), this.#o.startMs);
+    const tick = () => { this.request(); this.#tick = this.#o.timers.set(tick, this.#o.intervalMs); };
+    this.#tick = this.#o.timers.set(tick, this.#o.intervalMs);
+  }
+
+  stop() {
+    for (const h of [this.#start, this.#tick, this.#debounce]) if (h !== undefined) this.#o.timers.clear(h);
+    this.#start = this.#tick = this.#debounce = undefined;
+  }
+
+  /** Something was just saved: sync once things go quiet. */
+  saved() {
+    if (this.#debounce !== undefined) this.#o.timers.clear(this.#debounce);
+    this.#debounce = this.#o.timers.set(() => { this.#debounce = undefined; this.request(); }, this.#o.debounceMs);
+  }
+
+  /** Syncs now if allowed. While offline or inactive it does nothing: the next trigger tries again. */
+  request() {
+    if (!this.#o.active() || !this.#o.online()) return;
+    if (this.#running) { this.#again = true; return; }
+    void this.#go();
+  }
+
+  async #go() {
+    this.#running = true;
+    try {
+      do {
+        this.#again = false;
+        try { await this.#o.run(); } catch { /* shown by run */ }
+      } while (this.#again && this.#o.active() && this.#o.online());
+    } finally { this.#running = false; }
+  }
+}

@@ -21,3 +21,92 @@ describe('cloud sync summary', () => {
     expect(describeSync(run({ tooLarge: ['big.mov'] }), at)).toContain('big.mov');
   });
 });
+
+import { Scheduler, isOffline, syncStatus, type Timers } from './cloudsync';
+
+/** Timers that only move when told to. */
+function fakeTimers() {
+  let now = 0, next = 1;
+  const pending = new Map<number, { at: number; fn: () => void }>();
+  const timers: Timers = { set: (fn, ms) => { pending.set(next, { at: now + ms, fn }); return next++; }, clear: (h) => void pending.delete(h as number) };
+  const advance = async (ms: number) => {
+    const end = now + ms;
+    for (;;) {
+      const due = [...pending.entries()].filter(([, t]) => t.at <= end).sort((a, b) => a[1].at - b[1].at)[0];
+      if (!due) break;
+      now = due[1].at; pending.delete(due[0]); due[1].fn();
+      await Promise.resolve();
+    }
+    now = end;
+    await new Promise((r) => setTimeout(r, 0));
+  };
+  return { timers, advance };
+}
+
+function scheduler(over: Partial<ConstructorParameters<typeof Scheduler>[0]> = {}) {
+  const t = fakeTimers();
+  const log = { runs: 0, active: true, online: true, finish: [] as (() => void)[] };
+  const s = new Scheduler({ run: () => new Promise<void>((r) => { log.runs++; log.finish.push(r); }), active: () => log.active, online: () => log.online, timers: t.timers, debounceMs: 1000, intervalMs: 10_000, startMs: 500, ...over });
+  const finishAll = async () => { log.finish.splice(0).forEach((f) => f()); await new Promise((r) => setTimeout(r, 0)); };
+  return { s, t, log, finishAll };
+}
+
+describe('scheduler', () => {
+  it('syncs shortly after launch and then on a timer', async () => {
+    const { s, t, log, finishAll } = scheduler();
+    s.start();
+    await t.advance(499); expect(log.runs).toBe(0);
+    await t.advance(1); expect(log.runs).toBe(1);
+    await finishAll();
+    await t.advance(10_000); expect(log.runs).toBe(2);
+  });
+  it('waits for saving to go quiet before syncing', async () => {
+    const { s, t, log } = scheduler();
+    s.saved(); await t.advance(800);
+    s.saved(); await t.advance(800); expect(log.runs).toBe(0);
+    await t.advance(200); expect(log.runs).toBe(1);
+  });
+  it('never runs two syncs at once, but goes once more if asked meanwhile', async () => {
+    const { s, log, finishAll } = scheduler();
+    s.request(); s.request(); s.request();
+    expect(log.runs).toBe(1);
+    await finishAll();
+    expect(log.runs).toBe(2);
+    await finishAll();
+    expect(log.runs).toBe(2);
+  });
+  it('does nothing while offline or switched off, and resumes when asked again', async () => {
+    const { s, log } = scheduler();
+    log.online = false; s.request(); expect(log.runs).toBe(0);
+    log.online = true; log.active = false; s.request(); expect(log.runs).toBe(0);
+    log.active = true; s.request(); expect(log.runs).toBe(1);
+  });
+  it('stops all timers', async () => {
+    const { s, t, log } = scheduler();
+    s.start(); s.saved(); s.stop();
+    await t.advance(60_000);
+    expect(log.runs).toBe(0);
+  });
+  it('keeps going after a run throws', async () => {
+    const { s, log } = scheduler({ run: async () => { throw new Error('x'); } });
+    expect(() => { s.request(); s.request(); }).not.toThrow();
+    expect(log.runs).toBe(0);
+  });
+});
+
+describe('sync status', () => {
+  const base = { connected: true, auto: true, syncing: false, offline: false, error: '', last: new Date(2026, 11, 15, 9, 5) };
+  it('shows nothing without an account', () => expect(syncStatus({ ...base, connected: false }).kind).toBe('none'));
+  it('ranks syncing over errors over offline over off', () => {
+    expect(syncStatus({ ...base, syncing: true, error: 'x' }).kind).toBe('syncing');
+    expect(syncStatus({ ...base, error: 'x', offline: true }).kind).toBe('error');
+    expect(syncStatus({ ...base, offline: true, auto: false }).kind).toBe('offline');
+    expect(syncStatus({ ...base, auto: false }).kind).toBe('off');
+    expect(syncStatus(base)).toMatchObject({ kind: 'idle', label: 'Synced' });
+  });
+  it('says what the error was', () => expect(syncStatus({ ...base, error: 'disk full' }).detail).toContain('disk full'));
+  it('knows the offline message', () => {
+    expect(isOffline('Could not reach Google Drive. Are you online?')).toBe(true);
+    expect(isOffline('Google Drive refused (403).')).toBe(false);
+  });
+});

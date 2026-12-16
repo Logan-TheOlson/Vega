@@ -38,9 +38,13 @@ class Store {
       history.clear(); // anything to undo pointed at what was just replaced
       return this.adoptStrays(true) || adopted;
     },
-    onSaved: () => this.#schedulePrune(),
+    onSaved: () => { this.#schedulePrune(); this.#savedListeners.forEach((f) => f()); },
     notify: (message, ms) => history.notify(message, ms)
   });
+
+  #savedListeners: (() => void)[] = [];
+  /** Calls `fn` each time the workspace folder was written. */
+  onSaved(fn: () => void) { this.#savedListeners.push(fn); }
 
   #install(d: Data) {
     this.subjects = d.subjects;
