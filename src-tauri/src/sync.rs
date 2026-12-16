@@ -10,7 +10,7 @@ use std::{collections::HashMap, fs, future::Future, io, path::Path};
 /// Files above this are left out (they are held in memory while uploading) and reported instead.
 pub const MAX_FILE: u64 = 100 * 1024 * 1024;
 /// The folder on the drive that holds the workspace.
-pub const REMOTE_ROOT: &str = ".Vega";
+pub const REMOTE_ROOT: &str = "Vega";
 /// How many uploads between saves of the manifest, so a crash costs little.
 const SAVE_EVERY: usize = 25;
 
@@ -276,7 +276,7 @@ mod tests {
         let (ws, d, mut m) = (workspace("first"), Fake::default(), Manifest::default());
         let s = run(&d, &ws, &mut m).unwrap();
         assert_eq!(s, Summary { uploaded: 3, removed: 0, unchanged: 0, too_large: vec![] });
-        assert_eq!(d.tree(), [".Vega/Math/.images/abc.png", ".Vega/Math/notes/Limits.md", ".Vega/settings.json"]);
+        assert_eq!(d.tree(), ["Vega/Math/.images/abc.png", "Vega/Math/notes/Limits.md", "Vega/settings.json"]);
     }
 
     #[test]
@@ -340,7 +340,7 @@ mod tests {
         fs::remove_file(ws.join("Math/notes/Limits.md")).unwrap();
         let s = run(&d, &ws, &mut m).unwrap();
         assert_eq!((s.uploaded, s.removed), (0, 1));
-        assert_eq!(d.tree(), [".Vega/Math/.images/abc.png", ".Vega/settings.json"]);
+        assert_eq!(d.tree(), ["Vega/Math/.images/abc.png", "Vega/settings.json"]);
         assert!(!m.files.contains_key("Math/notes/Limits.md"));
         assert_eq!(run(&d, &ws, &mut m).unwrap().removed, 0);
     }
@@ -354,7 +354,7 @@ mod tests {
         let s = run(&d, &ws, &mut m).unwrap();
         assert_eq!(s.removed, 1);
         assert_eq!(d.state.lock().unwrap().trashes, 1);
-        assert_eq!(d.tree(), [".Vega/settings.json"]);
+        assert_eq!(d.tree(), ["Vega/settings.json"]);
         assert_eq!(m.files.keys().collect::<Vec<_>>(), ["settings.json"]);
         assert!(m.folders.keys().all(|k| !k.starts_with("Math")));
     }
@@ -367,7 +367,7 @@ mod tests {
         fs::rename(ws.join("Math/notes/Limits.md"), ws.join("Math/archive/Limits.md")).unwrap();
         let s = run(&d, &ws, &mut m).unwrap();
         assert_eq!((s.uploaded, s.removed), (1, 1));
-        assert_eq!(d.tree(), [".Vega/Math/.images/abc.png", ".Vega/Math/archive/Limits.md", ".Vega/settings.json"]);
+        assert_eq!(d.tree(), ["Vega/Math/.images/abc.png", "Vega/Math/archive/Limits.md", "Vega/settings.json"]);
     }
 
     #[test]
@@ -384,10 +384,10 @@ mod tests {
     fn a_drive_made_with_the_old_top_folder_name_is_renamed() {
         let (ws, d, mut m) = (workspace("rename"), Fake::default(), Manifest::default());
         run(&d, &ws, &mut m).unwrap();
-        m.root_name = String::new(); // (as kept by the first version, which called it "Vega")
-        d.state.lock().unwrap().folders.get_mut(&m.folders[""]).unwrap().1 = "Vega".into();
+        m.root_name = String::new(); // (as kept by a version that called it ".Vega")
+        d.state.lock().unwrap().folders.get_mut(&m.folders[""]).unwrap().1 = ".Vega".into();
         run(&d, &ws, &mut m).unwrap();
-        assert!(d.tree().iter().all(|t| t.starts_with(".Vega/")));
+        assert!(d.tree().iter().all(|t| t.starts_with("Vega/")));
         assert_eq!(d.state.lock().unwrap().folders.len(), 4);
     }
 
