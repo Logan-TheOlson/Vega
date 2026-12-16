@@ -43,11 +43,12 @@ body {
 }
 .navitem.within { color: var(--text); }
 .navitem:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.syncdot { flex: none; width: 10px; height: 10px; margin: 4px; border-radius: 50%; background: var(--muted); }
+.syncdot { display: block; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); box-sizing: border-box; }
 .syncdot.idle { background: var(--accent); }
 .syncdot.syncing { background: var(--accent2); animation: syncpulse 1.2s ease-in-out infinite; }
 .syncdot.error { background: var(--danger); }
 .syncdot.offline, .syncdot.off { background: transparent; border: 2px solid var(--muted); }
+.syncdot.offline { border-color: var(--danger); }
 @keyframes syncpulse { 50% { opacity: .3; } }
 @media (prefers-reduced-motion: reduce) { .syncdot.syncing { animation: none; } }
 .badge { margin-left: auto; font-size: .72rem; padding: 1px 8px; border-radius: 99px; background: var(--chip); color: var(--text); }
@@ -919,17 +920,36 @@ li.task:hover .trow > .x, .trow > .x:focus-visible { opacity: 1; }
 
 /* Settings page */
 .settings { max-width: none; }
-.set-layout { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 0 28px; align-items: start; }
-.set-nav { display: flex; flex-direction: column; gap: 2px; position: sticky; top: 8px; }
-.set-nav button { text-align: left; border-color: transparent; background: transparent; color: var(--muted); padding: 8px 12px; border-radius: 8px; }
-.set-nav button:hover { color: var(--text); background: rgba(var(--accent-rgb), .06); }
-.set-nav button.on { color: var(--text); background: rgba(var(--accent-rgb), .14); }
-.set-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 16px; align-items: start; }
-.set-grid .set-block { border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px 18px; background: rgba(var(--accent-rgb), .02); }
-.set-grid .set-block.wide { grid-column: 1 / -1; }
+.set-layout { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 0; align-items: start; }
+/* One document: its sections follow each other down one long page, and the list at its left edge is a row of bookmarks. */
+.set-nav { display: flex; flex-direction: column; gap: 4px; position: sticky; top: 8px; z-index: 1; margin-right: -1px; padding-top: 18px; }
+.set-nav button { text-align: left; border: 1px solid var(--line); border-right-color: transparent; border-radius: 10px 0 0 10px; background: rgba(var(--accent-rgb), .04); color: var(--muted); padding: 9px 14px; margin-right: 6px; transition: color .15s, background .15s, margin .15s; }
+.set-nav button:hover { color: var(--text); background: rgba(var(--accent-rgb), .1); }
+.set-nav button.on { color: var(--text); background: var(--raise); border-right-color: var(--raise); margin-right: 0; font-weight: 500; }
+.set-grid { background: var(--raise); border: 1px solid var(--line); border-radius: 12px; padding: 4px 32px 24px; display: block; }
+.set-section { padding-top: 24px; }
+.set-section + .set-section { margin-top: 12px; border-top: 1px solid var(--line); }
+.set-section:last-child { min-height: 60vh; }
+.set-group { margin: 0 0 4px; font-size: 1.25rem; font-weight: 500; letter-spacing: .01em; }
+.set-grid .set-group + .set-block { border-top: 0; padding-top: 8px; }
+.set-grid .set-block { border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 20px 0 22px; background: none; }
+/* (the rules run all the way across; the text and buttons inside keep a readable width) */
+.set-grid .set-block > p, .set-grid .set-block > .set-actions, .set-grid .set-block > label { max-width: 860px; }
+/* About sits in the middle of the page (the selectors are specific on purpose, so nothing loaded later can pin it to one side) */
+.set-grid .set-block.about { max-width: none; padding-top: 28px; text-align: center; }
+.about-body { display: flex; flex-direction: column; align-items: center; gap: 14px; width: min(100%, 560px); margin: 0 auto; }
+.about-body h3, .about-body .set-note, .about-body .set-path { margin: 0; }
+.about-icon { display: block; width: 72px; height: 72px; border-radius: 16px; }
+.set-grid .about-actions { display: grid; grid-template-columns: repeat(3, auto); justify-content: center; gap: 8px; margin: 0; max-width: none; }
+.about-actions button { white-space: nowrap; }
+.about-body .about-fine { width: 100%; padding-top: 14px; border-top: 1px solid var(--line); }
+#set-about .set-group { text-align: center; }
 @media (max-width: 760px) {
   .set-layout { grid-template-columns: 1fr; }
-  .set-nav { flex-direction: row; flex-wrap: wrap; position: static; margin-bottom: 12px; }
+  .set-nav { flex-direction: row; flex-wrap: wrap; position: static; margin: 0 0 12px; padding-top: 0; }
+  .set-nav button { border-radius: 8px; border-right-color: var(--line); margin: 0; }
+  .set-nav button.on { border-right-color: var(--accent); }
+  .set-grid { padding: 4px 16px 18px; }
 }
 .set-block { padding: 16px 0 18px; border-top: 1px solid var(--line); }
 .set-block h3 { margin: 0 0 6px; font-size: 1rem; font-weight: 500; }
@@ -950,6 +970,12 @@ li.task:hover .trow > .x, .trow > .x:focus-visible { opacity: 1; }
 /* Collapsible sidebar: shrinks to a rail of icons */
 .brand { position: relative; }
 .sbrefresh { margin-left: auto; }
+.brand { gap: 8px; }
+.brand .sbtoggle { padding: 4px; }
+.sidebar .brand .brandname { flex: none; }
+.syncbtn { margin-left: auto; }
+.syncbtn + .sbrefresh { margin-left: -4px; }
+.sb-collapsed .syncbtn { margin-left: 0; }
 .sbrefresh + .sbtoggle { margin-left: -4px; }
 .sb-collapsed .sbrefresh { display: none; }
 .sbtoggle { margin-left: auto; display: grid; place-items: center; padding: 4px 6px; border-color: transparent; color: var(--muted); }
@@ -1016,6 +1042,8 @@ body.dock-resizing-x .dock-col, body.dock-resizing-y .dock-group { transition: n
 .sidebar .navhead, .sidebar .subitem.add, .sidebar .badge, .sidebar .more { transition: opacity .15s var(--ease), max-height .22s var(--ease), max-width .22s var(--ease), margin .22s var(--ease), padding .22s var(--ease); }
 .sidebar .navhead, .sidebar .subitem.add { max-height: 3em; overflow: hidden; }
 .sb-collapsed .lbl, .sb-collapsed .sname, .sb-collapsed .brandname, .sb-collapsed .hint { max-width: 0; opacity: 0; margin: 0; }
+.sidebar .lbl { padding-right: 3px; margin-right: -3px; } /* (the last letter's edge is wider than its box, and the label clips what overflows) */
+.sb-collapsed .lbl { padding-right: 0; }
 .sb-collapsed .hint { min-width: 0; padding-left: 0; padding-right: 0; border-width: 0; } /* key hints have a minimum width and padding, which would nudge Search and Settings off center */
 .sb-collapsed .navhead, .sb-collapsed .subitem.add { max-height: 0; opacity: 0; margin: 0; padding-top: 0; padding-bottom: 0; border-width: 0; pointer-events: none; }
 .sb-collapsed .badge, .sb-collapsed .more { max-width: 0; opacity: 0; margin: 0; padding-left: 0; padding-right: 0; overflow: hidden; pointer-events: none; }

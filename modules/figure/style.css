@@ -120,9 +120,3 @@
 .cm-figure-row.math.editing .cm-figure-row-text { display: block; }
 .cm-figure-row.math.editing .cm-figure-math { display: none; }
 
-.set-block.about { max-width: 480px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; }
-.set-block.about h3, .set-block.about .set-note, .set-block.about .set-path { margin: 0; }
-.about-icon { display: block; width: 72px; height: 72px; border-radius: 16px; }
-.about-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; margin: 0; }
-.about-actions button { white-space: nowrap; }
-.about-fine { width: 100%; padding-top: 14px; border-top: 1px solid var(--line); }

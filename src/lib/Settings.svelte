@@ -1,6 +1,6 @@
 <script lang="ts">
   import { nav } from './nav.svelte';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { getVersion } from '@tauri-apps/api/app';
   import { whatsNew } from './whatsnew.svelte';
@@ -68,8 +68,21 @@
     { id: 'about', label: 'About' }
   ] as const;
   let themeName = $state('');
-  let group = $state<(typeof GROUPS)[number]['id']>(nav.modulesFocus ? 'modules' : 'look');
-  $effect(() => { if (nav.modulesRequest) group = 'modules'; }); // (a dormant widget's card asked to see Modules)
+  /** The section in view. Settings is one long page; the list on the left jumps between its sections and follows the scroll. */
+  let group = $state<(typeof GROUPS)[number]['id']>('look');
+  function jump(id: (typeof GROUPS)[number]['id'], smooth = true) {
+    group = id;
+    document.getElementById(`set-${id}`)?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
+  }
+  onMount(() => {
+    const seen = new IntersectionObserver((entries) => {
+      for (const e of entries) if (e.isIntersecting) group = (e.target as HTMLElement).dataset.group as typeof group;
+    }, { rootMargin: '-10% 0px -80% 0px' }); // (the section crossing near the top is the one being read)
+    document.querySelectorAll('.set-section').forEach((el) => seen.observe(el));
+    if (nav.modulesFocus) jump('modules', false);
+    return () => seen.disconnect();
+  });
+  $effect(() => { if (nav.modulesRequest) tick().then(() => jump('modules')); }); // (a dormant widget's card asked to see Modules)
 
   const REPO = 'https://github.com/Logan-TheOlson/Vega';
   const openUrl = (url: string) => invoke('open_link', { url }).catch(() => {});
@@ -82,12 +95,13 @@
   <div class="set-layout">
   <div class="set-nav" role="tablist" aria-orientation="vertical">
     {#each GROUPS as g (g.id)}
-      <button role="tab" class:on={group === g.id} aria-selected={group === g.id} onclick={() => (group = g.id)}>{g.label}</button>
+      <button role="tab" class:on={group === g.id} aria-selected={group === g.id} onclick={() => jump(g.id)}>{g.label}</button>
     {/each}
   </div>
   <div class="set-grid">
 
-    {#if group === 'look'}
+    <section class="set-section" id="set-look" data-group="look">
+  <h2 class="set-group">Appearance</h2>
   <div class="set-block wide">
     <h3>Theme</h3>
     <p class="muted set-note">The colors of the whole app. Pick one, or change any color below to make your own.</p>
@@ -140,8 +154,9 @@
       <label class="lrow"><input type="checkbox" checked={themeStore.light} onchange={(e) => themeStore.setLight(e.currentTarget.checked)} />Light colors (dark text, no stars)</label>
     {/if}
   </div>
-    {/if}
-    {#if group === 'notes'}
+    </section>
+    <section class="set-section" id="set-notes" data-group="notes">
+  <h2 class="set-group">Notes & layout</h2>
   <div class="set-block">
     <h3>Layout</h3>
     <p class="muted set-note">How subject pages are arranged. Drag a tab to move a panel: onto another panel's tabs to join it, or to a panel's edge to place it beside or below. Drag the lines between panels to resize.</p>
@@ -178,14 +193,15 @@
       {/each}
     </div>
   </div>
-    {/if}
-    {#if group === 'data'}
+    </section>
+    <section class="set-section" id="set-data" data-group="data">
+  <h2 class="set-group">Workspace</h2>
   <div class="set-block">
     <h3>Workspace</h3>
-    <p class="muted set-note">Everything lives in one folder: your subjects with their notes, dates, tasks, files and pictures, plus your settings (theme, layout, snippets). Point any Vega at that folder, or at a synced cloud folder, and it comes up exactly as you left it. A backup is just a one-time copy of the workspace as a zip; to restore one, unzip it and choose that folder.</p>
+    <p class="muted set-note">One folder holds your subjects, notes, files, pictures and settings. Open it from another computer, or a synced cloud folder, and it comes up as you left it.</p>
     <div class="set-actions">
       <button onclick={changeWorkspace} disabled={switching}>Change workspace…</button>
-      <button onclick={() => store.backupWorkspace()}>Back up to a zip…</button>
+      <button onclick={() => store.backupWorkspace()} title="A one-time copy of the workspace. To restore it, unzip it and choose that folder.">Back up to a zip…</button>
       <button onclick={() => store.importBackup()} title="For a .json backup made by an earlier version of Vega">Import an old backup…</button>
     </div>
     {#if workspace}<p class="muted set-path">Folder: {workspace}</p>{/if}
@@ -200,18 +216,21 @@
       <button onclick={deleteUnused} disabled={!unused?.count}>Delete unused pictures…</button>
     </div>
   </div>
-    {/if}
-    {#if group === 'keys'}
+    </section>
+    <section class="set-section" id="set-modules" data-group="modules">
+  <h2 class="set-group">Modules</h2>
+  <div class="set-block wide"><h3>Modules</h3><p class="muted set-note">Widgets you can add to your notes. Download the ones you want; switch them on and off any time.</p><ModulesPage /></div>
+    </section>
+    <section class="set-section" id="set-keys" data-group="keys">
+  <h2 class="set-group">Shortcuts</h2>
   <div class="set-block wide">
     <h3>Keyboard shortcuts</h3>
     <Shortcuts />
   </div>
-    {/if}
-    {#if group === 'modules'}
-  <div class="set-block wide"><h3>Modules</h3><p class="muted set-note">Widgets you can add to your notes. Download the ones you want; switch them on and off any time.</p><ModulesPage /></div>
-    {/if}
-    {#if group === 'about'}
-  <div class="set-block about">
+    </section>
+    <section class="set-section" id="set-about" data-group="about">
+  <h2 class="set-group">About</h2>
+  <div class="set-block about"><div class="about-body">
     <img class="about-icon" src="/favicon.png" alt="" width="64" height="64" />
     <h3>Vega {version && `v${version}`}</h3>
     <p class="muted set-note">A small, fast, space-themed place for your notes, tasks, dates and projects. Everything stays in plain files on your computer.</p>
@@ -227,8 +246,8 @@
     {:else if updater.status === 'error' && updater.error}<p class="set-note update-err">{updater.error}</p>{/if}
     <p class="muted set-note">The .deb and .rpm installers can't update themselves; download a newer one from the releases page. Windows installers and the AppImage update from here.</p>
     <p class="muted set-path about-fine">Math editing adapted from Obsidian Latex Suite (MIT). Other libraries are credited in the project's third-party notices.</p>
-  </div>
-    {/if}
+  </div></div>
+    </section>
   </div>
   </div>
 </section>

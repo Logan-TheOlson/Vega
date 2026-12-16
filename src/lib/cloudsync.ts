@@ -46,6 +46,15 @@ export function syncStatus(s: SyncState): { kind: SyncKind; label: string; detai
   return { kind: 'idle', label: time ? 'Synced' : 'Sync on', detail: time ? `Last synced ${time}.` : 'Syncs automatically.' };
 }
 
+/** What each state of the dot beside the refresh button looks like and means (the dot's look is in `app.css`, `.syncdot`, and follows the theme). */
+export const SYNC_LEGEND: { kind: Exclude<SyncKind, 'none'>; label: string; meaning: string }[] = [
+  { kind: 'idle', label: 'Synced', meaning: 'Everything is up to date. Hover the dot for the time of the last sync.' },
+  { kind: 'syncing', label: 'Syncing', meaning: 'Sending or receiving changes now.' },
+  { kind: 'error', label: 'Error', meaning: 'The last sync stopped. Hover the dot to see why; Vega tries again soon.' },
+  { kind: 'offline', label: 'Offline', meaning: 'Your drive cannot be reached. Vega syncs when you are back online.' },
+  { kind: 'off', label: 'Sync off', meaning: 'Automatic sync is off. Use Sync now.' }
+];
+
 export type Timers = { set: (fn: () => void, ms: number) => unknown; clear: (handle: unknown) => void };
 export type SchedulerOptions = {
   /** Syncs once. Errors are its own business to show. */

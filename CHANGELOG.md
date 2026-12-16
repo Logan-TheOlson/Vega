@@ -7,6 +7,7 @@ Add the next version's entry here before running `npm run release -- X.Y.Z`; the
 
 - Sync with Google Drive or OneDrive: connect an account under Settings → Cloud accounts and Vega keeps a `Vega` folder on the drive and your workspace in step, both ways. It syncs by itself (after you save, every few minutes, when you are back online) or with Sync now, and the sidebar shows its status.
 - Nothing is lost to a sync: a file deleted on one side goes to a trash on the other (the drive's own, or a **Deleted by sync** folder in your workspace), and a file changed in both places keeps both versions, the drive's as a conflicted copy.
+- Settings is now one long scrolling page with a tab list down the side that jumps between sections. The Modules page is roomier and shows each module's description and documentation formatted instead of as raw text.
 - Vega only sees the files it made itself on the drive, and your sign-in is kept in your system keychain, not in the workspace.
 
 ## 0.2.3

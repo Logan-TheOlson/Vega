@@ -22,7 +22,7 @@ describe('cloud sync summary', () => {
   });
 });
 
-import { Scheduler, isOffline, syncStatus, type Timers } from './cloudsync';
+import { SYNC_LEGEND, Scheduler, isOffline, syncStatus, type Timers } from './cloudsync';
 
 /** Timers that only move when told to. */
 function fakeTimers() {
@@ -108,5 +108,12 @@ describe('sync status', () => {
   it('knows the offline message', () => {
     expect(isOffline('Could not reach Google Drive. Are you online?')).toBe(true);
     expect(isOffline('Google Drive refused (403).')).toBe(false);
+  });
+});
+
+describe('sync legend', () => {
+  it('explains every state the dot can show, once', () => {
+    const kinds = SYNC_LEGEND.map((l) => l.kind).sort();
+    expect(kinds).toEqual(['error', 'idle', 'off', 'offline', 'syncing']);
   });
 });

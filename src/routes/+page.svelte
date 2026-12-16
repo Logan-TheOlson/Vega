@@ -256,6 +256,11 @@
     <aside class="sidebar">
       <div class="brand">
         <Logo size={26} /><span class="brandname">Vega</span>
+        {#if cloud.status.kind !== 'none'}
+          <button class="sbtoggle syncbtn" title={cloud.status.detail} onclick={() => go('settings')} aria-label="Cloud sync: {cloud.status.detail}">
+            <span class="syncdot {cloud.status.kind}" aria-hidden="true"></span>
+          </button>
+        {/if}
         <button class="sbtoggle sbrefresh" class:spinning={refreshing} onclick={refreshNow} disabled={refreshing} aria-label="Refresh from the folder" title="Reload from the folder (picks up changes made outside Vega)">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3M4 5v4h4" /><path d="M4 13a8 8 0 0 0 14.9 3M20 19v-4h-4" /></svg>
         </button>
@@ -345,12 +350,6 @@
           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
         <span class="lbl">Search</span> <kbd class="hint">Ctrl+Shift+F</kbd>
       </button>
-      {#if cloud.status.kind !== 'none'}
-        <button class="navitem" title={cloud.status.detail} onclick={() => go('settings')} aria-label="Cloud sync: {cloud.status.detail}">
-          <span class="syncdot {cloud.status.kind}" aria-hidden="true"></span>
-          <span class="lbl">{cloud.status.label}</span>
-        </button>
-      {/if}
       <button class="navitem" title="Settings" class:active={shownTab === 'settings'} onclick={() => go('settings')} aria-label="Settings">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
