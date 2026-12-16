@@ -5,6 +5,7 @@ mod files;
 mod images;
 mod modules;
 mod modules_net;
+mod sync;
 mod workspace;
 
 use std::{fs, path::{Path, PathBuf}};
@@ -100,7 +101,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             workspace::read_workspace, workspace::write_workspace, workspace::read_legacy, workspace::finish_migration,
             workspace::workspace_location, workspace::set_workspace_location, workspace::backup_workspace, workspace::read_settings, workspace::write_settings,
-            cloud::cloud_status, cloud::cloud_connect, cloud::cloud_cancel, cloud::cloud_disconnect,
+            cloud::cloud_status, cloud::cloud_connect, cloud::cloud_cancel, cloud::cloud_sync, cloud::cloud_disconnect,
             read_backup, write_text_file, save_pre_import,
             modules_net::update_check, modules_net::modules_index, modules_net::modules_install_from_index,
             modules::modules_docs,

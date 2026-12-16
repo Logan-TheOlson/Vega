@@ -21,6 +21,8 @@ pub trait Provider: Send + Sync {
     /// The sign-in page's address, or `None` when this build has no app registration for the provider.
     fn auth_url(&self, redirect: &str, challenge: &str, state: &str) -> Option<String>;
     fn exchange(&self, code: &str, verifier: &str, redirect: &str) -> impl Future<Output = Result<Tokens, String>> + Send;
+    /// A fresh access token from the kept sign-in.
+    fn access(&self, refresh: &str) -> impl Future<Output = Result<String, String>> + Send;
     /// The signed-in person's name for the account (an email address).
     fn account(&self, access: &str) -> impl Future<Output = Result<String, String>> + Send;
     /// Tells the provider the sign-in is over. Best effort: disconnecting works without it.
@@ -169,6 +171,30 @@ pub async fn cloud_connect(app: AppHandle, provider: String) -> Result<String, S
     r
 }
 
+/// Sends what changed in the workspace to the drive. One run at a time.
+#[tauri::command]
+pub async fn cloud_sync(app: AppHandle, provider: String) -> Result<crate::sync::Summary, String> {
+    use std::sync::atomic::AtomicBool;
+    static RUNNING: AtomicBool = AtomicBool::new(false);
+    if provider != crate::cloud_google::Google::ID { return Err("Unknown drive.".into()); }
+    if RUNNING.swap(true, Ordering::SeqCst) { return Err("A sync is already running.".into()); }
+    let r = sync_google(&app).await;
+    RUNNING.store(false, Ordering::SeqCst);
+    r
+}
+
+async fn sync_google(app: &AppHandle) -> Result<crate::sync::Summary, String> {
+    use crate::{cloud_google::{Google, GoogleDrive}, sync};
+    use tauri::Emitter;
+    let account = Keychain.get(Google::ID).ok_or("Connect Google Drive first.")?;
+    let drive = GoogleDrive::new(Google.access(&account.refresh).await?);
+    let ws = crate::workspace::workspace_dir(app)?;
+    let manifest_path = crate::data_dir(app)?.join("sync").join(format!("{}.json", Google::ID));
+    let mut manifest = sync::load_manifest(&manifest_path);
+    let app = app.clone();
+    sync::sync(&drive, &ws, &mut manifest, move |p| { let _ = app.emit("cloud-sync-progress", p); }, |m| sync::save_manifest(&manifest_path, m)).await
+}
+
 #[tauri::command]
 pub fn cloud_cancel() { if let Some(c) = ACTIVE.lock().unwrap().as_ref() { c.store(true, Ordering::Relaxed); } }
 
@@ -199,6 +225,7 @@ mod tests {
         const ID: &'static str = "fake";
         fn auth_url(&self, redirect: &str, ch: &str, state: &str) -> Option<String> { self.configured.then(|| format!("http://auth.test/?redirect={redirect}&ch={ch}&state={state}")) }
         async fn exchange(&self, code: &str, _: &str, _: &str) -> Result<Tokens, String> { Ok(Tokens { access: "a".into(), refresh: format!("r-{code}") }) }
+        async fn access(&self, r: &str) -> Result<String, String> { Ok(format!("access-{r}")) }
         async fn account(&self, _: &str) -> Result<String, String> { Ok("me@example.com".into()) }
         async fn revoke(&self, _: &str) { self.revoked.store(true, Ordering::Relaxed); }
     }

@@ -1,7 +1,7 @@
 //! Google Drive's sign-in. Asks only for `drive.file`: Vega sees just the files it made itself, which also keeps the
 //! app out of Google's verification review. The app registration is baked in at build time (see docs/cloud-setup.md).
 
-use crate::cloud::{client, post_form, Provider, Tokens};
+use crate::{cloud::{client, post_form, Provider, Tokens}, sync::Drive};
 
 const AUTH: &str = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN: &str = "https://oauth2.googleapis.com/token";
@@ -36,6 +36,12 @@ impl Provider for Google {
         Ok(Tokens { access: get("access_token").ok_or("Google gave no access.")?, refresh: get("refresh_token").ok_or("Google gave no lasting sign-in. Try again.")? })
     }
 
+    async fn access(&self, refresh: &str) -> Result<String, String> {
+        let v = post_form(TOKEN, &[("client_id", CLIENT_ID.unwrap_or("")), ("client_secret", CLIENT_SECRET.unwrap_or("")), ("refresh_token", refresh), ("grant_type", "refresh_token")])
+            .await.map_err(|e| format!("{e} Your Google sign-in may have ended: disconnect and connect again."))?;
+        v["access_token"].as_str().map(str::to_string).ok_or_else(|| "Google gave no access.".into())
+    }
+
     async fn account(&self, access: &str) -> Result<String, String> {
         let resp = client()?.get(ABOUT).bearer_auth(access).send().await.map_err(|_| "Could not reach Google Drive.")?;
         if !resp.status().is_success() { return Err(format!("Google Drive refused ({}).", resp.status().as_u16())); }
@@ -44,4 +50,75 @@ impl Provider for Google {
     }
 
     async fn revoke(&self, refresh: &str) { let _ = post_form(REVOKE, &[("token", refresh)]).await; }
+}
+
+const FILES: &str = "https://www.googleapis.com/drive/v3/files";
+const UPLOAD: &str = "https://www.googleapis.com/upload/drive/v3/files";
+const FOLDER: &str = "application/vnd.google-apps.folder";
+
+/// `base` with the query pairs added.
+fn with_query(base: &str, pairs: &[(&str, &str)]) -> String {
+    format!("{base}?{}", url::form_urlencoded::Serializer::new(String::new()).extend_pairs(pairs).finish())
+}
+
+/// Google Drive's folders and files, as far as `drive.file` lets Vega see them: only what Vega made.
+pub struct GoogleDrive { token: String, http: Result<reqwest::Client, String> }
+
+impl GoogleDrive {
+    pub fn new(token: String) -> Self { Self { token, http: client() } }
+
+    async fn send(&self, req: impl FnOnce(&reqwest::Client) -> reqwest::RequestBuilder) -> Result<reqwest::Response, String> {
+        let http = self.http.as_ref().map_err(|e| e.clone())?;
+        let resp = req(http).bearer_auth(&self.token).send().await.map_err(|_| "Could not reach Google Drive. Are you online?")?;
+        match resp.status().as_u16() {
+            200..=299 | 404 => Ok(resp),
+            401 => Err("Google Drive says the sign-in ended. Disconnect and connect again.".into()),
+            403 => Err("Google Drive refused. Is the Drive API switched on for the app, and is there storage left?".into()),
+            n => Err(format!("Google Drive failed ({n}).")),
+        }
+    }
+
+    async fn json(resp: reqwest::Response) -> Result<serde_json::Value, String> {
+        serde_json::from_slice(&resp.bytes().await.map_err(|_| "Google Drive did not finish answering.")?).map_err(|_| "Google Drive answered oddly.".to_string())
+    }
+
+    /// The id of what Vega made with this name in `parent`, if anything.
+    async fn find(&self, parent: Option<&str>, name: &str, folder: bool) -> Result<Option<String>, String> {
+        let esc = |s: &str| s.replace('\\', "\\\\").replace('\'', "\\'");
+        let mut q = format!("name = '{}' and trashed = false and mimeType {} '{FOLDER}'", esc(name), if folder { "=" } else { "!=" });
+        if let Some(p) = parent { q += &format!(" and '{}' in parents", esc(p)); }
+        let resp = self.send(|c| c.get(with_query(FILES, &[("q", q.as_str()), ("fields", "files(id)"), ("pageSize", "1")]))).await?;
+        Ok(Self::json(resp).await?["files"][0]["id"].as_str().map(str::to_string))
+    }
+
+    async fn create(&self, parent: &str, name: &str, bytes: Vec<u8>) -> Result<String, String> {
+        let meta = serde_json::json!({ "name": name, "parents": [parent] }).to_string();
+        let boundary = "vega-boundary-8c1f";
+        let mut body = format!("--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{meta}\r\n--{boundary}\r\nContent-Type: application/octet-stream\r\n\r\n").into_bytes();
+        body.extend(bytes);
+        body.extend(format!("\r\n--{boundary}--").into_bytes());
+        let resp = self.send(|c| c.post(with_query(UPLOAD, &[("uploadType", "multipart"), ("fields", "id")])).header("Content-Type", format!("multipart/related; boundary={boundary}")).body(body)).await?;
+        Self::json(resp).await?["id"].as_str().map(str::to_string).ok_or_else(|| "Google Drive gave no file id.".into())
+    }
+}
+
+impl Drive for GoogleDrive {
+    async fn ensure_folder(&self, parent: Option<&str>, name: &str) -> Result<String, String> {
+        if let Some(id) = self.find(parent, name, true).await? { return Ok(id); }
+        let mut meta = serde_json::json!({ "name": name, "mimeType": FOLDER });
+        if let Some(p) = parent { meta["parents"] = serde_json::json!([p]); }
+        let resp = self.send(|c| c.post(with_query(FILES, &[("fields", "id")])).header("Content-Type", "application/json").body(meta.to_string())).await?;
+        Self::json(resp).await?["id"].as_str().map(str::to_string).ok_or_else(|| "Google Drive gave no folder id.".into())
+    }
+
+    async fn put_file(&self, parent: &str, name: &str, existing: Option<&str>, bytes: Vec<u8>) -> Result<String, String> {
+        // (a file sent by an earlier run that stopped before it was noted is found by name, not made twice)
+        let existing = match existing { Some(id) => Some(id.to_string()), None => self.find(Some(parent), name, false).await? };
+        let Some(id) = existing else { return self.create(parent, name, bytes).await };
+        let url = with_query(&format!("{UPLOAD}/{id}"), &[("uploadType", "media"), ("fields", "id")]);
+        let resp = self.send(|c| c.patch(&url).header("Content-Type", "application/octet-stream").body(bytes.clone())).await?;
+        // (a file taken off the drive since is simply sent again)
+        if resp.status().as_u16() == 404 { return self.create(parent, name, bytes).await; }
+        Ok(id)
+    }
 }
