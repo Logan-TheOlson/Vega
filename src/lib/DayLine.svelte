@@ -9,7 +9,7 @@
   const minute = $derived(minuteNow());
 
   const line = $derived(dayLine(events, today, minute));
-  const seed = Math.random(); // (which closing line: chosen each time the page is shown, and kept while it is)
+  const seed = Math.random(); // (which closing line: chosen each time the page is shown, and kept while it is; the quote line is Today's only)
   const now = $derived(status(line.blocks, minute, seed));
   const hour = (h: number) => `${h % 12 || 12}${h < 12 || h === 24 ? 'a' : 'p'}`;
 </script>
@@ -27,9 +27,7 @@
       </div>
       <span>{hour(line.to)}</span>
     </div>
-    {#if now.done}
-      <div class="dl-text quiet" title={now.done}>{now.done}</div>
-    {:else}
+    {#if now.now || now.next}
       <button class="dl-text" onclick={() => onopen((now.now ?? now.next)!.id)} title="Open {(now.now ?? now.next)!.title}">
         {#if now.now}In <b>{now.now.title}</b>{#if now.next}, then {wait(now.next.in)} to <b>{now.next.title}</b>{:else}, then {now.after}{/if}
         {:else if now.next}{wait(now.next.in)} to <b>{now.next.title}</b>{/if}
