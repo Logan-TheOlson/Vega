@@ -78,7 +78,7 @@
         <div class="mp-detail">
           <!-- (the links inside are real links: Enter on one is a click, which this catches) -->
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-          {#if docs[`${m.id}@${m.version}`]}<div class="mp-docs md" onclick={openLinks}>{@html markdown(docs[`${m.id}@${m.version}`])}</div>{/if}
+          {#if docs[`${m.id}@${m.version}`]}<div class="mp-docs" onclick={openLinks}>{@html markdown(docs[`${m.id}@${m.version}`])}</div>{/if}
           {#if m.error}<p class="err">{m.error}</p>{/if}
           {#if newerVersion(m.id)}<p class="muted">Version {newerVersion(m.id)} comes with the next Vega update{updater.version && !updater.modulesOnly ? ` (${updater.version})` : ''}: use Update in the banner.</p>{/if}
           {#if m.manifest}<p class="muted">Adds {m.manifest.widgets.map((w) => `the ${w.fence} widget`).join(', ')} to the Insert menu.</p>{/if}
@@ -127,7 +127,7 @@
   .mp > li > :global(button:not(.mp-more)) { padding: 8px 20px; }
   .mp-detail { grid-column: 2 / -1; padding: 16px 0 0; font-size: .9rem; }
   .mp-detail p { margin: 0 0 10px; }
-  .mp-docs { margin: 0 0 14px; padding: 16px 20px; max-height: 340px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: rgba(var(--accent-rgb), .03); line-height: 1.55; }
+  .mp-docs { margin: 0 0 14px; font-size: .92rem; padding: 16px 20px; max-height: 340px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: rgba(var(--accent-rgb), .03); line-height: 1.55; }
   .mp-docs :global(h4), .mp-docs :global(h5), .mp-docs :global(h6) { margin: 18px 0 6px; font-weight: 600; }
   .mp-docs :global(h4) { font-size: 1.05rem; margin-top: 0; }
   .mp-docs :global(h5) { font-size: .98rem; }
