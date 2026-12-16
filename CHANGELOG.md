@@ -3,6 +3,15 @@
 What each version of Vega changed, newest first. Vega shows this inside the app when it updates (Settings → About → What's new).
 Add the next version's entry here before running `npm run release -- X.Y.Z`; the release is refused without one, and the entry becomes the release's notes.
 
+## 0.3.1
+
+- Pinching the calendar to zoom no longer flashes an empty calendar when it lands: the new view now appears smoothly under the one fading away.
+- The note's "Saving… / Saved" label is now in the note's header, just left of the trash button, instead of floating at the bottom right.
+- Notes: a header copied into the text, or a stray byte-order mark in a file, is ignored when reading, and the file is rewritten clean.
+- Timeline in the task editor: draggable step markers, colored bands with boundaries that follow the theme, and a hint when there is no deadline.
+- Themes are now Vega Night, Vega Dark and Vega Light, and the calendar's month shading fades smoothly.
+- The Modules page's details text is no longer squashed.
+
 ## 0.3.0
 
 - Sync with Google Drive or OneDrive: connect an account under Settings → Cloud accounts and Vega keeps a `Vega` folder on the drive and your workspace in step, both ways. It syncs by itself (after you save, every few minutes, when you are back online) or with Sync now, and the sidebar shows its status.
