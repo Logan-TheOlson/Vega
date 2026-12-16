@@ -96,9 +96,9 @@ input[type='checkbox']:focus-visible { outline: 2px solid var(--accent); outline
 
 
 .notes-body { display: flex; min-height: 240px; }
-/* "Saving… / Saved" at the bottom right of the note: it rests at the foot of the panel and stays in view while the note scrolls */
-.save-state { position: sticky; bottom: 6px; z-index: 6; align-self: flex-end; height: 0; pointer-events: none; }
-.save-state > span { position: absolute; right: 4px; bottom: 0; padding: 3px 10px; border-radius: 999px; font-size: .74rem; color: var(--muted); background: color-mix(in srgb, var(--bg) 85%, transparent); border: 1px solid var(--line); transition: color .2s var(--ease); }
+/* "Saving… / Saved" in the note's header, just left of the trash button */
+.save-state { flex: none; pointer-events: none; }
+.save-state > span { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: .74rem; white-space: nowrap; color: var(--muted); border: 1px solid var(--line); transition: color .2s var(--ease); }
 .save-state > span.busy { color: var(--accent); }
 .save-state > span.err { color: var(--danger); border-color: var(--danger); }
 .notes-body > .editor { flex: 1; min-width: 0; }
@@ -1149,7 +1149,7 @@ body.cal-dragging, body.cal-dragging * { cursor: grabbing !important; user-selec
 .fc-ghost:not(.pinching) { transition: opacity .3s var(--ease), transform .3s var(--ease); }
 .cal-preview { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .cal-preview .chip, .cal-preview .wk-ev { animation: none; }
-.fc-body.arrived { animation: cal-fade .3s var(--ease); }
+.fc-body.arrived { animation: none; } /* the copy above it fades away, revealing this one at full strength: fading both in at once dips to see-through */
 .fc-body.arrived .chip, .fc-body.arrived .wk-ev, .fc-body.arrived .more { animation: none; }
 .fc-body.fwd { animation-name: cal-fwd; }
 .fc-body.back { animation-name: cal-back; }

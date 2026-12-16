@@ -115,6 +115,7 @@
       <div class="editor">
         <div class="nhead">
           <input class="ntitle" placeholder="Untitled" aria-label="Title" bind:value={active.title} oninput={() => store.touchNote(active)} />
+          <div class="save-state" aria-live="polite"><span class:err={store.workspace.status === 'error'} class:busy={store.workspace.status === 'saving' || (store.workspace.status === 'pending' && store.saveNotesAtOnce)}>{store.workspace.status === 'error' ? 'Not saved' : store.workspace.status === 'saved' ? 'Saved' : store.workspace.status === 'pending' && !store.saveNotesAtOnce ? 'Not saved yet' : 'Saving…'}</span></div>
           <button class="trashbtn" class:armed onclick={remove} onblur={() => (armed = false)} aria-label={armed ? 'Click again to delete this note' : 'Delete note'} title={armed ? 'Click again to delete this note' : 'Delete note'}>
             <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
             {#if armed}<span>Delete?</span>{/if}
@@ -144,7 +145,4 @@
       <div class="editor empty">Select or create a note</div>
     {/if}
   </div>
-  {#if active}
-    <div class="save-state" aria-live="polite"><span class:err={store.workspace.status === 'error'} class:busy={store.workspace.status === 'saving' || (store.workspace.status === 'pending' && store.saveNotesAtOnce)}>{store.workspace.status === 'error' ? 'Not saved' : store.workspace.status === 'saved' ? 'Saved' : store.workspace.status === 'pending' && !store.saveNotesAtOnce ? 'Not saved yet' : 'Saving…'}</span></div>
-  {/if}
 </section>
