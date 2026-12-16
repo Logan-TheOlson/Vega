@@ -45,6 +45,10 @@ jobs:
           # Signs the updates (the public half is in tauri.conf.json); the release then carries latest.json for the app to read.
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # Built into the app so Settings can connect Google Drive and OneDrive (see docs/cloud-setup.md).
+          VEGA_GOOGLE_CLIENT_ID: ${{ secrets.VEGA_GOOGLE_CLIENT_ID }}
+          VEGA_GOOGLE_CLIENT_SECRET: ${{ secrets.VEGA_GOOGLE_CLIENT_SECRET }}
+          VEGA_MICROSOFT_CLIENT_ID: ${{ secrets.VEGA_MICROSOFT_CLIENT_ID }}
         with:
           tagName: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
           releaseName: Vega ${{ github.ref_name }}
