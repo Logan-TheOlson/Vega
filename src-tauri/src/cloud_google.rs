@@ -1,7 +1,7 @@
 //! Google Drive's sign-in. Asks only for `drive.file`: Vega sees just the files it made itself, which also keeps the
 //! app out of Google's verification review. The app registration is baked in at build time (see docs/cloud-setup.md).
 
-use crate::{cloud::{client, post_form, Provider, Tokens}, sync::{hash_bytes, Drive, Remote, RemoteTree, REMOTE_ROOT}};
+use crate::{cloud::{client, post_form, Provider, Tokens}, sync::{hash_bytes, Drive, Remote, RemoteTree, REMOTE_ROOT, UNKNOWN}};
 
 const AUTH: &str = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN: &str = "https://oauth2.googleapis.com/token";
@@ -130,8 +130,8 @@ impl Drive for GoogleDrive {
                     if mime == FOLDER {
                         if !tree.folders.contains_key(&child) { tree.folders.insert(child.clone(), fid.to_string()); queue.push((child, fid.to_string())); }
                     } else if !mime.starts_with("application/vnd.google-apps.") {
-                        // (Drive gives no checksum for an empty file; one it cannot give is never equal to anything)
-                        let hash = f["sha256Checksum"].as_str().map(str::to_string).unwrap_or_else(|| if f["size"].as_str() == Some("0") { hash_bytes(b"") } else { format!("unknown:{fid}") });
+                        // (Drive gives no checksum for an empty file, nor for some saved by its own editor: then the content is read to learn it)
+                        let hash = f["sha256Checksum"].as_str().map(str::to_string).unwrap_or_else(|| if f["size"].as_str() == Some("0") { hash_bytes(b"") } else { format!("{UNKNOWN}{fid}") });
                         tree.files.entry(child).or_insert(Remote { id: fid.to_string(), hash });
                     }
                 }

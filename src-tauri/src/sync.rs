@@ -23,6 +23,9 @@ const SAVE_EVERY: usize = 25;
 const FETCH_TRIES: usize = 3;
 const FETCH_WAIT: std::time::Duration = if cfg!(test) { std::time::Duration::ZERO } else { std::time::Duration::from_secs(2) };
 
+/// What a drive puts in place of a file's hash when it gives none.
+pub const UNKNOWN: &str = "unknown:";
+
 /// What the drive holds of the workspace: its folders (`""` is the top one) and files, by `/`-separated path.
 #[derive(Default, Clone, Debug)]
 pub struct RemoteTree { pub folders: HashMap<String, String>, pub files: HashMap<String, Remote> }
@@ -227,7 +230,7 @@ fn trash_local(ws: &Path, rel: &str) -> io::Result<()> {
     Ok(())
 }
 
-struct Run<'a, D, P, S> { d: &'a D, ws: &'a Path, m: &'a mut Manifest, on_progress: &'a P, save: &'a S, done: usize, total: usize, since_save: usize }
+struct Run<'a, D, P, S> { d: &'a D, ws: &'a Path, m: &'a mut Manifest, on_progress: &'a P, save: &'a S, done: usize, total: usize, since_save: usize, /** Files already downloaded to learn their hash. */ cache: HashMap<String, Vec<u8>> }
 
 impl<D: Drive, P: Fn(Progress), S: Fn(&Manifest) -> Result<(), String>> Run<'_, D, P, S> {
     async fn step(&mut self) -> Result<(), String> {
@@ -251,7 +254,8 @@ impl<D: Drive, P: Fn(Progress), S: Fn(&Manifest) -> Result<(), String>> Run<'_, 
 
     /// Fetches a file and checks it is what the drive listed. The drive's checksum can lag a fresh edit, so a mismatch
     /// is tried again a few times with a fresh listing before it is called an error. Returns the bytes.
-    async fn fetch(&self, path: &str, first: &Remote) -> Result<Vec<u8>, String> {
+    async fn fetch(&mut self, path: &str, first: &Remote) -> Result<Vec<u8>, String> {
+        if let Some(b) = self.cache.remove(path) { return Ok(b); }
         let mut listed = first.clone();
         for attempt in 0..FETCH_TRIES {
             let bytes = self.d.download(&listed.id).await?;
@@ -287,6 +291,15 @@ async fn run<D: Drive>(d: &D, ws: &Path, m: &mut Manifest, today: &str, on_progr
     let mut tree = d.list().await?;
     tree.files.retain(|p, _| safe_path(p));
     m.folders = tree.folders.clone();
+    // Some files come with no checksum (as saved by the drive's own text editor): their hash is read from the content.
+    let mut cache = HashMap::new();
+    let unknown: Vec<String> = tree.files.iter().filter(|(_, r)| r.hash.starts_with(UNKNOWN)).map(|(p, _)| p.clone()).collect();
+    for path in unknown {
+        let r = tree.files.get_mut(&path).expect("listed");
+        let bytes = d.download(&r.id).await?;
+        r.hash = hash_bytes(&bytes);
+        cache.insert(path, bytes);
+    }
     // A drive copy that is gone altogether is not a deletion of everything: it is sent up again.
     if tree.files.is_empty() { m.files.clear(); }
 
@@ -312,7 +325,7 @@ async fn run<D: Drive>(d: &D, ws: &Path, m: &mut Manifest, today: &str, on_progr
 
     let total = plan.acts.iter().filter(|(_, a)| matches!(a, Act::Upload | Act::Download | Act::Conflict | Act::TrashRemote | Act::TrashLocal)).count();
     on_progress(Progress { done: 0, total });
-    let mut r = Run { d, ws, m, on_progress, save, done: 0, total, since_save: 0 };
+    let mut r = Run { d, ws, m, on_progress, save, done: 0, total, since_save: 0, cache };
     let mut trash_remote = vec![];
     let mut trash_here = vec![];
     for (path, act) in &plan.acts {

@@ -3,7 +3,7 @@ use std::{path::PathBuf, sync::Mutex};
 
 /// A drive in memory: folders and files by id. `fail_after` makes it fail once that many uploads were made.
 #[derive(Default)]
-struct Fake { state: Mutex<FakeState>, fail_after: Mutex<Option<usize>>, corrupt: Mutex<bool>, glitch_once: Mutex<bool> }
+struct Fake { state: Mutex<FakeState>, fail_after: Mutex<Option<usize>>, corrupt: Mutex<bool>, glitch_once: Mutex<bool>, no_checksums: Mutex<bool> }
 #[derive(Default)]
 struct FakeState { next: usize, folders: HashMap<String, (Option<String>, String)>, files: HashMap<String, (String, String, Vec<u8>)>, puts: usize, trashes: usize }
 
@@ -66,7 +66,7 @@ impl Drive for Fake {
         }
         for (id, (parent, name, bytes)) in &s.files {
             let dir = rel(Self::folder_path(&s, parent.clone()));
-            if t.folders.values().any(|f| f == parent) { t.files.insert(if dir.is_empty() { name.clone() } else { format!("{dir}/{name}") }, Remote { id: id.clone(), hash: hash_bytes(bytes) }); }
+            if t.folders.values().any(|f| f == parent) { t.files.insert(if dir.is_empty() { name.clone() } else { format!("{dir}/{name}") }, Remote { id: id.clone(), hash: if *self.no_checksums.lock().unwrap() { format!("{UNKNOWN}{id}") } else { hash_bytes(bytes) } }); }
         }
         Ok(t)
     }
@@ -410,4 +410,23 @@ fn a_download_error_names_the_file() {
     d.set_remote("Math/notes/Limits.md", "new");
     *d.corrupt.lock().unwrap() = true;
     assert!(run(&d, &ws, &mut m).unwrap_err().contains("Math/notes/Limits.md"));
+}
+
+#[test]
+fn files_the_drive_lists_without_a_checksum_are_read_for_it() {
+    let (ws, d, mut m) = synced("nosum");
+    *d.no_checksums.lock().unwrap() = true;
+    // not edited: nothing to do, and nothing written
+    let s = run(&d, &ws, &mut m).unwrap();
+    assert_eq!((s.downloaded, s.uploaded, s.conflicts, s.unchanged), (0, 0, 0, 3));
+    // edited on the drive: it arrives, once
+    d.set_remote("Math/notes/Limits.md", "saved by the drive's own editor");
+    assert_eq!(run(&d, &ws, &mut m).unwrap().downloaded, 1);
+    assert_eq!(read(&ws, "Math/notes/Limits.md").unwrap(), "saved by the drive's own editor");
+    let s = run(&d, &ws, &mut m).unwrap();
+    assert_eq!((s.downloaded, s.uploaded, s.unchanged), (0, 0, 3));
+    // edited on both sides: kept both
+    put(&ws, "settings.json", "{\"mine\":1}");
+    d.set_remote("settings.json", "theirs");
+    assert_eq!(run(&d, &ws, &mut m).unwrap().conflicts, 1);
 }
