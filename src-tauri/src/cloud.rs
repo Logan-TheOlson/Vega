@@ -1,0 +1,276 @@
+//! Cloud accounts: signing in to a drive (Google Drive, later OneDrive) and keeping the sign-in. The browser does the
+//! sign-in (OAuth with PKCE, answered on a loopback address); the token is kept in the OS keychain and nowhere in the
+//! workspace, which may itself be synced. A provider only says how its own sign-in works (see `Provider`).
+
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::{future::Future, io::{Read, Write}, net::TcpListener, sync::{atomic::{AtomicBool, Ordering}, Arc, Mutex}, time::{Duration, Instant}};
+use tauri::AppHandle;
+use tauri_plugin_opener::OpenerExt;
+
+/// How long a sign-in may take before it is given up.
+const SIGN_IN_TIME: Duration = Duration::from_secs(180);
+
+/// What a provider gives back after a sign-in.
+pub struct Tokens { pub access: String, pub refresh: String }
+
+/// One drive's sign-in. Everything else (storing the token, the browser, the loopback) is shared.
+pub trait Provider: Send + Sync {
+    const ID: &'static str;
+    /// The sign-in page's address, or `None` when this build has no app registration for the provider.
+    fn auth_url(&self, redirect: &str, challenge: &str, state: &str) -> Option<String>;
+    fn exchange(&self, code: &str, verifier: &str, redirect: &str) -> impl Future<Output = Result<Tokens, String>> + Send;
+    /// The signed-in person's name for the account (an email address).
+    fn account(&self, access: &str) -> impl Future<Output = Result<String, String>> + Send;
+    /// Tells the provider the sign-in is over. Best effort: disconnecting works without it.
+    fn revoke(&self, _refresh: &str) -> impl Future<Output = ()> + Send { async {} }
+}
+
+/// What is kept for a connected account.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+pub struct Account { pub email: String, pub refresh: String }
+
+/// Where accounts are kept: the keychain, or memory in tests.
+pub trait Secrets {
+    fn get(&self, id: &str) -> Option<Account>;
+    fn set(&self, id: &str, a: &Account) -> Result<(), String>;
+    fn remove(&self, id: &str) -> Result<(), String>;
+}
+
+pub struct Keychain;
+impl Keychain {
+    fn entry(id: &str) -> Result<keyring::Entry, String> { keyring::Entry::new("app.vega.desktop", id).map_err(|e| e.to_string()) }
+}
+impl Secrets for Keychain {
+    fn get(&self, id: &str) -> Option<Account> { serde_json::from_str(&Self::entry(id).ok()?.get_password().ok()?).ok() }
+    fn set(&self, id: &str, a: &Account) -> Result<(), String> {
+        Self::entry(id)?.set_password(&serde_json::to_string(a).map_err(|e| e.to_string())?).map_err(|_| "Could not save the sign-in to your system keychain.".to_string())
+    }
+    fn remove(&self, id: &str) -> Result<(), String> {
+        match Self::entry(id)?.delete_credential() { Ok(()) | Err(keyring::Error::NoEntry) => Ok(()), Err(e) => Err(e.to_string()) }
+    }
+}
+
+fn random_token() -> String {
+    let mut b = [0u8; 32];
+    getrandom::fill(&mut b).expect("the system has random numbers");
+    URL_SAFE_NO_PAD.encode(b)
+}
+
+/// The PKCE challenge for a verifier.
+pub fn challenge(verifier: &str) -> String { URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes())) }
+
+/// What the browser's visit to the loopback address means.
+#[derive(Debug, PartialEq)]
+pub enum Visit { Code(String), Denied(String), Other }
+
+/// Reads the request line (`GET /?code=…&state=… HTTP/1.1`). A visit with the wrong state is not ours.
+pub fn parse_visit(line: &str, state: &str) -> Visit {
+    let Some(target) = line.split_whitespace().nth(1) else { return Visit::Other };
+    let Ok(u) = url::Url::parse(&format!("http://127.0.0.1{target}")) else { return Visit::Other };
+    let q: std::collections::HashMap<_, _> = u.query_pairs().collect();
+    if q.get("state").map(|s| s.as_ref()) != Some(state) { return Visit::Other; }
+    if let Some(e) = q.get("error") { return Visit::Denied(e.to_string()); }
+    q.get("code").map_or(Visit::Other, |c| Visit::Code(c.to_string()))
+}
+
+const PAGE: &str = "<!doctype html><meta charset=utf-8><title>Vega</title><body style=\"font:16px sans-serif;text-align:center;margin-top:20vh\"><h2>You can close this tab</h2><p>Go back to Vega.</p>";
+
+/// Waits for the browser to come back to the loopback address with the answer.
+fn wait_for_visit(listener: TcpListener, state: &str, cancel: &AtomicBool) -> Result<String, String> {
+    listener.set_nonblocking(true).map_err(|e| e.to_string())?;
+    let end = Instant::now() + SIGN_IN_TIME;
+    loop {
+        if cancel.load(Ordering::Relaxed) { return Err("Sign-in cancelled.".into()); }
+        if Instant::now() > end { return Err("Sign-in timed out. Try again.".into()); }
+        let mut s = match listener.accept() {
+            Ok((s, _)) => s,
+            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => { std::thread::sleep(Duration::from_millis(100)); continue; }
+            Err(e) => return Err(e.to_string()),
+        };
+        let _ = s.set_nonblocking(false);
+        let _ = s.set_read_timeout(Some(Duration::from_secs(5)));
+        let mut buf = [0u8; 4096];
+        let n = s.read(&mut buf).unwrap_or(0);
+        let head = String::from_utf8_lossy(&buf[..n]);
+        let visit = parse_visit(head.lines().next().unwrap_or(""), state);
+        let (status, body) = if visit == Visit::Other { ("404 Not Found", "") } else { ("200 OK", PAGE) };
+        let _ = write!(s, "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+        match visit {
+            Visit::Code(c) => return Ok(c),
+            Visit::Denied(_) => return Err("Sign-in was declined.".into()),
+            Visit::Other => {}
+        }
+    }
+}
+
+/// The whole sign-in: open the browser, wait for the answer, trade it for tokens, keep the account. `open` shows the page.
+pub async fn connect<P: Provider>(p: &P, store: &impl Secrets, cancel: Arc<AtomicBool>, open: impl FnOnce(&str) -> Result<(), String>) -> Result<String, String> {
+    let (verifier, state) = (random_token(), random_token());
+    let listener = TcpListener::bind("127.0.0.1:0").map_err(|_| "Could not listen for the sign-in on this computer.")?;
+    let redirect = format!("http://127.0.0.1:{}", listener.local_addr().map_err(|e| e.to_string())?.port());
+    let url = p.auth_url(&redirect, &challenge(&verifier), &state).ok_or("This build of Vega has no sign-in set up for that drive yet.")?;
+    open(&url).map_err(|_| "Could not open your browser.")?;
+    let st = state.clone();
+    let code = tauri::async_runtime::spawn_blocking(move || wait_for_visit(listener, &st, &cancel)).await.map_err(|e| e.to_string())??;
+    let t = p.exchange(&code, &verifier, &redirect).await?;
+    let email = p.account(&t.access).await?;
+    store.set(P::ID, &Account { email: email.clone(), refresh: t.refresh })?;
+    Ok(email)
+}
+
+/// Forgets the account, telling the provider first if it can.
+pub async fn disconnect<P: Provider>(p: &P, store: &impl Secrets) -> Result<(), String> {
+    if let Some(a) = store.get(P::ID) { p.revoke(&a.refresh).await; }
+    store.remove(P::ID)
+}
+
+/// A web client for the drives' services. The same TLS provider the updater uses.
+pub fn client() -> Result<reqwest::Client, String> {
+    #[allow(deprecated)]
+    if rustls::crypto::CryptoProvider::get_default().is_none() { let _ = rustls::crypto::ring::default_provider().install_default(); }
+    reqwest::Client::builder().user_agent("Vega").connect_timeout(Duration::from_secs(15)).timeout(Duration::from_secs(60)).build().map_err(|e| e.to_string())
+}
+
+/// POSTs a form and reads the JSON answer. A refusal's own explanation is dropped (it may name the account).
+pub async fn post_form(url: &str, form: &[(&str, &str)]) -> Result<serde_json::Value, String> {
+    let body = url::form_urlencoded::Serializer::new(String::new()).extend_pairs(form).finish();
+    let resp = client()?.post(url).header("Content-Type", "application/x-www-form-urlencoded").body(body).send().await.map_err(|_| "Could not reach the sign-in service. Are you online?")?;
+    if !resp.status().is_success() { return Err(format!("The sign-in service refused ({}).", resp.status().as_u16())); }
+    serde_json::from_slice(&resp.bytes().await.map_err(|_| "The sign-in did not finish.")?).map_err(|_| "The sign-in service answered oddly.".to_string())
+}
+
+// ---- Commands ----
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Status { pub provider: &'static str, pub label: &'static str, pub configured: bool, pub account: Option<String> }
+
+/// The sign-in being waited on, so it can be cancelled.
+static ACTIVE: Mutex<Option<Arc<AtomicBool>>> = Mutex::new(None);
+
+#[tauri::command(async)]
+pub fn cloud_status() -> Vec<Status> {
+    let g = crate::cloud_google::Google;
+    vec![Status { provider: crate::cloud_google::Google::ID, label: "Google Drive", configured: g.auth_url("", "", "").is_some(), account: Keychain.get(crate::cloud_google::Google::ID).map(|a| a.email) }]
+}
+
+#[tauri::command]
+pub async fn cloud_connect(app: AppHandle, provider: String) -> Result<String, String> {
+    let cancel = Arc::new(AtomicBool::new(false));
+    { let mut a = ACTIVE.lock().unwrap(); if a.is_some() { return Err("A sign-in is already open.".into()); } *a = Some(cancel.clone()); }
+    let open = move |u: &str| app.opener().open_url(u, None::<&str>).map_err(|e| e.to_string());
+    let r = match provider.as_str() {
+        crate::cloud_google::Google::ID => connect(&crate::cloud_google::Google, &Keychain, cancel, open).await,
+        _ => Err("Unknown drive.".into()),
+    };
+    *ACTIVE.lock().unwrap() = None;
+    r
+}
+
+#[tauri::command]
+pub fn cloud_cancel() { if let Some(c) = ACTIVE.lock().unwrap().as_ref() { c.store(true, Ordering::Relaxed); } }
+
+#[tauri::command]
+pub async fn cloud_disconnect(provider: String) -> Result<(), String> {
+    match provider.as_str() {
+        crate::cloud_google::Google::ID => disconnect(&crate::cloud_google::Google, &Keychain).await,
+        _ => Err("Unknown drive.".into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{cell::RefCell, collections::HashMap};
+
+    #[derive(Default)]
+    struct Mem(RefCell<HashMap<String, Account>>);
+    impl Secrets for Mem {
+        fn get(&self, id: &str) -> Option<Account> { self.0.borrow().get(id).cloned() }
+        fn set(&self, id: &str, a: &Account) -> Result<(), String> { self.0.borrow_mut().insert(id.into(), a.clone()); Ok(()) }
+        fn remove(&self, id: &str) -> Result<(), String> { self.0.borrow_mut().remove(id); Ok(()) }
+    }
+
+    /// A drive that always signs in as the same person, and records being told the sign-in is over.
+    struct Fake { revoked: Arc<AtomicBool>, configured: bool }
+    impl Provider for Fake {
+        const ID: &'static str = "fake";
+        fn auth_url(&self, redirect: &str, ch: &str, state: &str) -> Option<String> { self.configured.then(|| format!("http://auth.test/?redirect={redirect}&ch={ch}&state={state}")) }
+        async fn exchange(&self, code: &str, _: &str, _: &str) -> Result<Tokens, String> { Ok(Tokens { access: "a".into(), refresh: format!("r-{code}") }) }
+        async fn account(&self, _: &str) -> Result<String, String> { Ok("me@example.com".into()) }
+        async fn revoke(&self, _: &str) { self.revoked.store(true, Ordering::Relaxed); }
+    }
+    fn fake(configured: bool) -> Fake { Fake { revoked: Arc::default(), configured } }
+
+    /// Plays the browser: reads the sign-in address, then visits the redirect address with `answer`.
+    fn browser(answer: &'static str) -> impl FnOnce(&str) -> Result<(), String> {
+        move |url| {
+            let u = url::Url::parse(url).unwrap();
+            let q: HashMap<_, _> = u.query_pairs().into_owned().collect();
+            let (redirect, state) = (q["redirect"].clone(), q["state"].clone());
+            std::thread::spawn(move || {
+                let host = redirect.trim_start_matches("http://").to_string();
+                let mut s = std::net::TcpStream::connect(host).unwrap();
+                write!(s, "GET /?{} HTTP/1.1\r\n\r\n", answer.replace("STATE", &state)).unwrap();
+                let _ = s.read(&mut [0u8; 64]);
+            });
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn pkce_challenge_matches_the_rfc_example() {
+        assert_eq!(challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"), "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
+    }
+
+    #[test]
+    fn visits_are_told_apart() {
+        assert_eq!(parse_visit("GET /?code=abc&state=s HTTP/1.1", "s"), Visit::Code("abc".into()));
+        assert_eq!(parse_visit("GET /?error=access_denied&state=s HTTP/1.1", "s"), Visit::Denied("access_denied".into()));
+        assert_eq!(parse_visit("GET /?code=abc&state=other HTTP/1.1", "s"), Visit::Other);
+        assert_eq!(parse_visit("GET /favicon.ico HTTP/1.1", "s"), Visit::Other);
+        assert_eq!(parse_visit("", "s"), Visit::Other);
+    }
+
+    #[test]
+    fn connecting_keeps_the_account() {
+        let store = Mem::default();
+        let email = tauri::async_runtime::block_on(connect(&fake(true), &store, Arc::default(), browser("code=xyz&state=STATE"))).unwrap();
+        assert_eq!(email, "me@example.com");
+        assert_eq!(store.get("fake"), Some(Account { email: "me@example.com".into(), refresh: "r-xyz".into() }));
+    }
+
+    #[test]
+    fn a_declined_sign_in_keeps_nothing() {
+        let store = Mem::default();
+        let e = tauri::async_runtime::block_on(connect(&fake(true), &store, Arc::default(), browser("error=access_denied&state=STATE"))).unwrap_err();
+        assert!(e.contains("declined"));
+        assert_eq!(store.get("fake"), None);
+    }
+
+    #[test]
+    fn a_cancelled_sign_in_keeps_nothing() {
+        let store = Mem::default();
+        let e = tauri::async_runtime::block_on(connect(&fake(true), &store, Arc::new(AtomicBool::new(true)), |_| Ok(()))).unwrap_err();
+        assert!(e.contains("cancelled"));
+        assert_eq!(store.get("fake"), None);
+    }
+
+    #[test]
+    fn an_unconfigured_drive_never_opens_the_browser() {
+        let e = tauri::async_runtime::block_on(connect(&fake(false), &Mem::default(), Arc::default(), |_| panic!("opened"))).unwrap_err();
+        assert!(e.contains("no sign-in set up"));
+    }
+
+    #[test]
+    fn disconnecting_forgets_the_account_and_tells_the_drive() {
+        let store = Mem::default();
+        store.set("fake", &Account { email: "e".into(), refresh: "r".into() }).unwrap();
+        let p = fake(true);
+        tauri::async_runtime::block_on(disconnect(&p, &store)).unwrap();
+        assert_eq!(store.get("fake"), None);
+        assert!(p.revoked.load(Ordering::Relaxed));
+    }
+}

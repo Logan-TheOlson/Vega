@@ -56,3 +56,7 @@ _Avoid_: preview, rendered view, WYSIWYG mode
 **Source mode**:
 The note shown as its raw markdown, every character visible and nothing drawn in its place. Turned on from the toolbar or with Ctrl+Shift+M, for the open window only; it is not saved with the note.
 _Avoid_: view code, raw mode, markdown mode (the toolbar button is labelled "View code")
+
+**Cloud account**:
+A Google Drive (later OneDrive) sign-in that Vega keeps in the system keychain, never in the workspace. Connected and disconnected under Settings → Cloud accounts.
+_Avoid_: login, drive link
