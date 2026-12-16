@@ -146,6 +146,20 @@ pub fn client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder().user_agent("Vega").connect_timeout(Duration::from_secs(15)).timeout(Duration::from_secs(60)).build().map_err(|e| e.to_string())
 }
 
+/// Sends a request, again after a pause when the service says it is busy (429, or a 5xx that is worth another go),
+/// as long as it asks, up to a few times. `build` makes the request afresh each time.
+pub async fn send_retrying(build: impl Fn() -> reqwest::RequestBuilder) -> Result<reqwest::Response, String> {
+    const TRIES: u32 = 5;
+    for attempt in 0..TRIES {
+        let resp = build().send().await.map_err(|_| "Could not reach the drive. Are you online?")?;
+        let busy = matches!(resp.status().as_u16(), 429 | 500 | 502 | 503 | 504);
+        if !busy || attempt + 1 == TRIES { return Ok(resp); }
+        let wait = resp.headers().get("retry-after").and_then(|v| v.to_str().ok()).and_then(|v| v.parse::<u64>().ok()).unwrap_or(1 << attempt).min(30);
+        tauri::async_runtime::spawn_blocking(move || std::thread::sleep(Duration::from_secs(wait))).await.map_err(|e| e.to_string())?;
+    }
+    unreachable!("the last attempt returns")
+}
+
 /// POSTs a form and reads the JSON answer. A refusal's own explanation is dropped (it may name the account).
 pub async fn post_form(url: &str, form: &[(&str, &str)]) -> Result<serde_json::Value, String> {
     let body = url::form_urlencoded::Serializer::new(String::new()).extend_pairs(form).finish();
@@ -177,7 +191,7 @@ fn status_of<P: Provider>(p: &P, label: &'static str, syncable: bool) -> Status 
 
 #[tauri::command(async)]
 pub fn cloud_status() -> Vec<Status> {
-    vec![status_of(&Google, "Google Drive", true), status_of(&Microsoft, "OneDrive", false)]
+    vec![status_of(&Google, "Google Drive", true), status_of(&Microsoft, "OneDrive", true)]
 }
 
 #[tauri::command]
@@ -194,24 +208,27 @@ pub async fn cloud_connect(app: AppHandle, provider: String) -> Result<String, S
     r
 }
 
-/// Sends what changed in the workspace to the drive. One run at a time.
+/// Brings the workspace and a drive in step. One run at a time, whichever drive.
 #[tauri::command]
 pub async fn cloud_sync(app: AppHandle, provider: String) -> Result<crate::sync::Summary, String> {
-    use std::sync::atomic::AtomicBool;
+    use crate::{cloud_google::GoogleDrive, cloud_microsoft::MicrosoftDrive};
     static RUNNING: AtomicBool = AtomicBool::new(false);
-    if provider != Google::ID { return Err("Syncing with this drive is not ready yet.".into()); }
     if RUNNING.swap(true, Ordering::SeqCst) { return Err("A sync is already running.".into()); }
-    let r = sync_google(&app).await;
+    let r = match provider.as_str() {
+        Google::ID => sync_with(&app, &Google, GoogleDrive::new).await,
+        Microsoft::ID => sync_with(&app, &Microsoft, MicrosoftDrive::new).await,
+        _ => Err("Unknown drive.".into()),
+    };
     RUNNING.store(false, Ordering::SeqCst);
     r
 }
 
-async fn sync_google(app: &AppHandle) -> Result<crate::sync::Summary, String> {
-    use crate::{cloud_google::GoogleDrive, sync};
+async fn sync_with<P: Provider, D: crate::sync::Drive>(app: &AppHandle, p: &P, make: impl FnOnce(String) -> D) -> Result<crate::sync::Summary, String> {
+    use crate::sync;
     use tauri::Emitter;
-    let drive = GoogleDrive::new(access_token(&Google, &Keychain).await?);
+    let drive = make(access_token(p, &Keychain).await?);
     let ws = crate::workspace::workspace_dir(app)?;
-    let manifest_path = crate::data_dir(app)?.join("sync").join(format!("{}.json", Google::ID));
+    let manifest_path = crate::data_dir(app)?.join("sync").join(format!("{}.json", P::ID));
     let mut manifest = sync::load_manifest(&manifest_path);
     let app = app.clone();
     sync::sync(&drive, &ws, &mut manifest, &sync::today(), move |p| { let _ = app.emit("cloud-sync-progress", p); }, |m| sync::save_manifest(&manifest_path, m)).await

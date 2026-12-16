@@ -3,11 +3,13 @@ use std::{path::PathBuf, sync::Mutex};
 
 /// A drive in memory: folders and files by id. `fail_after` makes it fail once that many uploads were made.
 #[derive(Default)]
-struct Fake { state: Mutex<FakeState>, fail_after: Mutex<Option<usize>>, corrupt: Mutex<bool>, glitch_once: Mutex<bool>, no_checksums: Mutex<bool> }
+struct Fake { state: Mutex<FakeState>, fail_after: Mutex<Option<usize>>, corrupt: Mutex<bool>, glitch_once: Mutex<bool>, no_checksums: Mutex<bool>, with_sigs: Mutex<bool>, downloads: Mutex<usize> }
 #[derive(Default)]
 struct FakeState { next: usize, folders: HashMap<String, (Option<String>, String)>, files: HashMap<String, (String, String, Vec<u8>)>, puts: usize, trashes: usize }
 
 impl Fake {
+    /// The drive's change token for some content, if this drive has one.
+    fn sig(&self, bytes: &[u8]) -> String { if *self.with_sigs.lock().unwrap() { format!("v-{}", &hash_bytes(bytes)[..8]) } else { String::new() } }
     fn puts(&self) -> usize { self.state.lock().unwrap().puts }
     fn folder_path(s: &FakeState, mut id: String) -> String {
         let mut parts = vec![];
@@ -66,23 +68,25 @@ impl Drive for Fake {
         }
         for (id, (parent, name, bytes)) in &s.files {
             let dir = rel(Self::folder_path(&s, parent.clone()));
-            if t.folders.values().any(|f| f == parent) { t.files.insert(if dir.is_empty() { name.clone() } else { format!("{dir}/{name}") }, Remote { id: id.clone(), hash: if *self.no_checksums.lock().unwrap() { format!("{UNKNOWN}{id}") } else { hash_bytes(bytes) } }); }
+            if t.folders.values().any(|f| f == parent) { t.files.insert(if dir.is_empty() { name.clone() } else { format!("{dir}/{name}") }, Remote { id: id.clone(), hash: if *self.no_checksums.lock().unwrap() { format!("{UNKNOWN}{id}") } else { hash_bytes(bytes) }, sig: Self::sig(&self, bytes) }); }
         }
         Ok(t)
     }
     async fn download(&self, id: &str) -> Result<Vec<u8>, String> {
+        *self.downloads.lock().unwrap() += 1;
         let mut b = self.state.lock().unwrap().files.get(id).map(|f| f.2.clone()).ok_or("gone")?;
         if *self.corrupt.lock().unwrap() || std::mem::take(&mut *self.glitch_once.lock().unwrap()) { b.push(b'!'); }
         Ok(b)
     }
     async fn ensure_folder(&self, parent: Option<&str>, name: &str) -> Result<String, String> { Ok(Self::folder(&mut self.state.lock().unwrap(), parent, name)) }
-    async fn put_file(&self, parent: &str, name: &str, existing: Option<&str>, bytes: Vec<u8>) -> Result<String, String> {
+    async fn put_file(&self, parent: &str, name: &str, existing: Option<&str>, bytes: Vec<u8>) -> Result<Uploaded, String> {
         if let Some(n) = *self.fail_after.lock().unwrap() { if self.puts() >= n { return Err("offline".into()); } }
         let mut s = self.state.lock().unwrap();
         s.puts += 1;
         let id = match existing { Some(id) => id.to_string(), None => { s.next += 1; format!("f{}", s.next) } };
+        let sig = if *self.with_sigs.lock().unwrap() { format!("v-{}", &hash_bytes(&bytes)[..8]) } else { String::new() };
         s.files.insert(id.clone(), (parent.to_string(), name.to_string(), bytes));
-        Ok(id)
+        Ok(Uploaded { id, sig })
     }
     async fn trash(&self, id: &str) -> Result<(), String> {
         let mut s = self.state.lock().unwrap();
@@ -429,4 +433,25 @@ fn files_the_drive_lists_without_a_checksum_are_read_for_it() {
     put(&ws, "settings.json", "{\"mine\":1}");
     d.set_remote("settings.json", "theirs");
     assert_eq!(run(&d, &ws, &mut m).unwrap().conflicts, 1);
+}
+
+#[test]
+fn a_drive_with_change_tokens_but_no_hashes_is_not_read_again_while_nothing_changes() {
+    let (ws, d, mut m) = (workspace("sigs"), Fake::default(), Manifest::default());
+    *d.with_sigs.lock().unwrap() = true;
+    run(&d, &ws, &mut m).unwrap(); // (sent with tokens)
+    *d.no_checksums.lock().unwrap() = true; // (from now on the drive lists no hashes, as OneDrive does)
+    let before = *d.downloads.lock().unwrap();
+    let s = run(&d, &ws, &mut m).unwrap();
+    assert_eq!((s.downloaded, s.uploaded, s.unchanged, *d.downloads.lock().unwrap() - before), (0, 0, 3, 0));
+    // edited on the drive: its token changes, so it is read, and arrives
+    d.set_remote("Math/notes/Limits.md", "edited elsewhere");
+    assert_eq!(run(&d, &ws, &mut m).unwrap().downloaded, 1);
+    assert_eq!(read(&ws, "Math/notes/Limits.md").unwrap(), "edited elsewhere");
+    // edited here: it goes up, its new token is kept, and it is not read back
+    put(&ws, "settings.json", "{\"changed\":true}");
+    let before = *d.downloads.lock().unwrap();
+    assert_eq!(run(&d, &ws, &mut m).unwrap().uploaded, 1);
+    let s = run(&d, &ws, &mut m).unwrap();
+    assert_eq!((s.downloaded, s.uploaded, *d.downloads.lock().unwrap() - before), (0, 0, 0));
 }

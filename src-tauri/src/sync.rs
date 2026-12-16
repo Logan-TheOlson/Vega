@@ -29,8 +29,13 @@ pub const UNKNOWN: &str = "unknown:";
 /// What the drive holds of the workspace: its folders (`""` is the top one) and files, by `/`-separated path.
 #[derive(Default, Clone, Debug)]
 pub struct RemoteTree { pub folders: HashMap<String, String>, pub files: HashMap<String, Remote> }
+/// One file on the drive. `hash` is its SHA-256 if the drive says (else `UNKNOWN…`). `sig` is the drive's own token
+/// that changes whenever the content does (empty if it has none): a file whose `sig` is as at the last sync is
+/// unchanged, so it need not be downloaded just to learn its hash.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Remote { pub id: String, pub hash: String }
+pub struct Remote { pub id: String, pub hash: String, pub sig: String }
+/// What a drive says of a file it was just given.
+pub struct Uploaded { pub id: String, pub sig: String }
 
 /// A drive that can be read and written. Ids are the drive's own.
 pub trait Drive: Send + Sync {
@@ -40,7 +45,7 @@ pub trait Drive: Send + Sync {
     /// The folder `name` inside `parent` (the drive's top when `None`), made if it is not there.
     fn ensure_folder(&self, parent: Option<&str>, name: &str) -> impl Future<Output = Result<String, String>> + Send;
     /// Puts a file into `parent`: replaces `existing` if given, else makes it (or finds the one already made).
-    fn put_file(&self, parent: &str, name: &str, existing: Option<&str>, bytes: Vec<u8>) -> impl Future<Output = Result<String, String>> + Send;
+    fn put_file(&self, parent: &str, name: &str, existing: Option<&str>, bytes: Vec<u8>) -> impl Future<Output = Result<Uploaded, String>> + Send;
     /// Moves a file or folder (with what is in it) to the drive's trash. Already gone is fine.
     fn trash(&self, id: &str) -> impl Future<Output = Result<(), String>> + Send;
     fn rename(&self, id: &str, name: &str) -> impl Future<Output = Result<(), String>> + Send;
@@ -48,7 +53,7 @@ pub trait Drive: Send + Sync {
 
 /// What both sides had after the last sync, for one file.
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
-pub struct Entry { pub hash: String, pub size: u64, pub mtime: u64, pub remote_id: String }
+pub struct Entry { pub hash: String, pub size: u64, pub mtime: u64, pub remote_id: String, #[serde(default)] pub remote_sig: String }
 
 /// What is remembered of one drive. Kept on this computer, never in the workspace.
 #[derive(Serialize, Deserialize, Default, Clone, Debug)]
@@ -247,8 +252,8 @@ impl<D: Drive, P: Fn(Progress), S: Fn(&Manifest) -> Result<(), String>> Run<'_, 
         let parent = folder_id(self.d, self.m, dir).await?;
         let existing = remote_id.map(str::to_string).or_else(|| self.m.files.get(&l.path).map(|e| e.remote_id.clone()));
         let (hash, size) = (hash_bytes(&bytes), bytes.len() as u64);
-        let id = self.d.put_file(&parent, name, existing.as_deref(), bytes).await?;
-        self.m.files.insert(l.path.clone(), Entry { hash, size, mtime: l.mtime, remote_id: id });
+        let up = self.d.put_file(&parent, name, existing.as_deref(), bytes).await?;
+        self.m.files.insert(l.path.clone(), Entry { hash, size, mtime: l.mtime, remote_id: up.id, remote_sig: up.sig });
         Ok(())
     }
 
@@ -291,11 +296,14 @@ async fn run<D: Drive>(d: &D, ws: &Path, m: &mut Manifest, today: &str, on_progr
     let mut tree = d.list().await?;
     tree.files.retain(|p, _| safe_path(p));
     m.folders = tree.folders.clone();
-    // Some files come with no checksum (as saved by the drive's own text editor): their hash is read from the content.
+    // Some files come with no checksum (as saved by a drive's own text editor, or on drives that give none): the
+    // hash is the one of the last sync if the drive's change token says nothing changed, else it is read from the content.
     let mut cache = HashMap::new();
     let unknown: Vec<String> = tree.files.iter().filter(|(_, r)| r.hash.starts_with(UNKNOWN)).map(|(p, _)| p.clone()).collect();
     for path in unknown {
         let r = tree.files.get_mut(&path).expect("listed");
+        // (the drive says the content is as at the last sync, so its hash is the one then)
+        if let Some(e) = m.files.get(&path).filter(|e| !r.sig.is_empty() && e.remote_sig == r.sig) { r.hash = e.hash.clone(); continue; }
         let bytes = d.download(&r.id).await?;
         r.hash = hash_bytes(&bytes);
         cache.insert(path, bytes);
@@ -318,8 +326,8 @@ async fn run<D: Drive>(d: &D, ws: &Path, m: &mut Manifest, today: &str, on_progr
     // Files that are the same on both sides but whose time moved: only the memory of them changes.
     for l in &locals {
         let Some(r) = tree.files.get(&l.path) else { continue };
-        if r.hash == l.hash && m.files.get(&l.path).is_none_or(|e| e.hash != l.hash || e.mtime != l.mtime || e.remote_id != r.id) {
-            m.files.insert(l.path.clone(), Entry { hash: l.hash.clone(), size: l.size, mtime: l.mtime, remote_id: r.id.clone() });
+        if r.hash == l.hash && m.files.get(&l.path).is_none_or(|e| e.hash != l.hash || e.mtime != l.mtime || e.remote_id != r.id || e.remote_sig != r.sig) {
+            m.files.insert(l.path.clone(), Entry { hash: l.hash.clone(), size: l.size, mtime: l.mtime, remote_id: r.id.clone(), remote_sig: r.sig.clone() });
         }
     }
 
@@ -336,7 +344,7 @@ async fn run<D: Drive>(d: &D, ws: &Path, m: &mut Manifest, today: &str, on_progr
                 let rem = remote.expect("a download has a drive file");
                 let bytes = r.fetch(path, rem).await?;
                 let mtime = write_bytes(&ws.join(path), &bytes).map_err(|e| format!("Could not write {path}: {e}"))?;
-                r.m.files.insert(path.clone(), Entry { hash: hash_bytes(&bytes), size: bytes.len() as u64, mtime, remote_id: rem.id.clone() });
+                r.m.files.insert(path.clone(), Entry { hash: hash_bytes(&bytes), size: bytes.len() as u64, mtime, remote_id: rem.id.clone(), remote_sig: rem.sig.clone() });
                 summary.downloaded += 1;
                 r.step().await?;
             }

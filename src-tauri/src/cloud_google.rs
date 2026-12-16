@@ -1,7 +1,7 @@
 //! Google Drive's sign-in. Asks only for `drive.file`: Vega sees just the files it made itself, which also keeps the
 //! app out of Google's verification review. The app registration is baked in at build time (see docs/cloud-setup.md).
 
-use crate::{cloud::{client, post_form, Provider, Tokens}, sync::{hash_bytes, Drive, Remote, RemoteTree, REMOTE_ROOT, UNKNOWN}};
+use crate::{cloud::{client, post_form, Provider, Tokens}, sync::{hash_bytes, Drive, Remote, RemoteTree, Uploaded, REMOTE_ROOT, UNKNOWN}};
 
 const AUTH: &str = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN: &str = "https://oauth2.googleapis.com/token";
@@ -99,14 +99,19 @@ impl GoogleDrive {
         self.send(|c| c.patch(&url).header("Content-Type", "application/json").body(meta.to_string())).await.map(|_| ())
     }
 
-    async fn create(&self, parent: &str, name: &str, bytes: Vec<u8>) -> Result<String, String> {
+    async fn create(&self, parent: &str, name: &str, bytes: Vec<u8>) -> Result<Uploaded, String> {
         let meta = serde_json::json!({ "name": name, "parents": [parent] }).to_string();
         let boundary = "vega-boundary-8c1f";
         let mut body = format!("--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{meta}\r\n--{boundary}\r\nContent-Type: application/octet-stream\r\n\r\n").into_bytes();
         body.extend(bytes);
         body.extend(format!("\r\n--{boundary}--").into_bytes());
-        let resp = self.send(|c| c.post(with_query(UPLOAD, &[("uploadType", "multipart"), ("fields", "id")])).header("Content-Type", format!("multipart/related; boundary={boundary}")).body(body)).await?;
-        Self::json(resp).await?["id"].as_str().map(str::to_string).ok_or_else(|| "Google Drive gave no file id.".into())
+        let resp = self.send(|c| c.post(with_query(UPLOAD, &[("uploadType", "multipart"), ("fields", "id,version")])).header("Content-Type", format!("multipart/related; boundary={boundary}")).body(body)).await?;
+        Self::uploaded(resp).await
+    }
+
+    async fn uploaded(resp: reqwest::Response) -> Result<Uploaded, String> {
+        let v = Self::json(resp).await?;
+        Ok(Uploaded { id: v["id"].as_str().ok_or("Google Drive gave no file id.")?.to_string(), sig: v["version"].as_str().unwrap_or("").to_string() })
     }
 }
 
@@ -120,7 +125,7 @@ impl Drive for GoogleDrive {
             let q = format!("'{}' in parents and trashed = false", esc(&id));
             let mut token: Option<String> = None;
             loop {
-                let mut pairs = vec![("q", q.as_str()), ("fields", "nextPageToken,files(id,name,mimeType,sha256Checksum,size)"), ("pageSize", "1000")];
+                let mut pairs = vec![("q", q.as_str()), ("fields", "nextPageToken,files(id,name,mimeType,sha256Checksum,size,version)"), ("pageSize", "1000")];
                 if let Some(t) = &token { pairs.push(("pageToken", t)); }
                 let page = Self::json(self.send(|c| c.get(with_query(FILES, &pairs))).await?).await?;
                 for f in page["files"].as_array().into_iter().flatten() {
@@ -132,7 +137,7 @@ impl Drive for GoogleDrive {
                     } else if !mime.starts_with("application/vnd.google-apps.") {
                         // (Drive gives no checksum for an empty file, nor for some saved by its own editor: then the content is read to learn it)
                         let hash = f["sha256Checksum"].as_str().map(str::to_string).unwrap_or_else(|| if f["size"].as_str() == Some("0") { hash_bytes(b"") } else { format!("{UNKNOWN}{fid}") });
-                        tree.files.entry(child).or_insert(Remote { id: fid.to_string(), hash });
+                        tree.files.entry(child).or_insert(Remote { id: fid.to_string(), hash, sig: f["version"].as_str().unwrap_or("").to_string() });
                     }
                 }
                 token = page["nextPageToken"].as_str().map(str::to_string);
@@ -161,14 +166,14 @@ impl Drive for GoogleDrive {
 
     async fn rename(&self, id: &str, name: &str) -> Result<(), String> { self.patch(id, serde_json::json!({ "name": name })).await }
 
-    async fn put_file(&self, parent: &str, name: &str, existing: Option<&str>, bytes: Vec<u8>) -> Result<String, String> {
+    async fn put_file(&self, parent: &str, name: &str, existing: Option<&str>, bytes: Vec<u8>) -> Result<Uploaded, String> {
         // (a file sent by an earlier run that stopped before it was noted is found by name, not made twice)
         let existing = match existing { Some(id) => Some(id.to_string()), None => self.find(Some(parent), name, false).await? };
         let Some(id) = existing else { return self.create(parent, name, bytes).await };
-        let url = with_query(&format!("{UPLOAD}/{id}"), &[("uploadType", "media"), ("fields", "id")]);
+        let url = with_query(&format!("{UPLOAD}/{id}"), &[("uploadType", "media"), ("fields", "id,version")]);
         let resp = self.send(|c| c.patch(&url).header("Content-Type", "application/octet-stream").body(bytes.clone())).await?;
         // (a file taken off the drive since is simply sent again)
         if resp.status().as_u16() == 404 { return self.create(parent, name, bytes).await; }
-        Ok(id)
+        Self::uploaded(resp).await
     }
 }
