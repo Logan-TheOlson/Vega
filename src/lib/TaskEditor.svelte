@@ -176,7 +176,7 @@
             <button type="button" class="link" onclick={stopProject} onblur={() => (confirmStop = false)}>{confirmStop ? 'Click again to remove all steps' : 'Remove steps'}</button>
           </div>
           {#if prog.total}<div class="pbar" role="progressbar" aria-valuenow={prog.pct} aria-valuemin="0" aria-valuemax="100"><span style:width="{prog.pct}%"></span></div>{/if}
-          {#if showTimeline && steps && dueDate}<StepTimeline {steps} from={ymd(new Date())} due={dueDate} onmove={moveStep} />{/if}
+          {#if showTimeline && steps && dueDate}<StepTimeline {steps} from={ymd(new Date())} due={dueDate} onmove={moveStep} />{:else if steps.length && !dueDate}<span class="muted tl-hint">Set a due date to arrange the steps on a timeline.</span>{/if}
           <ul class="steplist">
             {#each steps as st (st.id)}
               <li class="step" class:done={st.done}>
