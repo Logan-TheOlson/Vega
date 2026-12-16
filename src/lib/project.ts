@@ -14,7 +14,7 @@ export function progress(t: Task): Progress {
 /** The first step still to do, in the order the steps are listed. */
 export const nextStep = (t: Task): Step | undefined => t.steps?.find((s) => !s.done);
 
-const days = (a: string, b: string) => {
+export const days = (a: string, b: string) => {
   const t = (v: string) => { const [y, m, d] = v.split('-').map(Number); return Date.UTC(y, m - 1, d); };
   return Math.round((t(b) - t(a)) / 86_400_000);
 };

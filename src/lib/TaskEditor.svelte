@@ -1,6 +1,7 @@
 <script lang="ts">
   import { store } from './store.svelte';
   import DatePicker from './DatePicker.svelte';
+  import StepTimeline from './StepTimeline.svelte';
   import RepeatPicker from './RepeatPicker.svelte';
   import Select from './Select.svelte';
   import { firstOccurrence, ymd, type Repeat, type Step } from './model';
@@ -69,6 +70,10 @@
   const canSpread = $derived(!!dueDate && dueDate >= ymd(new Date()) && !!steps?.some((s) => !s.done));
   /** Gives the steps still to do dates, evenly from today to the deadline (each date can still be changed). */
   function spread() { if (steps && spreadSteps(steps, ymd(new Date()), dueDate, true)) touchStep(); }
+
+  /** A marker dragged on the timeline is a date set by hand, like one picked in the date field. */
+  function moveStep(st: Step, day: string) { st.due = day; delete st.auto; touchStep(); }
+  const showTimeline = $derived(!!dueDate && dueDate >= ymd(new Date()) && !!steps?.length);
 
   function setRepeat(next: Repeat | null) {
     // A repeating task needs a due date to repeat from.
@@ -171,6 +176,7 @@
             <button type="button" class="link" onclick={stopProject} onblur={() => (confirmStop = false)}>{confirmStop ? 'Click again to remove all steps' : 'Remove steps'}</button>
           </div>
           {#if prog.total}<div class="pbar" role="progressbar" aria-valuenow={prog.pct} aria-valuemin="0" aria-valuemax="100"><span style:width="{prog.pct}%"></span></div>{/if}
+          {#if showTimeline && steps && dueDate}<StepTimeline {steps} from={ymd(new Date())} due={dueDate} onmove={moveStep} />{/if}
           <ul class="steplist">
             {#each steps as st (st.id)}
               <li class="step" class:done={st.done}>
