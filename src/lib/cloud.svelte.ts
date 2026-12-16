@@ -4,7 +4,7 @@ import { describeSync, isOffline, pulledAnything, Scheduler, syncStatus, type Sy
 import { history } from './undo.svelte';
 import { store } from './store.svelte';
 
-export type Drive = { provider: string; label: string; configured: boolean; account: string | null };
+export type Drive = { provider: string; label: string; configured: boolean; account: string | null; syncable: boolean };
 
 const KEY = 'vega.cloud.autosync';
 
@@ -28,7 +28,7 @@ class Cloud {
     online: () => navigator.onLine
   });
 
-  get connected() { return this.drives.some((d) => d.account); }
+  get connected() { return this.drives.some((d) => d.account && d.syncable); }
   get status() {
     return syncStatus({ connected: this.connected, auto: this.auto, syncing: !!this.syncing, offline: this.offline, error: this.error, last: this.last });
   }
@@ -66,7 +66,7 @@ class Cloud {
   }
 
   /** Syncs every connected drive, one after the other. */
-  async syncAll() { for (const d of this.drives.filter((x) => x.account)) await this.sync(d); }
+  async syncAll() { for (const d of this.drives.filter((x) => x.account && x.syncable)) await this.sync(d); }
 
   async sync(d: Drive) {
     if (this.syncing) return;

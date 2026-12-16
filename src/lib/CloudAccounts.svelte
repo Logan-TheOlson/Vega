@@ -21,7 +21,7 @@
     <div class="set-actions">
       <span>{d.label}{d.account ? `: ${d.account}` : ''}</span>
       {#if d.account}
-        <button onclick={() => cloud.sync(d)} disabled={!!cloud.syncing}>{cloud.syncing === d.provider ? (cloud.progress?.total ? `Syncing ${cloud.progress.done} of ${cloud.progress.total}…` : 'Syncing…') : 'Sync now'}</button>
+        {#if d.syncable}<button onclick={() => cloud.sync(d)} disabled={!!cloud.syncing}>{cloud.syncing === d.provider ? (cloud.progress?.total ? `Syncing ${cloud.progress.done} of ${cloud.progress.total}…` : 'Syncing…') : 'Sync now'}</button>{/if}
         <button onclick={() => cloud.disconnect(d)} disabled={cloud.syncing === d.provider}>Disconnect</button>
       {:else if signingIn === d.provider}
         <button onclick={() => invoke('cloud_cancel')}>Cancel sign-in</button>
@@ -29,6 +29,7 @@
         <button onclick={() => connect(d)} disabled={!d.configured || !!signingIn} title={d.configured ? '' : 'This build of Vega has no sign-in set up for this drive'}>Connect {d.label}</button>
       {/if}
     </div>
+    {#if d.account && !d.syncable}<p class="muted set-path">Signed in. Syncing with {d.label} is coming.</p>{/if}
     {#if cloud.results[d.provider]}<p class="muted set-path">{cloud.results[d.provider]}</p>{/if}
   {/each}
   {#if cloud.connected}

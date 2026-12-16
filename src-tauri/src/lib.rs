@@ -1,5 +1,6 @@
 mod cloud;
 mod cloud_google;
+mod cloud_microsoft;
 mod convert;
 mod files;
 mod images;

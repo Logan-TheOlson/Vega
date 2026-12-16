@@ -8,6 +8,7 @@ use sha2::{Digest, Sha256};
 use std::{future::Future, io::{Read, Write}, net::TcpListener, sync::{atomic::{AtomicBool, Ordering}, Arc, Mutex}, time::{Duration, Instant}};
 use tauri::AppHandle;
 use tauri_plugin_opener::OpenerExt;
+use crate::{cloud_google::Google, cloud_microsoft::Microsoft};
 
 /// How long a sign-in may take before it is given up.
 const SIGN_IN_TIME: Duration = Duration::from_secs(180);
@@ -18,11 +19,13 @@ pub struct Tokens { pub access: String, pub refresh: String }
 /// One drive's sign-in. Everything else (storing the token, the browser, the loopback) is shared.
 pub trait Provider: Send + Sync {
     const ID: &'static str;
+    /// The name the browser is sent back to. A provider that only accepts `localhost` says so.
+    const REDIRECT_HOST: &'static str = "127.0.0.1";
     /// The sign-in page's address, or `None` when this build has no app registration for the provider.
     fn auth_url(&self, redirect: &str, challenge: &str, state: &str) -> Option<String>;
     fn exchange(&self, code: &str, verifier: &str, redirect: &str) -> impl Future<Output = Result<Tokens, String>> + Send;
-    /// A fresh access token from the kept sign-in.
-    fn access(&self, refresh: &str) -> impl Future<Output = Result<String, String>> + Send;
+    /// A fresh access token from the kept sign-in. The refresh token comes back too: some providers replace it each time.
+    fn refresh(&self, refresh: &str) -> impl Future<Output = Result<Tokens, String>> + Send;
     /// The signed-in person's name for the account (an email address).
     fn account(&self, access: &str) -> impl Future<Output = Result<String, String>> + Send;
     /// Tells the provider the sign-in is over. Best effort: disconnecting works without it.
@@ -111,7 +114,7 @@ fn wait_for_visit(listener: TcpListener, state: &str, cancel: &AtomicBool) -> Re
 pub async fn connect<P: Provider>(p: &P, store: &impl Secrets, cancel: Arc<AtomicBool>, open: impl FnOnce(&str) -> Result<(), String>) -> Result<String, String> {
     let (verifier, state) = (random_token(), random_token());
     let listener = TcpListener::bind("127.0.0.1:0").map_err(|_| "Could not listen for the sign-in on this computer.")?;
-    let redirect = format!("http://127.0.0.1:{}", listener.local_addr().map_err(|e| e.to_string())?.port());
+    let redirect = format!("http://{}:{}", P::REDIRECT_HOST, listener.local_addr().map_err(|e| e.to_string())?.port());
     let url = p.auth_url(&redirect, &challenge(&verifier), &state).ok_or("This build of Vega has no sign-in set up for that drive yet.")?;
     open(&url).map_err(|_| "Could not open your browser.")?;
     let st = state.clone();
@@ -120,6 +123,14 @@ pub async fn connect<P: Provider>(p: &P, store: &impl Secrets, cancel: Arc<Atomi
     let email = p.account(&t.access).await?;
     store.set(P::ID, &Account { email: email.clone(), refresh: t.refresh })?;
     Ok(email)
+}
+
+/// A fresh access token for the connected account. A replaced refresh token is kept, or the sign-in would end.
+pub async fn access_token<P: Provider>(p: &P, store: &impl Secrets) -> Result<String, String> {
+    let mut account = store.get(P::ID).ok_or("Connect the drive first.")?;
+    let t = p.refresh(&account.refresh).await?;
+    if t.refresh != account.refresh { account.refresh = t.refresh; store.set(P::ID, &account)?; }
+    Ok(t.access)
 }
 
 /// Forgets the account, telling the provider first if it can.
@@ -147,15 +158,26 @@ pub async fn post_form(url: &str, form: &[(&str, &str)]) -> Result<serde_json::V
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Status { pub provider: &'static str, pub label: &'static str, pub configured: bool, pub account: Option<String> }
+pub struct Status {
+    pub provider: &'static str,
+    pub label: &'static str,
+    /// This build has the app registration the sign-in needs.
+    pub configured: bool,
+    pub account: Option<String>,
+    /// Sync works with this drive (sign-in alone does not give it).
+    pub syncable: bool,
+}
 
 /// The sign-in being waited on, so it can be cancelled.
 static ACTIVE: Mutex<Option<Arc<AtomicBool>>> = Mutex::new(None);
 
+fn status_of<P: Provider>(p: &P, label: &'static str, syncable: bool) -> Status {
+    Status { provider: P::ID, label, configured: p.auth_url("", "", "").is_some(), account: Keychain.get(P::ID).map(|a| a.email), syncable }
+}
+
 #[tauri::command(async)]
 pub fn cloud_status() -> Vec<Status> {
-    let g = crate::cloud_google::Google;
-    vec![Status { provider: crate::cloud_google::Google::ID, label: "Google Drive", configured: g.auth_url("", "", "").is_some(), account: Keychain.get(crate::cloud_google::Google::ID).map(|a| a.email) }]
+    vec![status_of(&Google, "Google Drive", true), status_of(&Microsoft, "OneDrive", false)]
 }
 
 #[tauri::command]
@@ -164,7 +186,8 @@ pub async fn cloud_connect(app: AppHandle, provider: String) -> Result<String, S
     { let mut a = ACTIVE.lock().unwrap(); if a.is_some() { return Err("A sign-in is already open.".into()); } *a = Some(cancel.clone()); }
     let open = move |u: &str| app.opener().open_url(u, None::<&str>).map_err(|e| e.to_string());
     let r = match provider.as_str() {
-        crate::cloud_google::Google::ID => connect(&crate::cloud_google::Google, &Keychain, cancel, open).await,
+        Google::ID => connect(&Google, &Keychain, cancel, open).await,
+        Microsoft::ID => connect(&Microsoft, &Keychain, cancel, open).await,
         _ => Err("Unknown drive.".into()),
     };
     *ACTIVE.lock().unwrap() = None;
@@ -176,7 +199,7 @@ pub async fn cloud_connect(app: AppHandle, provider: String) -> Result<String, S
 pub async fn cloud_sync(app: AppHandle, provider: String) -> Result<crate::sync::Summary, String> {
     use std::sync::atomic::AtomicBool;
     static RUNNING: AtomicBool = AtomicBool::new(false);
-    if provider != crate::cloud_google::Google::ID { return Err("Unknown drive.".into()); }
+    if provider != Google::ID { return Err("Syncing with this drive is not ready yet.".into()); }
     if RUNNING.swap(true, Ordering::SeqCst) { return Err("A sync is already running.".into()); }
     let r = sync_google(&app).await;
     RUNNING.store(false, Ordering::SeqCst);
@@ -184,10 +207,9 @@ pub async fn cloud_sync(app: AppHandle, provider: String) -> Result<crate::sync:
 }
 
 async fn sync_google(app: &AppHandle) -> Result<crate::sync::Summary, String> {
-    use crate::{cloud_google::{Google, GoogleDrive}, sync};
+    use crate::{cloud_google::GoogleDrive, sync};
     use tauri::Emitter;
-    let account = Keychain.get(Google::ID).ok_or("Connect Google Drive first.")?;
-    let drive = GoogleDrive::new(Google.access(&account.refresh).await?);
+    let drive = GoogleDrive::new(access_token(&Google, &Keychain).await?);
     let ws = crate::workspace::workspace_dir(app)?;
     let manifest_path = crate::data_dir(app)?.join("sync").join(format!("{}.json", Google::ID));
     let mut manifest = sync::load_manifest(&manifest_path);
@@ -201,7 +223,8 @@ pub fn cloud_cancel() { if let Some(c) = ACTIVE.lock().unwrap().as_ref() { c.sto
 #[tauri::command]
 pub async fn cloud_disconnect(provider: String) -> Result<(), String> {
     match provider.as_str() {
-        crate::cloud_google::Google::ID => disconnect(&crate::cloud_google::Google, &Keychain).await,
+        Google::ID => disconnect(&Google, &Keychain).await,
+        Microsoft::ID => disconnect(&Microsoft, &Keychain).await,
         _ => Err("Unknown drive.".into()),
     }
 }
@@ -225,7 +248,7 @@ mod tests {
         const ID: &'static str = "fake";
         fn auth_url(&self, redirect: &str, ch: &str, state: &str) -> Option<String> { self.configured.then(|| format!("http://auth.test/?redirect={redirect}&ch={ch}&state={state}")) }
         async fn exchange(&self, code: &str, _: &str, _: &str) -> Result<Tokens, String> { Ok(Tokens { access: "a".into(), refresh: format!("r-{code}") }) }
-        async fn access(&self, r: &str) -> Result<String, String> { Ok(format!("access-{r}")) }
+        async fn refresh(&self, r: &str) -> Result<Tokens, String> { Ok(Tokens { access: format!("access-{r}"), refresh: if r == "r-old" { "r-new".into() } else { r.into() } }) }
         async fn account(&self, _: &str) -> Result<String, String> { Ok("me@example.com".into()) }
         async fn revoke(&self, _: &str) { self.revoked.store(true, Ordering::Relaxed); }
     }
@@ -289,6 +312,16 @@ mod tests {
     fn an_unconfigured_drive_never_opens_the_browser() {
         let e = tauri::async_runtime::block_on(connect(&fake(false), &Mem::default(), Arc::default(), |_| panic!("opened"))).unwrap_err();
         assert!(e.contains("no sign-in set up"));
+    }
+
+    #[test]
+    fn a_replaced_refresh_token_is_kept_or_the_sign_in_would_end() {
+        let store = Mem::default();
+        store.set("fake", &Account { email: "e".into(), refresh: "r-old".into() }).unwrap();
+        assert_eq!(tauri::async_runtime::block_on(access_token(&fake(true), &store)).unwrap(), "access-r-old");
+        assert_eq!(store.get("fake").unwrap().refresh, "r-new");
+        assert_eq!(tauri::async_runtime::block_on(access_token(&fake(true), &store)).unwrap(), "access-r-new");
+        assert!(tauri::async_runtime::block_on(access_token(&fake(true), &Mem::default())).is_err());
     }
 
     #[test]

@@ -36,10 +36,10 @@ impl Provider for Google {
         Ok(Tokens { access: get("access_token").ok_or("Google gave no access.")?, refresh: get("refresh_token").ok_or("Google gave no lasting sign-in. Try again.")? })
     }
 
-    async fn access(&self, refresh: &str) -> Result<String, String> {
+    async fn refresh(&self, refresh: &str) -> Result<Tokens, String> {
         let v = post_form(TOKEN, &[("client_id", CLIENT_ID.unwrap_or("")), ("client_secret", CLIENT_SECRET.unwrap_or("")), ("refresh_token", refresh), ("grant_type", "refresh_token")])
             .await.map_err(|e| format!("{e} Your Google sign-in may have ended: disconnect and connect again."))?;
-        v["access_token"].as_str().map(str::to_string).ok_or_else(|| "Google gave no access.".into())
+        Ok(Tokens { access: v["access_token"].as_str().ok_or("Google gave no access.")?.to_string(), refresh: refresh.to_string() }) // (Google keeps the same refresh token)
     }
 
     async fn account(&self, access: &str) -> Result<String, String> {

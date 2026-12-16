@@ -16,3 +16,20 @@ VEGA_GOOGLE_CLIENT_ID=… VEGA_GOOGLE_CLIENT_SECRET=… npm run tauri build
 ```
 
 Google asks for the client secret even for desktop apps; it is not a secret. Without these variables the build still works, and Settings → Cloud accounts shows the Connect button disabled.
+
+## OneDrive
+
+1. Sign in to [entra.microsoft.com](https://entra.microsoft.com) with a Microsoft account. A personal account may first ask you to create a free directory; no card is needed.
+2. Identity → Applications → App registrations → **New registration**. Name it `Vega`. For supported account types choose the one that includes **personal Microsoft accounts**.
+3. Under Redirect URI choose platform **Mobile and desktop applications** and enter `http://localhost`. Any port is then accepted.
+4. Authentication → make sure **Allow public client flows** is **Yes**.
+5. API permissions → Add → Microsoft Graph → Delegated: `Files.ReadWrite.AppFolder`, `offline_access`, `User.Read`. None needs administrator consent. Vega then sees only its own `Apps/Vega` folder in OneDrive.
+6. Copy the **Application (client) ID** from Overview. There is no secret. Build with:
+
+```bash
+VEGA_MICROSOFT_CLIENT_ID=… npm run tauri build
+```
+
+Without the variable the build still works, and Settings → Cloud accounts shows the Connect button disabled.
+
+In fish, put `env` before the variables: `env VEGA_MICROSOFT_CLIENT_ID=… npm run dev:sandbox`.
