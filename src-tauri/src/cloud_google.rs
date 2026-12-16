@@ -1,7 +1,7 @@
 //! Google Drive's sign-in. Asks only for `drive.file`: Vega sees just the files it made itself, which also keeps the
 //! app out of Google's verification review. The app registration is baked in at build time (see docs/cloud-setup.md).
 
-use crate::{cloud::{client, post_form, Provider, Tokens}, sync::Drive};
+use crate::{cloud::{client, post_form, Provider, Tokens}, sync::{hash_bytes, Drive, Remote, RemoteTree, REMOTE_ROOT}};
 
 const AUTH: &str = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN: &str = "https://oauth2.googleapis.com/token";
@@ -56,6 +56,9 @@ const FILES: &str = "https://www.googleapis.com/drive/v3/files";
 const UPLOAD: &str = "https://www.googleapis.com/upload/drive/v3/files";
 const FOLDER: &str = "application/vnd.google-apps.folder";
 
+/// Text for inside a quoted Drive query.
+fn esc(s: &str) -> String { s.replace('\\', "\\\\").replace('\'', "\\'") }
+
 /// `base` with the query pairs added.
 fn with_query(base: &str, pairs: &[(&str, &str)]) -> String {
     format!("{base}?{}", url::form_urlencoded::Serializer::new(String::new()).extend_pairs(pairs).finish())
@@ -84,7 +87,6 @@ impl GoogleDrive {
 
     /// The id of what Vega made with this name in `parent`, if anything.
     async fn find(&self, parent: Option<&str>, name: &str, folder: bool) -> Result<Option<String>, String> {
-        let esc = |s: &str| s.replace('\\', "\\\\").replace('\'', "\\'");
         let mut q = format!("name = '{}' and trashed = false and mimeType {} '{FOLDER}'", esc(name), if folder { "=" } else { "!=" });
         if let Some(p) = parent { q += &format!(" and '{}' in parents", esc(p)); }
         let resp = self.send(|c| c.get(with_query(FILES, &[("q", q.as_str()), ("fields", "files(id)"), ("pageSize", "1")]))).await?;
@@ -109,6 +111,44 @@ impl GoogleDrive {
 }
 
 impl Drive for GoogleDrive {
+    async fn list(&self) -> Result<RemoteTree, String> {
+        let mut tree = RemoteTree::default();
+        let Some(root) = self.find(None, REMOTE_ROOT, true).await? else { return Ok(tree) };
+        tree.folders.insert(String::new(), root.clone());
+        let mut queue = vec![(String::new(), root)];
+        while let Some((path, id)) = queue.pop() {
+            let q = format!("'{}' in parents and trashed = false", esc(&id));
+            let mut token: Option<String> = None;
+            loop {
+                let mut pairs = vec![("q", q.as_str()), ("fields", "nextPageToken,files(id,name,mimeType,sha256Checksum,size)"), ("pageSize", "1000")];
+                if let Some(t) = &token { pairs.push(("pageToken", t)); }
+                let page = Self::json(self.send(|c| c.get(with_query(FILES, &pairs))).await?).await?;
+                for f in page["files"].as_array().into_iter().flatten() {
+                    let (Some(fid), Some(name)) = (f["id"].as_str(), f["name"].as_str()) else { continue };
+                    let child = if path.is_empty() { name.to_string() } else { format!("{path}/{name}") };
+                    let mime = f["mimeType"].as_str().unwrap_or("");
+                    if mime == FOLDER {
+                        if !tree.folders.contains_key(&child) { tree.folders.insert(child.clone(), fid.to_string()); queue.push((child, fid.to_string())); }
+                    } else if !mime.starts_with("application/vnd.google-apps.") {
+                        // (Drive gives no checksum for an empty file; one it cannot give is never equal to anything)
+                        let hash = f["sha256Checksum"].as_str().map(str::to_string).unwrap_or_else(|| if f["size"].as_str() == Some("0") { hash_bytes(b"") } else { format!("unknown:{fid}") });
+                        tree.files.entry(child).or_insert(Remote { id: fid.to_string(), hash });
+                    }
+                }
+                token = page["nextPageToken"].as_str().map(str::to_string);
+                if token.is_none() { break; }
+            }
+        }
+        Ok(tree)
+    }
+
+    async fn download(&self, id: &str) -> Result<Vec<u8>, String> {
+        let url = with_query(&format!("{FILES}/{id}"), &[("alt", "media")]);
+        let resp = self.send(|c| c.get(&url)).await?;
+        if resp.status().as_u16() == 404 { return Err("A file on Google Drive vanished while syncing. Run the sync again.".into()); }
+        resp.bytes().await.map(|b| b.to_vec()).map_err(|_| "A download from Google Drive did not finish.".into())
+    }
+
     async fn ensure_folder(&self, parent: Option<&str>, name: &str) -> Result<String, String> {
         if let Some(id) = self.find(parent, name, true).await? { return Ok(id); }
         let mut meta = serde_json::json!({ "name": name, "mimeType": FOLDER });

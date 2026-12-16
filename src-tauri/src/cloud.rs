@@ -192,7 +192,7 @@ async fn sync_google(app: &AppHandle) -> Result<crate::sync::Summary, String> {
     let manifest_path = crate::data_dir(app)?.join("sync").join(format!("{}.json", Google::ID));
     let mut manifest = sync::load_manifest(&manifest_path);
     let app = app.clone();
-    sync::sync(&drive, &ws, &mut manifest, move |p| { let _ = app.emit("cloud-sync-progress", p); }, |m| sync::save_manifest(&manifest_path, m)).await
+    sync::sync(&drive, &ws, &mut manifest, &sync::today(), move |p| { let _ = app.emit("cloud-sync-progress", p); }, |m| sync::save_manifest(&manifest_path, m)).await
 }
 
 #[tauri::command]

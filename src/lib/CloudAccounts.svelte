@@ -3,6 +3,8 @@
   import { invoke } from '@tauri-apps/api/core';
   import { listen } from '@tauri-apps/api/event';
   import { history } from './undo.svelte';
+  import { store } from './store.svelte';
+  import { describeSync, pulledAnything, type SyncSummary } from './cloudsync';
 
   type Drive = { provider: string; label: string; configured: boolean; account: string | null };
   let drives = $state<Drive[]>([]);
@@ -21,13 +23,14 @@
     return () => { off.then((f) => f()); };
   });
 
-  const describe = (r: { uploaded: number; removed: number; unchanged: number; tooLarge: string[] }) =>
-    `Synced ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}: ${r.uploaded} sent, ${r.removed} removed, ${r.unchanged} unchanged.` +
-    (r.tooLarge.length ? ` Left out as too large (over 100 MB): ${r.tooLarge.join(', ')}.` : '');
   async function sync(d: Drive) {
     syncing = d.provider; progress = null;
-    try { result[d.provider] = describe(await invoke('cloud_sync', { provider: d.provider })); }
-    catch (e) { result[d.provider] = `Sync stopped: ${e}. Run it again to carry on.`; }
+    try {
+      await store.flushToDisk();
+      const r = await invoke<SyncSummary>('cloud_sync', { provider: d.provider });
+      if (pulledAnything(r)) await store.reloadFromDisk();
+      result[d.provider] = describeSync(r, new Date());
+    } catch (e) { result[d.provider] = `Sync stopped: ${e}. Run it again to carry on.`; }
     syncing = null;
   }
 
@@ -46,7 +49,7 @@
 
 <div class="set-block">
   <h3>Cloud accounts</h3>
-  <p class="muted set-note">Sign in to a drive in your browser. Vega keeps the sign-in in your system keychain, never in the workspace folder. Sync now makes a <code>Vega</code> folder on the drive an exact copy of the workspace. Files you delete here go to the drive's trash, where Google keeps them for 30 days.</p>
+  <p class="muted set-note">Sign in to a drive in your browser. Vega keeps the sign-in in your system keychain, never in the workspace folder. Sync now keeps a <code>Vega</code> folder on the drive and this workspace in step, both ways. A file deleted on one side goes to a trash on the other (the drive's own, or <b>Deleted by sync</b> in the workspace). If both sides changed the same file, the drive's version is kept beside yours as a <i>conflicted copy</i>. Files added by hand in Google Drive's website are not seen.</p>
   {#each drives as d (d.provider)}
     <div class="set-actions">
       <span>{d.label}{d.account ? `: ${d.account}` : ''}</span>

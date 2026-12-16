@@ -1,21 +1,36 @@
-//! Keeping a drive in step with the workspace. This is the drive-independent part: what to upload, in what order, and
-//! what is remembered between runs (the manifest). A drive only has to make folders and put files (`Drive`).
-//! One direction for now: the workspace goes up, and the drive is kept an exact copy: what is deleted here is moved to
-//! the drive's trash (so it can still be brought back). Nothing is downloaded.
+//! Keeping a drive and the workspace in step, both ways. This is the drive-independent part: working out, for every
+//! file, what to do (`decide`), doing it, and what is remembered between runs (the manifest). A drive only has to list,
+//! download, make folders, put files and trash things (`Drive`).
+//!
+//! A file's content hash is the same on both sides (the drive reports a SHA-256 too), so "the same" is a plain compare.
+//! The manifest holds the hash both sides had after the last sync; comparing each side with it says which side changed.
+//! Nothing is ever lost to a sync: a file deleted on one side goes to a trash on the other (the drive's own, or the
+//! workspace's `Deleted by sync` folder), and when both sides changed, the drive's version is kept beside the local one.
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::{collections::HashMap, fs, future::Future, io, path::Path};
+use std::{collections::{BTreeSet, HashMap}, fs, future::Future, io, path::Path};
 
-/// Files above this are left out (they are held in memory while uploading) and reported instead.
+/// Files above this are left out (they are held in memory while transferring) and reported instead.
 pub const MAX_FILE: u64 = 100 * 1024 * 1024;
 /// The folder on the drive that holds the workspace.
 pub const REMOTE_ROOT: &str = "Vega";
-/// How many uploads between saves of the manifest, so a crash costs little.
+/// Where files the drive deleted are put here, until the user deletes them.
+pub const SYNC_TRASH: &str = "Deleted by sync";
+/// How many transfers between saves of the manifest, so a crash costs little.
 const SAVE_EVERY: usize = 25;
 
-/// A drive that can make folders and put files. Ids are the drive's own.
+/// What the drive holds of the workspace: its folders (`""` is the top one) and files, by `/`-separated path.
+#[derive(Default, Clone, Debug)]
+pub struct RemoteTree { pub folders: HashMap<String, String>, pub files: HashMap<String, Remote> }
+#[derive(Clone, Debug, PartialEq)]
+pub struct Remote { pub id: String, pub hash: String }
+
+/// A drive that can be read and written. Ids are the drive's own.
 pub trait Drive: Send + Sync {
+    /// Everything in the drive's copy of the workspace (empty if it has none yet).
+    fn list(&self) -> impl Future<Output = Result<RemoteTree, String>> + Send;
+    fn download(&self, id: &str) -> impl Future<Output = Result<Vec<u8>, String>> + Send;
     /// The folder `name` inside `parent` (the drive's top when `None`), made if it is not there.
     fn ensure_folder(&self, parent: Option<&str>, name: &str) -> impl Future<Output = Result<String, String>> + Send;
     /// Puts a file into `parent`: replaces `existing` if given, else makes it (or finds the one already made).
@@ -25,22 +40,22 @@ pub trait Drive: Send + Sync {
     fn rename(&self, id: &str, name: &str) -> impl Future<Output = Result<(), String>> + Send;
 }
 
-/// What was uploaded for one file.
+/// What both sides had after the last sync, for one file.
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 pub struct Entry { pub hash: String, pub size: u64, pub mtime: u64, pub remote_id: String }
 
-/// What is remembered of one drive: its folders and the files sent. Kept on this computer, never in the workspace.
+/// What is remembered of one drive. Kept on this computer, never in the workspace.
 #[derive(Serialize, Deserialize, Default, Clone, Debug)]
 pub struct Manifest {
     /// What the top folder on the drive is called, so a changed name can be applied to it. Empty before this was kept.
     #[serde(default)]
     pub root_name: String,
-    /// Folder path (`""` is the root) → the drive's id for it.
+    /// The drive's folders as of the last run (`""` is the top one).
     pub folders: HashMap<String, String>,
     pub files: HashMap<String, Entry>,
 }
 
-/// The manifest kept at `path`; empty if there is none yet (or it cannot be read: then everything is checked again).
+/// The manifest kept at `path`; empty if there is none yet (or it cannot be read: then every file is compared afresh).
 pub fn load_manifest(path: &Path) -> Manifest { fs::read_to_string(path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default() }
 
 pub fn save_manifest(path: &Path, m: &Manifest) -> Result<(), String> {
@@ -48,22 +63,24 @@ pub fn save_manifest(path: &Path, m: &Manifest) -> Result<(), String> {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Local { pub path: String, pub size: u64, pub mtime: u64 }
+pub struct Stat { pub path: String, pub size: u64, pub mtime: u64 }
+#[derive(Clone, Debug, PartialEq)]
+pub struct Local { pub path: String, pub size: u64, pub mtime: u64, pub hash: String }
 
-/// Every file worth sending, by `/`-separated path from the workspace. Leaves out the trash, unused pictures and half-written files.
-pub fn scan(ws: &Path) -> io::Result<Vec<Local>> {
-    fn walk(dir: &Path, rel: &str, out: &mut Vec<Local>) -> io::Result<()> {
+/// Every file worth syncing, by `/`-separated path from the workspace. Leaves out the trash, unused pictures, files the
+/// drive deleted and half-written files.
+pub fn scan(ws: &Path) -> io::Result<Vec<Stat>> {
+    fn walk(dir: &Path, rel: &str, out: &mut Vec<Stat>) -> io::Result<()> {
         for e in fs::read_dir(dir)? {
             let e = e?;
             let kind = e.file_type()?;
             let name = e.file_name().to_string_lossy().into_owned();
-            if kind.is_symlink() || (rel.is_empty() && (name == ".trash" || name == crate::images::UNUSED)) { continue; }
+            if kind.is_symlink() || (rel.is_empty() && (name == ".trash" || name == crate::images::UNUSED || name == SYNC_TRASH)) { continue; }
             let path = if rel.is_empty() { name.clone() } else { format!("{rel}/{name}") };
             if kind.is_dir() { walk(&e.path(), &path, out)?; continue; }
             if name.starts_with('.') && name.ends_with(".tmp") { continue; }
             let meta = e.metadata()?;
-            let mtime = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as u64);
-            out.push(Local { path, size: meta.len(), mtime });
+            out.push(Stat { path, size: meta.len(), mtime: mtime_of(&meta) });
         }
         Ok(())
     }
@@ -73,47 +90,87 @@ pub fn scan(ws: &Path) -> io::Result<Vec<Local>> {
     Ok(out)
 }
 
-pub fn hash_bytes(b: &[u8]) -> String { format!("{:x}", Sha256::digest(b)) }
-
-/// What a run has to do.
-#[derive(Debug, Default, PartialEq)]
-pub struct Plan {
-    pub upload: Vec<Local>,
-    /// Files whose time changed but not their content: only the memory of their time is updated.
-    pub touch: Vec<(String, u64)>,
-    pub unchanged: usize,
-    pub too_large: Vec<String>,
-    /// Folders no longer in the workspace (only the topmost of each), and files no longer there that are not inside one.
-    pub gone_folders: Vec<String>,
-    pub gone_files: Vec<String>,
+fn mtime_of(meta: &fs::Metadata) -> u64 {
+    meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as u64)
 }
 
-/// Compares the workspace with the manifest. A file with the same size and time as last run is not even read; one that
-/// looks changed is hashed, and sent only if its content differs. `hash` reads a file's hash by path.
-pub fn plan(locals: Vec<Local>, m: &Manifest, hash: impl Fn(&str) -> io::Result<String>) -> Plan {
-    let mut p = Plan::default();
-    let present: std::collections::HashSet<&str> = locals.iter().map(|l| l.path.as_str()).collect();
-    let has_files = |dir: &str| locals.iter().any(|l| l.path.starts_with(&format!("{dir}/")));
-    let mut gone: Vec<&String> = m.folders.keys().filter(|d| !d.is_empty() && !has_files(d)).collect();
-    gone.sort();
-    for d in gone { if !p.gone_folders.iter().any(|g| d.starts_with(&format!("{g}/"))) { p.gone_folders.push(d.clone()); } }
-    for path in m.files.keys() {
-        if !present.contains(path.as_str()) && !p.gone_folders.iter().any(|g| path.starts_with(&format!("{g}/"))) { p.gone_files.push(path.clone()); }
+pub fn hash_bytes(b: &[u8]) -> String { format!("{:x}", Sha256::digest(b)) }
+
+/// A path that stays inside the workspace. The drive's names are not trusted.
+pub fn safe_path(p: &str) -> bool {
+    !p.is_empty() && !p.contains('\\') && p.split('/').all(|c| !c.is_empty() && c != "." && c != ".." && !c.contains('\0'))
+}
+
+/// The files with their hashes. A file with the same size and time as last run is not read: its old hash stands.
+/// Files over the limit are returned apart. One that vanished since the scan is left out.
+pub fn read_local(stats: Vec<Stat>, m: &Manifest, hash: impl Fn(&str) -> io::Result<String>) -> (Vec<Local>, Vec<String>) {
+    let (mut files, mut too_large) = (vec![], vec![]);
+    for s in stats {
+        if s.size > MAX_FILE { too_large.push(s.path); continue; }
+        let hash = match m.files.get(&s.path) {
+            Some(e) if e.size == s.size && e.mtime == s.mtime => e.hash.clone(),
+            _ => match hash(&s.path) { Ok(h) => h, Err(_) => continue },
+        };
+        files.push(Local { path: s.path, size: s.size, mtime: s.mtime, hash });
     }
-    p.gone_files.sort();
-    for l in locals {
-        if l.size > MAX_FILE { p.too_large.push(l.path); continue; }
-        match m.files.get(&l.path) {
-            Some(e) if e.size == l.size && e.mtime == l.mtime => p.unchanged += 1,
-            Some(e) => match hash(&l.path) {
-                Ok(h) if h == e.hash => { p.unchanged += 1; p.touch.push((l.path, l.mtime)); }
-                Ok(_) => p.upload.push(l),
-                Err(_) => {} // (gone since the scan)
-            },
-            None => p.upload.push(l),
-        }
+    (files, too_large)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Act { Nothing, Adopt, Upload, Download, Conflict, TrashRemote, TrashLocal, Forget }
+
+/// What to do with one file, from its hash at the last sync (`base`) and now on each side (`None`: not there).
+pub fn decide(base: Option<&str>, local: Option<&str>, remote: Option<&str>) -> Act {
+    match (base, local, remote) {
+        (None, None, None) => Act::Nothing,
+        (None, Some(_), None) => Act::Upload,
+        (None, None, Some(_)) => Act::Download,
+        (None, Some(l), Some(r)) => if l == r { Act::Adopt } else { Act::Conflict },
+        (Some(_), None, None) => Act::Forget,
+        // the drive's copy is gone: that is a deletion if this side did not change since, else the changes are kept
+        (Some(b), Some(l), None) => if l == b { Act::TrashLocal } else { Act::Upload },
+        (Some(b), None, Some(r)) => if r == b { Act::TrashRemote } else { Act::Download },
+        (Some(b), Some(l), Some(r)) => if l == r { if l == b { Act::Nothing } else { Act::Adopt } } else if l == b { Act::Download } else if r == b { Act::Upload } else { Act::Conflict },
     }
-    p
+}
+
+/// What a run has to do, file by file (in path order). Files already in step (or only needing their record updated) are counted.
+#[derive(Debug, Default, PartialEq)]
+pub struct Plan { pub acts: Vec<(String, Act)>, pub unchanged: usize }
+
+pub fn plan(locals: &[Local], remote: &HashMap<String, Remote>, m: &Manifest, skip: &[String]) -> Plan {
+    let local: HashMap<&str, &Local> = locals.iter().map(|l| (l.path.as_str(), l)).collect();
+    let paths: BTreeSet<&str> = local.keys().copied().chain(remote.keys().map(String::as_str)).chain(m.files.keys().map(String::as_str)).filter(|p| !skip.iter().any(|s| s == p)).collect();
+    let mut plan = Plan::default();
+    for p in paths {
+        let act = decide(m.files.get(p).map(|e| e.hash.as_str()), local.get(p).map(|l| l.hash.as_str()), remote.get(p).map(|r| r.hash.as_str()));
+        match act { Act::Nothing | Act::Adopt if local.contains_key(p) => plan.unchanged += 1, Act::Nothing | Act::Adopt => {} a => plan.acts.push((p.to_string(), a)) }
+    }
+    plan
+}
+
+/// `Notes/Limits.md` → `Notes/Limits (conflicted copy 2026-12-15).md`, numbered if that is taken too.
+pub fn conflicted_name(path: &str, date: &str, taken: impl Fn(&str) -> bool) -> String {
+    let (dir, name) = path.rsplit_once('/').map_or(("", path), |(d, n)| (d, n));
+    let (stem, ext) = match name.rfind('.') { Some(i) if i > 0 => name.split_at(i), _ => (name, "") };
+    let join = |n: &str| if dir.is_empty() { n.to_string() } else { format!("{dir}/{n}") };
+    let first = join(&format!("{stem} (conflicted copy {date}){ext}"));
+    if !taken(&first) { return first; }
+    (2..).map(|i| join(&format!("{stem} (conflicted copy {date} {i}){ext}"))).find(|c| !taken(c)).unwrap()
+}
+
+/// Today as `YYYY-MM-DD` (UTC).
+pub fn today() -> String {
+    let days = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() / 86400) as i64;
+    let z = days + 719468;
+    let era = z.div_euclid(146097);
+    let doe = z.rem_euclid(146097);
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    format!("{:04}-{:02}-{:02}", yoe + era * 400 + i64::from(m <= 2), m, d)
 }
 
 #[derive(Serialize, Clone, Copy, Debug)]
@@ -121,7 +178,18 @@ pub struct Progress { pub done: usize, pub total: usize }
 
 #[derive(Serialize, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase")]
-pub struct Summary { pub uploaded: usize, pub removed: usize, pub unchanged: usize, pub too_large: Vec<String> }
+pub struct Summary {
+    pub uploaded: usize,
+    pub downloaded: usize,
+    /// Files trashed on the drive because they were deleted here.
+    pub removed: usize,
+    /// Files moved to `Deleted by sync` because they were deleted on the drive.
+    pub removed_here: usize,
+    /// Files changed on both sides: the drive's version was kept beside the local one.
+    pub conflicts: usize,
+    pub unchanged: usize,
+    pub too_large: Vec<String>,
+}
 
 /// The drive's id for a folder, making it and the folders above it as needed.
 async fn folder_id<D: Drive>(d: &D, m: &mut Manifest, dir: &str) -> Result<String, String> {
@@ -135,266 +203,156 @@ async fn folder_id<D: Drive>(d: &D, m: &mut Manifest, dir: &str) -> Result<Strin
     Ok(id)
 }
 
-async fn upload_all<D: Drive>(d: &D, ws: &Path, m: &mut Manifest, plan: &Plan, on_progress: &impl Fn(Progress), save: &impl Fn(&Manifest) -> Result<(), String>) -> Result<(), String> {
-    for (path, mtime) in &plan.touch { if let Some(e) = m.files.get_mut(path) { e.mtime = *mtime; } }
-    // The top folder keeps the name this version gives it (a drive made by an older version had another).
+/// Writes a file whole or not at all, and says what its time is now.
+fn write_bytes(path: &Path, bytes: &[u8]) -> io::Result<u64> {
+    if let Some(parent) = path.parent() { fs::create_dir_all(parent)?; }
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let tmp = path.with_file_name(format!(".{name}.{}.sync.tmp", std::process::id()));
+    fs::write(&tmp, bytes)?;
+    fs::rename(&tmp, path).inspect_err(|_| { let _ = fs::remove_file(&tmp); })?;
+    Ok(mtime_of(&fs::metadata(path)?))
+}
+
+/// Moves a file the drive deleted into `Deleted by sync`, and tidies away folders it leaves empty.
+fn trash_local(ws: &Path, rel: &str) -> io::Result<()> {
+    let to = ws.join(SYNC_TRASH).join(rel);
+    if let Some(parent) = to.parent() { fs::create_dir_all(parent)?; }
+    if to.is_dir() { fs::remove_dir_all(&to)?; }
+    fs::rename(ws.join(rel), &to)?;
+    let mut dir = ws.join(rel);
+    while dir.pop() && dir != ws && fs::remove_dir(&dir).is_ok() {}
+    Ok(())
+}
+
+struct Run<'a, D, P, S> { d: &'a D, ws: &'a Path, m: &'a mut Manifest, on_progress: &'a P, save: &'a S, done: usize, total: usize, since_save: usize }
+
+impl<D: Drive, P: Fn(Progress), S: Fn(&Manifest) -> Result<(), String>> Run<'_, D, P, S> {
+    async fn step(&mut self) -> Result<(), String> {
+        self.done += 1;
+        (self.on_progress)(Progress { done: self.done, total: self.total });
+        self.since_save += 1;
+        if self.since_save >= SAVE_EVERY { self.since_save = 0; (self.save)(self.m)?; }
+        Ok(())
+    }
+
+    async fn upload(&mut self, l: &Local, remote_id: Option<&str>) -> Result<(), String> {
+        let bytes = fs::read(self.ws.join(&l.path)).map_err(|e| format!("Could not read {}: {e}", l.path))?;
+        let (dir, name) = l.path.rsplit_once('/').unwrap_or(("", &l.path));
+        let parent = folder_id(self.d, self.m, dir).await?;
+        let existing = remote_id.map(str::to_string).or_else(|| self.m.files.get(&l.path).map(|e| e.remote_id.clone()));
+        let (hash, size) = (hash_bytes(&bytes), bytes.len() as u64);
+        let id = self.d.put_file(&parent, name, existing.as_deref(), bytes).await?;
+        self.m.files.insert(l.path.clone(), Entry { hash, size, mtime: l.mtime, remote_id: id });
+        Ok(())
+    }
+
+    /// Fetches a file and checks it is what the drive said it was. Returns its bytes.
+    async fn fetch(&self, r: &Remote) -> Result<Vec<u8>, String> {
+        let bytes = self.d.download(&r.id).await?;
+        if hash_bytes(&bytes) != r.hash { return Err("A download did not match what Google Drive listed. Run the sync again.".into()); }
+        Ok(bytes)
+    }
+}
+
+/// Brings the workspace and the drive in step. The manifest is saved whether the run finishes or stops on an error,
+/// so a retry carries on with what is left. `today` dates conflicted copies.
+pub async fn sync<D: Drive>(d: &D, ws: &Path, m: &mut Manifest, today: &str, on_progress: impl Fn(Progress), save: impl Fn(&Manifest) -> Result<(), String>) -> Result<Summary, String> {
+    let mut summary = Summary::default();
+    let run = run(d, ws, m, today, &on_progress, &save, &mut summary).await;
+    let saved = save(m);
+    run?;
+    saved?;
+    Ok(summary)
+}
+
+async fn run<D: Drive>(d: &D, ws: &Path, m: &mut Manifest, today: &str, on_progress: &impl Fn(Progress), save: &impl Fn(&Manifest) -> Result<(), String>, summary: &mut Summary) -> Result<(), String> {
+    // The top folder keeps the name this version gives it (a drive made by another version had another).
     if let Some(id) = m.folders.get("").cloned() {
         if m.root_name != REMOTE_ROOT { d.rename(&id, REMOTE_ROOT).await?; m.root_name = REMOTE_ROOT.into(); }
     }
-    let total = plan.upload.len() + plan.gone_folders.len() + plan.gone_files.len();
+    let mut tree = d.list().await?;
+    tree.files.retain(|p, _| safe_path(p));
+    m.folders = tree.folders.clone();
+    // A drive copy that is gone altogether is not a deletion of everything: it is sent up again.
+    if tree.files.is_empty() { m.files.clear(); }
+
+    let (root, snapshot) = (ws.to_path_buf(), m.clone());
+    let (locals, too_large) = tauri::async_runtime::spawn_blocking(move || -> Result<_, String> {
+        let stats = scan(&root).map_err(|e| format!("Could not read the workspace: {e}"))?;
+        // A workspace that has suddenly no files (a folder not mounted, say) must not empty the drive.
+        if stats.is_empty() && !snapshot.files.is_empty() { return Err("The workspace looks empty, so nothing was changed.".to_string()); }
+        Ok(read_local(stats, &snapshot, |p| Ok(hash_bytes(&fs::read(root.join(p))?))))
+    }).await.map_err(|e| e.to_string())??;
+    summary.too_large = too_large.clone();
+    let plan = plan(&locals, &tree.files, m, &too_large);
+    summary.unchanged = plan.unchanged;
+    let by_path: HashMap<&str, &Local> = locals.iter().map(|l| (l.path.as_str(), l)).collect();
+
+    // Files that are the same on both sides but whose time moved: only the memory of them changes.
+    for l in &locals {
+        let Some(r) = tree.files.get(&l.path) else { continue };
+        if r.hash == l.hash && m.files.get(&l.path).is_none_or(|e| e.hash != l.hash || e.mtime != l.mtime || e.remote_id != r.id) {
+            m.files.insert(l.path.clone(), Entry { hash: l.hash.clone(), size: l.size, mtime: l.mtime, remote_id: r.id.clone() });
+        }
+    }
+
+    let total = plan.acts.iter().filter(|(_, a)| matches!(a, Act::Upload | Act::Download | Act::Conflict | Act::TrashRemote | Act::TrashLocal)).count();
     on_progress(Progress { done: 0, total });
-    for (i, l) in plan.upload.iter().enumerate() {
-        let Ok(bytes) = fs::read(ws.join(&l.path)) else { continue }; // (gone since the scan)
-        let (dir, name) = l.path.rsplit_once('/').unwrap_or(("", &l.path));
-        let parent = folder_id(d, m, dir).await?;
-        let existing = m.files.get(&l.path).map(|e| e.remote_id.clone());
-        let (hash, size) = (hash_bytes(&bytes), bytes.len() as u64);
-        let remote_id = d.put_file(&parent, name, existing.as_deref(), bytes).await?;
-        m.files.insert(l.path.clone(), Entry { hash, size, mtime: l.mtime, remote_id });
-        on_progress(Progress { done: i + 1, total });
-        if (i + 1) % SAVE_EVERY == 0 { save(m)?; }
+    let mut r = Run { d, ws, m, on_progress, save, done: 0, total, since_save: 0 };
+    let mut trash_remote = vec![];
+    let mut trash_here = vec![];
+    for (path, act) in &plan.acts {
+        let remote = tree.files.get(path);
+        match act {
+            Act::Upload => { r.upload(by_path[path.as_str()], remote.map(|x| x.id.as_str())).await?; summary.uploaded += 1; r.step().await?; }
+            Act::Download => {
+                let rem = remote.expect("a download has a drive file");
+                let bytes = r.fetch(rem).await?;
+                let mtime = write_bytes(&ws.join(path), &bytes).map_err(|e| format!("Could not write {path}: {e}"))?;
+                r.m.files.insert(path.clone(), Entry { hash: rem.hash.clone(), size: bytes.len() as u64, mtime, remote_id: rem.id.clone() });
+                summary.downloaded += 1;
+                r.step().await?;
+            }
+            Act::Conflict => {
+                // The local version stays and goes up; the drive's version is kept beside it, so no text is lost.
+                let rem = remote.expect("a conflict has a drive file");
+                let bytes = r.fetch(rem).await?;
+                let copy = conflicted_name(path, today, |p| ws.join(p).exists() || tree.files.contains_key(p));
+                write_bytes(&ws.join(&copy), &bytes).map_err(|e| format!("Could not write {copy}: {e}"))?;
+                r.upload(by_path[path.as_str()], Some(&rem.id)).await?;
+                summary.conflicts += 1;
+                r.step().await?;
+            }
+            Act::Forget => { r.m.files.remove(path); }
+            Act::TrashRemote => trash_remote.push(path),
+            Act::TrashLocal => trash_here.push(path),
+            Act::Nothing | Act::Adopt => {}
+        }
     }
-    // Removals come last, so a file that was moved is on the drive in its new place before the old one goes.
-    let mut done = plan.upload.len();
-    for dir in &plan.gone_folders {
-        if let Some(id) = m.folders.get(dir) { d.trash(id).await?; }
+    // Deletions come last, so a file that was moved is in its new place before the old one goes.
+    for path in trash_here {
+        trash_local(ws, path).map_err(|e| format!("Could not move {path} out of the workspace: {e}"))?;
+        r.m.files.remove(path);
+        summary.removed_here += 1;
+        r.step().await?;
+    }
+    let mut touched = BTreeSet::new();
+    for path in trash_remote {
+        if let Some(e) = r.m.files.remove(path) { r.d.trash(&e.remote_id).await?; }
+        let mut dir = path.as_str();
+        while let Some((parent, _)) = dir.rsplit_once('/') { touched.insert(parent.to_string()); dir = parent; }
+        summary.removed += 1;
+        r.step().await?;
+    }
+    // A folder emptied by those deletions goes too, deepest first.
+    for dir in touched.iter().rev() {
         let below = format!("{dir}/");
-        m.folders.retain(|k, _| k != dir && !k.starts_with(&below));
-        m.files.retain(|k, _| !k.starts_with(&below));
-        done += 1;
-        on_progress(Progress { done, total });
-    }
-    for path in &plan.gone_files {
-        if let Some(e) = m.files.get(path) { d.trash(&e.remote_id).await?; }
-        m.files.remove(path);
-        done += 1;
-        on_progress(Progress { done, total });
+        if r.m.files.keys().any(|k| k.starts_with(&below)) { continue; }
+        if let Some(id) = r.m.folders.remove(dir) { r.d.trash(&id).await?; }
+        r.m.folders.retain(|k, _| !k.starts_with(&below));
     }
     Ok(())
 }
 
-/// Sends what changed. The manifest is saved whether the run finishes or stops on an error, so a retry carries on
-/// with what is left rather than starting over.
-pub async fn sync<D: Drive>(d: &D, ws: &Path, m: &mut Manifest, on_progress: impl Fn(Progress), save: impl Fn(&Manifest) -> Result<(), String>) -> Result<Summary, String> {
-    let (root, snapshot) = (ws.to_path_buf(), m.clone());
-    let plan = tauri::async_runtime::spawn_blocking(move || -> Result<Plan, String> {
-        let locals = scan(&root).map_err(|e| format!("Could not read the workspace: {e}"))?;
-        // A workspace that has suddenly no files (a folder not mounted, say) must not empty the drive.
-        if locals.is_empty() && !snapshot.files.is_empty() { return Err("The workspace looks empty, so nothing was changed on the drive.".into()); }
-        Ok(self::plan(locals, &snapshot, |p| Ok(hash_bytes(&fs::read(root.join(p))?))))
-    }).await.map_err(|e| e.to_string())??;
-    let run = upload_all(d, ws, m, &plan, &on_progress, &save).await;
-    let saved = save(m);
-    run?;
-    saved?;
-    Ok(Summary { uploaded: plan.upload.len(), removed: plan.gone_folders.len() + plan.gone_files.len(), unchanged: plan.unchanged, too_large: plan.too_large })
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::sync::Mutex;
-
-    /// A drive in memory: folders and files by id, and a switch that makes it fail after a number of uploads.
-    #[derive(Default)]
-    struct Fake { state: Mutex<FakeState>, fail_after: Mutex<Option<usize>> }
-    #[derive(Default)]
-    struct FakeState { next: usize, folders: HashMap<String, (Option<String>, String)>, files: HashMap<String, (String, String, Vec<u8>)>, puts: usize, trashes: usize }
-    impl Fake {
-        fn puts(&self) -> usize { self.state.lock().unwrap().puts }
-        /// "parent/child/name" of every file on the drive.
-        fn tree(&self) -> Vec<String> {
-            let s = self.state.lock().unwrap();
-            let path = |mut id: String| { let mut parts = vec![]; while let Some((p, n)) = s.folders.get(&id) { parts.push(n.clone()); match p { Some(p) => id = p.clone(), None => break } } parts.reverse(); parts.join("/") };
-            let mut v: Vec<_> = s.files.values().map(|(parent, name, _)| format!("{}/{name}", path(parent.clone()))).collect();
-            v.sort();
-            v
-        }
-    }
-    impl Drive for Fake {
-        async fn ensure_folder(&self, parent: Option<&str>, name: &str) -> Result<String, String> {
-            let mut s = self.state.lock().unwrap();
-            if let Some((id, _)) = s.folders.iter().find(|(_, (p, n))| p.as_deref() == parent && n == name) { return Ok(id.clone()); }
-            s.next += 1;
-            let id = format!("d{}", s.next);
-            s.folders.insert(id.clone(), (parent.map(str::to_string), name.to_string()));
-            Ok(id)
-        }
-        async fn trash(&self, id: &str) -> Result<(), String> {
-            let mut s = self.state.lock().unwrap();
-            s.trashes += 1;
-            // (a folder takes what is in it along, as on the real drive)
-            let mut gone = vec![id.to_string()];
-            while let Some(g) = gone.pop() {
-                s.files.remove(&g);
-                s.folders.remove(&g);
-                let kids: Vec<_> = s.folders.iter().filter(|(_, (p, _))| p.as_deref() == Some(&g)).map(|(k, _)| k.clone()).chain(s.files.iter().filter(|(_, (p, _, _))| *p == g).map(|(k, _)| k.clone())).collect();
-                gone.extend(kids);
-            }
-            Ok(())
-        }
-        async fn rename(&self, id: &str, name: &str) -> Result<(), String> {
-            if let Some(f) = self.state.lock().unwrap().folders.get_mut(id) { f.1 = name.to_string(); }
-            Ok(())
-        }
-        async fn put_file(&self, parent: &str, name: &str, existing: Option<&str>, bytes: Vec<u8>) -> Result<String, String> {
-            if let Some(n) = *self.fail_after.lock().unwrap() { if self.puts() >= n { return Err("offline".into()); } }
-            let mut s = self.state.lock().unwrap();
-            s.puts += 1;
-            let id = match existing { Some(id) => id.to_string(), None => { s.next += 1; format!("f{}", s.next) } };
-            s.files.insert(id.clone(), (parent.to_string(), name.to_string(), bytes));
-            Ok(id)
-        }
-    }
-
-    fn temp(name: &str) -> std::path::PathBuf {
-        let p = std::env::temp_dir().join(format!("vega-sync-{}-{name}", std::process::id()));
-        let _ = fs::remove_dir_all(&p);
-        fs::create_dir_all(&p).unwrap();
-        p
-    }
-    fn put(ws: &Path, rel: &str, content: &str) {
-        let p = ws.join(rel);
-        fs::create_dir_all(p.parent().unwrap()).unwrap();
-        fs::write(p, content).unwrap();
-    }
-    fn run(d: &Fake, ws: &Path, m: &mut Manifest) -> Result<Summary, String> { tauri::async_runtime::block_on(sync(d, ws, m, |_| {}, |_| Ok(()))) }
-
-    fn workspace(name: &str) -> std::path::PathBuf {
-        let ws = temp(name);
-        put(&ws, "settings.json", "{}");
-        put(&ws, "Math/notes/Limits.md", "a");
-        put(&ws, "Math/.images/abc.png", "png");
-        put(&ws, ".trash/Math/old.txt", "x");
-        put(&ws, "Unused images/Math/u.png", "x");
-        put(&ws, "Math/notes/.Limits.md.1-2.tmp", "half");
-        ws
-    }
-
-    #[test]
-    fn the_first_sync_sends_everything_worth_keeping_in_its_layout() {
-        let (ws, d, mut m) = (workspace("first"), Fake::default(), Manifest::default());
-        let s = run(&d, &ws, &mut m).unwrap();
-        assert_eq!(s, Summary { uploaded: 3, removed: 0, unchanged: 0, too_large: vec![] });
-        assert_eq!(d.tree(), ["Vega/Math/.images/abc.png", "Vega/Math/notes/Limits.md", "Vega/settings.json"]);
-    }
-
-    #[test]
-    fn a_second_sync_with_no_changes_sends_nothing() {
-        let (ws, d, mut m) = (workspace("again"), Fake::default(), Manifest::default());
-        run(&d, &ws, &mut m).unwrap();
-        let s = run(&d, &ws, &mut m).unwrap();
-        assert_eq!((s.uploaded, s.unchanged, d.puts()), (0, 3, 3));
-    }
-
-    #[test]
-    fn an_edit_sends_only_that_file_and_replaces_it_on_the_drive() {
-        let (ws, d, mut m) = (workspace("edit"), Fake::default(), Manifest::default());
-        run(&d, &ws, &mut m).unwrap();
-        let id = m.files["Math/notes/Limits.md"].remote_id.clone();
-        put(&ws, "Math/notes/Limits.md", "a longer note");
-        let s = run(&d, &ws, &mut m).unwrap();
-        assert_eq!((s.uploaded, s.unchanged, d.puts()), (1, 2, 4));
-        assert_eq!(m.files["Math/notes/Limits.md"].remote_id, id);
-        assert_eq!(d.tree().len(), 3);
-    }
-
-    #[test]
-    fn a_changed_time_with_the_same_content_sends_nothing() {
-        let (ws, d, mut m) = (workspace("touch"), Fake::default(), Manifest::default());
-        run(&d, &ws, &mut m).unwrap();
-        let f = fs::File::options().write(true).open(ws.join("settings.json")).unwrap();
-        f.set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(60)).unwrap();
-        let s = run(&d, &ws, &mut m).unwrap();
-        assert_eq!((s.uploaded, d.puts()), (0, 3));
-        run(&d, &ws, &mut m).unwrap(); // (and the new time is remembered: still nothing read or sent)
-        assert_eq!(d.puts(), 3);
-    }
-
-    #[test]
-    fn a_failure_part_way_keeps_what_was_sent_and_a_retry_finishes_the_rest() {
-        let (ws, d, mut m) = (workspace("retry"), Fake::default(), Manifest::default());
-        *d.fail_after.lock().unwrap() = Some(2);
-        assert_eq!(run(&d, &ws, &mut m).unwrap_err(), "offline");
-        assert_eq!(m.files.len(), 2);
-        *d.fail_after.lock().unwrap() = None;
-        let s = run(&d, &ws, &mut m).unwrap();
-        assert_eq!((s.uploaded, s.unchanged, d.puts()), (1, 2, 3));
-        assert_eq!(d.tree().len(), 3);
-    }
-
-    #[test]
-    fn the_manifest_is_saved_even_when_the_run_fails() {
-        let (ws, d, mut m) = (workspace("saved"), Fake::default(), Manifest::default());
-        *d.fail_after.lock().unwrap() = Some(1);
-        let saved = Mutex::new(None);
-        let r = tauri::async_runtime::block_on(sync(&d, &ws, &mut m, |_| {}, |m| { *saved.lock().unwrap() = Some(m.files.len()); Ok(()) }));
-        assert!(r.is_err());
-        assert_eq!(*saved.lock().unwrap(), Some(1));
-    }
-
-    #[test]
-    fn a_file_deleted_here_is_trashed_on_the_drive() {
-        let (ws, d, mut m) = (workspace("del"), Fake::default(), Manifest::default());
-        run(&d, &ws, &mut m).unwrap();
-        fs::remove_file(ws.join("Math/notes/Limits.md")).unwrap();
-        let s = run(&d, &ws, &mut m).unwrap();
-        assert_eq!((s.uploaded, s.removed), (0, 1));
-        assert_eq!(d.tree(), ["Vega/Math/.images/abc.png", "Vega/settings.json"]);
-        assert!(!m.files.contains_key("Math/notes/Limits.md"));
-        assert_eq!(run(&d, &ws, &mut m).unwrap().removed, 0);
-    }
-
-    #[test]
-    fn a_folder_deleted_here_is_trashed_once_with_everything_in_it() {
-        let (ws, d, mut m) = (workspace("deldir"), Fake::default(), Manifest::default());
-        put(&ws, "Math/notes/Second.md", "b");
-        run(&d, &ws, &mut m).unwrap();
-        fs::remove_dir_all(ws.join("Math")).unwrap();
-        let s = run(&d, &ws, &mut m).unwrap();
-        assert_eq!(s.removed, 1);
-        assert_eq!(d.state.lock().unwrap().trashes, 1);
-        assert_eq!(d.tree(), ["Vega/settings.json"]);
-        assert_eq!(m.files.keys().collect::<Vec<_>>(), ["settings.json"]);
-        assert!(m.folders.keys().all(|k| !k.starts_with("Math")));
-    }
-
-    #[test]
-    fn a_moved_file_arrives_in_its_new_place_and_leaves_the_old_one() {
-        let (ws, d, mut m) = (workspace("move"), Fake::default(), Manifest::default());
-        run(&d, &ws, &mut m).unwrap();
-        fs::create_dir_all(ws.join("Math/archive")).unwrap();
-        fs::rename(ws.join("Math/notes/Limits.md"), ws.join("Math/archive/Limits.md")).unwrap();
-        let s = run(&d, &ws, &mut m).unwrap();
-        assert_eq!((s.uploaded, s.removed), (1, 1));
-        assert_eq!(d.tree(), ["Vega/Math/.images/abc.png", "Vega/Math/archive/Limits.md", "Vega/settings.json"]);
-    }
-
-    #[test]
-    fn an_empty_looking_workspace_never_empties_the_drive() {
-        let (ws, d, mut m) = (workspace("empty"), Fake::default(), Manifest::default());
-        run(&d, &ws, &mut m).unwrap();
-        fs::remove_dir_all(&ws).unwrap();
-        fs::create_dir_all(&ws).unwrap();
-        assert!(run(&d, &ws, &mut m).unwrap_err().contains("looks empty"));
-        assert_eq!(d.tree().len(), 3);
-    }
-
-    #[test]
-    fn a_drive_made_with_the_old_top_folder_name_is_renamed() {
-        let (ws, d, mut m) = (workspace("rename"), Fake::default(), Manifest::default());
-        run(&d, &ws, &mut m).unwrap();
-        m.root_name = String::new(); // (as kept by a version that called it ".Vega")
-        d.state.lock().unwrap().folders.get_mut(&m.folders[""]).unwrap().1 = ".Vega".into();
-        run(&d, &ws, &mut m).unwrap();
-        assert!(d.tree().iter().all(|t| t.starts_with("Vega/")));
-        assert_eq!(d.state.lock().unwrap().folders.len(), 4);
-    }
-
-    #[test]
-    fn huge_files_are_reported_not_sent() {
-        let local = vec![Local { path: "big.bin".into(), size: MAX_FILE + 1, mtime: 1 }];
-        let p = plan(local, &Manifest::default(), |_| unreachable!());
-        assert_eq!((p.upload.len(), p.too_large), (0, vec!["big.bin".to_string()]));
-    }
-}
+mod tests;

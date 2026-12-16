@@ -71,6 +71,21 @@ class Store {
     await settingsSync.load(false);
   }
 
+  /** Saves everything pending to the workspace folder, so something that reads the folder sees it. Throws if it cannot. */
+  async flushToDisk() {
+    if (!(await this.workspace.flush())) throw new Error(this.workspace.error || 'could not save first');
+    await settingsSync.flush();
+  }
+
+  /** Reads the workspace folder again, after something else (a cloud sync) changed files in it. */
+  async reloadFromDisk() {
+    await this.flushToDisk(); // (anything typed meanwhile is saved first; only changed files are written)
+    history.clear();
+    this.pictures.clear();
+    await this.init();
+    await settingsSync.load(false);
+  }
+
   /** A plain copy of everything, in the saved shape. */
   #snapshot(): Data {
     return {
