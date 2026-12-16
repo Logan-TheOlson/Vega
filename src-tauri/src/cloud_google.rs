@@ -91,6 +91,12 @@ impl GoogleDrive {
         Ok(Self::json(resp).await?["files"][0]["id"].as_str().map(str::to_string))
     }
 
+    /// Changes a file or folder's details. One that is already gone is fine.
+    async fn patch(&self, id: &str, meta: serde_json::Value) -> Result<(), String> {
+        let url = with_query(&format!("{FILES}/{id}"), &[("fields", "id")]);
+        self.send(|c| c.patch(&url).header("Content-Type", "application/json").body(meta.to_string())).await.map(|_| ())
+    }
+
     async fn create(&self, parent: &str, name: &str, bytes: Vec<u8>) -> Result<String, String> {
         let meta = serde_json::json!({ "name": name, "parents": [parent] }).to_string();
         let boundary = "vega-boundary-8c1f";
@@ -110,6 +116,10 @@ impl Drive for GoogleDrive {
         let resp = self.send(|c| c.post(with_query(FILES, &[("fields", "id")])).header("Content-Type", "application/json").body(meta.to_string())).await?;
         Self::json(resp).await?["id"].as_str().map(str::to_string).ok_or_else(|| "Google Drive gave no folder id.".into())
     }
+
+    async fn trash(&self, id: &str) -> Result<(), String> { self.patch(id, serde_json::json!({ "trashed": true })).await }
+
+    async fn rename(&self, id: &str, name: &str) -> Result<(), String> { self.patch(id, serde_json::json!({ "name": name })).await }
 
     async fn put_file(&self, parent: &str, name: &str, existing: Option<&str>, bytes: Vec<u8>) -> Result<String, String> {
         // (a file sent by an earlier run that stopped before it was noted is found by name, not made twice)

@@ -21,8 +21,8 @@
     return () => { off.then((f) => f()); };
   });
 
-  const describe = (r: { uploaded: number; unchanged: number; tooLarge: string[] }) =>
-    `Synced ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}: ${r.uploaded} sent, ${r.unchanged} unchanged.` +
+  const describe = (r: { uploaded: number; removed: number; unchanged: number; tooLarge: string[] }) =>
+    `Synced ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}: ${r.uploaded} sent, ${r.removed} removed, ${r.unchanged} unchanged.` +
     (r.tooLarge.length ? ` Left out as too large (over 100 MB): ${r.tooLarge.join(', ')}.` : '');
   async function sync(d: Drive) {
     syncing = d.provider; progress = null;
@@ -46,7 +46,7 @@
 
 <div class="set-block">
   <h3>Cloud accounts</h3>
-  <p class="muted set-note">Sign in to a drive in your browser. Vega keeps the sign-in in your system keychain, never in the workspace folder. Sync now copies the workspace up to a Vega folder on the drive; nothing there is ever deleted.</p>
+  <p class="muted set-note">Sign in to a drive in your browser. Vega keeps the sign-in in your system keychain, never in the workspace folder. Sync now makes a hidden-named <code>.Vega</code> folder on the drive an exact copy of the workspace. Files you delete here go to the drive's trash, where Google keeps them for 30 days.</p>
   {#each drives as d (d.provider)}
     <div class="set-actions">
       <span>{d.label}{d.account ? `: ${d.account}` : ''}</span>
