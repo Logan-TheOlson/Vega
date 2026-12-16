@@ -85,6 +85,19 @@ describe('toTree / fromTree', () => {
     expect(back.adopted).toBe(false);
     expect(sameTree(toTree(back.data, back.dirs), files)).toBe(true);
   });
+  it('drops a header that was copied into a note\'s text, and a byte-order mark', () => {
+    const d = data({ subjects: [subject('s', 'Math')], notes: [note('n1', 's', 'A', 'hello\n')] });
+    const files = toTree(d, assignDirs(d.subjects, new Map()));
+    const path = 'Math/notes/A.md';
+    const clean = files.get(path)!;
+    const header = clean.slice(0, clean.indexOf('hello'));
+    const squashed = '## id: "x-1" title: "A" updated: 5\n\n---\n\n';
+    for (const bad of ['\uFEFF' + clean, header + header + 'hello\n', header + '---\n' + squashed + 'hello\n', header + squashed + 'hello\n']) {
+      const back = fromTree(new Map(files).set(path, bad));
+      expect(back.data.notes[0]).toMatchObject({ id: 'n1', title: 'A', body: 'hello\n' });
+      expect(back.adopted).toBe(true);
+    }
+  });
   it('round-trips the data, and writing it again changes nothing', () => {
     const d = sample();
     const files = toTree(d, assignDirs(d.subjects, new Map()));

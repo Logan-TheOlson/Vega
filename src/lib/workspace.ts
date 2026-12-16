@@ -91,15 +91,34 @@ export function applyRenames(files: Files, renames: [string, string][]): Files {
 /** A note's file. `depth` is how far below the subject's folder it sits, which the picture links are written relative to. */
 const noteText = (n: Note, depth: number) => `---\nid: ${JSON.stringify(n.id)}\ntitle: ${JSON.stringify(n.title)}\nupdated: ${n.updated}\n---\n${joinInk(toDiskBody(n.body, depth), n.ink)}`;
 
-/** Reads a note file. Files from other editors have no header; their name becomes the title. A `tags:` line (from a short-lived earlier build) is ignored. */
+const HEADER = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
+const HEADER_LINES = /^(id|title|updated|tags):/;
+/** A header that was copied into the text itself (once as lines, once squashed into a heading by the editor) is never the writer's own words. Only the first header counts. */
+const SQUASHED = /^(?:---\r?\n+)?#{1,6} id: "[^"\n]*" title: "[^"\n]*" updated: \d+[ \t]*(?:\r?\n)+(?:---[ \t]*(?:\r?\n)+)?/;
+function stripStrayHeaders(text: string): string {
+  const first = HEADER.exec(text);
+  if (!first || !first[1].split(/\r?\n/).filter((l) => l.trim()).every((l) => HEADER_LINES.test(l))) return text;
+  let rest = text.slice(first[0].length);
+  for (;;) {
+    const again = HEADER.exec(rest);
+    const lines = again?.[1].split(/\r?\n/).filter((l) => l.trim());
+    if (again && lines!.length && lines!.every((l) => HEADER_LINES.test(l))) rest = rest.slice(again[0].length);
+    else if (SQUASHED.test(rest)) rest = rest.replace(SQUASHED, '');
+    else break;
+  }
+  return text.slice(0, first[0].length) + rest;
+}
+
+/** Reads a note file. Files from other editors have no header; their name becomes the title. A `tags:` line (from a short-lived earlier build) is ignored; `hadTags` says the file should be written again clean (that, a stray header or a byte-order mark). */
 function parseNote(whole: string, stem: string): { id: string | null; title: string; updated: number | null; hadTags: boolean; body: string; raw: string; ink: string } {
-  const { text, ink } = splitInk(whole);
-  const m = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
+  const { text: split, ink } = splitInk(whole.replace(/^\uFEFF/, ''));
+  const text = stripStrayHeaders(split);
+  const m = HEADER.exec(text);
   const plain = { id: null, title: stem, updated: null, hadTags: false, body: fromDiskBody(text), raw: text, ink };
   if (!m) return plain;
   const lines = m[1].split(/\r?\n/).filter((l) => l.trim());
   // Something else that starts with a rule ("---") is part of the text, not a header.
-  if (!lines.length || !lines.every((l) => /^(id|title|updated|tags):/.test(l))) return plain;
+  if (!lines.length || !lines.every((l) => HEADER_LINES.test(l))) return plain;
   const val = (key: string): unknown => {
     const line = lines.find((l) => l.startsWith(`${key}:`));
     if (line === undefined) return undefined;
@@ -111,7 +130,7 @@ function parseNote(whole: string, stem: string): { id: string | null; title: str
     id: typeof id === 'string' && id ? id : null,
     title: typeof title === 'string' ? title : stem,
     updated: typeof updated === 'number' && Number.isFinite(updated) ? updated : null,
-    hadTags: lines.some((l) => l.startsWith('tags:')),
+    hadTags: lines.some((l) => l.startsWith('tags:')) || text !== split || whole.startsWith('\uFEFF'),
     body: fromDiskBody(text.slice(m[0].length)),
     raw: text.slice(m[0].length),
     ink
