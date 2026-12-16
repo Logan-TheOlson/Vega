@@ -35,7 +35,7 @@ export const PANEL_ALPHA = 0.72;
 
 export const THEMES: Theme[] = [
   {
-    id: 'vega', name: 'Vega', light: false,
+    id: 'vega', name: 'Vega Night', light: false,
     colors: withHeadings({ bg: '#07091a', glow: '#151a45', panel: '#141838', surface: '#151a42', raise: '#10143a', hi: '#1a1f49', chip: '#1c2260', field: '#0d1030', deep: '#0a0c24', sidebar: '#060818', line: '#262b5a', text: '#e6e9ff', muted: '#8b90c0', due: '#b9bfee', accent: '#8ab4ff', accent2: '#c79bff', danger: '#ff7a90' })
   },
   {
@@ -47,11 +47,11 @@ export const THEMES: Theme[] = [
     colors: withHeadings({ bg: '#07140f', glow: '#11291f', panel: '#10241b', surface: '#11261d', raise: '#0e2018', hi: '#153023', chip: '#17382a', field: '#0a1a13', deep: '#08150f', sidebar: '#050f0b', line: '#1f4a38', text: '#e2f5ea', muted: '#84a898', due: '#b3dcc6', accent: '#5fd8a0', accent2: '#c4e66a', danger: '#ff8a80' })
   },
   {
-    id: 'sunset', name: 'Sunset', light: false,
-    colors: withHeadings({ bg: '#140a14', glow: '#2b1328', panel: '#2a1426', surface: '#2b1527', raise: '#241122', hi: '#38192f', chip: '#4a2142', field: '#1b0d1a', deep: '#180b17', sidebar: '#0f070f', line: '#55284a', text: '#ffe9ef', muted: '#c093a8', due: '#f0c0cf', accent: '#ff9d6c', accent2: '#ff7eb6', danger: '#ff6b6b' })
+    id: 'vega-dark', name: 'Vega Dark', light: false,
+    colors: withHeadings({ bg: '#1c1213', glow: '#33211f', panel: '#2a1d1c', surface: '#301f1e', raise: '#271a19', hi: '#3b2825', chip: '#4a322d', field: '#211617', deep: '#170f10', sidebar: '#130c0d', line: '#4d3731', text: '#fbeadc', muted: '#b9978a', due: '#e8c4ae', accent: '#f08a63', accent2: '#d68aa4', danger: '#f0675c' })
   },
   {
-    id: 'peach-tea', name: 'Peach tea', light: true,
+    id: 'vega-light', name: 'Vega Light', light: true,
     colors: withHeadings({ bg: '#fbf1e6', glow: '#fff8ef', panel: '#fffaf3', surface: '#f6e7d7', raise: '#fbefe1', hi: '#f2dfcb', chip: '#ecd3b8', field: '#fffdf9', deep: '#efdcc7', sidebar: '#f4e4d2', line: '#e3cdb4', text: '#46322a', muted: '#8f7565', due: '#7a5a48', accent: '#d9714f', accent2: '#a8627a', danger: '#c8433a' })
   },
   {
@@ -102,9 +102,12 @@ export const THEMES: Theme[] = [
 
 export const DEFAULT_THEME = THEMES[0];
 export const CUSTOM_ID = 'custom';
-/** Follows the system: the default dark theme when the system is dark, Peach tea when it is light. */
+/** Follows the system: the default dark theme when the system is dark, Vega Light when it is light. */
 export const SYSTEM_ID = 'system';
-export const SYSTEM_LIGHT = 'peach-tea';
+export const SYSTEM_LIGHT = 'vega-light';
+
+/** Ids that themes had before they were renamed, so a saved choice still finds its theme. */
+const RENAMED: Record<string, string> = { sunset: 'vega-dark', 'peach-tea': 'vega-light' };
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
@@ -161,6 +164,7 @@ export function normalizeMine(raw: unknown): MyTheme[] {
 export function normalizeSaved(raw: unknown): Saved {
   const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   const mine = normalizeMine(r.mine);
-  const id = typeof r.id === 'string' && (r.id === CUSTOM_ID || r.id === SYSTEM_ID || THEMES.some((t) => t.id === r.id) || mine.some((m) => m.id === r.id)) ? r.id : SYSTEM_ID;
+  const want = typeof r.id === 'string' ? RENAMED[r.id] ?? r.id : '';
+  const id = want === CUSTOM_ID || want === SYSTEM_ID || THEMES.some((t) => t.id === want) || mine.some((m) => m.id === want) ? want : SYSTEM_ID;
   return { id, custom: normalizeColors(r.custom), customLight: r.customLight === true, mine };
 }
