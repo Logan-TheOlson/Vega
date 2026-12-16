@@ -19,6 +19,9 @@ pub const REMOTE_ROOT: &str = "Vega";
 pub const SYNC_TRASH: &str = "Deleted by sync";
 /// How many transfers between saves of the manifest, so a crash costs little.
 const SAVE_EVERY: usize = 25;
+/// Tries at a download that does not match its listing, and the wait between them.
+const FETCH_TRIES: usize = 3;
+const FETCH_WAIT: std::time::Duration = if cfg!(test) { std::time::Duration::ZERO } else { std::time::Duration::from_secs(2) };
 
 /// What the drive holds of the workspace: its folders (`""` is the top one) and files, by `/`-separated path.
 #[derive(Default, Clone, Debug)]
@@ -246,11 +249,22 @@ impl<D: Drive, P: Fn(Progress), S: Fn(&Manifest) -> Result<(), String>> Run<'_, 
         Ok(())
     }
 
-    /// Fetches a file and checks it is what the drive said it was. Returns its bytes.
-    async fn fetch(&self, r: &Remote) -> Result<Vec<u8>, String> {
-        let bytes = self.d.download(&r.id).await?;
-        if hash_bytes(&bytes) != r.hash { return Err("A download did not match what Google Drive listed. Run the sync again.".into()); }
-        Ok(bytes)
+    /// Fetches a file and checks it is what the drive listed. The drive's checksum can lag a fresh edit, so a mismatch
+    /// is tried again a few times with a fresh listing before it is called an error. Returns the bytes.
+    async fn fetch(&self, path: &str, first: &Remote) -> Result<Vec<u8>, String> {
+        let mut listed = first.clone();
+        for attempt in 0..FETCH_TRIES {
+            let bytes = self.d.download(&listed.id).await?;
+            let got = hash_bytes(&bytes);
+            if got == listed.hash { return Ok(bytes); }
+            if attempt + 1 == FETCH_TRIES {
+                let short = |h: &str| h.chars().take(8).collect::<String>();
+                return Err(format!("A download of {path} did not match what Google Drive listed (listed {}, received {}). Run the sync again.", short(&listed.hash), short(&got)));
+            }
+            tauri::async_runtime::spawn_blocking(|| std::thread::sleep(FETCH_WAIT)).await.map_err(|e| e.to_string())?;
+            if let Some(fresh) = self.d.list().await?.files.get(path) { listed = fresh.clone(); }
+        }
+        unreachable!("the last attempt returns")
     }
 }
 
@@ -307,16 +321,16 @@ async fn run<D: Drive>(d: &D, ws: &Path, m: &mut Manifest, today: &str, on_progr
             Act::Upload => { r.upload(by_path[path.as_str()], remote.map(|x| x.id.as_str())).await?; summary.uploaded += 1; r.step().await?; }
             Act::Download => {
                 let rem = remote.expect("a download has a drive file");
-                let bytes = r.fetch(rem).await?;
+                let bytes = r.fetch(path, rem).await?;
                 let mtime = write_bytes(&ws.join(path), &bytes).map_err(|e| format!("Could not write {path}: {e}"))?;
-                r.m.files.insert(path.clone(), Entry { hash: rem.hash.clone(), size: bytes.len() as u64, mtime, remote_id: rem.id.clone() });
+                r.m.files.insert(path.clone(), Entry { hash: hash_bytes(&bytes), size: bytes.len() as u64, mtime, remote_id: rem.id.clone() });
                 summary.downloaded += 1;
                 r.step().await?;
             }
             Act::Conflict => {
                 // The local version stays and goes up; the drive's version is kept beside it, so no text is lost.
                 let rem = remote.expect("a conflict has a drive file");
-                let bytes = r.fetch(rem).await?;
+                let bytes = r.fetch(path, rem).await?;
                 let copy = conflicted_name(path, today, |p| ws.join(p).exists() || tree.files.contains_key(p));
                 write_bytes(&ws.join(&copy), &bytes).map_err(|e| format!("Could not write {copy}: {e}"))?;
                 r.upload(by_path[path.as_str()], Some(&rem.id)).await?;

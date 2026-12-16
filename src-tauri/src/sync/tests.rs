@@ -3,7 +3,7 @@ use std::{path::PathBuf, sync::Mutex};
 
 /// A drive in memory: folders and files by id. `fail_after` makes it fail once that many uploads were made.
 #[derive(Default)]
-struct Fake { state: Mutex<FakeState>, fail_after: Mutex<Option<usize>>, corrupt: Mutex<bool> }
+struct Fake { state: Mutex<FakeState>, fail_after: Mutex<Option<usize>>, corrupt: Mutex<bool>, glitch_once: Mutex<bool> }
 #[derive(Default)]
 struct FakeState { next: usize, folders: HashMap<String, (Option<String>, String)>, files: HashMap<String, (String, String, Vec<u8>)>, puts: usize, trashes: usize }
 
@@ -72,7 +72,7 @@ impl Drive for Fake {
     }
     async fn download(&self, id: &str) -> Result<Vec<u8>, String> {
         let mut b = self.state.lock().unwrap().files.get(id).map(|f| f.2.clone()).ok_or("gone")?;
-        if *self.corrupt.lock().unwrap() { b.push(b'!'); }
+        if *self.corrupt.lock().unwrap() || std::mem::take(&mut *self.glitch_once.lock().unwrap()) { b.push(b'!'); }
         Ok(b)
     }
     async fn ensure_folder(&self, parent: Option<&str>, name: &str) -> Result<String, String> { Ok(Self::folder(&mut self.state.lock().unwrap(), parent, name)) }
@@ -393,4 +393,21 @@ fn a_drive_name_that_would_leave_the_workspace_is_ignored() {
     let s = run(&d, &ws, &mut m).unwrap();
     assert_eq!(s.downloaded, 0);
     assert!(!ws.parent().unwrap().join("outside.md").exists());
+}
+
+#[test]
+fn a_download_that_is_wrong_once_is_tried_again() {
+    let (ws, d, mut m) = synced("glitch");
+    d.set_remote("Math/notes/Limits.md", "edited on the drive");
+    *d.glitch_once.lock().unwrap() = true;
+    assert_eq!(run(&d, &ws, &mut m).unwrap().downloaded, 1);
+    assert_eq!(read(&ws, "Math/notes/Limits.md").unwrap(), "edited on the drive");
+}
+
+#[test]
+fn a_download_error_names_the_file() {
+    let (ws, d, mut m) = synced("named");
+    d.set_remote("Math/notes/Limits.md", "new");
+    *d.corrupt.lock().unwrap() = true;
+    assert!(run(&d, &ws, &mut m).unwrap_err().contains("Math/notes/Limits.md"));
 }
