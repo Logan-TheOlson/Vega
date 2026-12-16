@@ -27,6 +27,16 @@ Vega checks for new versions on its own. When one is out, a small box appears at
 
 Everything lives as ordinary files in a folder on your computer. Each subject gets its own folder, and your notes are plain Markdown, so other tools can read them too. You can move the folder or back it all up to a zip from Settings → Workspace.
 
+### Syncing with Google Drive or OneDrive
+
+Under Settings → Cloud accounts, **Connect** a drive: you sign in on its own page in your browser, and the sign-in stays in your system keychain. Vega then keeps a `Vega` folder on the drive and your workspace in step, both ways, by itself (after you save, every few minutes, and when you are back online) or with **Sync now**. It only ever sees the files it made itself.
+
+- A file deleted on one side goes to a trash on the other: the drive's own, or the workspace's **Deleted by sync** folder.
+- If the same file changed in both places, yours stays and the drive's version is saved beside it as a *conflicted copy*.
+- Files added by hand in a drive's website are not seen, and files over 100 MB are skipped.
+
+A build needs its own app registrations to offer this; see [docs/cloud-setup.md](docs/cloud-setup.md). The design is in [docs/adr/0002-cloud-sync.md](docs/adr/0002-cloud-sync.md).
+
 ## License
 
 Vega is free to use, read and change for any noncommercial purpose: personal use, study, research, hobby projects, and use by schools, charities and government bodies. It's under the [PolyForm Noncommercial License 1.0.0](LICENSE). Selling it or using it in a commercial product or service needs a separate license. The source is available, but this isn't an OSI-approved open-source license. Versions up to and including 0.1.6 were released under the MIT license.

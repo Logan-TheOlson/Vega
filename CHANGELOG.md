@@ -3,6 +3,12 @@
 What each version of Vega changed, newest first. Vega shows this inside the app when it updates (Settings → About → What's new).
 Add the next version's entry here before running `npm run release -- X.Y.Z`; the release is refused without one, and the entry becomes the release's notes.
 
+## 0.3.0
+
+- Sync with Google Drive or OneDrive: connect an account under Settings → Cloud accounts and Vega keeps a `Vega` folder on the drive and your workspace in step, both ways. It syncs by itself (after you save, every few minutes, when you are back online) or with Sync now, and the sidebar shows its status.
+- Nothing is lost to a sync: a file deleted on one side goes to a trash on the other (the drive's own, or a **Deleted by sync** folder in your workspace), and a file changed in both places keeps both versions, the drive's as a conflicted copy.
+- Vega only sees the files it made itself on the drive, and your sign-in is kept in your system keychain, not in the workspace.
+
 ## 0.2.3
 
 - Graphs and figures no longer freeze scrolling as they appear: they are drawn one at a time, once you stop scrolling, and the graph library loads as the note opens.

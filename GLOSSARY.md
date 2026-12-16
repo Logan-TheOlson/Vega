@@ -60,3 +60,13 @@ _Avoid_: view code, raw mode, markdown mode (the toolbar button is labelled "Vie
 **Cloud account**:
 A Google Drive or OneDrive sign-in that Vega keeps in the system keychain, never in the workspace. Connected and disconnected under Settings → Cloud accounts.
 _Avoid_: login, drive link
+
+**Sync**:
+Keeping the workspace and a Cloud account's `Vega` folder in step, both ways. It runs by hand (Sync now) or by itself. Nothing is lost: a change beats a deletion on the other side, and a file changed on both sides is kept as a Conflicted copy.
+_Avoid_: backup (a backup is the one-time zip), upload
+
+**Conflicted copy**:
+When a file changed both here and on the drive, the drive's version saved beside yours as `Name (conflicted copy 2026-12-15).md`. Yours stays the real file.
+
+**Deleted by sync**:
+The workspace folder where files that were deleted on the drive are moved. Vega never empties it.
