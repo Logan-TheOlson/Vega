@@ -8,6 +8,7 @@
   import Notes from './Notes.svelte';
   import Files from './Files.svelte';
   import DayLine from './DayLine.svelte';
+  import Skyline from './Skyline.svelte';
   import { nextEventDate } from './model';
   import { PANEL_LABELS as LABELS, type PanelId } from './layout';
 
@@ -53,6 +54,7 @@
     <header class="hub-head sp-head" style:--dl-w={dayWidth}>
       <span class="dot" style:background={subject.color}></span>
       <h1>{subject.name}</h1>
+      <Skyline />
       <DayLine {events} color={subject.color} {today} onopen={(id) => (nav.reveal = { kind: 'event', id })} />
     </header>
 

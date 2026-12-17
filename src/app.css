@@ -1420,3 +1420,16 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .sp-head .dl-bar { height: 14px; border-radius: 7px;
   background-image: repeating-linear-gradient(90deg, transparent 0, transparent calc(100% / var(--hours, 15) - 1px), rgba(127, 127, 127, .2) calc(100% / var(--hours, 15) - 1px), rgba(127, 127, 127, .2) calc(100% / var(--hours, 15))); }
 @media (max-width: 800px) { .sp-head .dl { width: 100%; } }
+
+/* a little night sky in the header's gap */
+.sky { flex: 1 1 0; min-width: 0; height: 34px; color: var(--accent2); opacity: .8; }
+.sky-lines line { stroke: currentColor; stroke-width: .7; opacity: .35; }
+.sky-stars circle, .sky-dust circle { fill: currentColor; }
+.sky-stars .sky-glow { opacity: .18; }
+.sky-dust circle { opacity: .45; animation: sky-twinkle 4s ease-in-out infinite; }
+.sky-spark { stroke: currentColor; stroke-width: .8; stroke-linecap: round; fill: none; opacity: .5; animation: sky-twinkle 5s ease-in-out infinite; }
+.sky-spark.s2 { animation-delay: 1.8s; }
+.sky-moon { fill: none; stroke: currentColor; stroke-width: .9; stroke-linejoin: round; opacity: .5; }
+@keyframes sky-twinkle { 0%, 100% { opacity: .15; } 50% { opacity: .65; } }
+@media (prefers-reduced-motion: reduce) { .sky-dust circle, .sky-spark { animation: none; } }
+@media (max-width: 800px) { .sky { display: none; } }
