@@ -11,6 +11,8 @@ html.has-titlebar body { height: calc(100vh - var(--tb)); min-height: 0; margin-
 html.has-titlebar .shell { min-height: calc(100vh - var(--tb)); }
 html.has-titlebar .sidebar { height: calc(100vh - var(--tb)); padding-top: 12px; }
 html.has-titlebar .sp, html.has-titlebar .fc { height: calc(100vh - var(--tb) - 56px); }
+/* While Vega is not in front (see idle.ts) nothing animates */
+html.idle *, html.idle *::before, html.idle *::after { animation-play-state: paused !important; }
 * { box-sizing: border-box; }
 html { background: var(--bg); }
 body {

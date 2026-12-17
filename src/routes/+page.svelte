@@ -17,6 +17,7 @@
   import { cloud } from '$lib/cloud.svelte';
   import WhatsNewDialog from '$lib/WhatsNewDialog.svelte';
   import Logo from '$lib/Logo.svelte';
+  import { watchIdle } from '$lib/idle';
   import TitleBar from '$lib/TitleBar.svelte';
   import { titlebar } from '$lib/windowbar.svelte';
   import { togglePinchDebug } from '$lib/format/pinchdebug';
@@ -63,7 +64,8 @@
     const on = () => { narrow = q.matches; peek = false; };
     q.addEventListener('change', on);
     const unfreeze = freezeTextWhileResizing();
-    return () => { q.removeEventListener('change', on); unfreeze(); };
+    const stopIdle = watchIdle();
+    return () => { q.removeEventListener('change', on); unfreeze(); stopIdle(); };
   });
   /** Shown as icons only: by choice, because the window is narrow, or because focus mode is on. */
   const sbShrunk = $derived(focus.active || focus.rail || (narrow ? !peek : sbCollapsed));
