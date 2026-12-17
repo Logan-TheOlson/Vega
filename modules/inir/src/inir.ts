@@ -28,13 +28,15 @@ export class Inir {
   }
 
   async start() {
-    await this.refreshStatus();
-    await this.host.app.ready();
-    if (this.#stopped) return;
-    await this.#takeInbox();
-    await this.writeSnapshot();
-    this.#off = this.host.app.onSaved(() => this.#soon());
-    this.#timers.push(setInterval(() => void this.#poll(), 2000));
+    try {
+      await this.refreshStatus();
+      await this.host.app.ready();
+      if (this.#stopped) return;
+      await this.#takeInbox();
+      await this.writeSnapshot();
+      this.#off = this.host.app.onSaved(() => this.#soon());
+      this.#timers.push(setInterval(() => void this.#poll(), 2000));
+    } catch (e) { this.error = String(e); this.onChange(); }
   }
 
   /** Stops, and leaves nothing of the channel behind. */
@@ -67,8 +69,7 @@ export class Inir {
 
   async writeSnapshot() {
     if (this.#stopped) return;
-    const snap = buildSnapshot(this.host.app.data(), ymd(new Date()), this.days, Date.now());
-    try { await writeSnapshot(this.host.files, snap); } catch (e) { this.error = String(e); this.onChange(); }
+    try { await writeSnapshot(this.host.files, buildSnapshot(this.host.app.data(), ymd(new Date()), this.days, Date.now())); } catch (e) { this.error = String(e); this.onChange(); }
   }
 
   #soon() {

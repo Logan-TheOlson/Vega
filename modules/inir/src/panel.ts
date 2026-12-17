@@ -8,6 +8,7 @@ export function mountPanel(host: Host, inir: Inir) {
     const draw = () => {
       root.replaceChildren();
       const p = (text: string, cls = 'muted set-note') => Object.assign(host.el('p', cls, root), { textContent: text });
+      p('Sharing your open tasks and next dates with iNiR while this module is on. Switch it off to stop and delete what was shared.');
       if (!inir.status.found) p('iNiR was not found on this computer (no ~/.config/inir folder).');
       const row = host.el('div', 'set-actions', root);
       const button = (label: string, disabled: boolean, go: () => void) => {

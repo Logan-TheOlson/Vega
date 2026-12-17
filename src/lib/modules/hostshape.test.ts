@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { API_VERSION, makeHost } from './host';
+import rustDownloads from '../../../src-tauri/src/modules_net.rs?raw';
 
 const kind = (v: unknown) => (typeof v === 'function' ? 'function' : typeof v);
 /** The names a module can reach and what each is, one level into a namespace. The editor libraries (`cm`) are not ours: only their three names count; likewise KaTeX, of which modules use `renderToString`. */
@@ -40,7 +40,11 @@ describe('what a module is handed', () => {
   });
 
   it('is the same API version the app\'s download check (modules_net.rs) allows', () => {
-    const rust = readFileSync('src-tauri/src/modules_net.rs', 'utf8').match(/^const API_VERSION: u64 = (\d+);/m);
+    const rust = rustDownloads.match(/^const API_VERSION: u64 = (\d+);/m);
     expect(Number(rust?.[1])).toBe(API_VERSION);
+  });
+
+  it('hands a module plain copies of the notes\' data', () => {
+    expect(makeHost('x').app.data()).toMatchObject({ subjects: [], tasks: [], events: [] });
   });
 });

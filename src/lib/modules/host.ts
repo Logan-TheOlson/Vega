@@ -11,6 +11,7 @@ import { addPinchTarget } from '../format/pinch';
 import { ownsScroll, registerScrollOwner } from '../format/scroll';
 import { findSnippet, noteSnippets } from '../latex/snippets';
 import * as strokes from '../strokes';
+import type { Subject, SubjectEvent, Task } from '../model';
 import { store } from '../store.svelte';
 import { moduleFiles } from './files';
 import { panels, type Mount } from './panels.svelte';
@@ -53,7 +54,7 @@ export function makeHost(moduleId = '') {
     /** (API 2) The notes' data, for a module that works with it rather than with a widget: copies, never the live data. `ready` resolves once the workspace has loaded; `onSaved(fn)` is called after each save and returns what stops it; `tick` completes a task, or one step of a project. */
     app: {
       ready: () => store.whenReady,
-      data: () => $state.snapshot({ subjects: store.subjects, tasks: store.tasks, events: store.events }),
+      data: () => JSON.parse(JSON.stringify({ subjects: store.subjects, tasks: store.tasks, events: store.events })) as { subjects: Subject[]; tasks: Task[]; events: SubjectEvent[] },
       onSaved: (fn: () => void) => store.onSaved(fn),
       tick: (taskId: string, stepId: string | null) => store.tick(taskId, stepId)
     },
