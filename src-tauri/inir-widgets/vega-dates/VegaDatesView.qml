@@ -91,6 +91,8 @@ Item {
                         // When: the time, and the day under it.
                         ColumnLayout {
                             Layout.preferredWidth: Math.round(view.fs * 4.2)
+            Layout.minimumWidth: Math.round(view.fs * 4.2)
+            Layout.maximumWidth: Math.round(view.fs * 4.2)
                             Layout.alignment: Qt.AlignVCenter
                             spacing: 0
                             T {

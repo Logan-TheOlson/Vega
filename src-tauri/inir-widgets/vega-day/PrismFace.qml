@@ -10,7 +10,7 @@ PrismFolder {
     id: root
 
     readonly property var card: root.widget
-    readonly property var after: root.card.rest.slice(0, root.small ? 0 : root.medium ? 1 : 3)
+    readonly property var after: root.card.events.slice(0, root.small ? 0 : root.medium ? 1 : 3)
 
     shelf: root.card.featured && root.card.featured.color.length > 0 && !root.nothing ? root.card.featured.color : root.nothing ? root.signal : root.accent
     tabGlyph: "today"
@@ -69,6 +69,7 @@ PrismFolder {
                 width: root.innerWidth
                 date: modelData
                 beside: true
+                past: modelData.end <= root.card.nowMin
                 when: modelData.time
             }
         }

@@ -1,7 +1,7 @@
 pragma ComponentBehavior: Bound
 
-// Day in iRiS, laid out as iNiR's Up next: small is what is on or next, its hour as the figure, over the day line;
-// medium puts that beside the line and the dates left; large has it over the line and the list.
+// Day in iRiS: the head, the day line right under it, then what is on or next. Small leads with its hour as the figure;
+// medium and large list today's dates (the ones over are dimmed), as many as fit.
 import QtQuick
 import QtQuick.Layouts
 import qs.modules.iris.widgets
@@ -10,90 +10,73 @@ IrisWidgetFace {
     id: root
 
     readonly property var card: root.widget
-    readonly property int capacity: root.medium ? 2 : 5
-    readonly property var shown: root.card.rest.slice(0, root.capacity)
     readonly property string kick: root.card.snap.updated === 0 ? "Waiting for Vega" : root.card.kicker + (root.card.kickerNote ? " · " + root.card.kickerNote : "")
+    property real room: 0
+    readonly property int capacity: Math.max(1, Math.floor(root.room / root.dp(32)))
 
-    component Open: FaceAction {
-        face: root
-        visible: root.card.cfgOpen
-        glyph: "open_in_new"
-        name: "Open Vega"
-        onActivated: root.card.openVega()
-    }
-    component Hero: ColumnLayout {
-        spacing: 0
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: root.dp(10)
+
         RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: false
             FaceHeader { face: root; Layout.fillWidth: true; glyph: "today"; text: root.kick }
-            Open { visible: root.card.cfgOpen && !root.small }
-        }
-        FaceFigure { face: root; text: root.card.figure; size: root.small ? 34 : root.medium ? 30 : 38 }
-        FaceText {
-            face: root
-            Layout.fillWidth: true
-            text: root.card.headline
-            weight: Font.DemiBold
-            size: root.small ? 13 : 15
-            wrapMode: Text.WordWrap
-            maximumLineCount: 2
-        }
-    }
-    component Line: DayLine {
-        card: root.card
-        ink: root.ink; inkSub: root.inkSecondary; accent: root.accent
-        fs: root.px(13); u: root.k; family: root.fontMain
-    }
-    component Rows: ColumnLayout {
-        spacing: root.dp(8)
-        Repeater {
-            model: root.card.cfgDetails ? root.shown : []
-            DayRow {
-                required property var modelData
-                Layout.fillWidth: true
+            FaceAction {
                 face: root
-                date: modelData
-                when: modelData.time + (modelData.endTime ? "–" + modelData.endTime : "") + (modelData.subject ? " · " + modelData.subject : "")
+                visible: root.card.cfgOpen
+                glyph: "open_in_new"
+                name: "Open Vega"
+                onActivated: root.card.openVega()
             }
         }
-    }
-
-    // Small
-    ColumnLayout {
-        visible: root.small
-        anchors.fill: parent
-        spacing: 0
-        Hero { Layout.fillWidth: true }
-        Item { Layout.fillHeight: true }
-        Line { Layout.fillWidth: true }
-    }
-
-    // Medium
-    RowLayout {
-        visible: root.medium
-        anchors.fill: parent
-        spacing: root.dp(14)
-        Hero { Layout.fillWidth: false; Layout.preferredWidth: root.contentWidth * 0.4; Layout.alignment: Qt.AlignTop }
+        DayLine {
+            Layout.fillWidth: true
+            card: root.card
+            ink: root.ink; inkSub: root.inkSecondary; accent: root.accent
+            fs: root.px(13); u: root.k; family: root.fontMain
+        }
+        // Small: what is on or next.
         ColumnLayout {
+            visible: root.small
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: root.dp(10)
-            Rows {}
+            spacing: 0
+            FaceFigure { face: root; text: root.card.figure; size: 34 }
+            FaceText { face: root; Layout.fillWidth: true; text: root.card.headline; weight: Font.DemiBold; size: 13; wrapMode: Text.WordWrap; maximumLineCount: 2 }
             Item { Layout.fillHeight: true }
-            Line { Layout.fillWidth: true }
         }
-    }
-
-    // Large
-    ColumnLayout {
-        visible: root.large
-        anchors.fill: parent
-        spacing: root.dp(8)
-        Hero { Layout.fillWidth: true }
-        Line { Layout.fillWidth: true; Layout.topMargin: root.dp(4) }
-        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; Layout.topMargin: root.dp(4); color: root.hairline }
-        Rows {}
-        Item { Layout.fillHeight: true }
+        // Medium and large: today's dates.
+        Item {
+            visible: !root.small
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            onHeightChanged: if (visible) root.room = height
+            onVisibleChanged: if (visible) root.room = height
+            ColumnLayout {
+                width: parent.width
+                spacing: root.dp(10)
+                Repeater {
+                    model: root.card.cfgDetails ? root.card.events.slice(0, root.capacity) : []
+                    DayRow {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        face: root
+                        date: modelData
+                        beside: true
+                        past: modelData.end <= root.card.nowMin
+                        when: modelData.time + (modelData.endTime ? "–" + modelData.endTime : "")
+                    }
+                }
+                FaceText {
+                    face: root
+                    visible: root.card.events.length === 0
+                    text: root.card.snap.updated === 0 ? "Turn the integration on in Vega's settings" : "Nothing timed today"
+                    color: root.inkSecondary
+                    size: 13
+                }
+            }
+        }
     }
 }

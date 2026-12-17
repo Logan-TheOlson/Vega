@@ -11,7 +11,9 @@ IrisWidgetFace {
 
     readonly property var card: root.widget
     readonly property var dates: root.card.snap.dates
-    readonly property int capacity: root.small ? 1 : root.medium ? 3 : 6
+    // What fits: the room under the head, in rows of about this height (a day heading adds to it in large).
+    property real room: 0
+    readonly property int capacity: root.small ? 1 : Math.max(1, Math.floor(root.room / root.dp(root.large ? 56 : 44)))
     readonly property var shown: root.dates.slice(0, root.capacity)
     readonly property var next: root.shown[0] ?? null
     // The hour leads; a date with none leads with its day number.
@@ -70,16 +72,22 @@ IrisWidgetFace {
         anchors.fill: parent
         spacing: root.dp(14)
         Hero { Layout.fillWidth: false; Layout.preferredWidth: root.contentWidth * 0.3; Layout.alignment: Qt.AlignTop }
-        ColumnLayout {
+        Item {
+            id: mediumBox
             Layout.fillWidth: true
             Layout.fillHeight: true
+            clip: true
+            onHeightChanged: if (visible) root.room = height
+            onVisibleChanged: if (visible) root.room = height
+        ColumnLayout {
+            width: parent.width
             spacing: root.dp(8)
             Repeater {
                 model: root.medium ? root.shown : []
                 DateRow { required property var modelData; Layout.fillWidth: true; face: root; date: modelData; when: root.when(modelData, true) }
             }
             Empty {}
-            Item { Layout.fillHeight: true }
+        }
         }
     }
 
@@ -90,6 +98,16 @@ IrisWidgetFace {
         spacing: root.dp(8)
         Hero { Layout.fillWidth: true }
         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: root.hairline }
+        Item {
+            id: largeBox
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            onHeightChanged: if (visible) root.room = height
+            onVisibleChanged: if (visible) root.room = height
+        ColumnLayout {
+            width: parent.width
+            spacing: root.dp(8)
         Repeater {
             model: root.large ? root.shown : []
             ColumnLayout {
@@ -106,6 +124,7 @@ IrisWidgetFace {
             }
         }
         Empty {}
-        Item { Layout.fillHeight: true }
+        }
+        }
     }
 }

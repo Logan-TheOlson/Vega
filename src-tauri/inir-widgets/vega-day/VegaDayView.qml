@@ -60,6 +60,13 @@ Item {
             }
         }
 
+        DayLine {
+            Layout.fillWidth: true
+            card: view.w
+            ink: view.ink; inkSub: view.inkSub; accent: view.accent
+            fs: view.fs; u: view.u; family: view.family
+        }
+
         // What is on, or next.
         ColumnLayout {
             Layout.fillWidth: true
@@ -88,14 +95,7 @@ Item {
             }
         }
 
-        DayLine {
-            Layout.fillWidth: true
-            card: view.w
-            ink: view.ink; inkSub: view.inkSub; accent: view.accent
-            fs: view.fs; u: view.u; family: view.family
-        }
-
-        // The rest of the day, as many as fit.
+        // Today's dates, as many as fit.
         Item {
             id: restBox
             Layout.fillWidth: true
@@ -106,12 +106,13 @@ Item {
                 width: parent.width
                 spacing: Math.round(4 * view.u)
                 Repeater {
-                    model: view.w.rest.slice(0, view.rowsFit)
+                    model: view.w.events.slice(0, view.rowsFit)
                     delegate: RowLayout {
                         required property var modelData
                         Layout.fillWidth: true
                         Layout.preferredHeight: view.rowH
                         spacing: view.gap
+                        opacity: modelData.end <= view.w.nowMin ? 0.45 : 1
                         T {
                             Layout.preferredWidth: Math.round(view.fs * 3.4)
                             text: modelData.time

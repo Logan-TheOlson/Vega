@@ -10,7 +10,10 @@ Item {
     property color tint: line.face.accent
     property string when: ""
     property bool beside: false
+    // A date already over.
+    property bool past: false
     readonly property real gap: line.face.dp(10)
+    opacity: line.past ? 0.45 : 1
     implicitHeight: line.beside ? title.height : title.height + whenText.height
 
     Rectangle {
