@@ -15,6 +15,7 @@
   import Today from '$lib/Today.svelte';
   import UpdateBanner from '$lib/UpdateBanner.svelte';
   import { cloud } from '$lib/cloud.svelte';
+  import { inir } from '$lib/inir.svelte';
   import WhatsNewDialog from '$lib/WhatsNewDialog.svelte';
   import Logo from '$lib/Logo.svelte';
   import { togglePinchDebug } from '$lib/format/pinchdebug';
@@ -226,7 +227,7 @@
     document.getElementById(`tab-${next}`)?.focus();
   }
   onMount(() => {
-    store.init().then(() => settingsSync.load(true)).then(() => cloud.start());
+    store.init().then(() => settingsSync.load(true)).then(() => { cloud.start(); inir.start(); });
 
     // Flush pending edits when the window is closed or hidden.
     let unlisten: (() => void) | undefined;
