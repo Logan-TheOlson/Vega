@@ -18,7 +18,7 @@
   import WhatsNewDialog from '$lib/WhatsNewDialog.svelte';
   import Logo from '$lib/Logo.svelte';
   import TitleBar from '$lib/TitleBar.svelte';
-  import { titlebar } from '$lib/titlebar.svelte';
+  import { titlebar } from '$lib/windowbar.svelte';
   import { togglePinchDebug } from '$lib/format/pinchdebug';
   import Search from '$lib/Search.svelte';
   import QuickAdd from '$lib/QuickAdd.svelte';

@@ -4,7 +4,7 @@
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import { onMount, type Snippet } from 'svelte';
   import Logo from './Logo.svelte';
-  import { titlebar } from './titlebar.svelte';
+  import { titlebar } from './windowbar.svelte';
 
   /** `collapsed`: the sidebar is shown as icons only, so the name folds away with it. `tools`: the buttons that sit beside the name. */
   let { collapsed = false, tools }: { collapsed?: boolean; tools?: Snippet } = $props();
