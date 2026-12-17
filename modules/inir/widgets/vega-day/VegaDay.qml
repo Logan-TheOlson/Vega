@@ -117,7 +117,7 @@ AbstractBackgroundWidget {
     resizeMinWidth: 200
     resizeMinHeight: 80
 
-    function openVega(): void { Quickshell.execDetached(["vega"]) }
+    function openVega(): void { Quickshell.execDetached(["sh", "-c", "id=$(niri msg -j windows 2>/dev/null | tr '{' '\\n' | grep -i '\"app_id\":\"\\(vega\\|app.vega.desktop\\)' | sed -n 's/.*\"id\":\\([0-9]*\\).*/\\1/p' | head -1); if [ -n \"$id\" ]; then niri msg action focus-window --id \"$id\"; elif command -v vega >/dev/null; then vega; else gtk-launch vega || gtk-launch vega-dev; fi"]) }
 
     function load(text): void {
         if (text === lastText) return
