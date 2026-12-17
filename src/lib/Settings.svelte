@@ -22,7 +22,8 @@
   import CloudAccounts from './CloudAccounts.svelte';
   import { snippetStore } from './latex/snippetStore.svelte';
   import { sky } from './sky.svelte';
-  import { SKY_PARTS } from './sky';
+  import { SKY_PARTS, type SceneChoice } from './sky';
+  import { SCENES } from './skyscenes';
   import { themeStore } from './themes.svelte';
   import { THEMES, BASE_KEYS, HEADING_KEYS, CUSTOM_ID, SYSTEM_ID, type Colors } from './themes';
 
@@ -153,10 +154,25 @@
   </div>
   <div class="set-block">
     <h3>Night sky</h3>
-    <p class="muted set-note">The little sky behind page headers. Switch off any part you don't want.</p>
+    <p class="muted set-note">The little sky behind page headers. Switch off any part you don't want, and choose the scene for each page (or let it be random, a new one each time the page is opened).</p>
     {#each SKY_PARTS as p (p.key)}
       <label class="lrow"><input type="checkbox" checked={sky.parts[p.key]} onchange={(e) => sky.toggle(p.key, e.currentTarget.checked)} />{p.label}<span class="muted"> — {p.note}</span></label>
     {/each}
+    {#snippet picker(value: string, onpick: (v: string) => void, same?: string)}
+      <select value={value} onchange={(e) => onpick(e.currentTarget.value)}>
+        {#if same}<option value="">{same}</option>{/if}
+        <option value="random">Random</option>
+        {#each SCENES as sc (sc.id)}<option value={sc.id}>{sc.label}{sc.animated ? ' (animated)' : ''}</option>{/each}
+      </select>
+    {/snippet}
+    <div class="sky-pick">
+      <span>Today</span>{@render picker(sky.scenes.today, (v) => sky.setPage('today', v as SceneChoice))}
+      <span>Calendar</span>{@render picker(sky.scenes.calendar, (v) => sky.setPage('calendar', v as SceneChoice))}
+      <span>Subjects</span>{@render picker(sky.scenes.subjects, (v) => sky.setPage('subjects', v as SceneChoice))}
+      {#each store.subjects as s (s.id)}
+        <span class="muted">↳ {s.name}</span>{@render picker(sky.scenes.bySubject[s.id] ?? '', (v) => sky.setSubject(s.id, v === '' ? null : (v as SceneChoice)), 'Same as subjects')}
+      {/each}
+    </div>
   </div>
     </section>
     {/if}

@@ -1,0 +1,52 @@
+/** The scenes a page header's night sky can show. Pure data: Skyline draws them. */
+export type Pt = [x: number, y: number, r: number];
+
+/**
+ * `stars` are relative to the scene's middle ([x, y, radius]; radius 0 draws the logo star) and `links` join them by index.
+ * `zone` is how far either side of the middle the scattered stars keep clear. `extra` is something drawn besides stars:
+ * a planet, orbits, a moon, clouds, an aurora or a comet.
+ */
+export type Scene = {
+  id: string;
+  label: string;
+  note: string;
+  animated: boolean;
+  stars: Pt[];
+  links: [number, number][];
+  guides: [number, number, number, number][];
+  zone: number;
+  extra?: 'planet' | 'orbits' | 'moon' | 'clouds' | 'aurora' | 'comet' | 'halos';
+};
+
+const none = { stars: [] as Pt[], links: [] as [number, number][], guides: [] as [number, number, number, number][], zone: 0 };
+
+export const SCENES = [
+  { id: 'lyra', label: 'Lyra and Vega', note: 'The constellation with Vega as the app’s logo star.', animated: false,
+    stars: [[-26, 12, 0], [-6, 6, 1.4], [-2, 17, 1.5], [14, 23, 1.4], [8, 34, 1.5], [26, 35, 1.3]], links: [[0, 1], [0, 2], [1, 2], [2, 3], [2, 4], [3, 5], [4, 5]], guides: [], zone: 52 },
+  { id: 'north', label: 'The Great Bear', note: 'Ursa Major, its pointer line heading up toward Polaris, and a ringed planet.', animated: false, extra: 'planet',
+    stars: [[-71.0, 25.4, 1.3], [-51.5, 18.6, 1.5], [-31.7, 15.2, 1.6], [-9.2, 15.7, 1.4], [-5.3, 30.6, 1.3], [21.9, 27.4, 1.5], [25.4, 10.2, 1.6], [38.8, 4.8, 1.1], [53.6, 1.8, 1.1], [68.9, 4.7, 1.3], [54.4, 10.2, 1.0], [36.8, 25.2, 1.0], [54.7, 27.9, 1.3], [39.8, 15.7, 1.0], [56.3, 18.4, 1.0], [71.7, 23.0, 1.3], [-22.8, 33.0, 1.0], [-39.8, 37.8, 1.3], [-24.7, 24.7, 1.0], [-41.8, 30.4, 1.3], [-51.8, 14.8, 0.7]],
+    links: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 3], [6, 7], [7, 8], [8, 9], [9, 10], [10, 7], [5, 11], [11, 12], [6, 13], [13, 14], [14, 15], [4, 16], [16, 17], [3, 18], [18, 19]], guides: [[21.9, 27.4, 27.3, 1]], zone: 0 },
+  { id: 'orrery', label: 'Orrery', note: 'A star with planets going round it on flat orbits.', animated: true, extra: 'orbits',
+    stars: [[0, 20, 0]], links: [], guides: [], zone: 14 },
+  { id: 'orion', label: 'Orion', note: 'The hunter: shoulders, belt and feet.', animated: false,
+    stars: [[-13, 7, 1.6], [12, 9, 1.4], [5, 20, 1.2], [0, 21, 1.3], [-5, 22, 1.3], [-11, 35, 1.3], [13, 34, 1.6], [0, 2, 0.9]],
+    links: [[0, 4], [1, 2], [4, 3], [3, 2], [4, 5], [2, 6], [7, 0], [7, 1]], guides: [], zone: 30 },
+  { id: 'cygnus', label: 'The Swan', note: 'Cygnus, the Northern Cross.', animated: false,
+    stars: [[0, 5, 1.6], [0, 18, 1.4], [0, 35, 1.2], [-19, 12, 1.1], [18, 24, 1.1]],
+    links: [[0, 1], [1, 2], [3, 1], [1, 4]], guides: [], zone: 28 },
+  { id: 'cassiopeia', label: 'Cassiopeia', note: 'The W-shaped queen.', animated: false,
+    stars: [[-30, 10, 1.3], [-15, 27, 1.5], [0, 15, 1.4], [15, 29, 1.5], [31, 9, 1.3]],
+    links: [[0, 1], [1, 2], [2, 3], [3, 4]], guides: [], zone: 38 },
+  { id: 'pleiades', label: 'Pleiades', note: 'A tight, softly glowing cluster of stars.', animated: true, extra: 'halos',
+    stars: [[-12, 17, 1.6], [-4, 12, 1.4], [3, 19, 1.5], [10, 14, 1.3], [-1, 26, 1.2], [14, 24, 1.1], [-9, 28, 1.0]], links: [], guides: [], zone: 24 },
+  { id: 'moon', label: 'Crescent moon', note: 'A thin moon with its dark side faintly showing.', animated: false, extra: 'moon', ...none, zone: 20 },
+  { id: 'drift', label: 'Moon and clouds', note: 'A moon with thin clouds drifting slowly past.', animated: true, extra: 'clouds', ...none, zone: 20 },
+  { id: 'aurora', label: 'Aurora', note: 'Slow curtains of light swaying across the sky.', animated: true, extra: 'aurora', ...none },
+  { id: 'comet', label: 'Comet', note: 'A comet crossing the whole sky, once in a long while.', animated: true, extra: 'comet', ...none },
+  { id: 'plain', label: 'Plain stars', note: 'Just the stars.', animated: false, ...none }
+] as const satisfies readonly Scene[];
+
+export type SceneId = (typeof SCENES)[number]['id'];
+export const SCENE_IDS = SCENES.map((s) => s.id) as SceneId[];
+export const sceneOf = (id: SceneId): Scene => SCENES.find((s) => s.id === id)!;
+export const isSceneId = (v: unknown): v is SceneId => typeof v === 'string' && (SCENE_IDS as string[]).includes(v);

@@ -3,6 +3,10 @@
 What each version of Vega changed, newest first. Vega shows this inside the app when it updates (Settings → About → What's new).
 Add the next version's entry here before running `npm run release -- X.Y.Z`; the release is refused without one, and the entry becomes the release's notes.
 
+## Next
+
+- Night sky: nine new scenes for the page headers — Orion, the Swan, Cassiopeia, the Pleiades, a crescent moon, a moon with drifting clouds, an aurora, a comet and plain stars (some animated). Settings → Night sky now lets you choose the scene for Today, Calendar, subjects in general and each subject, or pick Random for a new one each time a page is opened.
+
 ## 0.4.6
 
 - Fixed Vega freezing on Windows when you move the window by its title bar.

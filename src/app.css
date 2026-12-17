@@ -1449,7 +1449,23 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
   8.5% { opacity: 0; transform: translate(calc(var(--x0) + var(--dx)), calc(var(--y0) + var(--dy))); }
   100% { opacity: 0; transform: translate(calc(var(--x0) + var(--dx)), calc(var(--y0) + var(--dy))); }
 }
-@media (prefers-reduced-motion: reduce) { .sky-dust circle, .sky-spark { animation: none; } .sky-shoot { display: none; } }
+/* the other scenes: moon, clouds, aurora, comet, a glowing cluster */
+.sky-moon path { fill: currentColor; filter: drop-shadow(0 0 3px currentColor); }
+.sky-moonlit { fill: none; stroke: currentColor; stroke-width: .5; opacity: .25; }
+.sky-cloud { fill: currentColor; opacity: .13; animation: sky-cloud linear infinite; }
+@keyframes sky-cloud { from { transform: translate(var(--from), var(--y)); } to { transform: translate(var(--to), var(--y)); } }
+.sky-aurora { opacity: .55; animation: sky-aurora ease-in-out infinite alternate; }
+@keyframes sky-aurora { from { transform: translateX(0); opacity: .3; } to { transform: translateX(var(--sway)); opacity: .7; } }
+.sky-comet { opacity: 0; animation: sky-comet 90s linear infinite; animation-delay: 6s; animation-fill-mode: backwards; }
+.sky-comet circle { fill: currentColor; filter: drop-shadow(0 0 3px currentColor); }
+@keyframes sky-comet {
+  0% { opacity: 0; transform: translate(var(--x0), var(--y0)); }
+  2% { opacity: 1; }
+  36% { opacity: 1; }
+  38%, 100% { opacity: 0; transform: translate(calc(var(--x0) + var(--dx)), calc(var(--y0) + var(--dy))); }
+}
+.sky-halos circle { fill: currentColor; opacity: .12; animation: sky-twinkle 6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .sky-dust circle, .sky-spark, .sky-halos circle, .sky-aurora, .sky-cloud { animation: none; } .sky-shoot, .sky-comet { display: none; } }
 @media (max-width: 800px) { .sky { display: none; } }
 
 /* faint hour ticks along the day line on the Today page, like the subject header's */
@@ -1474,3 +1490,7 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .fc-stage { position: relative; z-index: 1; }
 
 .sky-guides line { stroke: currentColor; stroke-width: .7; stroke-dasharray: 1 2.5; stroke-linecap: round; opacity: .45; }
+
+/* Settings → Night sky: which scene each page has */
+.sky-pick { display: grid; grid-template-columns: max-content minmax(0, 260px); gap: 8px 14px; align-items: center; margin-top: 12px; }
+.sky-pick select { min-width: 0; }

@@ -647,7 +647,7 @@
 
 <section class="fc" aria-label="Calendar">
   <header class="fc-head" bind:this={head} bind:clientWidth={headWidth}>
-    <Skyline scene="orrery" centre={skyCentre} />
+    <Skyline page="calendar" centre={skyCentre} />
     <div class="fc-nav">
       <button onclick={() => go(-1)} aria-label="Previous">‹</button>
       <button onclick={goToday}>Today</button>
