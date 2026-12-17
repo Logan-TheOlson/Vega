@@ -22,7 +22,7 @@
   const links = $derived(piece.links);
   // Scorpius has a ringed planet to the right; the orrery's orbits are drawn around its star.
   const planetX = $derived(w * 0.8);
-  const ORBITS = [{ rx: 80, ry: 6, dur: 90, from: -20, r: 1.6 }, { rx: 150, ry: 10, dur: 160, from: -90, r: 2.2 }, { rx: 240, ry: 14, dur: 260, from: -30, r: 1.8 }];
+  const ORBITS = [{ rx: 52, ry: 14, dur: 80, from: -20, r: 1.6 }, { rx: 115, ry: 17, dur: 150, from: -90, r: 2.2 }, { rx: 210, ry: 19, dur: 240, from: -30, r: 1.8 }];
   const loop = (rx: number, ry: number) => `M${mid - rx} 20a${rx} ${ry} 0 1 0 ${2 * rx} 0a${rx} ${ry} 0 1 0 ${-2 * rx} 0`;
 
   // The scattered stars: places as fractions of the width, so they spread out as the window does (a fixed seed keeps them where they are).
