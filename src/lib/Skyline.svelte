@@ -15,19 +15,34 @@
 
   // The scattered stars: places as fractions of the width, so they spread out as the window does (a fixed seed keeps them where they are).
   const rand = (() => { let a = 20260; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();
-  const scatter = Array.from({ length: 80 }, () => ({ fx: rand(), y: 3 + rand() * 34, r: 0.45 + rand() * rand() * 1.5, d: rand() * 5, big: rand() < 0.12 }));
-  const stars = $derived(scatter.map((s) => ({ ...s, x: 8 + s.fx * (w - 16) })).filter((s) => Math.abs(s.x - mid) > 52));
+  const scatter = Array.from({ length: 260 }, () => ({ fx: rand(), y: 3 + rand() * 34, r: 0.45 + rand() * rand() * 1.5, d: rand() * 5, big: rand() < 0.12 }));
+  /** How much room a star takes: sparkles are drawn about 6.4 units across. */
+  const room = (s: { r: number; big: boolean }) => (s.big ? 3.4 : s.r + 0.6);
+  const GAP = 5; // clear space kept between any two stars
+  const stars = $derived.by(() => {
+    // (Lyra's stars, by their place on the page, count too.)
+    const placed: { x: number; y: number; k: number }[] = lyra.map(([x, y, r]) => ({ x: mid + x, y, k: r === 0 ? 11 : r * 1.2 + 1 }));
+    const out: (typeof scatter[number] & { x: number })[] = [];
+    for (const s of scatter) {
+      if (out.length >= 80) break;
+      const x = 8 + s.fx * (w - 16), k = room(s);
+      if (Math.abs(x - mid) < 52) continue;
+      if (placed.some((q) => Math.hypot(q.x - x, q.y - s.y) < q.k + k + GAP)) continue;
+      placed.push({ x, y: s.y, k });
+      out.push({ ...s, x });
+    }
+    return out;
+  });
 
   // Shooting stars: where each starts (a fraction of the width), how far it travels, and when it goes in the 44 s round.
-  const shooters = [{ fx: 0.1, y: 2, dy: 30, d: 6 }, { fx: 0.31, y: 5, dy: 24, d: 17 }, { fx: 0.7, y: 1, dy: 32, d: 28 }, { fx: 0.87, y: 6, dy: 22, d: 38 }];
+  const DX = 150, TAIL = 42;
+  const shooters = [{ fx: 0.1, y: 2, dy: 30, d: 6 }, { fx: 0.31, y: 5, dy: 24, d: 17 }, { fx: 0.7, y: 1, dy: 32, d: 28 }, { fx: 0.87, y: 6, dy: 22, d: 38 }].map((s) => {
+    const len = Math.hypot(DX, s.dy); // the tail trails straight back along the way it is going
+    return { ...s, tx: (-DX / len) * TAIL, ty: (-s.dy / len) * TAIL };
+  });
 </script>
 
 <svg class="sky" viewBox="0 0 {w} {HEIGHT}" preserveAspectRatio="xMidYMid meet" bind:clientWidth={width} aria-hidden="true">
-  <defs>
-    <linearGradient id="sky-tail" gradientUnits="userSpaceOnUse" x1="-40" y1="-12" x2="0" y2="0">
-      <stop offset="0" stop-color="currentColor" stop-opacity="0" /><stop offset="1" stop-color="currentColor" stop-opacity=".9" />
-    </linearGradient>
-  </defs>
 
   <g class="sky-dust">
     {#each stars as s}
@@ -52,9 +67,12 @@
     </svg>
   </g>
 
-  {#each shooters as sh}
-    <g class="sky-shoot" style:--x0="{sh.fx * w}px" style:--y0="{sh.y}px" style:--dx="150px" style:--dy="{sh.dy}px" style:animation-delay="{sh.d}s">
-      <line x1="-40" y1="-12" x2="0" y2="0" stroke="url(#sky-tail)" stroke-width="1.2" stroke-linecap="round" /><circle r="1.5" />
+  {#each shooters as sh, i}
+    <linearGradient id="sky-tail-{i}" gradientUnits="userSpaceOnUse" x1={sh.tx} y1={sh.ty} x2="0" y2="0">
+      <stop offset="0" stop-color="currentColor" stop-opacity="0" /><stop offset="1" stop-color="currentColor" stop-opacity=".9" />
+    </linearGradient>
+    <g class="sky-shoot" style:--x0="{sh.fx * w}px" style:--y0="{sh.y}px" style:--dx="{DX}px" style:--dy="{sh.dy}px" style:animation-delay="{sh.d}s">
+      <line x1={sh.tx} y1={sh.ty} x2="0" y2="0" stroke="url(#sky-tail-{i})" stroke-width="1.2" stroke-linecap="round" /><circle r="1.5" />
     </g>
   {/each}
 
