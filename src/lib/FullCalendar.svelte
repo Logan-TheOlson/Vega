@@ -61,6 +61,18 @@
 
   /** The highlight behind the active view button slides to it, and follows a pinch from one view's button to the other's. */
   let seg = $state<HTMLElement>();
+  let head = $state<HTMLElement>();
+  let headWidth = $state(0);
+  /** Where the sky's middle goes: halfway between the view switcher and the "+ Date" button. */
+  let skyCentre = $state<number | undefined>();
+  $effect(() => {
+    headWidth; title; // (measure again when the window or the title's length changes the layout)
+    tick().then(() => {
+      if (!head || !seg || !addBtn) return;
+      const h = head.getBoundingClientRect(), a = seg.getBoundingClientRect(), b = addBtn.getBoundingClientRect();
+      skyCentre = (a.right + b.left) / 2 - h.left;
+    });
+  });
   let rects = $state<{ x: number; w: number }[]>([]);
   let thumbPlaced = $state(false); // slides only once it has been put on the first button
   $effect(() => {
@@ -634,8 +646,8 @@
 <svelte:window onkeydown={onKey} />
 
 <section class="fc" aria-label="Calendar">
-  <header class="fc-head">
-    <Skyline scene="orrery" />
+  <header class="fc-head" bind:this={head} bind:clientWidth={headWidth}>
+    <Skyline scene="orrery" centre={skyCentre} />
     <div class="fc-nav">
       <button onclick={() => go(-1)} aria-label="Previous">‹</button>
       <button onclick={goToday}>Today</button>

@@ -5,11 +5,11 @@
    * and `orrery` (Calendar: a star with planets going round it on flat orbits).
    * The picture is as wide as its header (it is drawn 40 units tall, shown 34px tall), so nothing is stretched.
    */
-  let { scene = 'lyra' }: { scene?: 'lyra' | 'scorpius' | 'orrery' } = $props();
+  let { scene = 'lyra', centre }: { scene?: 'lyra' | 'scorpius' | 'orrery'; /** Where the scene's middle goes, in pixels from the left (the header's middle if not given). */ centre?: number } = $props();
   const HEIGHT = 40, SHOWN = 34;
   let width = $state(1000);
   const w = $derived(Math.max(300, width) * HEIGHT / SHOWN);
-  const mid = $derived(w / 2);
+  const mid = $derived(centre === undefined ? w / 2 : (centre * HEIGHT) / SHOWN);
 
   // Each scene's stars, relative to its own middle ([x, y, radius]; radius 0 draws the logo star), and the lines joining them.
   const SCENES = {
