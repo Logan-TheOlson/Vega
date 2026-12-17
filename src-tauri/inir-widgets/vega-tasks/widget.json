@@ -1,7 +1,7 @@
 {
     "name": "Vega tasks",
     "icon": "task_alt",
-    "version": "1.1",
+    "version": "1.2",
     "author": "Vega",
     "description": "Your open Vega tasks. Tick one to complete it in Vega; tick it again within a few seconds to undo.",
     "category": "productivity",
@@ -28,14 +28,78 @@
         "fontScale": 100
     },
     "options": [
-        {"key":"maxItems","label":"Tasks shown","type":"range","default":6,"min":3,"max":12,"step":1},
-        {"key":"undoSeconds","label":"Undo time","type":"range","default":4,"min":0,"max":10,"step":1,"unit":" s"},
-        {"key":"showHeader","label":"Show title","type":"switch","default":true},
-        {"key":"showOpenButton","label":"Show Open Vega button","type":"switch","default":true},
-        {"key":"showSubjectDot","label":"Show subject color","type":"switch","default":true},
-        {"key":"showDetails","label":"Show project and due day","type":"switch","default":true},
-        {"key":"fontScale","page":"look","label":"Text size","type":"range","default":100,"min":70,"max":160,"step":5,"unit":" %","tune":true}
+        {
+            "key": "maxItems",
+            "label": "Tasks shown",
+            "type": "range",
+            "default": 6,
+            "min": 3,
+            "max": 12,
+            "step": 1
+        },
+        {
+            "key": "undoSeconds",
+            "label": "Undo time",
+            "type": "range",
+            "default": 4,
+            "min": 0,
+            "max": 10,
+            "step": 1,
+            "unit": " s"
+        },
+        {
+            "key": "showHeader",
+            "label": "Show title",
+            "type": "switch",
+            "default": true
+        },
+        {
+            "key": "showOpenButton",
+            "label": "Show Open Vega button",
+            "type": "switch",
+            "default": true
+        },
+        {
+            "key": "showSubjectDot",
+            "label": "Show subject color",
+            "type": "switch",
+            "default": true
+        },
+        {
+            "key": "showDetails",
+            "label": "Show project and due day",
+            "type": "switch",
+            "default": true
+        },
+        {
+            "key": "fontScale",
+            "page": "look",
+            "label": "Text size",
+            "type": "range",
+            "default": 100,
+            "min": 70,
+            "max": 160,
+            "step": 5,
+            "unit": " %",
+            "tune": true
+        }
     ],
-    "resizableAxes": { "uniform": "widgetScale" },
-    "defaultSize": { "width": 320, "height": 240 }
+    "resizableAxes": {
+        "uniform": "widgetScale"
+    },
+    "defaultSize": {
+        "width": 320,
+        "height": 240
+    },
+    "sizes": [
+        "medium",
+        "small",
+        "large"
+    ],
+    "iris": {
+        "desktop": {
+            "iris": "IrisFace.qml",
+            "prism": "PrismFace.qml"
+        }
+    }
 }

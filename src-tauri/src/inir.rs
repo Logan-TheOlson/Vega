@@ -14,8 +14,20 @@ const TAKING: &str = "inbox.taking";
 
 /// The widgets Vega carries: (folder, [(file, contents)]).
 const WIDGETS: &[(&str, &[(&str, &str)])] = &[
-    ("vega-tasks", &[("widget.json", include_str!("../inir-widgets/vega-tasks/widget.json")), ("VegaTasks.qml", include_str!("../inir-widgets/vega-tasks/VegaTasks.qml"))]),
-    ("vega-dates", &[("widget.json", include_str!("../inir-widgets/vega-dates/widget.json")), ("VegaDates.qml", include_str!("../inir-widgets/vega-dates/VegaDates.qml"))]),
+    ("vega-tasks", &[
+        ("widget.json", include_str!("../inir-widgets/vega-tasks/widget.json")),
+        ("VegaTasks.qml", include_str!("../inir-widgets/vega-tasks/VegaTasks.qml")),
+        ("VegaTasksView.qml", include_str!("../inir-widgets/vega-tasks/VegaTasksView.qml")),
+        ("IrisFace.qml", include_str!("../inir-widgets/vega-tasks/IrisFace.qml")),
+        ("PrismFace.qml", include_str!("../inir-widgets/vega-tasks/PrismFace.qml")),
+    ]),
+    ("vega-dates", &[
+        ("widget.json", include_str!("../inir-widgets/vega-dates/widget.json")),
+        ("VegaDates.qml", include_str!("../inir-widgets/vega-dates/VegaDates.qml")),
+        ("VegaDatesView.qml", include_str!("../inir-widgets/vega-dates/VegaDatesView.qml")),
+        ("IrisFace.qml", include_str!("../inir-widgets/vega-dates/IrisFace.qml")),
+        ("PrismFace.qml", include_str!("../inir-widgets/vega-dates/PrismFace.qml")),
+    ]),
 ];
 
 fn channel_dir(app: &AppHandle) -> Result<PathBuf, String> {

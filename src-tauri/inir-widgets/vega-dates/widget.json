@@ -1,7 +1,7 @@
 {
     "name": "Vega dates",
     "icon": "event",
-    "version": "1.1",
+    "version": "1.2",
     "author": "Vega",
     "description": "Your upcoming Vega dates.",
     "category": "productivity",
@@ -27,13 +27,68 @@
         "fontScale": 100
     },
     "options": [
-        {"key":"maxItems","label":"Dates shown","type":"range","default":5,"min":3,"max":12,"step":1},
-        {"key":"showHeader","label":"Show title","type":"switch","default":true},
-        {"key":"showOpenButton","label":"Show Open Vega button","type":"switch","default":true},
-        {"key":"showSubjectDot","label":"Show subject color","type":"switch","default":true},
-        {"key":"showDetails","label":"Show time and subject","type":"switch","default":true},
-        {"key":"fontScale","page":"look","label":"Text size","type":"range","default":100,"min":70,"max":160,"step":5,"unit":" %","tune":true}
+        {
+            "key": "maxItems",
+            "label": "Dates shown",
+            "type": "range",
+            "default": 5,
+            "min": 3,
+            "max": 12,
+            "step": 1
+        },
+        {
+            "key": "showHeader",
+            "label": "Show title",
+            "type": "switch",
+            "default": true
+        },
+        {
+            "key": "showOpenButton",
+            "label": "Show Open Vega button",
+            "type": "switch",
+            "default": true
+        },
+        {
+            "key": "showSubjectDot",
+            "label": "Show subject color",
+            "type": "switch",
+            "default": true
+        },
+        {
+            "key": "showDetails",
+            "label": "Show time and subject",
+            "type": "switch",
+            "default": true
+        },
+        {
+            "key": "fontScale",
+            "page": "look",
+            "label": "Text size",
+            "type": "range",
+            "default": 100,
+            "min": 70,
+            "max": 160,
+            "step": 5,
+            "unit": " %",
+            "tune": true
+        }
     ],
-    "resizableAxes": { "uniform": "widgetScale" },
-    "defaultSize": { "width": 320, "height": 220 }
+    "resizableAxes": {
+        "uniform": "widgetScale"
+    },
+    "defaultSize": {
+        "width": 320,
+        "height": 220
+    },
+    "sizes": [
+        "medium",
+        "small",
+        "large"
+    ],
+    "iris": {
+        "desktop": {
+            "iris": "IrisFace.qml",
+            "prism": "PrismFace.qml"
+        }
+    }
 }
