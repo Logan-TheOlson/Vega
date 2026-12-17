@@ -1,38 +1,39 @@
 {
     "name": "Vega dates",
     "icon": "event",
-    "version": "1.0",
+    "version": "1.1",
     "author": "Vega",
-    "description": "Your open Vega dates. Tick one to complete it in Vega.",
+    "description": "Your upcoming Vega dates.",
     "category": "productivity",
     "main": "VegaDates.qml",
     "defaultConfig": {
         "placementStrategy": "free",
         "widgetScale": 100,
         "widgetOpacity": 100,
+        "useBlur": false,
+        "backgroundOpacity": 0.14,
+        "borderWidth": 1,
+        "borderOpacity": 0.16,
+        "cornerRadius": -1,
         "colorMode": "auto",
         "dim": 0,
         "x": 480,
         "y": 160,
-        "surfaceStyle": "card",
         "maxItems": 5,
+        "showHeader": true,
+        "showOpenButton": true,
+        "showSubjectDot": true,
+        "showDetails": true,
         "fontScale": 100
     },
-    "configKeys": {
-        "surfaceStyle": {
-            "type": "string",
-            "default": "card",
-            "label": "Surface style",
-            "options": [
-                { "label": "Card", "value": "card" },
-                { "label": "Pill", "value": "pill" },
-                { "label": "Outline", "value": "outline" },
-                { "label": "Minimal", "value": "minimal" }
-            ]
-        },
-        "maxItems": { "type": "int", "default": 5, "min": 3, "max": 12, "step": 1, "label": "Dates shown" },
-        "fontScale": { "type": "int", "default": 100, "min": 70, "max": 160, "step": 5, "label": "Font scale" }
-    },
+    "options": [
+        {"key":"maxItems","label":"Dates shown","type":"range","default":5,"min":3,"max":12,"step":1},
+        {"key":"showHeader","label":"Show title","type":"switch","default":true},
+        {"key":"showOpenButton","label":"Show Open Vega button","type":"switch","default":true},
+        {"key":"showSubjectDot","label":"Show subject color","type":"switch","default":true},
+        {"key":"showDetails","label":"Show time and subject","type":"switch","default":true},
+        {"key":"fontScale","page":"look","label":"Text size","type":"range","default":100,"min":70,"max":160,"step":5,"unit":" %","tune":true}
+    ],
     "resizableAxes": { "uniform": "widgetScale" },
-    "defaultSize": { "width": 320, "height": 240 }
+    "defaultSize": { "width": 320, "height": 220 }
 }
