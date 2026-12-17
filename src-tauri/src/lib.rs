@@ -6,6 +6,7 @@ mod cloud_webdav;
 mod convert;
 mod desktop;
 mod files;
+mod fsafe;
 mod images;
 mod module_files;
 mod modules;
@@ -19,7 +20,7 @@ use tauri::{AppHandle, Manager};
 /// Validates the JSON, then writes it atomically so a crash can't corrupt data.
 fn write_data(path: &Path, json: &str) -> Result<(), String> {
     serde_json::from_str::<serde_json::Value>(json).map_err(|e| e.to_string())?;
-    workspace::write_atomic(path, json).map_err(|e| e.to_string())
+    fsafe::write_atomic(path, json).map_err(|e| e.to_string())
 }
 
 pub(crate) fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {

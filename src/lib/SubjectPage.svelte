@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clock } from './clock.svelte';
   import { store, ymd } from './store.svelte';
   import { layoutStore } from './layout.svelte';
   import { nav } from './nav.svelte';
@@ -16,22 +17,10 @@
   let { subjectId }: { subjectId: string } = $props();
 
   const subject = $derived(store.subject(subjectId));
-  const today = ymd(new Date());
+  const today = $derived(clock.today);
 
   const openTasks = $derived(store.tasks.filter((t) => t.subjectId === subjectId && !t.done));
   const events = $derived(store.events.filter((e) => e.subjectId === subjectId));
-
-  // Search and Today can ask for one task or note of this subject: bring its panel to the front.
-  $effect(() => {
-    const r = nav.reveal;
-    if (!r) return;
-    const owner = r.kind === 'task' ? store.tasks.find((t) => t.id === r.id) : r.kind === 'event' ? store.events.find((e) => e.id === r.id) : store.notes.find((n) => n.id === r.id);
-    if (owner?.subjectId !== subjectId) return;
-    const panel: PanelId = r.kind === 'task' ? 'tasks' : r.kind === 'event' ? 'dates' : 'notes';
-    if (layoutStore.isHidden(panel)) layoutStore.toggle(panel);
-    const group = layoutStore.layout.columns.flatMap((c) => c.groups).find((g) => g.panels.includes(panel));
-    if (group) layoutStore.activate(group.id, panel);
-  });
 
   /** The day line is as wide as the column holding Tasks, however that column is currently folded or not. */
   const dayWidth = $derived.by(() => {
@@ -55,7 +44,7 @@
       <span class="dot" style:background={subject.color}></span>
       <h1>{subject.name}</h1>
       <Skyline page={{ subject: subjectId }} />
-      <DayLine {events} color={subject.color} {today} onopen={(id) => (nav.reveal = { kind: 'event', id })} />
+      <DayLine {events} color={subject.color} {today} onopen={(id) => nav.show('date', id)} />
     </header>
 
     <Dock labels={LABELS} {badges}>

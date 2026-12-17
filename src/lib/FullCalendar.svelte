@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { clock } from './clock.svelte';
   import Skyline from './Skyline.svelte';
   import { flushSync, onMount, tick } from 'svelte';
   import { onPinch } from './format/pinch';
   import { store, ymd } from './store.svelte';
   import { formatTime, type SubjectEvent } from './model';
   import { hasModifier, isTyping } from './keys';
-  import { dropAction, type Drag, type DropAction } from './caldrop';
+  import { dialogFor, dropAction, type Drag, type DropAction } from './caldrop';
   import { FLING_MIN_SPEED, Flick, flingStep, landDays, landMonth, slideDays, slideMonth, wheelSlide } from './calmotion';
   import EventEditor from './EventEditor.svelte';
   import CalPreview from './CalPreview.svelte';
@@ -13,8 +14,8 @@
   import Popover, { type Anchor } from './Popover.svelte';
   import { settingsSync } from './settingsSync.svelte';
   import {
-    HOUR_PX, STEP_MIN, addDays, addMonths, endOf, fromMinutes, itemsByDay, layoutColumns, monthStartFor, inkOn, monthAt, parseKey, rangeTitle, snap, toMinutes, weekDays, weeksFrom,
-    type CalItem
+    HOUR_PX, STEP_MIN, addDays, addMonths, endOf, formatSpan, fromMinutes, itemsByDay, layoutColumns, monthStartFor, inkOn, monthAt, parseKey, rangeTitle, snap, toMinutes, weekDays, weeksFrom,
+    slotSpan, type CalItem
   } from './calendar';
 
   /** Month, week and day views of everything dated: dates (timed and all-day), tasks and project steps. */
@@ -23,17 +24,17 @@
   type View = 'month' | 'week' | '3day';
   const VIEWS: [View, string][] = [['month', 'Month'], ['week', 'Week'], ['3day', '3 days']];
   const VIEW_KEY = 'vega.calendar.view';
-  const today = ymd(new Date());
+  const today = $derived(clock.today);
   const asView = (v: unknown): View => (v === 'week' || v === '3day' ? v : 'month');
   let view = $state<View>((() => { try { return asView(localStorage.getItem(VIEW_KEY)); } catch { return 'month'; } })());
-  let cursor = $state(today);
+  let cursor = $state(clock.today);
   /** The month in the middle of the view; days of other months are darker. */
-  let focus = $state(today.slice(0, 7));
+  let focus = $state(clock.today.slice(0, 7));
   const refocus = () => { focus = cursor.slice(0, 7); };
   /** What the body is keyed on. Navigating moves both; panning moves only `cursor`, so dragging does not redraw or rescroll the grid. */
-  let anchor = $state(today);
+  let anchor = $state(clock.today);
   /** The first day of the month grid. Navigating puts the grid on a month; dragging slides it by whole weeks. */
-  let monthStart = $state(monthStartFor(today));
+  let monthStart = $state(monthStartFor(clock.today));
   /** Month view: how far the weeks are slid vertically, and how many extra weeks are drawn each side while that is going on. */
   let panY = 0;
   let extra = $state(0);
@@ -54,7 +55,7 @@
   function easeOut() {
     requestAnimationFrame(() => requestAnimationFrame(() => { settle = true; panX = 0; panY = 0; void tick().then(paint); }));
   }
-  let now = $state(new Date());
+  const now = $derived(clock.now);
   /** Which way the last move went (1 = later), so the grid slides the right way; 0 = just fade. */
   let dir = $state(0);
   let dialog = $state<{ eventId: string; occurrence: string; anchor?: Anchor; proposed?: { date: string; time: string | null; endTime: string | null } } | { date: string; time: string | null; endTime: string | null; anchor?: Anchor } | null>(null);
@@ -268,11 +269,10 @@
 
   /** Carries out what letting go asked for (see `dropAction`): the small window goes where the stretch or day cell is. */
   function apply(a: DropAction) {
-    if (a.kind === 'new') dialog = { date: a.spot.date, time: fromMinutes(a.spot.start), endTime: endOf(a.spot.end), anchor: anchorFor(a.spot.date, a.spot.start, a.spot.end) };
-    else if (a.kind === 'open') dialog = { eventId: a.eventId, occurrence: a.occurrence, anchor: anchorFor(a.spot.date, a.spot.start, a.spot.end) };
-    else if (a.kind === 'ask') dialog = { eventId: a.eventId, occurrence: a.occurrence, anchor: 'cell' in a.at ? cellAnchor(a.at.cell) : anchorFor(a.at.date, a.at.start, a.at.end), proposed: a.proposed };
+    const w = dialogFor(a);
+    if (w) dialog = { ...w.dialog, anchor: 'cell' in w.beside ? cellAnchor(w.beside.cell) : anchorFor(w.beside.date, w.beside.start, w.beside.end) };
     else if (a.kind === 'move') store.moveDate(a.eventId, a.to);
-    else store.setDue(a.taskId, a.stepId, a.date);
+    else if (a.kind === 'due') store.setDue(a.taskId, a.stepId, a.date);
   }
 
   /**
@@ -547,7 +547,8 @@
   /** Whether the day (and, in the time grid, the stretch of it) a new date is being made for is still on screen. */
   function slotShown(d: { date: string; time: string | null; endTime: string | null }): boolean {
     if (!d.time) return true; // (a whole day: the window stays where the day cell was)
-    const a = anchorFor(d.date, toMinutes(d.time), d.endTime ? toMinutes(d.endTime) : toMinutes(d.time) + 60);
+    const { start, end } = slotSpan(d.time, d.endTime);
+    const a = anchorFor(d.date, start, end);
     const clip = scrollEl?.getBoundingClientRect();
     return !!a && !!clip && a.right > clip.left && a.left < clip.right && a.bottom > clip.top && a.top < clip.bottom;
   }
@@ -587,13 +588,12 @@
   /** The stretch being dragged out, which stays drawn while the small window for it is open. */
   const createGhost = $derived(
     drag?.kind === 'create' ? { date: drag.date, a: Math.min(drag.anchor, drag.to), b: Math.max(drag.anchor, drag.to) }
-    : dialog && !('eventId' in dialog) && dialog.anchor && dialog.time ? { date: dialog.date, a: toMinutes(dialog.time), b: dialog.endTime ? toMinutes(dialog.endTime) : toMinutes(dialog.time) + 60 } : null);
+    : dialog && !('eventId' in dialog) && dialog.anchor && dialog.time ? { date: dialog.date, a: slotSpan(dialog.time, dialog.endTime).start, b: slotSpan(dialog.time, dialog.endTime).end } : null);
   const nowMin = $derived(now.getHours() * 60 + now.getMinutes());
   const hours = Array.from({ length: 24 }, (_, h) => h);
 
   onMount(() => {
-    const id = setInterval(() => (now = new Date()), 30_000);
-    return () => { clearInterval(id); clearTimeout(wheelTimer); endDrag(); };
+    return () => { clearTimeout(wheelTimer); endDrag(); };
   });
   $effect(() => {
     view; anchor; // scroll the time grid to the working day (or to now) whenever it appears
@@ -724,7 +724,7 @@
                   title={tip(b.item)} onpointerdown={(e) => blockDown(e, ev, d, b.start, b.end - b.start)}
                   onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), (dialog = { eventId: ev.id, occurrence: d, anchor: rectAnchor(e.currentTarget) }))}>
                   <span class="wk-et">{ev.title}</span>
-                  <span class="wk-etime">{formatTime(fromMinutes(b.start))} – {formatTime(fromMinutes(Math.min(b.end, 24 * 60 - 1)))}</span>
+                  <span class="wk-etime">{formatSpan(b.start, b.end)}</span>
                   {#if ev.description}<span class="wk-edesc">{ev.description}</span>{/if}
                   <!-- svelte-ignore a11y_no_static_element_interactions -->
                   <span class="wk-grip" onpointerdown={(e) => resizeDown(e, ev, d, b.start, b.end)}></span>
@@ -732,7 +732,7 @@
               {/each}
               {#if createGhost && createGhost.date === d}
                 <div class="wk-ev ghost" style:top="{(createGhost.a / 60) * HOUR_PX}px" style:height="{Math.max(((createGhost.b - createGhost.a) / 60) * HOUR_PX, 14)}px" style:left="2px" style:right="2px">
-                  <span class="wk-etime">{formatTime(fromMinutes(createGhost.a))} – {formatTime(fromMinutes(Math.min(createGhost.b, 24 * 60 - 1)))}</span>
+                  <span class="wk-etime">{formatSpan(createGhost.a, createGhost.b)}</span>
                 </div>
               {/if}
               {#if d === today}<div class="wk-now" style:top="{(nowMin / 60) * HOUR_PX}px"></div>{/if}

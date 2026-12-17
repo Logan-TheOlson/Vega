@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { inkOn, monthAt, nearestMonthStart, rangeTitle, addDays, addMonths, eventSpan, fromMinutes, itemsByDay, layoutColumns, monthOf, monthStartFor, snap, startOfWeek, toMinutes, weekDays, weeksFrom } from './calendar';
-import type { SubjectEvent, Task } from './model';
+import { inkOn, monthAt, nearestMonthStart, rangeTitle, addDays, addMonths, eventSpan, formatSpan, slotSpan, fromMinutes, itemsByDay, layoutColumns, monthOf, monthStartFor, snap, startOfWeek, toMinutes, weekDays, weeksFrom } from './calendar';
+import { formatTime, type SubjectEvent, type Task } from './model';
 
 const ev = (o: Partial<SubjectEvent>): SubjectEvent => ({ id: 'e', subjectId: 's', title: 'E', date: '2026-12-07', time: null, repeat: null, ...o });
 const task = (o: Partial<Task>): Task => ({ id: 't', title: 'T', due: null, done: false, created: 0, subjectId: null, description: '', repeat: null, ...o });
@@ -127,5 +127,16 @@ describe('nearestMonthStart', () => {
   });
   it('agrees with the month in focus', () => {
     for (const w of [-4.5, -1, 0, 0.4, 2, 3.2, 6]) expect(monthStartFor(monthAt(dec, w))).toBe(nearestMonthStart(dec, w));
+  });
+});
+
+describe('formatSpan and slotSpan', () => {
+  it('writes a stretch of a day, with midnight read as the last minute', () => {
+    expect(formatSpan(9 * 60, 10 * 60 + 30)).toBe(`${formatTime('09:00')} – ${formatTime('10:30')}`);
+    expect(formatSpan(23 * 60, 24 * 60)).toBe(`${formatTime('23:00')} – ${formatTime('23:59')}`);
+  });
+  it('a new date with no end covers an hour', () => {
+    expect(slotSpan('09:30', null)).toEqual({ start: 570, end: 630 });
+    expect(slotSpan('09:30', '11:00')).toEqual({ start: 570, end: 660 });
   });
 });

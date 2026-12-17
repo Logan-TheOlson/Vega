@@ -8,7 +8,6 @@
 //! workspace's `Deleted by sync` folder), and when both sides changed, the drive's version is kept beside the local one.
 
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use std::{collections::{BTreeSet, HashMap}, fs, future::Future, io, path::Path};
 
 /// Files above this are left out (they are held in memory while transferring) and reported instead.
@@ -70,7 +69,7 @@ pub struct Manifest {
 pub fn load_manifest(path: &Path) -> Manifest { fs::read_to_string(path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default() }
 
 pub fn save_manifest(path: &Path, m: &Manifest) -> Result<(), String> {
-    crate::workspace::write_atomic(path, &serde_json::to_string(m).map_err(|e| e.to_string())?).map_err(|e| format!("Could not save the sync record: {e}"))
+    crate::fsafe::write_atomic(path, &serde_json::to_string(m).map_err(|e| e.to_string())?).map_err(|e| format!("Could not save the sync record: {e}"))
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -105,9 +104,10 @@ fn mtime_of(meta: &fs::Metadata) -> u64 {
     meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as u64)
 }
 
-pub fn hash_bytes(b: &[u8]) -> String { format!("{:x}", Sha256::digest(b)) }
+pub fn hash_bytes(b: &[u8]) -> String { crate::fsafe::sha256_hex(b) }
 
-/// A path that stays inside the workspace. The drive's names are not trusted.
+/// A path that stays inside the workspace. The drive's names are not trusted. Deliberately allows dot-folders (unlike
+/// `workspace::valid_rel`): the synced workspace may hold hidden entries such as each subject's `.images`.
 pub fn safe_path(p: &str) -> bool {
     !p.is_empty() && !p.contains('\\') && p.split('/').all(|c| !c.is_empty() && c != "." && c != ".." && !c.contains('\0'))
 }
@@ -216,11 +216,7 @@ async fn folder_id<D: Drive>(d: &D, m: &mut Manifest, dir: &str) -> Result<Strin
 
 /// Writes a file whole or not at all, and says what its time is now.
 fn write_bytes(path: &Path, bytes: &[u8]) -> io::Result<u64> {
-    if let Some(parent) = path.parent() { fs::create_dir_all(parent)?; }
-    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let tmp = path.with_file_name(format!(".{name}.{}.sync.tmp", std::process::id()));
-    fs::write(&tmp, bytes)?;
-    fs::rename(&tmp, path).inspect_err(|_| { let _ = fs::remove_file(&tmp); })?;
+    crate::fsafe::write_atomic(path, bytes)?;
     Ok(mtime_of(&fs::metadata(path)?))
 }
 

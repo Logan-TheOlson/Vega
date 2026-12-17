@@ -1,6 +1,6 @@
 <script lang="ts">
   import { store } from './store.svelte';
-  import { HOUR_PX, addDays, inkOn, itemsByDay, layoutColumns, fromMinutes, monthStartFor, parseKey, weekDays, weeksFrom, type CalItem } from './calendar';
+  import { HOUR_PX, addDays, inkOn, itemsByDay, layoutColumns, formatSpan, fromMinutes, monthStartFor, parseKey, weekDays, weeksFrom, type CalItem } from './calendar';
   import { formatTime } from './model';
 
   /** A look-alike of another calendar view, drawn while a pinch is deciding between them. It cannot be clicked. */
@@ -93,7 +93,7 @@
               {#each blocks(d) as b (b.i.key)}
                 <div class="wk-ev" class:short={b.i.span!.end - b.i.span!.start <= 30} style:--c={colorOf(b.i)} style:top="{(b.i.span!.start / 60) * HOUR_PX}px" style:height="{Math.max(((b.i.span!.end - b.i.span!.start) / 60) * HOUR_PX - 2, 16)}px"
                   style:left="calc({(b.col / b.cols) * 100}% + 2px)" style:width="calc({100 / b.cols}% - 4px)"><span class="wk-et">{b.i.event.title}</span>
-                  <span class="wk-etime">{formatTime(fromMinutes(b.i.span!.start))} – {formatTime(fromMinutes(Math.min(b.i.span!.end, 24 * 60 - 1)))}</span>
+                  <span class="wk-etime">{formatSpan(b.i.span!.start, b.i.span!.end)}</span>
                   {#if b.i.event.description}<span class="wk-edesc">{b.i.event.description}</span>{/if}
                 </div>
               {/each}

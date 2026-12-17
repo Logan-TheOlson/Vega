@@ -3,13 +3,14 @@ import { folderContents, moveFolder, moveNote, type Target } from './folders';
 import { ask, open, save } from '@tauri-apps/plugin-dialog';
 import { moveBefore } from './reorder';
 import { spreadSteps } from './project';
-import { applyScope, type Draft, type Scope } from './eventedit';
+import { applyScope, endAfterStart, type Draft, type Scope } from './eventedit';
 import { uniqueAttachmentNames } from './workspace';
 import type { IcsEvent, IcsTask } from './ics';
 import { settingsSync } from './settingsSync.svelte';
 import { history, take } from './undo.svelte';
 import { picturesInUse } from './images';
 import { Pictures } from './pictures';
+import { clock } from './clock.svelte';
 import { Workspace } from './workspace.svelte';
 import { CURRENT_VERSION, SUBJECT_COLORS, firstOccurrence, formatDue, nextOccurrence, parseData, ymd, type Attachment, type Data, type Folder, type Note, type Repeat, type Step, type Subject, type SubjectEvent, type Task } from './model';
 
@@ -162,7 +163,7 @@ class Store {
     try {
       await this.workspace.flush();
       await settingsSync.flush();
-      const path = await save({ title: 'Save a zip of the workspace', defaultPath: `vega-workspace-${ymd(new Date())}.zip`, filters: [{ name: 'Zip file', extensions: ['zip'] }] });
+      const path = await save({ title: 'Save a zip of the workspace', defaultPath: `vega-workspace-${clock.today}.zip`, filters: [{ name: 'Zip file', extensions: ['zip'] }] });
       if (!path) return;
       await this.workspace.serial(() => invoke('backup_workspace', { path }));
       history.notify('Workspace saved as a zip');
@@ -291,7 +292,7 @@ class Store {
   // ---- Dates / events ----
 
   addEvent(subjectId: string, title: string, date: string, time: string | null = null, repeat: Repeat | null = null, endTime: string | null = null, description = '', color: string | null = null): string {
-    const e: SubjectEvent = { id: uid(), subjectId, title, date, time, ...(time && endTime && endTime > time && { endTime }), ...(description.trim() && { description }), ...(color && { color }), repeat: repeat ? { ...repeat } : null };
+    const e: SubjectEvent = { id: uid(), subjectId, title, date, time, ...(endAfterStart(time, endTime) && { endTime: endTime! }), ...(description.trim() && { description }), ...(color && { color }), repeat: repeat ? { ...repeat } : null };
     this.events.push(e);
     this.save();
     return e.id;
@@ -315,8 +316,23 @@ class Store {
       this.save();
     });
   }
-  /** Call after editing an event's fields in place. */
-  touchEvent() { this.save(); }
+  /**
+   * Changes fields of a date. A date needs a day; its end must come after its start (clearing the start drops the end);
+   * a blank description or color is taken away, and a blank title becomes "Untitled".
+   */
+  updateDate(id: string, patch: { title?: string; date?: string; time?: string | null; endTime?: string | null; repeat?: Repeat | null; description?: string; color?: string | null }) {
+    const e = this.events.find((x) => x.id === id);
+    if (!e) return;
+    if (patch.title !== undefined) e.title = patch.title;
+    if (patch.date) e.date = patch.date;
+    if (patch.time !== undefined) e.time = patch.time;
+    if (patch.repeat !== undefined) e.repeat = patch.repeat;
+    if (patch.description !== undefined) { if (patch.description.trim()) e.description = patch.description; else delete e.description; }
+    if (patch.color !== undefined) { if (patch.color) e.color = patch.color; else delete e.color; }
+    const end = endAfterStart(e.time, patch.endTime === undefined ? e.endTime : patch.endTime);
+    if (end) e.endTime = end; else delete e.endTime;
+    this.save();
+  }
   /** Moves a one-off date to another day and/or time, or changes its end (null takes the end away). Undo puts it back. */
   moveDate(id: string, to: { date?: string; time?: string | null; endTime?: string | null }) {
     const ev = this.events.find((e) => e.id === id);
@@ -329,7 +345,8 @@ class Store {
       if (v.endTime) cur.endTime = v.endTime; else delete cur.endTime;
       this.save();
     };
-    put({ ...old, ...to, endTime: to.endTime === undefined ? old.endTime : to.endTime });
+    const next = { ...old, ...to };
+    put({ ...next, endTime: endAfterStart(next.time, to.endTime === undefined ? old.endTime : to.endTime) ?? undefined });
     history.record(() => put(old));
   }
   removeEvent(id: string) {
@@ -439,7 +456,7 @@ class Store {
   addTask(title: string, due: string | null, subjectId: string | null = null, description = '', repeat: Repeat | null = null, steps?: Step[], dueTime: string | null = null): string {
     // A repeating task needs a due date to repeat from.
     if (steps) repeat = null; // a project is done once, in steps
-    const first = due ?? (repeat ? firstOccurrence(repeat, ymd(new Date())) : null);
+    const first = due ?? (repeat ? firstOccurrence(repeat, clock.today) : null);
     const id = uid();
     this.tasks.unshift({ id, title, due: first, done: false, created: Date.now(), subjectId, description, repeat: repeat ? { ...repeat } : null, ...(due && dueTime && { dueTime }), ...(steps && { steps: steps.map((x) => ({ ...x })) }) });
     this.save();
@@ -484,14 +501,29 @@ class Store {
   }
   /** Spreads dates over the steps that have none (or had one spread for them), from today to the deadline; dates set by hand stay. Call after steps or the deadline change. */
   respread(t: Task) {
-    if (t.steps && t.due) spreadSteps(t.steps, ymd(new Date()), t.due);
+    if (t.steps && t.due) spreadSteps(t.steps, clock.today, t.due);
   }
   /** Turns a task into a project (no steps yet), or a project back into a plain task. */
   setProject(t: Task, on: boolean) {
     if (on) { t.steps ??= []; t.repeat = null; } else delete t.steps;
     this.save();
   }
-  /** Call after editing a task's fields in place. */
+  /**
+   * Changes fields of a task. Taking away its due day takes away its time and spreads a project's steps again;
+   * a repeat with no due day starts from its first occurrence on or after today.
+   */
+  updateTask(id: string, patch: { title?: string; subjectId?: string | null; description?: string; due?: string | null; dueTime?: string | null; repeat?: Repeat | null }) {
+    const t = this.tasks.find((x) => x.id === id);
+    if (!t) return;
+    if (patch.title !== undefined) t.title = patch.title;
+    if (patch.subjectId !== undefined) t.subjectId = patch.subjectId;
+    if (patch.description !== undefined) t.description = patch.description;
+    if (patch.repeat !== undefined) { t.repeat = patch.repeat; if (t.repeat && !t.due && patch.due === undefined) t.due = firstOccurrence(t.repeat, clock.today); }
+    if (patch.due !== undefined) { t.due = patch.due; if (!patch.due) delete t.dueTime; this.respread(t); }
+    if (patch.dueTime !== undefined && t.due) { if (patch.dueTime) t.dueTime = patch.dueTime; else delete t.dueTime; }
+    this.save();
+  }
+  /** Call after editing a project's steps in place (adding, ticking and removing have their own methods). */
   touchTask() { this.save(); }
   /**
    * Gives a task, or one of a project's steps, another due day. A project's steps are spread again over its new
@@ -556,7 +588,7 @@ class Store {
   }
   #spawnNext(t: Task): string | undefined {
     if (t.nextId && this.tasks.some((x) => x.id === t.nextId && !x.done)) return; // already scheduled
-    const due = nextOccurrence(t.repeat!, t.due, ymd(new Date()));
+    const due = nextOccurrence(t.repeat!, t.due, clock.today);
     if (t.repeat!.until && due > t.repeat!.until) {
       // The series has reached its end date: this was the last occurrence.
       return `That was the last one: the repeat ends ${formatDue(t.repeat!.until)}`;

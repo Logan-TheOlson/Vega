@@ -6,9 +6,10 @@ use std::{fs, io, path::{Component, Path, PathBuf}};
 use serde_json::{json, Value};
 use tauri::{AppHandle, State};
 
-use crate::{data_dir, modules::Modules, workspace::write_atomic};
+use crate::{data_dir, fsafe::write_atomic, modules::Modules};
 
-/// A relative path with plain names only (no `..`, no root).
+/// A relative path with plain names only (no `..`, no root). Checks path components, not text like
+/// `workspace::valid_rel`; hidden names are allowed here since module files are the module's own.
 fn clean(rel: &str) -> Result<PathBuf, String> {
     let p = Path::new(rel);
     if p.components().any(|c| !matches!(c, Component::Normal(_))) { return Err("That path is not allowed.".into()); }

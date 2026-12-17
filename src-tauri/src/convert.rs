@@ -5,11 +5,11 @@
 use std::{fs, io, path::{Path, PathBuf}, process::{Command, Stdio}, thread, time::{Duration, Instant}};
 use tauri::ipc::Response;
 
+use crate::fsafe::bad;
+
 const MAX_SOURCE: u64 = 300 * 1024 * 1024;
 const TIMEOUT: Duration = Duration::from_secs(240);
 const SLIDES: &[&str] = &["pptx", "ppt", "pps", "ppsx", "odp"];
-
-fn bad(msg: impl Into<String>) -> io::Error { io::Error::new(io::ErrorKind::InvalidInput, msg.into()) }
 
 fn extension(path: &Path) -> String { path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default() }
 

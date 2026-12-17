@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { clock } from './clock.svelte';
+  import { taskView, NONE, type Group, type GroupBy, type Show, type SortBy } from './taskview';
   import { MISC_ID, store, ymd, type Task } from './store.svelte';
   import TaskEditor from './TaskEditor.svelte';
   import { formatDue, formatTime, repeatLabel } from './model';
@@ -28,10 +30,7 @@
   const openTask = (id: string) => { draft = null; openId = id; };
   const startNew = () => { openId = null; draft = { subjectId: subject?.id ?? MISC_ID, due: filterDate }; };
 
-  type Show = 'active' | 'all' | 'done';
-  type SortBy = 'subject' | 'due' | 'added' | 'name';
   const SHOW: [Show, string][] = [['active', 'Active'], ['all', 'All'], ['done', 'Done']];
-  type GroupBy = 'none' | 'subject' | 'due';
   const GROUP: [GroupBy, string][] = [['none', 'None'], ['subject', 'Subject'], ['due', 'Due date']];
   const SORT: [SortBy, string][] = [['subject', 'Subject'], ['due', 'Due date'], ['added', 'Date added'], ['name', 'Name']];
 
@@ -63,96 +62,29 @@
     try { localStorage.setItem('vega.collapsed', v); } catch {}
   });
 
-  const today = ymd(new Date());
+  const today = $derived(clock.today);
 
   // Search and Today can ask for one of this subject's tasks to be shown open.
   $effect(() => {
-    const r = nav.reveal;
-    if (r?.kind !== 'task' || !subjectId || filterDate || store.tasks.find((t) => t.id === r.id)?.subjectId !== subjectId) return;
-    nav.reveal = null;
-    openTask(r.id);
-    tick().then(() => document.querySelector(`li.task[data-id="${r.id}"]`)?.scrollIntoView({ block: 'center' }));
+    if (filterDate) return;
+    const id = nav.take('task', subjectId);
+    if (!id) return;
+    openTask(id);
+    tick().then(() => document.querySelector(`li.task[data-id="${id}"]`)?.scrollIntoView({ block: 'center' }));
   });
   const subject = $derived(store.subject(subjectId));
+  const view = $derived(taskView(store.tasks, store.subjects, { show, sort: sortBy, desc, group: groupBy, subjectId: subject?.id ?? null, subjectFilter: subjFilter, date: filterDate, query: q, keepOpen: openId, today }));
+  const visible = $derived(view.tasks);
+  const groups = $derived(view.groups);
   // A saved subject filter may point at a subject that was deleted.
   const activeSubjFilter = $derived(subjFilter === '__none' || store.subject(subjFilter) ? subjFilter : '');
   const doneCount = $derived(store.tasks.filter((t) => t.done).length);
   // Sorting by subject means nothing inside a single subject, so that view falls back to due date.
-  const effSort = $derived<SortBy>(subject && sortBy === 'subject' ? 'due' : sortBy);
+  const effSort = $derived(view.sort);
   const defaultSort = $derived<SortBy>(subject ? 'due' : 'subject');
   // Grouping by subject means nothing inside a single subject.
-  const effGroup = $derived<GroupBy>(subject && groupBy === 'subject' ? 'none' : groupBy);
+  const effGroup = $derived(view.group);
   const changed = $derived(show !== 'active' || effSort !== defaultSort || desc || effGroup !== 'none' || (!subject && activeSubjFilter !== ''));
-
-  function cmp(a: Task, b: Task): number {
-    // Completed tasks always sink to the bottom; tasks without a due date go last when sorting by date.
-    const base = Number(a.done) - Number(b.done);
-    if (base) return base;
-    let r = 0;
-    if (effSort === 'subject') {
-      // Subjects in sidebar order, unassigned tasks last; within a subject, soonest due date first.
-      const rank = (t: Task) => { const i = store.subjects.findIndex((x) => x.id === t.subjectId); return i < 0 ? store.subjects.length : i; };
-      const d = rank(a) - rank(b);
-      if (d) return desc ? -d : d;
-      if (!a.due && !b.due) return b.created - a.created;
-      if (!a.due) return 1;
-      if (!b.due) return -1;
-      return a.due.localeCompare(b.due) || b.created - a.created;
-    }
-    if (effSort === 'due') {
-      if (!a.due && !b.due) r = b.created - a.created;
-      else if (!a.due) return 1;
-      else if (!b.due) return -1;
-      else r = a.due.localeCompare(b.due) || b.created - a.created;
-    } else if (effSort === 'added') r = b.created - a.created;
-    else r = a.title.localeCompare(b.title, undefined, { sensitivity: 'base', numeric: true });
-    return desc ? -r : r;
-  }
-
-  const visible = $derived(
-    store.tasks
-      // The task being edited stays visible even if an edit (e.g. completing it) would filter it out.
-      .filter(
-        (t) =>
-          t.id === openId ||
-          ((show === 'all' ? true : show === 'done' ? t.done : !t.done) &&
-            (!subject || t.subjectId === subject.id) &&
-            (subject || !activeSubjFilter || (activeSubjFilter === '__none' ? !t.subjectId : t.subjectId === activeSubjFilter)) &&
-            (!filterDate || t.due === filterDate || !!t.steps?.some((x) => !x.done && x.due === filterDate)) &&
-            (!q || `${t.title}\n${t.description}`.toLowerCase().includes(q)))
-      )
-      .toSorted(cmp)
-  );
-
-  type Group = { key: string; label: string; color?: string; overdue: boolean; tasks: Task[] };
-  const NONE = '__none';
-  const groups = $derived.by<Group[] | null>(() => {
-    if (effGroup === 'none') return null;
-    const map = new Map<string, Group>();
-    for (const t of visible) {
-      const sub = effGroup === 'subject' ? store.subject(t.subjectId) : undefined;
-      const key = effGroup === 'subject' ? (sub?.id ?? NONE) : (t.due ?? NONE);
-      let g = map.get(key);
-      if (!g) {
-        g = {
-          key,
-          label: effGroup === 'subject' ? (sub?.name ?? 'No subject') : t.due ? formatDue(t.due) : 'No due date',
-          color: sub?.color,
-          overdue: false,
-          tasks: []
-        };
-        map.set(key, g);
-      }
-      g.tasks.push(t);
-    }
-    const all = [...map.values()];
-    for (const g of all) g.overdue = effGroup === 'due' && g.key !== NONE && g.key < today && g.tasks.some((t) => !t.done);
-    // Groups follow the sidebar order (subjects) or the calendar (dates); "none" always goes last.
-    const idx = (g: Group) => store.subjects.findIndex((x) => x.id === g.key);
-    const rest = all.filter((g) => g.key !== NONE).sort(effGroup === 'subject' ? (a, b) => idx(a) - idx(b) : (a, b) => a.key.localeCompare(b.key));
-    if (desc) rest.reverse();
-    return [...rest, ...all.filter((g) => g.key === NONE)];
-  });
 
   const groupKey = (g: Group) => `${effGroup}:${g.key}`;
   // A group holding the task you're editing never folds away under you.

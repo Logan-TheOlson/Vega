@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clock } from './clock.svelte';
   import { store } from './store.svelte';
   import DatePicker from './DatePicker.svelte';
   import StepTimeline from './StepTimeline.svelte';
@@ -64,26 +65,23 @@
     else { nSteps = nSteps?.filter((x) => x.id !== st.id); spreadDraft(); }
   }
   /** Steps of a task not added yet get dates the same way (see store.respread). */
-  const spreadDraft = () => { if (nSteps) spreadSteps(nSteps, ymd(new Date()), nDue); };
+  const spreadDraft = () => { if (nSteps) spreadSteps(nSteps, clock.today, nDue); };
   const touchStep = () => task && store.touchTask();
   const dueDate = $derived(task ? task.due : nDue);
-  const canSpread = $derived(!!dueDate && dueDate >= ymd(new Date()) && !!steps?.some((s) => !s.done));
+  const canSpread = $derived(!!dueDate && dueDate >= clock.today && !!steps?.some((s) => !s.done));
   /** Gives the steps still to do dates, evenly from today to the deadline (each date can still be changed). */
-  function spread() { if (steps && spreadSteps(steps, ymd(new Date()), dueDate, true)) touchStep(); }
+  function spread() { if (steps && spreadSteps(steps, clock.today, dueDate, true)) touchStep(); }
 
   /** A marker dragged on the timeline is a date set by hand, like one picked in the date field. */
-  function moveStep(st: Step, day: string) { st.due = day; delete st.auto; touchStep(); }
-  const showTimeline = $derived(!!dueDate && dueDate >= ymd(new Date()) && !!steps?.length);
+  function moveStep(st: Step, day: string) { if (task) store.setDue(task.id, st.id, day); else { st.due = day; delete st.auto; } }
+  const showTimeline = $derived(!!dueDate && dueDate >= clock.today && !!steps?.length);
 
   function setRepeat(next: Repeat | null) {
     // A repeating task needs a due date to repeat from.
-    if (task) {
-      task.repeat = next;
-      if (next && !task.due) task.due = firstOccurrence(next, ymd(new Date()));
-      store.touchTask();
-    } else {
+    if (task) store.updateTask(task.id, { repeat: next });
+    else {
       nRepeat = next;
-      if (next && !nDue) nDue = firstOccurrence(next, ymd(new Date()));
+      if (next && !nDue) nDue = firstOccurrence(next, clock.today);
     }
   }
 
@@ -123,16 +121,16 @@
           <input type="checkbox" checked={task.done} onchange={() => store.toggleTask(task)}
             aria-label={task.done ? 'Mark incomplete' : 'Mark complete'} />
           <!-- svelte-ignore a11y_autofocus -->
-          <input class="m-title" class:done={task.done} autofocus aria-label="Title" bind:value={task.title} oninput={() => store.touchTask()}
+          <input class="m-title" class:done={task.done} autofocus aria-label="Title" value={task.title} oninput={(e) => store.updateTask(task.id, { title: e.currentTarget.value })}
             onkeydown={(e) => e.key === 'Enter' && onclose()}
-            onblur={() => { if (!task.title.trim()) { task.title = 'Untitled task'; store.touchTask(); } }} />
+            onblur={() => { if (!task.title.trim()) store.updateTask(task.id, { title: 'Untitled task' }); }} />
         {:else}
           <!-- svelte-ignore a11y_autofocus -->
           <input class="m-title" autofocus placeholder="Task name" aria-label="Title" bind:value={nTitle}
             onkeydown={(e) => e.key === 'Enter' && add()} />
         {/if}
         <Select variant="pill" align="right" label="Subject" value={subjectId} options={subjectOptions}
-          onchange={(v) => { if (task) { task.subjectId = v; store.touchTask(); } else nSubject = v; }} />
+          onchange={(v) => { if (task) store.updateTask(task.id, { subjectId: v }); else nSubject = v; }} />
         <button class="x" onclick={onclose} aria-label="Close">✕</button>
       </div>
 
@@ -146,8 +144,8 @@
 
       <div class="m-chips">
         {#if task}
-          <DatePicker value={task.due} onchange={(v) => { task.due = v; if (!v) delete task.dueTime; store.respread(task); store.touchTask(); }} />
-          {#if task.due}{@render timeField(task.dueTime ?? null, (t) => { if (t) task.dueTime = t; else delete task.dueTime; store.touchTask(); })}{/if}
+          <DatePicker value={task.due} onchange={(v) => store.updateTask(task.id, { due: v })} />
+          {#if task.due}{@render timeField(task.dueTime ?? null, (t) => store.updateTask(task.id, { dueTime: t }))}{/if}
         {:else}
           <DatePicker value={nDue} onchange={(v) => { nDue = v; if (!v) nTime = null; spreadDraft(); }} />
           {#if nDue}{@render timeField(nTime, (t) => (nTime = t))}{/if}
@@ -162,7 +160,7 @@
 
       {#if task}
         <textarea class="m-desc" rows="2" placeholder="Add a description"  aria-label="Description"
-          bind:value={task.description} oninput={() => store.touchTask()}></textarea>
+          value={task.description} oninput={(e) => store.updateTask(task.id, { description: e.currentTarget.value })}></textarea>
       {:else}
         <textarea class="m-desc" rows="2" placeholder="Add a description"  aria-label="Description" bind:value={nDesc}></textarea>
       {/if}
@@ -176,7 +174,7 @@
             <button type="button" class="link" onclick={stopProject} onblur={() => (confirmStop = false)}>{confirmStop ? 'Click again to remove all steps' : 'Remove steps'}</button>
           </div>
           {#if prog.total}<div class="pbar" role="progressbar" aria-valuenow={prog.pct} aria-valuemin="0" aria-valuemax="100"><span style:width="{prog.pct}%"></span></div>{/if}
-          {#if showTimeline && steps && dueDate}<StepTimeline {steps} from={ymd(new Date())} due={dueDate} onmove={moveStep} />{:else if steps.length && !dueDate}<span class="muted tl-hint">Set a due date to arrange the steps on a timeline.</span>{/if}
+          {#if showTimeline && steps && dueDate}<StepTimeline {steps} from={clock.today} due={dueDate} onmove={moveStep} />{:else if steps.length && !dueDate}<span class="muted tl-hint">Set a due date to arrange the steps on a timeline.</span>{/if}
           <ul class="steplist">
             {#each steps as st (st.id)}
               <li class="step" class:done={st.done}>

@@ -63,11 +63,10 @@
   }
   // Search and Today can ask for one of this subject's notes to be opened.
   $effect(() => {
-    const r = nav.reveal;
-    if (r?.kind !== 'note' || !subjectId || store.notes.find((n) => n.id === r.id)?.subjectId !== subjectId) return;
-    nav.reveal = null;
+    const id = nav.take('note', subjectId);
+    if (!id) return;
     setListOpen(true);
-    activeId = r.id;
+    activeId = id;
   });
   /** Deleting takes two clicks: the first arms the button for a few seconds, the second deletes. */
   let armed = $state(false);

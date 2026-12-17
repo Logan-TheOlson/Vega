@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { clock } from './clock.svelte';
+  import { openProjects } from './taskview';
   import { store, ymd, MISC_ID, type Task } from './store.svelte';
   import { formatDue, formatTime, type SubjectEvent } from './model';
   import { ago, dayChip, dayItems, recentNotes, todayView, weekStrip } from './today';
@@ -13,13 +15,13 @@
   /** One page for what needs attention now: overdue tasks, today's tasks and dates, and the coming week. */
   let { onopen, onnote, oncalendar }: { onopen: (subjectId: string | null, taskId?: string) => void; onnote: (id: string) => void; oncalendar: () => void } = $props();
 
-  const today = ymd(new Date());
+  const today = $derived(clock.today);
   const completion = new Completion('.today', () => false, () => {}); // ticking a task off: struck through, then the row slides away
   const view = $derived(todayView(store.tasks, store.events, today));
   const heading = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
   const allDay = $derived(view.today.events.filter((e) => !e.time));
   const week = $derived(weekStrip(view, today));
-  const projects = $derived(store.tasks.filter((t) => !t.done && isProject(t) && t.steps!.length && t.steps!.some((x) => !x.done)).sort((a, b) => (a.due ?? '9').localeCompare(b.due ?? '9')).slice(0, 3));
+  const projects = $derived(openProjects(store.tasks, 3));
   const recent = $derived(recentNotes(store.notes, 3));
   let addTo = $state(MISC_ID);
   const addOptions = $derived(store.subjects.map((s) => ({ value: s.id, label: s.name, color: s.color })));

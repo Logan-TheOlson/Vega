@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clock } from './clock.svelte';
   import { ymd } from './model';
   import { inside } from './keys';
 
@@ -11,7 +12,7 @@
   } = $props();
 
   const parse = (v: string) => { const [y, m, d] = v.split('-').map(Number); return new Date(y, m - 1, d); };
-  const today = ymd(new Date());
+  const today = $derived(clock.today);
 
   let open = $state(false);
   let cursor = $state(startOfMonth(new Date())); // re-centered on the value each time the picker opens

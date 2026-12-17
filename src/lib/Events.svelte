@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clock } from './clock.svelte';
   import { store, ymd } from './store.svelte';
   import EventEditor from './EventEditor.svelte';
   import { formatDue, formatTime, nextEventDate, repeatLabel, type SubjectEvent } from './model';
@@ -7,7 +8,7 @@
 
   let openId = $state<string | null>(null);
   let creating = $state(false);
-  const today = ymd(new Date());
+  const today = $derived(clock.today);
 
   const mine = $derived(store.events.filter((e) => e.subjectId === subjectId));
   // Dates that still have an occurrence coming up, soonest first; finished ones go underneath.

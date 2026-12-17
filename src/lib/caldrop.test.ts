@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dropAction, type Drag } from './caldrop';
+import { dialogFor, dropAction, type Drag } from './caldrop';
 import type { CalItem } from './calendar';
 import type { SubjectEvent, Step, Task } from './model';
 
@@ -105,5 +105,24 @@ describe('panning', () => {
   it('is not a drop: the view keeps going on its own', () => {
     expect(dropAction({ kind: 'pan', x0: 0, y0: 0, top0: 0, cursor0: '2026-12-10', colW: 100, moved: true })).toBeNull();
     expect(dropAction({ kind: 'mpan', x0: 0, y0: 0, start0: '2026-11-29', rowH: 100, moved: true })).toBeNull();
+  });
+});
+
+describe('dialogFor', () => {
+  it('a new date opens a window with the stretch dragged out, beside that stretch', () => {
+    const a = dropAction(create(9 * 60, 11 * 60))!;
+    expect(dialogFor(a)).toEqual({ dialog: { date: '2026-12-10', time: '09:00', endTime: '11:00' }, beside: { date: '2026-12-10', start: 540, end: 660 } });
+  });
+  it('a click opens the date itself; a repeating date moved asks, beside its day cell when it was dragged there', () => {
+    const open = dropAction(move({ moved: false }))!;
+    expect(dialogFor(open)?.dialog).toEqual({ eventId: 'e', occurrence: '2026-12-10' });
+    const ask = dropAction({ kind: 'chip', item: { kind: 'event', date: '2026-12-10', event: ev({ repeat: weekly }) } as CalItem, x: 0, y: 0, x0: 0, y0: 0, moved: true, over: '2026-12-12' })!;
+    const w = dialogFor(ask)!;
+    expect(w.beside).toEqual({ cell: '2026-12-12' });
+    expect(w.dialog).toMatchObject({ eventId: 'e', proposed: { date: '2026-12-12' } });
+  });
+  it('a move or a due day is not a window', () => {
+    expect(dialogFor({ kind: 'move', eventId: 'e', to: { date: '2026-12-12' } })).toBeNull();
+    expect(dialogFor({ kind: 'due', taskId: 't', stepId: null, date: '2026-12-12' })).toBeNull();
   });
 });

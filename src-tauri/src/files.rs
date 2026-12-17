@@ -11,7 +11,7 @@ use crate::workspace::{valid_name, workspace_dir};
 
 const MAX_BYTES: u64 = 512 * 1024 * 1024;
 
-/// Ids come from the app (UUIDs); they name folders inside a backup, so anything else is refused.
+/// Ids come from the app (UUIDs; any case, unlike `modules::valid_id`); they name folders inside a backup, so anything else is refused.
 fn valid_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
 }

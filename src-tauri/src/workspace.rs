@@ -3,8 +3,10 @@
 //! the workspace and are checked so nothing can reach outside it.
 
 use serde::{Deserialize, Serialize};
-use std::{fs, io, path::{Path, PathBuf}, sync::{Mutex, atomic::{AtomicU64, Ordering}}};
+use std::{fs, io, path::{Path, PathBuf}, sync::Mutex};
 use tauri::AppHandle;
+
+use crate::fsafe::{bad, write_atomic};
 
 const MAX_TEXT: u64 = 64 * 1024 * 1024;
 
@@ -14,9 +16,9 @@ pub struct Entry { pub path: String, pub content: String }
 #[derive(Deserialize)]
 pub struct Change { pub path: String, pub content: Option<String> }
 
-fn bad(msg: &str) -> io::Error { io::Error::new(io::ErrorKind::InvalidInput, msg.to_string()) }
-
-/// A relative path made of plain, visible names. A trailing "/" marks an empty folder.
+/// A relative path made of plain, visible names. A trailing "/" marks an empty folder. Dot-names are refused (the app
+/// keeps its own hidden entries in the workspace); `sync::safe_path` is looser and allows them, and
+/// `module_files::clean` checks path components instead of text.
 pub(crate) fn valid_rel(path: &str) -> bool {
     let p = path.strip_suffix('/').unwrap_or(path);
     !p.is_empty() && p.len() <= 1000 && !path.contains('\\') && !path.contains('\0')
@@ -60,17 +62,6 @@ fn walk(dir: &Path, rel: &str, out: &mut Vec<Entry>) -> io::Result<()> {
     }
     if !any && !rel.is_empty() { out.push(Entry { path: format!("{rel}/"), content: String::new() }); }
     Ok(())
-}
-
-/// Writes a file whole or not at all: to a hidden temp file beside it (one name per write, so overlapping writes
-/// cannot trample each other), then renamed into place.
-pub(crate) fn write_atomic(path: &Path, content: &str) -> io::Result<()> {
-    static COUNT: AtomicU64 = AtomicU64::new(0);
-    if let Some(parent) = path.parent() { fs::create_dir_all(parent)?; }
-    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let tmp = path.with_file_name(format!(".{name}.{}-{}.tmp", std::process::id(), COUNT.fetch_add(1, Ordering::Relaxed)));
-    fs::write(&tmp, content)?;
-    fs::rename(&tmp, path).inspect_err(|_| { let _ = fs::remove_file(&tmp); })
 }
 
 /// Removes `dir` and its parents while they are empty, stopping at `base`.

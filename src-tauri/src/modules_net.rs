@@ -4,7 +4,7 @@
 
 use crate::modules::{self, Modules};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
+use crate::fsafe::sha256_hex;
 use std::{io::{Cursor, Read}, path::{Path, PathBuf}};
 use tauri::{AppHandle, State};
 use tauri_plugin_updater::UpdaterExt;
@@ -86,7 +86,7 @@ fn load_cached(root: &Path, key: &str) -> Option<Index> {
 
 fn save_cached(root: &Path, signed: &Signed) -> Result<(), String> {
     let json = serde_json::to_string(signed).map_err(|e| e.to_string())?;
-    crate::workspace::write_atomic(&cache_path(root), &json).map_err(|e| e.to_string())
+    crate::fsafe::write_atomic(&cache_path(root), &json).map_err(|e| e.to_string())
 }
 
 /// Where a package may be fetched from: GitHub, over https. (A debug build can also be given a local address to try the flow.)
@@ -97,7 +97,7 @@ fn allowed_url(url: &str) -> bool {
 /// Checks a downloaded package against its entry: size, then hash, then signature.
 fn verify_package(bytes: &[u8], entry: &IndexEntry, key: &str) -> Result<(), String> {
     if entry.size > MAX_PACKAGE || bytes.len() as u64 != entry.size { return Err("The download is not the size the module list gave.".into()); }
-    let hash: String = Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect();
+    let hash = sha256_hex(bytes);
     if !hash.eq_ignore_ascii_case(&entry.sha256) { return Err("The download does not match its hash.".into()); }
     verify_sig(key, bytes, &entry.signature).map_err(|e| format!("The download could not be trusted. {e}"))
 }
@@ -265,7 +265,7 @@ mod tests {
     fn entry_for(k: &Key, bytes: &[u8], id: &str, version: &str, fences: &[&str]) -> IndexEntry {
         IndexEntry {
             id: id.into(), name: id.into(), description: String::new(), version: version.into(), api_version: 1, fences: fences.iter().map(|f| f.to_string()).collect(), icon: String::new(),
-            url: "https://github.com/x/y/releases/download/modules/m.vegamodule".into(), sha256: Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect(), size: bytes.len() as u64, signature: sign(k, bytes),
+            url: "https://github.com/x/y/releases/download/modules/m.vegamodule".into(), sha256: sha256_hex(bytes), size: bytes.len() as u64, signature: sign(k, bytes),
         }
     }
     fn temp(name: &str) -> PathBuf {

@@ -1,4 +1,4 @@
-import { addDays, eventOccurrences, parseKey, ymd as keyOf, type SubjectEvent, type Task, type Step } from './model';
+import { addDays, eventOccurrences, formatTime, parseKey, ymd as keyOf, type SubjectEvent, type Task, type Step } from './model';
 
 export const HOUR_PX = 52;
 export const STEP_MIN = 15;
@@ -30,6 +30,10 @@ export function fromMinutes(m: number): string {
 export const snap = (m: number, step = STEP_MIN) => Math.round(m / step) * step;
 /** The time a stretch ending at minute `m` ends: the last minute of the day rather than midnight. */
 export const endOf = (m: number) => (m >= 24 * 60 ? '23:59' : fromMinutes(m));
+/** A stretch of a day as shown on a block: "9:00 AM – 10:30 AM" (an end at midnight reads as the day's last minute). */
+export const formatSpan = (start: number, end: number) => `${formatTime(fromMinutes(start))} – ${formatTime(fromMinutes(end))}`;
+/** The stretch a new date covers on the grid: its start to its end, or an hour from its start when it has none. */
+export const slotSpan = (time: string, endTime: string | null): { start: number; end: number } => ({ start: toMinutes(time), end: endTime ? toMinutes(endTime) : toMinutes(time) + 60 });
 
 /** Where a timed date sits in its day, in minutes (end is capped at midnight). Null for an all-day date. */
 export function eventSpan(ev: Pick<SubjectEvent, 'time' | 'endTime'>): { start: number; end: number } | null {

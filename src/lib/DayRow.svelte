@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { minuteNow } from './minute.svelte';
+  import { clock as wallClock } from './clock.svelte';
   import { clock, dayLine, status, wait, type Block } from './dayline';
   import { labelRow } from './labelrow';
   import type { SubjectEvent, Task } from './model';
@@ -8,7 +8,7 @@
   let { events, tasks = [], today, colorOf, nameOf, onopen }: { events: SubjectEvent[]; tasks?: Task[]; today: string; colorOf: (subjectId: string) => string; nameOf: (subjectId: string) => string; onopen: (subjectId: string) => void } = $props();
 
   const ROW = 34;
-  const minute = $derived(minuteNow());
+  const minute = $derived(wallClock.minute);
   const seed = Math.random(); // (which closing line: chosen each time the page is shown)
   const line = $derived(dayLine(events, today, minute, tasks));
   const now = $derived(status(line.blocks, minute, seed));
