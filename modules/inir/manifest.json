@@ -1,9 +1,13 @@
 {
   "id": "inir",
   "name": "iNiR",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "apiVersion": 2,
   "description": "Shows your tasks and dates as widgets on the iNiR desktop (Linux), and lets you tick a task there to complete it in Vega.",
-  "icon": "M9 6h11 M9 12h11 M9 18h11 M4 6l1 1 2-2 M4 12l1 1 2-2 M4 18l1 1 2-2",
-  "access": { "config": ["inir"] }
+  "icon": "M3 19V5l9 14V5 M17 10v9 M17 6v.01",
+  "access": {
+    "config": [
+      "inir"
+    ]
+  }
 }
