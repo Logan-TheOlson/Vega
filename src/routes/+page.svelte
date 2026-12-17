@@ -17,6 +17,7 @@
   import { cloud } from '$lib/cloud.svelte';
   import WhatsNewDialog from '$lib/WhatsNewDialog.svelte';
   import Logo from '$lib/Logo.svelte';
+  import TitleBar from '$lib/TitleBar.svelte';
   import { togglePinchDebug } from '$lib/format/pinchdebug';
   import Search from '$lib/Search.svelte';
   import QuickAdd from '$lib/QuickAdd.svelte';
@@ -255,6 +256,7 @@
 
 <svelte:window onclick={onWindowClick} onkeydown={onWindowKey} />
 <div class="stars" aria-hidden="true"></div>
+<TitleBar />
 {#if store.workspace.loaded}
   <div class="shell" class:sb-collapsed={sbShrunk}>
     <aside class="sidebar">

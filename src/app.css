@@ -5,6 +5,12 @@
   --bg: #07091a; --panel: rgba(20, 24, 56, 0.72); --line: #262b5a; --text: #e6e9ff;
   --muted: #8b90c0; --accent: #8ab4ff; --accent2: #c79bff; --danger: #ff7a90;
 }
+/* Windows draws its own title bar (TitleBar.svelte, which sets .has-titlebar): the page scrolls inside the room under it */
+html.has-titlebar { --tb: 34px; overflow: hidden; }
+html.has-titlebar body { height: calc(100vh - var(--tb)); min-height: 0; margin-top: var(--tb); overflow: auto; }
+html.has-titlebar .shell { min-height: calc(100vh - var(--tb)); }
+html.has-titlebar .sidebar { height: calc(100vh - var(--tb)); }
+html.has-titlebar .sp, html.has-titlebar .fc { height: calc(100vh - var(--tb) - 56px); }
 * { box-sizing: border-box; }
 html { background: var(--bg); }
 body {

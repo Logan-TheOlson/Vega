@@ -1,0 +1,12 @@
+{
+  "app": {
+    "windows": [
+      {
+        "title": "Vega",
+        "width": 1100,
+        "height": 740,
+        "decorations": false
+      }
+    ]
+  }
+}
