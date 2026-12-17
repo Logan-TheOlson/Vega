@@ -3,6 +3,10 @@
 What each version of Vega changed, newest first. Vega shows this inside the app when it updates (Settings → About → What's new).
 Add the next version's entry here before running `npm run release -- X.Y.Z`; the release is refused without one, and the entry becomes the release's notes.
 
+## 0.4.6
+
+- Fixed Vega freezing on Windows when you move the window by its title bar.
+
 ## 0.4.5
 
 - On Windows, the title bar now holds the Vega logo and name, with the sync, refresh and collapse buttons beside them; the sidebar's list starts higher up, and the name still folds away when the sidebar collapses.
