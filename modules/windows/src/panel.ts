@@ -10,7 +10,13 @@ export function mountPanel(host: Host, desk: Desk) {
       const text = (parent: HTMLElement, tag: keyof HTMLElementTagNameMap, cls: string, t: string) => Object.assign(host.el(tag, cls, parent), { textContent: t });
       text(root, 'p', 'muted set-note', 'Widgets sit behind your other windows. While any is shown, closing Vega keeps it running in the system tray.');
       const add = host.el('div', 'set-actions', root);
-      for (const k of KINDS) Object.assign(host.el('button', '', add), { textContent: `Add ${k.name.toLowerCase()} widget`, onclick: () => desk.add(k.id) });
+      // One button for each kind: Add while it is not on the desktop, Remove once it is.
+      for (const k of KINDS) {
+        const here = desk.layout.items.filter((i) => i.kind === k.id);
+        const b = host.el('button', '', add);
+        b.textContent = `${here.length ? 'Remove' : 'Add'} ${k.name.toLowerCase()} widget`;
+        b.onclick = () => (here.length ? desk.remove(here[here.length - 1].id) : desk.add(k.id));
+      }
       for (const item of desk.layout.items) {
         const k = kind(item.kind)!;
         const box = host.el('details', 'set-note', root) as HTMLDetailsElement;
@@ -38,7 +44,6 @@ export function mountPanel(host: Host, desk: Desk) {
             s.onchange = () => desk.set(item.id, o.key, s.value);
           }
         }
-        Object.assign(host.el('button', '', box), { textContent: 'Remove this widget', onclick: () => desk.remove(item.id) });
       }
       if (desk.error) text(root, 'p', 'set-note', desk.error);
     };
