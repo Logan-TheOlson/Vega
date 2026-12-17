@@ -13,17 +13,22 @@
   let custom = $state(false);
   let maximized = $state(false);
 
+  // Whether the window is maximized is read from its size on the page, never by asking the app from a resize event:
+  // while the window is being moved Windows runs its own loop, and an answer that needs the app's main thread then
+  // waits on a thread that is busy moving the window (the window froze).
+  const looksMaximized = () => window.outerWidth >= screen.availWidth - 2 && window.outerHeight >= screen.availHeight - 2;
+
   onMount(() => {
     if (!win) return;
-    let off: (() => void) | undefined;
-    const sync = () => win.isMaximized().then((m) => (maximized = m)).catch(() => {});
+    let wait: ReturnType<typeof setTimeout> | undefined;
+    const sync = () => { clearTimeout(wait); wait = setTimeout(() => (maximized = looksMaximized()), 120); };
     win.isDecorated().then((d) => {
       custom = !d;
       titlebar.custom = custom;
       document.documentElement.classList.toggle('has-titlebar', custom);
-      if (custom) { void sync(); void win.onResized(sync).then((u) => (off = u)); }
+      if (custom) { maximized = looksMaximized(); window.addEventListener('resize', sync); }
     }).catch(() => {});
-    return () => { off?.(); document.documentElement.classList.remove('has-titlebar'); titlebar.custom = false; };
+    return () => { clearTimeout(wait); window.removeEventListener('resize', sync); document.documentElement.classList.remove('has-titlebar'); titlebar.custom = false; };
   });
 </script>
 
