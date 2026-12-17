@@ -96,8 +96,11 @@ fn wait_for_visit(listener: TcpListener, state: &str, cancel: &AtomicBool) -> Re
         };
         let _ = s.set_nonblocking(false);
         let _ = s.set_read_timeout(Some(Duration::from_secs(5)));
-        let mut buf = [0u8; 4096];
-        let n = s.read(&mut buf).unwrap_or(0);
+        // The request line can arrive in pieces: read until it is complete, not just once.
+        let (mut buf, mut n) = ([0u8; 4096], 0);
+        while n < buf.len() && !buf[..n].contains(&b'\n') {
+            match s.read(&mut buf[n..]) { Ok(0) | Err(_) => break, Ok(k) => n += k }
+        }
         let head = String::from_utf8_lossy(&buf[..n]);
         let visit = parse_visit(head.lines().next().unwrap_or(""), state);
         let (status, body) = if visit == Visit::Other { ("404 Not Found", "") } else { ("200 OK", PAGE) };
@@ -280,7 +283,7 @@ mod tests {
             std::thread::spawn(move || {
                 let host = redirect.trim_start_matches("http://").to_string();
                 let mut s = std::net::TcpStream::connect(host).unwrap();
-                write!(s, "GET /?{} HTTP/1.1\r\n\r\n", answer.replace("STATE", &state)).unwrap();
+                s.write_all(format!("GET /?{} HTTP/1.1\r\n\r\n", answer.replace("STATE", &state)).as_bytes()).unwrap();
                 let _ = s.read(&mut [0u8; 64]);
             });
             Ok(())
@@ -307,6 +310,22 @@ mod tests {
         let email = tauri::async_runtime::block_on(connect(&fake(true), &store, Arc::default(), browser("code=xyz&state=STATE"))).unwrap();
         assert_eq!(email, "me@example.com");
         assert_eq!(store.get("fake"), Some(Account { email: "me@example.com".into(), refresh: "r-xyz".into() }));
+    }
+
+    #[test]
+    fn a_request_that_arrives_in_pieces_is_still_read() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            let mut s = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+            for part in ["GET /?co", "de=xyz&sta", "te=S HTTP/1.1\r\n\r\n"] {
+                s.write_all(part.as_bytes()).unwrap();
+                s.flush().unwrap();
+                std::thread::sleep(Duration::from_millis(60));
+            }
+            let _ = s.read(&mut [0u8; 64]);
+        });
+        assert_eq!(wait_for_visit(listener, "S", &AtomicBool::new(false)), Ok("xyz".into()));
     }
 
     #[test]
