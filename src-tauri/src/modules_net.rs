@@ -10,7 +10,7 @@ use tauri::{AppHandle, State};
 use tauri_plugin_updater::UpdaterExt;
 
 /// The newest module API this app can run (see `API_VERSION` in `src/lib/modules/host.ts`).
-const API_VERSION: u64 = 1;
+const API_VERSION: u64 = 2;
 /// The modules key's public half (the base64 of its `.pub` file). Replaced by the real key when modules are published.
 const PUBKEY: &str = include_str!("../modules.pub");
 const MAX_PACKAGE: u64 = 64 * 1024 * 1024;
@@ -356,7 +356,7 @@ mod tests {
         *changed.last_mut().unwrap() ^= 1;
         assert!(install_package(&root, &mut reg, &changed, &e, &k.pk).is_err());
         let mut newer_api = e.clone();
-        newer_api.api_version = 2;
+        newer_api.api_version = 3;
         assert!(fetchable(&newer_api, false).unwrap_err().contains("newer Vega"));
         assert!(fetchable(&newer_api, true).is_ok() && fetchable(&e, false).is_ok());
         assert!(reg.modules.is_empty());

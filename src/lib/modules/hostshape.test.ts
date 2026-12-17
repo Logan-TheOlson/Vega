@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { API_VERSION, makeHost } from './host';
 
@@ -36,5 +37,10 @@ describe('what a module is handed', () => {
       storage: { get: 'function', set: 'function' },
       strokes: { COLOR: 'object', bounds: 'function', cleanStroke: 'function', distToSegment: 'function', round1: 'function', simplify: 'function', strokePath: 'function', touches: 'function' }
     });
+  });
+
+  it('is the same API version the app\'s download check (modules_net.rs) allows', () => {
+    const rust = readFileSync('src-tauri/src/modules_net.rs', 'utf8').match(/^const API_VERSION: u64 = (\d+);/m);
+    expect(Number(rust?.[1])).toBe(API_VERSION);
   });
 });
