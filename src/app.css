@@ -1413,10 +1413,8 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .sp-head .dl { padding: 7px 8px; }
 .sp-head .dl:has(.dl-text) { padding-bottom: 3px; }
 
-/* the day line fills the header: taller, with hour ticks and titles inside the longer dates */
-.sp-head .dl { flex: 1 1 320px; width: auto; max-width: 900px; margin-left: auto; font-size: .8rem; }
-.sp-head .dl-row { font-size: .68rem; gap: 10px; }
-.sp-head .dl-bar { height: 22px; border-radius: 8px;
-  background-image: repeating-linear-gradient(90deg, transparent 0, transparent calc(100% / var(--hours, 15) - 1px), rgba(127, 127, 127, .25) calc(100% / var(--hours, 15) - 1px), rgba(127, 127, 127, .25) calc(100% / var(--hours, 15))); }
-.sp-head .dl-block { display: flex; align-items: center; padding: 0 6px; font-size: .68rem; line-height: 1; color: #fff; text-shadow: 0 0 3px rgba(0, 0, 0, .4); overflow: hidden; white-space: nowrap; border-radius: 5px; }
-.sp-head .dl-block span { overflow: hidden; text-overflow: ellipsis; }
+/* the day line: a slim bar right in the header, no card, no ticks */
+.sp-head .dl { flex: 1 1 280px; width: auto; max-width: 500px; margin-left: auto; padding: 0; border: 0; background: none; }
+.sp-head .dl:has(.dl-text) { padding: 0; }
+.sp-head .dl-row { gap: 10px; font-size: .68rem; }
+.sp-head .dl-bar { height: 14px; border-radius: 7px; }
