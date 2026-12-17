@@ -1,17 +1,29 @@
 <script lang="ts">
   /**
-   * A little night sky for the gap in a subject's header: the constellation Lyra with Vega drawn as the app's logo star,
-   * scattered stars and, now and then, a shooting star.
-   * The picture is as wide as the gap (it is drawn 40 units tall, shown 34px tall), so nothing is stretched.
+   * A little night sky behind a page header, with scattered stars and, now and then, a shooting star. Each page has a scene of its own:
+   * `lyra` (subject pages: the constellation with Vega drawn as the app's logo star), `cygnus` (Today: the Northern Cross and a ringed planet)
+   * and `orrery` (Calendar: a star with planets going round it on flat orbits).
+   * The picture is as wide as its header (it is drawn 40 units tall, shown 34px tall), so nothing is stretched.
    */
+  let { scene = 'lyra' }: { scene?: 'lyra' | 'cygnus' | 'orrery' } = $props();
   const HEIGHT = 40, SHOWN = 34;
   let width = $state(1000);
   const w = $derived(Math.max(300, width) * HEIGHT / SHOWN);
   const mid = $derived(w / 2);
 
-  // Lyra, relative to its own middle: Vega, then the two small stars and the parallelogram.
-  const lyra: [number, number, number][] = [[-26, 12, 0], [-6, 6, 1.4], [-2, 17, 1.5], [14, 23, 1.4], [8, 34, 1.5], [26, 35, 1.3]];
-  const links: [number, number][] = [[0, 1], [0, 2], [1, 2], [2, 3], [2, 4], [3, 5], [4, 5]];
+  // Each scene's stars, relative to its own middle ([x, y, radius]; radius 0 draws the logo star), and the lines joining them.
+  const SCENES = {
+    lyra: { stars: [[-26, 12, 0], [-6, 6, 1.4], [-2, 17, 1.5], [14, 23, 1.4], [8, 34, 1.5], [26, 35, 1.3]] as [number, number, number][], links: [[0, 1], [0, 2], [1, 2], [2, 3], [2, 4], [3, 5], [4, 5]] as [number, number][], zone: 52 },
+    cygnus: { stars: [[0, 6, 2.2], [0, 19, 1.7], [0, 34, 1.6], [-15, 17, 1.3], [15, 20, 1.4]] as [number, number, number][], links: [[0, 1], [1, 2], [3, 1], [1, 4]] as [number, number][], zone: 30 },
+    orrery: { stars: [[0, 20, 0]] as [number, number, number][], links: [] as [number, number][], zone: 14 }
+  };
+  const piece = $derived(SCENES[scene]);
+  const lyra = $derived(piece.stars);
+  const links = $derived(piece.links);
+  // Cygnus has a ringed planet to the right; the orrery's orbits are drawn around its star.
+  const planetX = $derived(w * 0.8);
+  const ORBITS = [{ rx: 80, ry: 6, dur: 90, from: -20, r: 1.6 }, { rx: 150, ry: 10, dur: 160, from: -90, r: 2.2 }, { rx: 240, ry: 14, dur: 260, from: -30, r: 1.8 }];
+  const loop = (rx: number, ry: number) => `M${mid - rx} 20a${rx} ${ry} 0 1 0 ${2 * rx} 0a${rx} ${ry} 0 1 0 ${-2 * rx} 0`;
 
   // The scattered stars: places as fractions of the width, so they spread out as the window does (a fixed seed keeps them where they are).
   const rand = (() => { let a = 20260; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();
@@ -22,11 +34,12 @@
   const stars = $derived.by(() => {
     // (Lyra's stars, by their place on the page, count too.)
     const placed: { x: number; y: number; k: number }[] = lyra.map(([x, y, r]) => ({ x: mid + x, y, k: r === 0 ? 11 : r * 1.2 + 1 }));
+    if (scene === 'cygnus') placed.push({ x: planetX, y: 20, k: 15 });
     const out: (typeof scatter[number] & { x: number })[] = [];
     for (const s of scatter) {
       if (out.length >= 80) break;
       const x = 8 + s.fx * (w - 16), k = room(s);
-      if (Math.abs(x - mid) < 52) continue;
+      if (Math.abs(x - mid) < piece.zone) continue;
       if (placed.some((q) => Math.hypot(q.x - x, q.y - s.y) < q.k + k + GAP)) continue;
       placed.push({ x, y: s.y, k });
       out.push({ ...s, x });
@@ -54,25 +67,44 @@
     {/each}
   </g>
 
+  {#if scene === 'orrery'}
+    <g class="sky-orbits">
+      {#each ORBITS as o}<path d={loop(o.rx, o.ry)} />{/each}
+    </g>
+    {#each ORBITS as o}
+      <circle class="sky-planet" r={o.r}><animateMotion dur="{o.dur}s" begin="{o.from}s" repeatCount="indefinite" path={loop(o.rx, o.ry)} /></circle>
+    {/each}
+  {/if}
+  {#if scene === 'cygnus'}
+    <g class="sky-saturn" transform="translate({planetX} 20)">
+      <circle r="5.5" class="sky-body" />
+      <ellipse rx="12.5" ry="3.2" transform="rotate(-18)" />
+    </g>
+  {/if}
+
   <g transform="translate({mid} 0)">
     <g class="sky-lines">
       {#each links as [a, b]}<line x1={lyra[a][0]} y1={lyra[a][1]} x2={lyra[b][0]} y2={lyra[b][1]} />{/each}
     </g>
     <g class="sky-stars">
-      {#each lyra.slice(1) as [x, y, r]}<circle cx={x} cy={y} r={r * 1.2} />{/each}
+      {#each lyra as [x, y, r]}{#if r > 0}<circle cx={x} cy={y} r={r * 1.2} />{#if r > 2}<circle class="sky-ring" cx={x} cy={y} r={r * 2.4} />{/if}{/if}{/each}
     </g>
-    <!-- Vega, as the logo's four-point star -->
-    <svg class="sky-vega" x={lyra[0][0] - 12} y={lyra[0][1] - 12} width="24" height="24" viewBox="190 190 660 660" overflow="visible">
-      <path d="M512 287 C527.75 461.6 562.4 496.25 737 512 C562.4 527.75 527.75 562.4 512 737 C496.25 562.4 461.6 527.75 287 512 C461.6 496.25 496.25 461.6 512 287Z" />
-    </svg>
+    {#each lyra as [x, y, r]}
+      {#if r === 0}
+        <!-- the logo's four-point star -->
+        <svg class="sky-vega" x={x - (scene === 'orrery' ? 8 : 12)} y={y - (scene === 'orrery' ? 8 : 12)} width={scene === 'orrery' ? 16 : 24} height={scene === 'orrery' ? 16 : 24} viewBox="190 190 660 660" overflow="visible">
+          <path d="M512 287 C527.75 461.6 562.4 496.25 737 512 C562.4 527.75 527.75 562.4 512 737 C496.25 562.4 461.6 527.75 287 512 C461.6 496.25 496.25 461.6 512 287Z" />
+        </svg>
+      {/if}
+    {/each}
   </g>
 
   {#each shooters as sh, i}
-    <linearGradient id="sky-tail-{i}" gradientUnits="userSpaceOnUse" x1={sh.tx} y1={sh.ty} x2="0" y2="0">
+    <linearGradient id="sky-{scene}-tail-{i}" gradientUnits="userSpaceOnUse" x1={sh.tx} y1={sh.ty} x2="0" y2="0">
       <stop offset="0" stop-color="currentColor" stop-opacity="0" /><stop offset="1" stop-color="currentColor" stop-opacity=".9" />
     </linearGradient>
     <g class="sky-shoot" style:--x0="{sh.fx * w}px" style:--y0="{sh.y}px" style:--dx="{DX}px" style:--dy="{sh.dy}px" style:animation-delay="{sh.d}s">
-      <line x1={sh.tx} y1={sh.ty} x2="0" y2="0" stroke="url(#sky-tail-{i})" stroke-width="1.2" stroke-linecap="round" /><circle r="1.5" />
+      <line x1={sh.tx} y1={sh.ty} x2="0" y2="0" stroke="url(#sky-{scene}-tail-{i})" stroke-width="1.2" stroke-linecap="round" /><circle r="1.5" />
     </g>
   {/each}
 
