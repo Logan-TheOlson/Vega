@@ -58,7 +58,7 @@ class Modules {
   get dormant() { void this.rev; return dormantFences(this.list, this.ready, this.catalog, this.notes); }
   /** Every module Vega knows of, installed or not (see `knownModules`). */
   get catalog() { void this.rev; return knownModules(this.index, known as Known[]); }
-  /** Installed modules the list has a newer version of (brought up to date with the next app update). */
+  /** Installed modules the list has a newer version of (updated by hand, or together with the next app update). */
   get updates() { void this.rev; return updatesFor(this.index, this.list); }
   get extensions() { void this.rev; return this.#loader.extensions; }
   start() {
@@ -86,6 +86,15 @@ class Modules {
       try { await this.#loader.installFromIndex(e.id, true); } catch { failed.push(e.name); }
     }
     return failed;
+  }
+
+  /** Module updates need no restart: they are installed in place. `updating` while it runs; `late` names any that could not be. */
+  updating = $state(false);
+  late = $state<string[]>([]);
+  async updateNow() {
+    if (this.updating) return;
+    this.updating = true;
+    try { this.late = await this.updateAll(); } finally { this.updating = false; }
   }
 
   /** A module's docs text (empty when it has none). */

@@ -14,6 +14,7 @@
   import '$lib/themes.svelte'; // applies the saved color theme
   import Today from '$lib/Today.svelte';
   import UpdateBanner from '$lib/UpdateBanner.svelte';
+  import ModuleUpdates from '$lib/ModuleUpdates.svelte';
   import { cloud } from '$lib/cloud.svelte';
   import WhatsNewDialog from '$lib/WhatsNewDialog.svelte';
   import Logo from '$lib/Logo.svelte';
@@ -393,6 +394,7 @@
 
 
 <UpdateBanner />
+<ModuleUpdates />
 <WhatsNewDialog />
 
 {#if history.toast}

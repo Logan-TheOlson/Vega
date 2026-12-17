@@ -53,7 +53,14 @@
 
 {#snippet icon(d: string)}<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path {d} /></svg>{/snippet}
 
-<p class="muted set-note">Modules update together with Vega: when you update the app, the modules you have are brought up to date too. Nothing changes on its own.</p>
+<p class="muted set-note">Module updates need no restart. They also come along when you update Vega. Nothing changes on its own.</p>
+<div class="set-actions">
+  <button onclick={() => updater.check(true)} disabled={checking}>{checking ? 'Checking…' : 'Check for updates'}</button>
+  {#if modules.updates.length}<button class="primary" onclick={() => void modules.updateNow()} disabled={modules.updating}>{modules.updating ? 'Updating…' : `Update ${modules.updates.length === 1 ? modules.updates[0].name : `${modules.updates.length} modules`}`}</button>
+  {:else if updater.status === 'uptodate'}<span class="muted">Everything is up to date.</span>{/if}
+  {#if updater.status === 'error' && updater.error}<span class="err">{updater.error}</span>{/if}
+  {#if modules.late.length}<span class="err">Could not update {modules.late.join(', ')}.</span>{/if}
+</div>
 {#if !modules.index}
   <p class="muted set-note">Vega doesn't have the list of modules yet. It comes with the update check{updater.auto ? '' : ' (automatic checks are off, in Settings → About)'}.
     <button onclick={() => updater.check(true)} disabled={checking}>{checking ? 'Checking…' : 'Check now'}</button>
@@ -81,7 +88,7 @@
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
           {#if docs[`${m.id}@${m.version}`]}<div class="mp-docs" onclick={openLinks}>{@html markdown(docs[`${m.id}@${m.version}`])}</div>{/if}
           {#if m.error}<p class="err">{m.error}</p>{/if}
-          {#if newerVersion(m.id)}<p class="muted">Version {newerVersion(m.id)} comes with the next Vega update{updater.version && !updater.modulesOnly ? ` (${updater.version})` : ''}: use Update in the banner.</p>{/if}
+          {#if newerVersion(m.id)}<p class="muted">Version {newerVersion(m.id)} is available: use Update above.</p>{/if}
           {#if m.manifest?.widgets.length}<p class="muted">Adds {m.manifest.widgets.map((w) => `the ${w.fence} widget`).join(', ')} to the Insert menu.</p>{/if}
           {#if m.status === 'active' && panels.mounts[m.id]}<div class="mp-panel" use:panel={panels.mounts[m.id]}></div>{/if}
           <div class="set-actions">
