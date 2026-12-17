@@ -74,122 +74,15 @@ Item {
             }
         }
 
-        ListView {
-            id: list
+        TaskList {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            clip: true
-            interactive: false
-            spacing: view.rowGap
-            model: view.w.itemsModel
-
-            add: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: view.w.dur } }
-            remove: Transition { NumberAnimation { property: "opacity"; to: 0; duration: view.w.dur } }
-            displaced: Transition { NumberAnimation { properties: "y"; duration: view.w.dur; easing.type: Easing.OutCubic } }
-
-            delegate: Item {
-                id: row
-                required property string key
-                required property string tid
-                required property string stepId
-                required property string title
-                required property string project
-                required property string subject
-                required property string due
-                required property string dueTime
-                required property string color
-                readonly property bool done: view.w.pending[key] !== undefined
-                onDoneChanged: if (done) pulse.restart()
-                // Once Vega has it, there is nothing left to undo.
-                readonly property bool locked: done && view.w.pending[key].deadline === 0
-                readonly property bool late: due.length > 0 && due < view.w.todayKey
-                readonly property string when: view.w.dueLabel(due, dueTime)
-                readonly property string meta: [view.w.cfgDot ? "" : subject, project].filter(s => s).join(" · ")
-                width: ListView.view.width
-                height: view.rowH
-
-                RowLayout {
-                    anchors.fill: parent
-                    spacing: view.gap
-
-                    MouseArea {
-                        Layout.preferredWidth: Math.round(24 * view.u); Layout.preferredHeight: Math.round(24 * view.u)
-                        Layout.alignment: Qt.AlignVCenter
-                        enabled: !row.locked
-                        cursorShape: row.locked ? Qt.ArrowCursor : Qt.PointingHandCursor
-                        onClicked: view.w.toggle(row.tid, row.stepId)
-                        MaterialSymbol {
-                            id: box
-                            anchors.centerIn: parent
-                            text: row.done ? "check_circle" : "radio_button_unchecked"
-                            fill: row.done ? 1 : 0
-                            iconSize: Math.round(21 * view.u)
-                            color: row.done ? view.accent : view.inkSub
-                            Behavior on color { ColorAnimation { duration: view.w.dur } }
-                        }
-                        SequentialAnimation {
-                            id: pulse
-                            NumberAnimation { target: box; property: "scale"; to: 1.3; duration: view.w.dur / 2; easing.type: Easing.OutCubic }
-                            NumberAnimation { target: box; property: "scale"; to: 1; duration: view.w.dur / 2; easing.type: Easing.InOutCubic }
-                        }
-                    }
-                    // The subject's colour, as a bar down the row.
-                    Rectangle {
-                        visible: view.w.cfgDot && row.color.length > 0
-                        Layout.preferredWidth: Math.max(2, Math.round(3 * view.u))
-                        Layout.preferredHeight: parent.height * 0.7
-                        Layout.alignment: Qt.AlignVCenter
-                        radius: width / 2
-                        color: row.color
-                        opacity: row.done ? 0.4 : 1
-                    }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        Layout.alignment: Qt.AlignVCenter
-                        spacing: 0
-                        opacity: row.done ? 0.55 : 1
-                        Behavior on opacity { NumberAnimation { duration: view.w.dur } }
-
-                        Item {
-                            Layout.fillWidth: true
-                            implicitHeight: label.implicitHeight
-                            T {
-                                id: label
-                                width: parent.width
-                                text: row.title
-                                elide: Text.ElideRight
-                                font { pixelSize: view.fs; weight: Font.Medium }
-                                color: view.ink
-                            }
-                            // The cross-out draws itself from the left across the text, and back again on undo.
-                            Rectangle {
-                                anchors.verticalCenter: label.verticalCenter
-                                height: Math.max(1, Math.round(1.5 * view.u))
-                                radius: height / 2
-                                color: view.ink
-                                width: row.done ? Math.min(label.contentWidth, label.width) : 0
-                                Behavior on width { NumberAnimation { duration: view.w.dur; easing.type: Easing.OutCubic } }
-                            }
-                        }
-                        T {
-                            Layout.fillWidth: true
-                            visible: view.details && row.meta.length > 0
-                            text: row.meta
-                            elide: Text.ElideRight
-                            font.pixelSize: Math.round(view.fs * 0.82)
-                            color: view.inkSub
-                        }
-                    }
-                    // When it is due; overdue stands out.
-                    T {
-                        visible: row.when.length > 0 && !view.w.compact
-                        Layout.alignment: Qt.AlignVCenter
-                        text: row.when
-                        font { pixelSize: Math.round(view.fs * 0.85); weight: row.late ? Font.DemiBold : Font.Normal }
-                        color: row.late ? view.danger : view.inkSub
-                    }
-                }
-            }
+            card: view.w
+            ink: view.ink; inkSub: view.inkSub; accent: view.accent; danger: view.danger
+            fs: view.fs; u: view.u; family: view.family
+            details: view.details
+            showWhen: !view.w.compact
+            reportFit: false
         }
 
         T {

@@ -92,6 +92,9 @@ AbstractBackgroundWidget {
         : upcoming.length > 0 ? "NEXT · in " + wait(upcoming[0].start - nowMin)
         : events.length > 0 ? "DONE" : "FREE"
     readonly property string headline: featured ? featured.title : events.length > 0 ? "That's the day." : "Nothing timed today."
+    readonly property string kicker: current ? "Now" : upcoming.length > 0 ? "Next" : events.length > 0 ? "Done" : "Free"
+    readonly property string kickerNote: current ? "until " + current.endTime : upcoming.length > 0 ? "in " + wait(upcoming[0].start - nowMin) : ""
+    readonly property string figure: featured ? featured.time : "–"
     readonly property string short: current ? "now" : upcoming.length > 0 ? "in " + wait(upcoming[0].start - nowMin) : events.length > 0 ? "done" : "free"
 
     // With sizes the shell sets the box (small, medium, large); an older iNiR gets a fixed one.

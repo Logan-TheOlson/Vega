@@ -73,6 +73,10 @@ AbstractBackgroundWidget {
         const [y, m, d] = date.split("-").map(Number)
         return new Date(y, m - 1, d).toLocaleDateString(Qt.locale(), "ddd d MMM")
     }
+    function monthLabel(date: string): string {
+        const [y, m, d] = date.split("-").map(Number)
+        return new Date(y, m - 1, d).toLocaleDateString(Qt.locale(), "MMM").replace(/\.$/, "")
+    }
     function whenLabel(d): string {
         const now = new Date()
         const key = (x) => x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0")
@@ -109,6 +113,7 @@ AbstractBackgroundWidget {
         ink: root.widgetInk
         inkSub: root.widgetInkSubtle
         accent: root.widgetAccent
+        danger: Appearance.colors.colError
         fs: root.fs
         u: root.scaleFactor
     }

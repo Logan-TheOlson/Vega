@@ -19,6 +19,7 @@ Item {
     property color ink: "white"
     property color inkSub: "gray"
     property color accent: "white"
+    property color danger: "red"
     property real fs: 13
     property real u: 1
     property string family: ""

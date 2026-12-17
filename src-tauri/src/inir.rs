@@ -20,6 +20,8 @@ const WIDGETS: &[(&str, &[(&str, &str)])] = &[
         ("VegaTasksView.qml", include_str!("../inir-widgets/vega-tasks/VegaTasksView.qml")),
         ("IrisFace.qml", include_str!("../inir-widgets/vega-tasks/IrisFace.qml")),
         ("PrismFace.qml", include_str!("../inir-widgets/vega-tasks/PrismFace.qml")),
+        ("TaskRow.qml", include_str!("../inir-widgets/vega-tasks/TaskRow.qml")),
+        ("TaskList.qml", include_str!("../inir-widgets/vega-tasks/TaskList.qml")),
     ]),
     ("vega-day", &[
         ("widget.json", include_str!("../inir-widgets/vega-day/widget.json")),
@@ -27,6 +29,8 @@ const WIDGETS: &[(&str, &[(&str, &str)])] = &[
         ("VegaDayView.qml", include_str!("../inir-widgets/vega-day/VegaDayView.qml")),
         ("IrisFace.qml", include_str!("../inir-widgets/vega-day/IrisFace.qml")),
         ("PrismFace.qml", include_str!("../inir-widgets/vega-day/PrismFace.qml")),
+        ("DayLine.qml", include_str!("../inir-widgets/vega-day/DayLine.qml")),
+        ("DayRow.qml", include_str!("../inir-widgets/vega-day/DayRow.qml")),
     ]),
     ("vega-dates", &[
         ("widget.json", include_str!("../inir-widgets/vega-dates/widget.json")),
@@ -34,6 +38,7 @@ const WIDGETS: &[(&str, &[(&str, &str)])] = &[
         ("VegaDatesView.qml", include_str!("../inir-widgets/vega-dates/VegaDatesView.qml")),
         ("IrisFace.qml", include_str!("../inir-widgets/vega-dates/IrisFace.qml")),
         ("PrismFace.qml", include_str!("../inir-widgets/vega-dates/PrismFace.qml")),
+        ("DateRow.qml", include_str!("../inir-widgets/vega-dates/DateRow.qml")),
     ]),
 ];
 
@@ -140,6 +145,14 @@ mod tests {
         let _ = fs::remove_dir_all(&p);
         fs::create_dir_all(&p).unwrap();
         p
+    }
+
+    #[test]
+    fn every_widget_file_is_embedded() {
+        for (dir, files) in WIDGETS {
+            let on_disk = fs::read_dir(format!("{}/inir-widgets/{dir}", env!("CARGO_MANIFEST_DIR"))).unwrap().count();
+            assert_eq!(on_disk, files.len(), "{dir}: a file in the folder is not in WIDGETS");
+        }
     }
 
     #[test]

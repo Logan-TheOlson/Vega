@@ -88,57 +88,11 @@ Item {
             }
         }
 
-        // The day as a line: dates as blocks, due times as points, now as a rule.
-        ColumnLayout {
+        DayLine {
             Layout.fillWidth: true
-            spacing: Math.round(3 * view.u)
-            Item {
-                Layout.fillWidth: true
-                Layout.preferredHeight: view.barH
-                Rectangle {
-                    anchors.fill: parent
-                    radius: Math.round(6 * view.u)
-                    color: ColorUtils.applyAlpha(view.ink, 0.1)
-                }
-                Repeater {
-                    model: view.w.blocks
-                    delegate: Rectangle {
-                        required property var modelData
-                        x: parent.width * modelData.left / 100
-                        y: parent.height * modelData.top / 100 + 1
-                        width: Math.max(3, parent.width * modelData.width / 100 - 1)
-                        height: parent.height * modelData.height / 100 - 2
-                        radius: Math.round(5 * view.u)
-                        color: modelData.color.length > 0 ? modelData.color : view.accent
-                        opacity: modelData.past ? 0.35 : 1
-                    }
-                }
-                Repeater {
-                    model: view.w.marks
-                    delegate: Rectangle {
-                        required property var modelData
-                        width: Math.round(8 * view.u); height: width; radius: width / 2
-                        x: parent.width * view.w.pct(modelData.at) / 100 - width / 2
-                        y: parent.height - height / 2
-                        color: modelData.color.length > 0 ? modelData.color : view.accent
-                        border { width: Math.max(1, Math.round(1.5 * view.u)); color: view.ink }
-                    }
-                }
-                Rectangle {
-                    visible: view.w.nowPos >= 0
-                    x: parent.width * view.w.nowPos / 100 - width / 2
-                    y: -Math.round(3 * view.u)
-                    width: Math.max(2, Math.round(2 * view.u)); height: parent.height + Math.round(6 * view.u)
-                    radius: width / 2
-                    color: view.ink
-                }
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                T { text: view.hour(view.w.hourFrom); font.pixelSize: Math.round(view.fs * 0.78); color: view.inkSub }
-                Item { Layout.fillWidth: true }
-                T { text: view.hour(view.w.hourTo); font.pixelSize: Math.round(view.fs * 0.78); color: view.inkSub }
-            }
+            card: view.w
+            ink: view.ink; inkSub: view.inkSub; accent: view.accent
+            fs: view.fs; u: view.u; family: view.family
         }
 
         // The rest of the day, as many as fit.
@@ -182,6 +136,4 @@ Item {
         }
         Item { Layout.fillHeight: true; visible: !restBox.visible }
     }
-
-    function hour(h: int): string { return (h % 12 || 12) + (h < 12 || h === 24 ? "a" : "p") }
 }
