@@ -1414,7 +1414,9 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .sp-head .dl:has(.dl-text) { padding-bottom: 3px; }
 
 /* the day line: a slim bar right in the header, no card, no ticks */
-.sp-head .dl { flex: 1 1 280px; width: auto; max-width: 500px; margin-left: auto; padding: 0; border: 0; background: none; }
+.sp-head .dl { flex: none; width: var(--dl-w, 320px); max-width: 100%; margin-left: auto; padding: 0; border: 0; background: none; }
 .sp-head .dl:has(.dl-text) { padding: 0; }
 .sp-head .dl-row { gap: 10px; font-size: .68rem; }
-.sp-head .dl-bar { height: 14px; border-radius: 7px; }
+.sp-head .dl-bar { height: 14px; border-radius: 7px;
+  background-image: repeating-linear-gradient(90deg, transparent 0, transparent calc(100% / var(--hours, 15) - 1px), rgba(127, 127, 127, .2) calc(100% / var(--hours, 15) - 1px), rgba(127, 127, 127, .2) calc(100% / var(--hours, 15))); }
+@media (max-width: 800px) { .sp-head .dl { width: 100%; } }

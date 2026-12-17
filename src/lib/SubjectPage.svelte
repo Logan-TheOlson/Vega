@@ -32,6 +32,14 @@
     if (group) layoutStore.activate(group.id, panel);
   });
 
+  /** The day line is as wide as the column holding Tasks, however that column is currently folded or not. */
+  const dayWidth = $derived.by(() => {
+    const cols = layoutStore.layout.columns;
+    const col = cols.find((c) => c.groups.some((g) => g.panels.includes('tasks')));
+    const total = cols.reduce((a, c) => a + c.size, 0);
+    return col && total ? `calc((100% - ${12 * (cols.length - 1)}px) * ${col.size / total})` : null;
+  });
+
   const badges = $derived<Partial<Record<PanelId, number>>>({
     notes: store.notes.filter((n) => n.subjectId === subjectId).length,
     tasks: openTasks.length,
@@ -42,7 +50,7 @@
 
 {#if subject}
   <div class="sp">
-    <header class="hub-head sp-head">
+    <header class="hub-head sp-head" style:--dl-w={dayWidth}>
       <span class="dot" style:background={subject.color}></span>
       <h1>{subject.name}</h1>
       <DayLine {events} color={subject.color} {today} onopen={(id) => (nav.reveal = { kind: 'event', id })} />

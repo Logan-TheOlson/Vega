@@ -17,7 +17,7 @@
 <div class="dl">
     <div class="dl-row">
       <span>{hour(line.from)}</span>
-      <div class="dl-bar" role="img" aria-label="Today's dates along the day">
+      <div class="dl-bar" role="img" aria-label="Today's dates along the day" style:--hours={line.to - line.from}>
         {#each line.blocks as b (b.key)}
           <button class="dl-block" class:past={b.past} title="{b.title}, {clock(b.start)}–{clock(b.end)}" aria-label={b.title} onclick={() => onopen(b.id)}
             style:left="{b.left}%" style:width="{b.width}%" style:top="{b.top}%" style:height="{b.height}%" style:background={b.color ?? color}></button>
