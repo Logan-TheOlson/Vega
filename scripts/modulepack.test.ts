@@ -46,6 +46,10 @@ describe('the module list', () => {
       url: 'https://github.com/x/releases/download/modules/demo-1.2.0.vegamodule', sha256: 'h', size: 3, signature: 's'
     });
   });
+  it('takes the icon of a module with no widgets from its manifest', () => {
+    const e = indexEntry({ ...manifest, widgets: undefined, icon: 'M3 3' }, Buffer.from('abc'), 'h', 's', 'https://x');
+    expect(e.icon).toBe('M3 3');
+  });
   it('carries a counter that goes up with time', () => {
     const a = JSON.parse(listPayload([], 1_800_000_000_000)), b = JSON.parse(listPayload([], 1_800_000_001_000));
     expect(b.counter).toBeGreaterThan(a.counter);

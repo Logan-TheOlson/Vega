@@ -41,7 +41,7 @@ export function indexEntry(manifest, bytes, sha256, signature, base) {
     version: manifest.version,
     apiVersion: manifest.apiVersion,
     fences: widgets.map((w) => w.fence),
-    icon: widgets[0]?.icon ?? '',
+    icon: manifest.icon ?? widgets[0]?.icon ?? '',
     url: `${base}/${packageName(manifest)}`,
     sha256,
     size: bytes.length,
