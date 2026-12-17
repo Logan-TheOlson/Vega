@@ -1459,3 +1459,8 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .sky-saturn .sky-body { fill: currentColor; fill-opacity: .18; }
 .sky-orbits path { fill: none; stroke: currentColor; stroke-width: .7; stroke-dasharray: .1 3.5; stroke-linecap: round; opacity: .55; }
 .sky-planet { fill: currentColor; opacity: .85; }
+
+/* the orrery's orbits may run past the header and on behind the calendar */
+.fc-head .sky { overflow: visible; }
+.fc-head { overflow-x: clip; }
+.fc-stage { position: relative; z-index: 1; }
