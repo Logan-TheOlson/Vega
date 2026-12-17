@@ -1429,9 +1429,6 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .sky-vega { filter: drop-shadow(0 0 3px currentColor); }
 .sky-dust circle { opacity: .6; animation: sky-twinkle 4.5s ease-in-out infinite; }
 .sky-spark { stroke: currentColor; stroke-width: .8; stroke-linecap: round; fill: none; opacity: .6; animation: sky-twinkle 5.5s ease-in-out infinite; }
-.sky-moon .moon-dark { fill: currentColor; opacity: .1; stroke: currentColor; stroke-width: .4; stroke-opacity: .3; }
-.sky-moon .moon-lit { opacity: .95; }
-.sky-moon .moon-craters circle { fill: var(--bg); opacity: .25; }
 /* shooting stars: slow, each on its own turn in a long round */
 .sky-shoot { opacity: 0; animation: sky-shoot 44s linear infinite; animation-fill-mode: backwards; }
 @keyframes sky-twinkle { 0%, 100% { opacity: .25; } 50% { opacity: .85; } }
