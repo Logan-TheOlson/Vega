@@ -5,7 +5,7 @@
 //! Layout (inside the app data folder):  `modules/modules.json`  and  `modules/<id>/<version>/…` (with a `manifest.json`).
 
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
+use crate::fsafe::sha256_hex;
 use std::{collections::BTreeMap, fs, path::{Component, Path, PathBuf}, sync::Mutex};
 use tauri::{http::Response, AppHandle, Manager, State};
 
@@ -32,10 +32,8 @@ pub struct Modules(pub(crate) Mutex<Registry>);
 
 const MAX_FILE: u64 = 64 * 1024 * 1024;
 
-fn hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
-}
-
+/// A module id: lowercase letters, digits and dashes, starting with a letter. Differs from `files::valid_id` (UUIDs
+/// naming backup folders), which allows any case and is longer-lived.
 fn valid_id(s: &str) -> bool {
     let mut c = s.chars();
     s.len() <= 40 && c.next().is_some_and(|f| f.is_ascii_lowercase()) && c.all(|x| x.is_ascii_lowercase() || x.is_ascii_digit() || x == '-')
@@ -56,7 +54,7 @@ fn load(root: &Path) -> Registry {
 
 fn save(root: &Path, reg: &Registry) -> Result<(), String> {
     let json = serde_json::to_string_pretty(reg).map_err(|e| e.to_string())?;
-    crate::workspace::write_atomic(&root.join("modules.json"), &json).map_err(|e| e.to_string())
+    crate::fsafe::write_atomic(&root.join("modules.json"), &json).map_err(|e| e.to_string())
 }
 
 /// Copies the regular files under `from` into `to` (links and anything odd are left out), recording each one's hash.
@@ -73,7 +71,7 @@ fn copy_tree(from: &Path, to: &Path, prefix: &str, files: &mut BTreeMap<String, 
             if item.metadata().map_err(|e| e.to_string())?.len() > MAX_FILE { return Err(format!("{rel} is too large.")); }
             let bytes = fs::read(item.path()).map_err(|e| e.to_string())?;
             fs::write(to.join(&name), &bytes).map_err(|e| e.to_string())?;
-            files.insert(rel, hex(&bytes));
+            files.insert(rel, sha256_hex(&bytes));
         }
     }
     Ok(())
@@ -129,7 +127,7 @@ fn uninstall(root: &Path, reg: &mut Registry, id: &str) -> Result<(), String> {
 fn verify(root: &Path, reg: &Registry, id: &str) -> Vec<String> {
     let Some(e) = reg.modules.get(id) else { return vec!["(not installed)".into()] };
     e.files.iter()
-        .filter(|(f, h)| fs::read(root.join(id).join(&e.version).join(f)).map_or(true, |b| &hex(&b) != *h))
+        .filter(|(f, h)| fs::read(root.join(id).join(&e.version).join(f)).map_or(true, |b| &sha256_hex(&b) != *h))
         .map(|(f, _)| f.clone())
         .collect()
 }
@@ -157,7 +155,7 @@ fn serve(root: &Path, reg: &Registry, path: &str) -> (u16, &'static str, Vec<u8>
     let file = file.join("/");
     let Some(want) = reg.modules.get(id).filter(|e| &e.version == version).and_then(|e| e.files.get(&file)) else { return no(404, "not found") };
     let Ok(bytes) = fs::read(root.join(id).join(version).join(&file)) else { return no(404, "missing") };
-    if &hex(&bytes) != want { return no(403, "This file changed since it was installed."); }
+    if &sha256_hex(&bytes) != want { return no(403, "This file changed since it was installed."); }
     (200, content_type(&file), bytes)
 }
 

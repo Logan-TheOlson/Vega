@@ -8,13 +8,12 @@
 use std::{collections::{HashMap, HashSet}, fs, io, path::{Path, PathBuf}};
 use tauri::{ipc::{InvokeBody, Request, Response}, AppHandle};
 
-use crate::workspace::{valid_name, workspace_dir};
+use crate::{fsafe::{bad, write_atomic}, workspace::{valid_name, workspace_dir}};
 
 const MAX_BYTES: usize = 12 * 1024 * 1024;
 
-fn bad(msg: &str) -> io::Error { io::Error::new(io::ErrorKind::InvalidInput, msg.to_string()) }
-
-/// `0123456789abcdef.png`: the only names a picture can have, so nothing can point outside the folder.
+/// `0123456789abcdef.png`: the only names a picture can have, so nothing can point outside the folder. Stricter than
+/// the other validators on purpose: a fixed shape (16 hex digits and an image extension), not just plain names.
 fn valid_image(name: &str) -> bool {
     let Some((stem, ext)) = name.split_once('.') else { return false };
     stem.len() == 16 && stem.chars().all(|c| matches!(c, '0'..='9' | 'a'..='f')) && matches!(ext, "png" | "jpg" | "gif" | "webp")
@@ -45,9 +44,7 @@ fn save(ws: &Path, dir: &str, name: &str, bytes: &[u8]) -> io::Result<()> {
     let path = path_of(ws, dir, name)?;
     if path.is_file() || restore(ws, dir, name)? { return Ok(()); } // the same picture is already there
     fs::create_dir_all(path.parent().unwrap())?;
-    let tmp = path.with_extension("tmp");
-    fs::write(&tmp, bytes)?;
-    fs::rename(&tmp, &path)
+    write_atomic(&path, bytes)
 }
 
 fn read(ws: &Path, dir: &str, name: &str) -> io::Result<Vec<u8>> {
