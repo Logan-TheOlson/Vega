@@ -5,7 +5,7 @@ Shows your open tasks and your next dates as widgets on the Windows desktop, and
 ##### Setting up
 
 1. Turn the module on, open its details and press **Add widget**. Choose **Tasks**, **Dates** or **Day**.
-2. Drag a widget by its title to place it. Change its size, look and what it shows in the details here.
+2. Drag a widget to place it, then press its pin (or tick Pinned in the details) to hold it there. Change its size, colors (Vega's theme by default) and what it shows in the details here.
 
 ##### Good to know
 

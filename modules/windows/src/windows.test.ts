@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { KINDS, kind, values } from './catalog';
-import { draw, tickKey } from './faces';
+import { cleanTheme, draw, tickKey } from './faces';
 import { Layout } from './layout';
 import type { Snapshot } from '../../../src/lib/snapshot';
 
 const tasks = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `t${i}`, stepId: null, title: `Task ${i}`, project: null, due: '2026-12-17', dueTime: null, subject: 'Math', color: '#123456' }));
 const snap = (n: number, extra: Partial<Snapshot> = {}): Snapshot => ({ version: 1, updated: 0, today: '2026-12-17', tasks: tasks(n), dates: [], ...extra });
-const scene = (o: Record<string, unknown> = {}, s = snap(3), k = 'tasks', pending: string[] = []) => ({ snap: s, kind: k, options: values(kind(k)!, o), pending: new Set(pending), today: s.today });
+const scene = (o: Record<string, unknown> = {}, s = snap(3), k = 'tasks', pending: string[] = [], pinned = false) => ({ snap: s, kind: k, options: values(kind(k)!, o), pending: new Set(pending), today: s.today, pinned });
 
 describe('values', () => {
   it('fills defaults, clamps and drops what does not fit', () => {
@@ -28,7 +28,9 @@ describe('Layout', () => {
     l.set('a', 'scale', 120);
     l.set('a', 'size', 'bogus');
     l.move('a', 10.4, 20);
-    expect(l.items[0]).toMatchObject({ id: 'a', x: 10, y: 20, options: { scale: 120, size: 'medium' } });
+    l.pin('a', true);
+    l.move('a', 99, 99); // (pinned: stays)
+    expect(l.items[0]).toMatchObject({ id: 'a', x: 10, y: 20, pinned: true, options: { scale: 120, size: 'medium' } });
     const again = new Layout(JSON.stringify(l));
     expect(again.items.map((i) => i.id)).toEqual(['a', 'b']);
     again.remove('a');
@@ -66,7 +68,8 @@ describe('draw', () => {
   });
   it('follows the switches', () => {
     const d = draw(scene({ header: false, openButton: false, dot: false }));
-    expect(d.html).not.toContain('class="head"');
+    expect(d.html).not.toContain('class="open"');
+    expect(d.html).not.toContain('class="title">T');
     expect(d.html).not.toContain('class="dot"');
   });
   it('shows only the dates inside its look-ahead, and has no tick box on them', () => {
@@ -77,8 +80,22 @@ describe('draw', () => {
     expect(html).not.toContain('tick:');
   });
   it('says so when there is nothing', () => { expect(draw(scene({}, snap(0))).html).toContain('Nothing to do'); });
-  it('follows Windows colors unless told', () => {
-    expect(draw(scene({})).css).toContain('prefers-color-scheme');
+  it('follows Vega\'s theme by default, and Windows only when told', () => {
+    const theme = cleanTheme({ bg: '1, 2, 3', ink: '#abcdef', sub: '#123456', line: '#222', acc: '9, 8, 7', danger: '#f00' });
+    const css = draw({ ...scene({}), theme }).css;
+    expect(css).toContain('--bg:1, 2, 3');
+    expect(css).toContain('--ink:#abcdef');
+    expect(css).not.toContain('prefers-color-scheme');
+    expect(draw(scene({ colorMode: 'auto' })).css).toContain('prefers-color-scheme');
     expect(draw(scene({ colorMode: 'dark' })).css).not.toContain('prefers-color-scheme');
+  });
+  it('lets only plain colors into the stylesheet', () => {
+    expect(cleanTheme({ ink: 'red;background:url(x)', bg: '1, 2, 3' })).toMatchObject({ ink: '#f2f2f7', bg: '1, 2, 3' });
+  });
+  it('can be dragged only while it is not pinned, and the pin says which', () => {
+    expect(draw(scene({})).html).toContain('data-drag');
+    const pinned = draw(scene({}, snap(3), 'tasks', [], true)).html;
+    expect(pinned).not.toContain('data-drag');
+    expect(pinned).toContain('class="pin on"');
   });
 });

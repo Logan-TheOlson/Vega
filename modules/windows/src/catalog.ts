@@ -19,7 +19,7 @@ const COMMON: Option[] = [
   { key: 'size', label: 'Size', type: 'choice', default: 'medium', choices: [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']] },
   range('scale', 'Scale', 100, 70, 160, 5, ' %'),
   range('fontScale', 'Text size', 100, 70, 160, 5, ' %'),
-  { key: 'colorMode', label: 'Colors', type: 'choice', default: 'auto', choices: [['auto', 'Follow Windows'], ['dark', 'Dark'], ['light', 'Light']] },
+  { key: 'colorMode', label: 'Colors', type: 'choice', default: 'theme', choices: [['theme', 'Vega theme'], ['auto', 'Follow Windows'], ['dark', 'Dark'], ['light', 'Light']] },
   range('plate', 'Background', 60, 0, 100, 5, ' %'),
   range('radius', 'Corner radius', 16, 0, 40, 1, ' px'),
   range('border', 'Border', 1, 0, 4, 1, ' px')

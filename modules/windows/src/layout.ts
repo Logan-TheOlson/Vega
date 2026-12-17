@@ -1,7 +1,8 @@
 import { kind, values, type Values } from './catalog';
 
 /** One widget on the desktop. */
-export type Item = { id: string; kind: string; x: number; y: number; options: Values };
+/** `pinned`: it cannot be dragged. */
+export type Item = { id: string; kind: string; x: number; y: number; pinned: boolean; options: Values };
 
 /** The widgets the user has put on the desktop, with where and how. Kept as text, so it is saved and loaded as one piece. */
 export class Layout {
@@ -14,7 +15,7 @@ export class Layout {
       for (const r of list) {
         const k = kind(r?.kind);
         if (!k || typeof r.id !== 'string' || !/^[a-z0-9-]{1,40}$/.test(r.id) || this.items.some((i) => i.id === r.id)) continue;
-        this.items.push({ id: r.id, kind: k.id, x: Number.isFinite(r.x) ? r.x : 120, y: Number.isFinite(r.y) ? r.y : 160, options: values(k, r.options) });
+        this.items.push({ id: r.id, kind: k.id, x: Number.isFinite(r.x) ? r.x : 120, y: Number.isFinite(r.y) ? r.y : 160, pinned: r.pinned === true, options: values(k, r.options) });
       }
     } catch { /* nothing saved yet, or not readable: start empty */ }
   }
@@ -24,7 +25,7 @@ export class Layout {
     const k = kind(kindId);
     if (!k) return;
     const n = this.items.length % 8;
-    const item = { id, kind: k.id, x: 120 + n * 32, y: 160 + n * 32, options: values(k, {}) };
+    const item = { id, kind: k.id, x: 120 + n * 32, y: 160 + n * 32, pinned: false, options: values(k, {}) };
     this.items.push(item);
     return item;
   }
@@ -38,9 +39,11 @@ export class Layout {
     if (item && k) item.options = values(k, { ...item.options, [key]: value });
   }
 
+  pin(id: string, pinned: boolean) { const item = this.items.find((i) => i.id === id); if (item) item.pinned = pinned; }
+
   move(id: string, x: number, y: number) {
     const item = this.items.find((i) => i.id === id);
-    if (item && Number.isFinite(x) && Number.isFinite(y)) Object.assign(item, { x: Math.round(x), y: Math.round(y) });
+    if (item && !item.pinned && Number.isFinite(x) && Number.isFinite(y)) Object.assign(item, { x: Math.round(x), y: Math.round(y) });
   }
 
   toJSON() { return this.items; }

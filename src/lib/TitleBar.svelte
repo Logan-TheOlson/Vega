@@ -2,8 +2,12 @@
   // The title bar Vega draws itself where the system's was taken away (Windows: see tauri.windows.conf.json), in the
   // theme's colors. Where the window still has its own bar this draws nothing.
   import { getCurrentWindow } from '@tauri-apps/api/window';
-  import { onMount } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
   import Logo from './Logo.svelte';
+  import { titlebar } from './titlebar.svelte';
+
+  /** `collapsed`: the sidebar is shown as icons only, so the name folds away with it. `tools`: the buttons that sit beside the name. */
+  let { collapsed = false, tools }: { collapsed?: boolean; tools?: Snippet } = $props();
 
   const win = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window ? getCurrentWindow() : null;
   let custom = $state(false);
@@ -15,16 +19,20 @@
     const sync = () => win.isMaximized().then((m) => (maximized = m)).catch(() => {});
     win.isDecorated().then((d) => {
       custom = !d;
+      titlebar.custom = custom;
       document.documentElement.classList.toggle('has-titlebar', custom);
       if (custom) { void sync(); void win.onResized(sync).then((u) => (off = u)); }
     }).catch(() => {});
-    return () => { off?.(); document.documentElement.classList.remove('has-titlebar'); };
+    return () => { off?.(); document.documentElement.classList.remove('has-titlebar'); titlebar.custom = false; };
   });
 </script>
 
 {#if custom && win}
   <header class="titlebar" data-tauri-drag-region>
-    <div class="tb-name" data-tauri-drag-region><Logo size={16} /><span data-tauri-drag-region>Vega</span></div>
+    <div class="tb-name" data-tauri-drag-region>
+      <Logo size={18} /><span class="tb-title" class:folded={collapsed} data-tauri-drag-region>Vega</span>
+      {#if tools}<div class="tb-tools">{@render tools()}</div>{/if}
+    </div>
     <div class="tb-btns">
       <button class="tb-btn" aria-label="Minimize" title="Minimize" onclick={() => win.minimize()}>
         <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M0 5.5h10" stroke="currentColor" fill="none" /></svg>
@@ -46,7 +54,11 @@
     position: fixed; top: 0; left: 0; right: 0; z-index: 200; height: var(--tb); display: flex; align-items: stretch; justify-content: space-between;
     background: rgba(var(--sidebar-rgb), 1); border-bottom: 1px solid var(--line); color: var(--muted); user-select: none;
   }
-  .tb-name { display: flex; align-items: center; gap: 8px; padding-left: 12px; font-size: .78rem; letter-spacing: .04em; flex: 1; }
+  .tb-name { display: flex; align-items: center; gap: 8px; padding-left: 12px; font-size: .95rem; font-weight: 600; letter-spacing: .03em; color: var(--text); flex: 1; min-width: 0; }
+  .tb-title { display: inline-block; max-width: 120px; overflow: hidden; white-space: nowrap; transition: max-width .22s var(--ease), opacity .15s var(--ease); }
+  .tb-title.folded { max-width: 0; opacity: 0; }
+  .tb-tools { display: flex; align-items: center; gap: 2px; margin-left: 6px; font-weight: 300; }
+  .tb-tools :global(.sbtoggle) { margin-left: 0; }
   .tb-btns { display: flex; }
   .tb-btn {
     width: 46px; height: 100%; padding: 0; border: 0; border-radius: 0; display: grid; place-items: center;

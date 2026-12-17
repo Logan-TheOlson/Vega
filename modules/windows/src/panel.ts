@@ -16,6 +16,10 @@ export function mountPanel(host: Host, desk: Desk) {
         const box = host.el('details', 'set-note', root) as HTMLDetailsElement;
         box.open = true;
         text(box, 'summary', '', k.name);
+        const pinRow = host.el('label', 'lrow', box);
+        pinRow.append('Pinned (cannot be moved) ');
+        const pc = Object.assign(host.el('input', '', pinRow) as HTMLInputElement, { type: 'checkbox', checked: item.pinned });
+        pc.onchange = () => desk.pin(item.id, pc.checked);
         for (const o of k.options) {
           const label = host.el('label', 'lrow', box);
           label.append(o.label + ' ');

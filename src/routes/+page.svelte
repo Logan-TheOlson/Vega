@@ -18,6 +18,7 @@
   import WhatsNewDialog from '$lib/WhatsNewDialog.svelte';
   import Logo from '$lib/Logo.svelte';
   import TitleBar from '$lib/TitleBar.svelte';
+  import { titlebar } from '$lib/titlebar.svelte';
   import { togglePinchDebug } from '$lib/format/pinchdebug';
   import Search from '$lib/Search.svelte';
   import QuickAdd from '$lib/QuickAdd.svelte';
@@ -254,27 +255,32 @@
   });
 </script>
 
+{#snippet tools()}
+  {#if cloud.status.kind !== 'none'}
+    <button class="sbtoggle syncbtn" title={cloud.status.detail} onclick={() => go('settings')} aria-label="Cloud sync: {cloud.status.detail}">
+      <span class="syncdot {cloud.status.kind}" aria-hidden="true"></span>
+    </button>
+  {/if}
+  <button class="sbtoggle sbrefresh" class:spinning={refreshing} onclick={refreshNow} disabled={refreshing} aria-label="Refresh from the folder" title="Reload from the folder (picks up changes made outside Vega)">
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3M4 5v4h4" /><path d="M4 13a8 8 0 0 0 14.9 3M20 19v-4h-4" /></svg>
+  </button>
+  <button class="sbtoggle" onclick={toggleSidebar} aria-label={sbShrunk ? 'Expand the sidebar' : 'Collapse the sidebar'} aria-expanded={!sbShrunk}
+    title={sbShrunk ? 'Expand the sidebar' : 'Collapse the sidebar'}>
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" />{#if sbShrunk}<path d="M14 10l2 2-2 2" />{:else}<path d="M16 10l-2 2 2 2" />{/if}</svg>
+  </button>
+{/snippet}
 <svelte:window onclick={onWindowClick} onkeydown={onWindowKey} />
 <div class="stars" aria-hidden="true"></div>
-<TitleBar />
+<TitleBar collapsed={sbShrunk} {tools} />
 {#if store.workspace.loaded}
   <div class="shell" class:sb-collapsed={sbShrunk}>
     <aside class="sidebar">
+      {#if !titlebar.custom}
       <div class="brand">
         <Logo size={26} /><span class="brandname">Vega</span>
-        {#if cloud.status.kind !== 'none'}
-          <button class="sbtoggle syncbtn" title={cloud.status.detail} onclick={() => go('settings')} aria-label="Cloud sync: {cloud.status.detail}">
-            <span class="syncdot {cloud.status.kind}" aria-hidden="true"></span>
-          </button>
-        {/if}
-        <button class="sbtoggle sbrefresh" class:spinning={refreshing} onclick={refreshNow} disabled={refreshing} aria-label="Refresh from the folder" title="Reload from the folder (picks up changes made outside Vega)">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3M4 5v4h4" /><path d="M4 13a8 8 0 0 0 14.9 3M20 19v-4h-4" /></svg>
-        </button>
-        <button class="sbtoggle" onclick={toggleSidebar} aria-label={sbShrunk ? 'Expand the sidebar' : 'Collapse the sidebar'} aria-expanded={!sbShrunk}
-          title={sbShrunk ? 'Expand the sidebar' : 'Collapse the sidebar'}>
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" />{#if sbShrunk}<path d="M14 10l2 2-2 2" />{:else}<path d="M16 10l-2 2 2 2" />{/if}</svg>
-        </button>
+        {@render tools()}
       </div>
+      {/if}
       <div class="navlist" role="tablist" aria-orientation="vertical" tabindex="-1" onkeydown={onKey}>
         {#each tabs as t (t.id)}
           <button role="tab" id="tab-{t.id}" class="navitem" class:active={shownTab === t.id}
