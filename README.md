@@ -27,7 +27,7 @@ Vega checks for new versions on its own. When one is out, a small box appears at
 
 Everything lives as ordinary files in a folder on your computer. Each subject gets its own folder, and your notes are plain Markdown, so other tools can read them too. You can move the folder or back it all up to a zip from Settings → Workspace.
 
-### Syncing with Google Drive or OneDrive
+### Syncing with Google Drive, OneDrive, Dropbox or WebDAV
 
 Under Settings → Cloud accounts, **Connect** a drive: you sign in on its own page in your browser, and the sign-in stays in your system keychain. Vega then keeps a `Vega` folder on the drive and your workspace in step, both ways, by itself (after you save, every few minutes, and when you are back online) or with **Sync now**. It only ever sees the files it made itself.
 
@@ -35,7 +35,11 @@ Under Settings → Cloud accounts, **Connect** a drive: you sign in on its own p
 - If the same file changed in both places, yours stays and the drive's version is saved beside it as a *conflicted copy*.
 - Files added by hand in a drive's website are not seen, and files over 100 MB are skipped.
 
-A build needs its own app registrations to offer this; see [docs/cloud-setup.md](docs/cloud-setup.md). The design is in [docs/adr/0002-cloud-sync.md](docs/adr/0002-cloud-sync.md).
+**Your own server:** choose **WebDAV** and give the folder's address, a user name and a password (an app password, if the server has them). It works with Nextcloud, ownCloud and NAS boxes such as Synology. Files Vega removes go to a `Vega trash` folder beside `Vega`, not into the void.
+
+**Any other synced folder** (iCloud Drive, Proton Drive, Syncthing, a service's desktop app): Settings → Workspace → **Change workspace…** and pick a folder inside it. Use one device at a time, or let it finish syncing before opening Vega on another.
+
+A build needs its own app registrations for Google, OneDrive and Dropbox (WebDAV needs none); see [docs/cloud-setup.md](docs/cloud-setup.md). The design is in [docs/adr/0002-cloud-sync.md](docs/adr/0002-cloud-sync.md).
 
 ## License
 

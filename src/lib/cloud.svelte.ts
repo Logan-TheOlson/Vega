@@ -1,12 +1,13 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import { describeSync, isOffline, pulledAnything, Scheduler, syncStatus, type SyncSummary } from './cloudsync';
+import { DEFAULT_SYNC_LEVEL, SYNC_LEVELS, describeSync, isOffline, shortSync, pulledAnything, Scheduler, syncStatus, type SyncSummary } from './cloudsync';
 import { history } from './undo.svelte';
 import { store } from './store.svelte';
 
 export type Drive = { provider: string; label: string; configured: boolean; account: string | null; syncable: boolean };
 
 const KEY = 'vega.cloud.autosync';
+const LEVEL_KEY = 'vega.cloud.syncpace';
 
 /** Cloud accounts and syncing with them, by hand or by itself. One sync runs at a time, whoever asked for it. */
 class Cloud {
@@ -14,19 +15,29 @@ class Cloud {
   /** The drive being synced, and how far it is. */
   syncing = $state<string | null>(null);
   progress = $state<{ done: number; total: number } | null>(null);
-  /** What the last run of each drive did, in words. */
-  results = $state<Record<string, string>>({});
+  /** What the last run of each drive did: a short line, the full sentence for its tooltip, and whether it failed. */
+  results = $state<Record<string, { short: string; full: string; failed: boolean }>>({});
   offline = $state(false);
   error = $state('');
   last = $state<Date | null>(null);
-  /** Whether syncing happens by itself. Kept on this computer only. */
-  auto = $state((() => { try { return localStorage.getItem(KEY) !== '0'; } catch { return true; } })());
+  /** How often syncing happens by itself (an index into `SYNC_LEVELS`; 0: never). Kept on this computer only. */
+  level = $state((() => {
+    try {
+      const n = Number(localStorage.getItem(LEVEL_KEY));
+      if (localStorage.getItem(LEVEL_KEY) !== null && Number.isInteger(n) && n >= 0 && n < SYNC_LEVELS.length) return n;
+      return localStorage.getItem(KEY) === '0' ? 0 : DEFAULT_SYNC_LEVEL; // (an earlier version kept only on or off)
+    } catch { return DEFAULT_SYNC_LEVEL; }
+  })());
+  get auto() { return this.level > 0; }
 
   readonly #scheduler = new Scheduler({
     run: () => this.syncAll(),
     active: () => this.auto && this.connected,
-    online: () => navigator.onLine
+    online: () => navigator.onLine,
+    ...this.#timing()
   });
+
+  #timing() { const l = SYNC_LEVELS[this.level]; return { debounceMs: l.saveMs, intervalMs: l.everyMs || 300_000 }; }
 
   get connected() { return this.drives.some((d) => d.account && d.syncable); }
   get status() {
@@ -45,11 +56,15 @@ class Cloud {
 
   async load() { try { this.drives = await invoke<Drive[]>('cloud_status'); } catch { this.drives = []; } }
 
-  setAuto(on: boolean) {
-    this.auto = on;
-    try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* not remembered */ }
-    if (on) this.#scheduler.request();
+  setLevel(i: number) {
+    this.level = i;
+    try { localStorage.setItem(LEVEL_KEY, String(i)); } catch { /* not remembered */ }
+    this.#scheduler.setTiming(SYNC_LEVELS[i].saveMs, SYNC_LEVELS[i].everyMs);
+    // (a short wait, so sliding past several stops does not sync at each one)
+    clearTimeout(this.#settle);
+    if (i > 0) this.#settle = setTimeout(() => this.#scheduler.request(), 1500);
   }
+  #settle: ReturnType<typeof setTimeout> | undefined;
 
   async connect(d: Drive) {
     this.syncing = null;
@@ -57,6 +72,15 @@ class Cloud {
     catch (e) { history.notify(`${e}`, 10000); }
     await this.load();
     this.#scheduler.request();
+  }
+
+  /** Connects a WebDAV folder (Nextcloud, ownCloud, a NAS). Returns whether it worked; the reason is shown if not. */
+  async connectWebdav(url: string, user: string, pass: string) {
+    try { await invoke('cloud_connect_webdav', { url, user, pass }); history.notify('Connected to WebDAV'); }
+    catch (e) { history.notify(`${e}`, 10000); return false; }
+    await this.load();
+    this.#scheduler.request();
+    return true;
   }
 
   async disconnect(d: Drive) {
@@ -77,11 +101,11 @@ class Cloud {
       if (pulledAnything(r)) await store.reloadFromDisk();
       this.offline = false;
       this.last = new Date();
-      this.results[d.provider] = describeSync(r, this.last);
+      this.results[d.provider] = { short: shortSync(r, this.last), full: describeSync(r, this.last), failed: false };
     } catch (e) {
       const msg = `${e}`;
       if (isOffline(msg)) this.offline = true; else this.error = msg;
-      this.results[d.provider] = `Sync stopped: ${msg}. It will try again.`;
+      this.results[d.provider] = { short: isOffline(msg) ? 'Offline' : 'Sync failed', full: `Sync stopped: ${msg}. It will try again.`, failed: !isOffline(msg) };
     }
     this.syncing = null;
   }

@@ -29,6 +29,14 @@ export function describeSync(r: SyncSummary, at: Date): string {
   return line;
 }
 
+/** The same, short enough for one line beside the buttons (the full sentence goes in a tooltip). */
+export function shortSync(r: SyncSummary, at: Date): string {
+  const time = at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const changed = r.uploaded + r.downloaded + r.removed + r.removedHere;
+  const extra = [changed && `${changed} changed`, r.conflicts && plural(r.conflicts, 'conflict'), r.tooLarge.length && `${r.tooLarge.length} too large`].filter(Boolean);
+  return `Synced ${time}${extra.length ? ` · ${extra.join(' · ')}` : ''}`;
+}
+
 /** The drive could not be reached (the backend says so in these words). */
 export const isOffline = (message: string) => /are you online/i.test(message);
 
@@ -48,12 +56,22 @@ export function syncStatus(s: SyncState): { kind: SyncKind; label: string; detai
 
 /** What each state of the dot beside the refresh button looks like and means (the dot's look is in `app.css`, `.syncdot`, and follows the theme). */
 export const SYNC_LEGEND: { kind: Exclude<SyncKind, 'none'>; label: string; meaning: string }[] = [
-  { kind: 'idle', label: 'Synced', meaning: 'Everything is up to date. Hover the dot for the time of the last sync.' },
-  { kind: 'syncing', label: 'Syncing', meaning: 'Sending or receiving changes now.' },
-  { kind: 'error', label: 'Error', meaning: 'The last sync stopped. Hover the dot to see why; Vega tries again soon.' },
-  { kind: 'offline', label: 'Offline', meaning: 'Your drive cannot be reached. Vega syncs when you are back online.' },
-  { kind: 'off', label: 'Sync off', meaning: 'Automatic sync is off. Use Sync now.' }
+  { kind: 'idle', label: 'Synced', meaning: 'Up to date. Hover the dot for the time.' },
+  { kind: 'syncing', label: 'Syncing', meaning: 'Sending or receiving changes.' },
+  { kind: 'error', label: 'Error', meaning: 'The last sync failed. Hover the dot for why.' },
+  { kind: 'offline', label: 'Offline', meaning: 'Drive not reachable. Retries when online.' },
+  { kind: 'off', label: 'Sync off', meaning: 'Automatic sync is off.' }
 ];
+
+/** How often Vega syncs by itself, top (never) to bottom (as you type). `saveMs`: the wait after saving stops (0: saving starts nothing). `everyMs`: the timer that looks for changes made elsewhere. */
+export const SYNC_LEVELS: { label: string; saveMs: number; everyMs: number }[] = [
+  { label: 'Never', saveMs: 0, everyMs: 0 },
+  { label: 'Every 30 minutes', saveMs: 0, everyMs: 30 * 60_000 },
+  { label: 'Every 5 minutes', saveMs: 0, everyMs: 5 * 60_000 },
+  { label: 'Every minute', saveMs: 0, everyMs: 60_000 },
+  { label: 'As you type', saveMs: 3_000, everyMs: 2 * 60_000 }
+];
+export const DEFAULT_SYNC_LEVEL = 3;
 
 export type Timers = { set: (fn: () => void, ms: number) => unknown; clear: (handle: unknown) => void };
 export type SchedulerOptions = {
@@ -90,17 +108,33 @@ export class Scheduler {
   start() {
     this.stop();
     this.#start = this.#o.timers.set(() => this.request(), this.#o.startMs);
+    this.#arm();
+  }
+
+  #armed = false;
+  #arm() {
+    this.#armed = true;
+    if (this.#tick !== undefined) this.#o.timers.clear(this.#tick);
     const tick = () => { this.request(); this.#tick = this.#o.timers.set(tick, this.#o.intervalMs); };
     this.#tick = this.#o.timers.set(tick, this.#o.intervalMs);
   }
 
+  /** Changes how soon a save starts a sync (0: it does not) and how often the timer looks for changes made elsewhere. */
+  setTiming(debounceMs: number, intervalMs: number) {
+    this.#o.debounceMs = debounceMs;
+    this.#o.intervalMs = intervalMs || 300_000;
+    if (this.#armed) this.#arm();
+  }
+
   stop() {
+    this.#armed = false;
     for (const h of [this.#start, this.#tick, this.#debounce]) if (h !== undefined) this.#o.timers.clear(h);
     this.#start = this.#tick = this.#debounce = undefined;
   }
 
   /** Something was just saved: sync once things go quiet. */
   saved() {
+    if (!this.#o.debounceMs) return;
     if (this.#debounce !== undefined) this.#o.timers.clear(this.#debounce);
     this.#debounce = this.#o.timers.set(() => { this.#debounce = undefined; this.request(); }, this.#o.debounceMs);
   }

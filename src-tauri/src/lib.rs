@@ -1,6 +1,8 @@
 mod cloud;
+mod cloud_dropbox;
 mod cloud_google;
 mod cloud_microsoft;
+mod cloud_webdav;
 mod convert;
 mod desktop;
 mod files;
@@ -105,7 +107,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             workspace::read_workspace, workspace::write_workspace, workspace::read_legacy, workspace::finish_migration,
             workspace::workspace_location, workspace::set_workspace_location, workspace::backup_workspace, workspace::read_settings, workspace::write_settings,
-            cloud::cloud_status, cloud::cloud_connect, cloud::cloud_cancel, cloud::cloud_sync, cloud::cloud_disconnect,
+            cloud::cloud_status, cloud::cloud_connect, cloud::cloud_connect_webdav, cloud::cloud_cancel, cloud::cloud_sync, cloud::cloud_disconnect,
             module_files::module_files,
             desktop::desktop_sync, desktop::desktop_content, desktop::desktop_action, desktop::desktop_drag, desktop::desktop_show_main, desktop::desktop_hide_main,
             read_backup, write_text_file, save_pre_import,

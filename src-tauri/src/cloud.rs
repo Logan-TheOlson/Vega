@@ -8,7 +8,7 @@ use sha2::{Digest, Sha256};
 use std::{future::Future, io::{Read, Write}, net::TcpListener, sync::{atomic::{AtomicBool, Ordering}, Arc, Mutex}, time::{Duration, Instant}};
 use tauri::AppHandle;
 use tauri_plugin_opener::OpenerExt;
-use crate::{cloud_google::Google, cloud_microsoft::Microsoft};
+use crate::{cloud_dropbox::Dropbox, cloud_google::Google, cloud_microsoft::Microsoft, cloud_webdav};
 
 /// How long a sign-in may take before it is given up.
 const SIGN_IN_TIME: Duration = Duration::from_secs(180);
@@ -21,6 +21,8 @@ pub trait Provider: Send + Sync {
     const ID: &'static str;
     /// The name the browser is sent back to. A provider that only accepts `localhost` says so.
     const REDIRECT_HOST: &'static str = "127.0.0.1";
+    /// A provider that matches the redirect address exactly, port included, needs one port; the rest take any free one.
+    const REDIRECT_PORT: u16 = 0;
     /// The sign-in page's address, or `None` when this build has no app registration for the provider.
     fn auth_url(&self, redirect: &str, challenge: &str, state: &str) -> Option<String>;
     fn exchange(&self, code: &str, verifier: &str, redirect: &str) -> impl Future<Output = Result<Tokens, String>> + Send;
@@ -116,7 +118,7 @@ fn wait_for_visit(listener: TcpListener, state: &str, cancel: &AtomicBool) -> Re
 /// The whole sign-in: open the browser, wait for the answer, trade it for tokens, keep the account. `open` shows the page.
 pub async fn connect<P: Provider>(p: &P, store: &impl Secrets, cancel: Arc<AtomicBool>, open: impl FnOnce(&str) -> Result<(), String>) -> Result<String, String> {
     let (verifier, state) = (random_token(), random_token());
-    let listener = TcpListener::bind("127.0.0.1:0").map_err(|_| "Could not listen for the sign-in on this computer.")?;
+    let listener = TcpListener::bind(("127.0.0.1", P::REDIRECT_PORT)).map_err(|_| "Could not listen for the sign-in on this computer (is a sign-in already open?).")?;
     let redirect = format!("http://{}:{}", P::REDIRECT_HOST, listener.local_addr().map_err(|e| e.to_string())?.port());
     let url = p.auth_url(&redirect, &challenge(&verifier), &state).ok_or("This build of Vega has no sign-in set up for that drive yet.")?;
     open(&url).map_err(|_| "Could not open your browser.")?;
@@ -194,7 +196,8 @@ fn status_of<P: Provider>(p: &P, label: &'static str, syncable: bool) -> Status 
 
 #[tauri::command(async)]
 pub fn cloud_status() -> Vec<Status> {
-    vec![status_of(&Google, "Google Drive", true), status_of(&Microsoft, "OneDrive", true)]
+    let webdav = Status { provider: cloud_webdav::ID, label: "WebDAV", configured: true, account: Keychain.get(cloud_webdav::ID).map(|a| a.email), syncable: true };
+    vec![status_of(&Google, "Google Drive", true), status_of(&Microsoft, "OneDrive", true), status_of(&Dropbox, "Dropbox", true), webdav]
 }
 
 #[tauri::command]
@@ -205,21 +208,36 @@ pub async fn cloud_connect(app: AppHandle, provider: String) -> Result<String, S
     let r = match provider.as_str() {
         Google::ID => connect(&Google, &Keychain, cancel, open).await,
         Microsoft::ID => connect(&Microsoft, &Keychain, cancel, open).await,
+        Dropbox::ID => connect(&Dropbox, &Keychain, cancel, open).await,
         _ => Err("Unknown drive.".into()),
     };
     *ACTIVE.lock().unwrap() = None;
     r
 }
 
+/// Connects a WebDAV folder: the address, name and password are tried before they are kept (in the keychain).
+#[tauri::command]
+pub async fn cloud_connect_webdav(url: String, user: String, pass: String) -> Result<String, String> {
+    let login = cloud_webdav::Login { url: cloud_webdav::clean_url(&url)?.to_string(), user: user.trim().to_string(), pass };
+    if login.user.is_empty() || login.pass.is_empty() { return Err("Enter the user name and password.".into()); }
+    cloud_webdav::WebDavDrive::new(&login)?.check().await?;
+    let host = url::Url::parse(&login.url).ok().and_then(|u| u.host_str().map(str::to_string)).unwrap_or_default();
+    let email = format!("{} @ {host}", login.user);
+    Keychain.set(cloud_webdav::ID, &Account { email: email.clone(), refresh: serde_json::to_string(&login).map_err(|e| e.to_string())? })?;
+    Ok(email)
+}
+
 /// Brings the workspace and a drive in step. One run at a time, whichever drive.
 #[tauri::command]
 pub async fn cloud_sync(app: AppHandle, provider: String) -> Result<crate::sync::Summary, String> {
-    use crate::{cloud_google::GoogleDrive, cloud_microsoft::MicrosoftDrive};
+    use crate::{cloud_dropbox::DropboxDrive, cloud_google::GoogleDrive, cloud_microsoft::MicrosoftDrive, cloud_webdav::WebDavDrive};
     static RUNNING: AtomicBool = AtomicBool::new(false);
     if RUNNING.swap(true, Ordering::SeqCst) { return Err("A sync is already running.".into()); }
     let r = match provider.as_str() {
         Google::ID => sync_with(&app, &Google, GoogleDrive::new).await,
         Microsoft::ID => sync_with(&app, &Microsoft, MicrosoftDrive::new).await,
+        Dropbox::ID => sync_with(&app, &Dropbox, DropboxDrive::new).await,
+        cloud_webdav::ID => match WebDavDrive::saved() { Ok(d) => sync_drive(&app, cloud_webdav::ID, &d).await, Err(e) => Err(e) },
         _ => Err("Unknown drive.".into()),
     };
     RUNNING.store(false, Ordering::SeqCst);
@@ -227,14 +245,17 @@ pub async fn cloud_sync(app: AppHandle, provider: String) -> Result<crate::sync:
 }
 
 async fn sync_with<P: Provider, D: crate::sync::Drive>(app: &AppHandle, p: &P, make: impl FnOnce(String) -> D) -> Result<crate::sync::Summary, String> {
+    sync_drive(app, P::ID, &make(access_token(p, &Keychain).await?)).await
+}
+
+async fn sync_drive<D: crate::sync::Drive>(app: &AppHandle, id: &str, drive: &D) -> Result<crate::sync::Summary, String> {
     use crate::sync;
     use tauri::Emitter;
-    let drive = make(access_token(p, &Keychain).await?);
     let ws = crate::workspace::workspace_dir(app)?;
-    let manifest_path = crate::data_dir(app)?.join("sync").join(format!("{}.json", P::ID));
+    let manifest_path = crate::data_dir(app)?.join("sync").join(format!("{id}.json"));
     let mut manifest = sync::load_manifest(&manifest_path);
     let app = app.clone();
-    sync::sync(&drive, &ws, &mut manifest, &sync::today(), move |p| { let _ = app.emit("cloud-sync-progress", p); }, |m| sync::save_manifest(&manifest_path, m)).await
+    sync::sync(drive, &ws, &mut manifest, &sync::today(), move |p| { let _ = app.emit("cloud-sync-progress", p); }, |m| sync::save_manifest(&manifest_path, m)).await
 }
 
 #[tauri::command]
@@ -245,6 +266,8 @@ pub async fn cloud_disconnect(provider: String) -> Result<(), String> {
     match provider.as_str() {
         Google::ID => disconnect(&Google, &Keychain).await,
         Microsoft::ID => disconnect(&Microsoft, &Keychain).await,
+        Dropbox::ID => disconnect(&Dropbox, &Keychain).await,
+        cloud_webdav::ID => Keychain.remove(cloud_webdav::ID),
         _ => Err("Unknown drive.".into()),
     }
 }

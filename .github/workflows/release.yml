@@ -49,6 +49,7 @@ jobs:
           VEGA_GOOGLE_CLIENT_ID: ${{ secrets.VEGA_GOOGLE_CLIENT_ID }}
           VEGA_GOOGLE_CLIENT_SECRET: ${{ secrets.VEGA_GOOGLE_CLIENT_SECRET }}
           VEGA_MICROSOFT_CLIENT_ID: ${{ secrets.VEGA_MICROSOFT_CLIENT_ID }}
+          VEGA_DROPBOX_CLIENT_ID: ${{ secrets.VEGA_DROPBOX_CLIENT_ID }}
         with:
           tagName: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
           releaseName: Vega ${{ github.ref_name }}

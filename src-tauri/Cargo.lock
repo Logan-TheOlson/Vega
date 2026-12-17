@@ -5084,6 +5084,7 @@ dependencies = [
  "keyring",
  "minisign",
  "minisign-verify",
+ "quick-xml",
  "reqwest",
  "rustls",
  "semver",

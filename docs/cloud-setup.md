@@ -32,4 +32,21 @@ VEGA_MICROSOFT_CLIENT_ID=… npm run tauri build
 
 Without the variable the build still works, and Settings → Cloud accounts shows the Connect button disabled.
 
+## Dropbox
+
+1. In the [Dropbox App Console](https://www.dropbox.com/developers/apps) choose **Create app** → **Scoped access** → **App folder**, and name it `Vega`. (The folder in users' Dropbox is `Apps/<that name>`.)
+2. Permissions tab: tick `account_info.read`, `files.metadata.write`, `files.metadata.read`, `files.content.write`, `files.content.read`, then **Submit**.
+3. Settings tab: under Redirect URIs add exactly `http://127.0.0.1:53682` (Dropbox matches the address exactly, so Vega always uses this port for Dropbox). Copy the **App key**. There is no secret in use: the sign-in uses PKCE.
+4. Build with:
+
+```bash
+VEGA_DROPBOX_CLIENT_ID=… npm run tauri build
+```
+
+Until the app is approved for production, only the first 50 users can connect it; apply from the Settings tab when it is ready for others.
+
+## WebDAV
+
+Nothing to register. People enter their server's folder address, user name and password in Settings → Cloud accounts.
+
 In fish, put `env` before the variables: `env VEGA_MICROSOFT_CLIENT_ID=… npm run dev:sandbox`.

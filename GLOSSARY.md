@@ -58,7 +58,7 @@ The note shown as its raw markdown, every character visible and nothing drawn in
 _Avoid_: view code, raw mode, markdown mode (the toolbar button is labelled "View code")
 
 **Cloud account**:
-A Google Drive or OneDrive sign-in that Vega keeps in the system keychain, never in the workspace. Connected and disconnected under Settings → Cloud accounts.
+A Google Drive, OneDrive, Dropbox or WebDAV sign-in that Vega keeps in the system keychain, never in the workspace. Connected and disconnected under Settings → Cloud accounts.
 _Avoid_: login, drive link
 
 **Sync**:
