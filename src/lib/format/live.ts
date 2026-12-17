@@ -1,8 +1,8 @@
 /**
  * Draws the formatting of a note as you type: underline, colors, fonts and sizes, alignment, checkboxes,
  * lists, images and links, and the Word keyboard shortcuts. What shows or hides is decided by visibility.ts:
- * the tags and markers never show in normal mode (links and code fences still reveal while edited, until
- * they have their own editors), and nothing is drawn in source mode.
+ * the tags and markers never show in normal mode (links, tables, code blocks and pictures have their own
+ * editors; see ADR-0001), and nothing is drawn in source mode.
  */
 import { indentWithTab } from '@codemirror/commands';
 import { syntaxTree } from '@codemirror/language';
