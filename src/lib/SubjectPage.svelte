@@ -45,7 +45,7 @@
     <header class="hub-head sp-head">
       <span class="dot" style:background={subject.color}></span>
       <h1>{subject.name}</h1>
-      {#if events.length}<DayLine {events} color={subject.color} {today} onopen={(id) => (nav.reveal = { kind: 'event', id })} />{/if}
+      <DayLine {events} color={subject.color} {today} onopen={(id) => (nav.reveal = { kind: 'event', id })} />
     </header>
 
     <Dock labels={LABELS} {badges}>

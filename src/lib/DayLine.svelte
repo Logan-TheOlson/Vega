@@ -14,8 +14,7 @@
   const hour = (h: number) => `${h % 12 || 12}${h < 12 || h === 24 ? 'a' : 'p'}`;
 </script>
 
-{#if events.length}
-  <div class="dl">
+<div class="dl">
     <div class="dl-row">
       <span>{hour(line.from)}</span>
       <div class="dl-bar" role="img" aria-label="Today's dates along the day">
@@ -33,5 +32,4 @@
         {:else if now.next}{wait(now.next.in)} to <b>{now.next.title}</b>{/if}
       </button>
     {/if}
-  </div>
-{/if}
+</div>
