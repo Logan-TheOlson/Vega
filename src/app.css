@@ -1473,7 +1473,28 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .sky-corona { fill: currentColor; opacity: .08; animation: sky-breathe 7s ease-in-out infinite; }
 .sky-umbra { fill: var(--bg); stroke: currentColor; stroke-width: 1; }
 .sky-bead { fill: currentColor; filter: drop-shadow(0 0 3px currentColor); }
-@media (prefers-reduced-motion: reduce) { .sky-galaxy ellipse, .sky-corona { animation: none; } .sky-dust circle, .sky-spark, .sky-halos circle, .sky-aurora, .sky-cloud { animation: none; } .sky-shoot, .sky-comet { display: none; } }
+.sky-jupiter .sky-body { fill: currentColor; fill-opacity: .15; stroke: currentColor; stroke-width: .9; opacity: .8; }
+.sky-jupiter path { fill: none; stroke: currentColor; stroke-width: .8; opacity: .7; }
+.sky-jmoon { fill: currentColor; animation: sky-swing ease-in-out infinite alternate; }
+@keyframes sky-swing { from { transform: translateX(calc(var(--amp) * -1)); } to { transform: translateX(var(--amp)); } }
+@keyframes sky-swingy { from { transform: translateY(calc(var(--amp) * -1)); } to { transform: translateY(var(--amp)); } }
+.sky-swx { animation: sky-swing 12s ease-in-out infinite alternate; }
+.sky-swy { animation: sky-swingy 12s ease-in-out infinite alternate; }
+.sky-binary circle { fill: currentColor; filter: drop-shadow(0 0 3px currentColor); }
+.sky-trail { fill: none; stroke: currentColor; stroke-width: .5; stroke-dasharray: .1 3; stroke-linecap: round; opacity: .5; }
+.sky-sat { opacity: 0; animation: sky-pass 100s linear infinite; animation-delay: 10s; animation-fill-mode: backwards; }
+.sky-sat circle { fill: currentColor; animation: sky-twinkle 2.4s ease-in-out infinite; }
+@keyframes sky-pass {
+  0% { opacity: 0; transform: translate(var(--x0), var(--y0)); }
+  3% { opacity: 1; }
+  50% { opacity: 1; }
+  53%, 100% { opacity: 0; transform: translate(calc(var(--x0) + var(--dx)), calc(var(--y0) + var(--dy))); }
+}
+.sky-accrete { fill: none; stroke: currentColor; stroke-width: 1.4; opacity: .65; filter: drop-shadow(0 0 2px currentColor); animation: sky-breathe-hi 6s ease-in-out infinite; }
+@keyframes sky-breathe-hi { 0%, 100% { opacity: .45; } 50% { opacity: .9; } }
+.sky-halo-hole { fill: currentColor; opacity: .1; }
+.sky-photon { fill: none; stroke: currentColor; stroke-width: .9; opacity: .85; }
+@media (prefers-reduced-motion: reduce) { .sky-jmoon, .sky-swx, .sky-swy, .sky-accrete, .sky-sat circle { animation: none; } .sky-sat { display: none; } .sky-galaxy ellipse, .sky-corona { animation: none; } .sky-dust circle, .sky-spark, .sky-halos circle, .sky-aurora, .sky-cloud { animation: none; } .sky-shoot, .sky-comet { display: none; } }
 @media (max-width: 800px) { .sky { display: none; } }
 
 /* faint hour ticks along the day line on the Today page, like the subject header's */

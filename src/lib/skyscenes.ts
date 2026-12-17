@@ -15,7 +15,7 @@ export type Scene = {
   links: [number, number][];
   guides: [number, number, number, number][];
   zone: number;
-  extra?: 'planet' | 'orbits' | 'moon' | 'clouds' | 'aurora' | 'comet' | 'halos' | 'saturn' | 'galaxy' | 'eclipse' | 'shower';
+  extra?: 'planet' | 'orbits' | 'moon' | 'clouds' | 'aurora' | 'comet' | 'halos' | 'saturn' | 'galaxy' | 'eclipse' | 'shower' | 'jupiter' | 'binary' | 'satellite' | 'blackhole';
 };
 
 const none = { stars: [] as Pt[], links: [] as [number, number][], guides: [] as [number, number, number, number][], zone: 0 };
@@ -79,6 +79,10 @@ export const SCENES = [
   { id: 'galaxy', label: 'Galaxy', note: 'A faint galaxy that slowly brightens and fades.', animated: true, extra: 'galaxy', ...none, zone: 34 },
   { id: 'eclipse', label: 'Eclipse', note: 'A dark disc with a corona that pulses gently.', animated: true, extra: 'eclipse', ...none, zone: 20 },
   { id: 'shower', label: 'Meteor shower', note: 'Meteors streaming out from a single point.', animated: true, extra: 'shower', ...none },
+  { id: 'jupiter', label: 'Jupiter and moons', note: 'A banded giant planet with four moons swinging to and fro.', animated: true, extra: 'jupiter', ...none, zone: 62 },
+  { id: 'binary', label: 'Binary stars', note: 'Two stars circling each other.', animated: true, extra: 'binary', ...none, zone: 28 },
+  { id: 'satellite', label: 'Satellite pass', note: 'A satellite crossing the sky, blinking as it tumbles.', animated: true, extra: 'satellite', ...none },
+  { id: 'blackhole', label: 'Black hole', note: 'A dark disc ringed by a glowing, softly pulsing disk of gas.', animated: true, extra: 'blackhole', ...none, zone: 26 },
   { id: 'plain', label: 'Plain stars', note: 'Just the stars.', animated: false, ...none }
 ] as const satisfies readonly Scene[];
 

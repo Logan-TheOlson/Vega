@@ -83,6 +83,11 @@
     const dx = w + 160, dy = 14, len = Math.hypot(dx, dy);
     return { y: 9, dy, tx: (-dx / len) * 70, ty: (-dy / len) * 70 };
   });
+  // Jupiter's four moons swing to and fro along the line of their orbits (reach, height, seconds for a swing, how far along they are).
+  const MOONS = [{ amp: 16, y: 0.5, r: 1, dur: 7, at: 0.1 }, { amp: 24, y: -0.5, r: 1.1, dur: 13, at: 0.6 }, { amp: 35, y: 0.8, r: 1.3, dur: 25, at: 0.3 }, { amp: 52, y: -0.8, r: 1.2, dur: 55, at: 0.8 }];
+  // Two stars round a point between them: each goes to and fro across, and (a quarter-turn later) up and down, which makes an ellipse.
+  const PAIR = [{ ax: 9, ay: 3.5, r: 2.8, at: 0 }, { ax: 16, ay: 6.5, r: 1.7, at: 1 }];
+  const satY = 30;
 </script>
 
 {#if sky.any}
@@ -139,6 +144,33 @@
     <linearGradient id="sky-comet-tail" gradientUnits="userSpaceOnUse" x1={comet.tx} y1={comet.ty} x2="0" y2="0"><stop offset="0" stop-color="currentColor" stop-opacity="0" /><stop offset="1" stop-color="currentColor" stop-opacity=".85" /></linearGradient>
     <g class="sky-comet" style:--x0="-80px" style:--y0="{comet.y}px" style:--dx="{w + 160}px" style:--dy="{comet.dy}px">
       <line x1={comet.tx} y1={comet.ty} x2="0" y2="0" stroke="url(#sky-comet-tail)" stroke-width="2.2" stroke-linecap="round" /><circle r="2.4" />
+    </g>
+  {/if}
+  {#if extra === 'jupiter'}
+    <g class="sky-jupiter" transform="translate({mid} 20)">
+      <circle r="8" class="sky-body" />
+      <path d="M-7.4 -3H7.4M-8 0H8M-7.4 3H7.4M-5.5 -5.8H5.5M-5.5 5.8H5.5" />
+      {#each MOONS as m}
+        <circle class="sky-jmoon" r={m.r} cy={m.y} style:--amp="{m.amp}px" style:animation-duration="{m.dur}s" style:animation-delay="-{m.dur * m.at}s" />
+      {/each}
+    </g>
+  {/if}
+  {#if extra === 'binary'}
+    <g class="sky-binary" transform="translate({mid} 20)">
+      <ellipse rx="9" ry="3.5" class="sky-trail" /><ellipse rx="16" ry="6.5" class="sky-trail" />
+      {#each PAIR as b}
+        <g class="sky-swx" style:--amp="{b.ax}px" style:animation-delay="-{b.at * 12}s"><g class="sky-swy" style:--amp="{b.ay}px" style:animation-delay="-{b.at * 12 + 6}s"><circle r={b.r} /></g></g>
+      {/each}
+    </g>
+  {/if}
+  {#if extra === 'satellite'}
+    <g class="sky-sat" style:--x0="-20px" style:--y0="{satY}px" style:--dx="{w + 40}px" style:--dy="-10px"><circle r="1.3" /></g>
+  {/if}
+  {#if extra === 'blackhole'}
+    <g class="sky-hole" transform="translate({mid} 20)">
+      <circle r="11" class="sky-halo-hole" />
+      <g transform="rotate(-24)"><ellipse rx="19" ry="5" class="sky-accrete" /><circle r="5.4" class="sky-umbra" /><path d="M-19 0A19 5 0 0 0 19 0" class="sky-accrete sky-front" /></g>
+      <circle r="6.2" class="sky-photon" />
     </g>
   {/if}
   {#if extra === 'galaxy'}
