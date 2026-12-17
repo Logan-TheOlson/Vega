@@ -3,6 +3,10 @@
 What each version of Vega changed, newest first. Vega shows this inside the app when it updates (Settings → About → What's new).
 Add the next version's entry here before running `npm run release -- X.Y.Z`; the release is refused without one, and the entry becomes the release's notes.
 
+## 0.4.2
+
+- The iNiR module now starts sharing your tasks and dates as soon as it is on (it failed silently before, so the widgets stayed on "waiting").
+
 ## 0.4.1
 
 - The iNiR module can now be downloaded (0.4.0 refused it as made for a newer Vega), and it has an icon of its own.
