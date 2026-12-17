@@ -5,7 +5,7 @@
   import DatePicker from './DatePicker.svelte';
   import RepeatPicker from './RepeatPicker.svelte';
   import { SUBJECT_COLORS, type Repeat } from './model';
-  import type { Scope } from './eventedit';
+  import { endAfterStart, type Scope } from './eventedit';
 
   /** Pass eventId to edit an existing date, or subjectId (and optional date) to create one. */
   let { eventId = null, subjectId = null, date = null, occurrence = null, proposed = null, time: startTime = null, endTime: startEnd = null, chooseSubject = false, onclose }: {
@@ -72,28 +72,27 @@
   const color = $derived(live ? (live.color ?? null) : nColor);
   const subjColor = $derived(store.subject(ev?.subjectId ?? subjectId ?? nSubject)?.color ?? 'var(--accent)');
   function setDesc(v: string) {
-    if (live) { if (v.trim()) live.description = v; else delete live.description; store.touchEvent(); } else nDesc = v;
+    if (live) store.updateDate(live.id, { description: v }); else nDesc = v;
   }
   function setColor(c: string | null) {
-    if (live) { if (c) live.color = c; else delete live.color; store.touchEvent(); } else nColor = c;
+    if (live) store.updateDate(live.id, { color: c }); else nColor = c;
   }
 
   let confirmDelete = $state(false);
 
   function setDate(v: string | null) {
     if (!v) return; // a date is required
-    if (live) { live.date = v; store.touchEvent(); } else nDate = v;
+    if (live) store.updateDate(live.id, { date: v }); else nDate = v;
   }
   function setTime(v: string) {
     const t = v || null;
-    if (live) { live.time = t; if (!t || (live.endTime && live.endTime <= t)) delete live.endTime; store.touchEvent(); } else { nTime = t; if (!t || (nEnd && nEnd <= t)) nEnd = null; }
+    if (live) store.updateDate(live.id, { time: t }); else { nTime = t; nEnd = endAfterStart(t, nEnd); }
   }
   function setEnd(v: string) {
-    const t = v && time && v > time ? v : null; // the end has to come after the start
-    if (live) { if (t) live.endTime = t; else delete live.endTime; store.touchEvent(); } else nEnd = t;
+    if (live) store.updateDate(live.id, { endTime: v || null }); else nEnd = endAfterStart(time, v);
   }
   function setRepeat(r: Repeat | null) {
-    if (live) { live.repeat = r; store.touchEvent(); } else nRepeat = r;
+    if (live) store.updateDate(live.id, { repeat: r }); else nRepeat = r;
   }
   function add() {
     const t = nTitle.trim();
@@ -118,8 +117,8 @@
       <div class="m-top">
         <!-- svelte-ignore a11y_autofocus -->
         <input class="m-title" autofocus placeholder="What is it? (exam, lecture, due date…)" aria-label="Title" value={title}
-          oninput={(e) => { if (live) { live.title = e.currentTarget.value; store.touchEvent(); } else nTitle = e.currentTarget.value; }}
-          onblur={() => { if (live && !live.title.trim()) { live.title = 'Untitled'; store.touchEvent(); } }}
+          oninput={(e) => { if (live) store.updateDate(live.id, { title: e.currentTarget.value }); else nTitle = e.currentTarget.value; }}
+          onblur={() => { if (live && !live.title.trim()) store.updateDate(live.id, { title: 'Untitled' }); }}
           onkeydown={(e) => e.key === 'Enter' && (live ? onclose() : draftMode ? (dirty && nTitle.trim() && (asking = 'save')) : add())} />
         <button class="x" onclick={onclose} aria-label="Close">✕</button>
       </div>

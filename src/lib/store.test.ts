@@ -250,12 +250,43 @@ describe('subject hubs', () => {
     expect(store.notes.find((n) => n.id === plain)?.subjectId).toBe(MISC_ID);
   });
 
+  it('keeps a date\'s end after its start when it is edited', () => {
+    const s = store.addSubject('Math');
+    const id = store.addEvent(s, 'Lecture', '2026-12-10', '09:00', null, '10:00');
+    store.updateDate(id, { endTime: '08:00' });
+    expect(store.events[0].endTime).toBeUndefined();
+    store.updateDate(id, { endTime: '11:00' });
+    expect(store.events[0].endTime).toBe('11:00');
+    store.updateDate(id, { time: '11:30' });
+    expect(store.events[0].endTime).toBeUndefined();
+    store.updateDate(id, { endTime: '12:00', time: null });
+    expect(store.events[0].time).toBeNull();
+    expect(store.events[0].endTime).toBeUndefined();
+  });
+
+  it('drops a blank description or color from a date', () => {
+    const s = store.addSubject('Math');
+    const id = store.addEvent(s, 'Quiz', '2026-12-10', null, null, null, 'bring a pencil', '#112233');
+    store.updateDate(id, { description: '  ', color: null });
+    expect(store.events[0]).not.toHaveProperty('description');
+    expect(store.events[0]).not.toHaveProperty('color');
+  });
+
+  it('clearing a task\'s due day clears its time, and a repeat gets a day to start from', () => {
+    const id = store.addTask('Read', '2026-12-05', MISC_ID, '', null, undefined, '08:00');
+    store.updateTask(id, { due: null });
+    expect(store.tasks[0].due).toBeNull();
+    expect(store.tasks[0].dueTime).toBeUndefined();
+    store.updateTask(id, { repeat: { every: 1, unit: 'week' } });
+    expect(store.tasks[0].due).not.toBeNull();
+  });
+
   it('adds, edits and deletes a date, with undo', () => {
     const s = store.addSubject('Math');
     const id = store.addEvent(s, 'Midterm', '2026-12-10', '09:30');
     expect(store.events).toHaveLength(1);
-    store.events[0].title = 'Midterm 1';
-    store.touchEvent();
+    store.updateDate(id, { title: 'Midterm 1' });
+    expect(store.events[0].title).toBe('Midterm 1');
     store.removeEvent(id);
     expect(store.events).toHaveLength(0);
     expect(history.toast?.message).toBe('Date deleted');

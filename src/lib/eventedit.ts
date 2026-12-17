@@ -1,6 +1,9 @@
 import { addDays, parseKey } from './calendar';
 import type { Repeat, SubjectEvent } from './model';
 
+/** A date's end time is kept only when it comes after its start; otherwise it is dropped. */
+export const endAfterStart = (time: string | null, endTime: string | null | undefined): string | null => (time && endTime && endTime > time ? endTime : null);
+
 /** Which occurrences of a repeating date an edit or delete applies to. */
 export type Scope = 'this' | 'following' | 'all';
 export type Draft = { title: string; date: string; time: string | null; endTime: string | null; repeat: Repeat | null; description: string; color: string | null };
@@ -11,7 +14,7 @@ const copy = (e: SubjectEvent): SubjectEvent => JSON.parse(JSON.stringify(e));
 function fields(d: Draft): Pick<SubjectEvent, 'title' | 'date' | 'time' | 'repeat'> & { endTime?: string; description?: string; color?: string } {
   return {
     title: d.title, date: d.date, time: d.time,
-    ...(d.time && d.endTime && d.endTime > d.time && { endTime: d.endTime }),
+    ...(endAfterStart(d.time, d.endTime) && { endTime: d.endTime! }),
     ...(d.description.trim() && { description: d.description }),
     ...(d.color && { color: d.color }),
     repeat: d.repeat ? { ...d.repeat, ...(d.repeat.days && { days: [...d.repeat.days] }) } : null

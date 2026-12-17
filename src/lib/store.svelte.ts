@@ -3,7 +3,7 @@ import { folderContents, moveFolder, moveNote, type Target } from './folders';
 import { ask, open, save } from '@tauri-apps/plugin-dialog';
 import { moveBefore } from './reorder';
 import { spreadSteps } from './project';
-import { applyScope, type Draft, type Scope } from './eventedit';
+import { applyScope, endAfterStart, type Draft, type Scope } from './eventedit';
 import { uniqueAttachmentNames } from './workspace';
 import type { IcsEvent, IcsTask } from './ics';
 import { settingsSync } from './settingsSync.svelte';
@@ -292,7 +292,7 @@ class Store {
   // ---- Dates / events ----
 
   addEvent(subjectId: string, title: string, date: string, time: string | null = null, repeat: Repeat | null = null, endTime: string | null = null, description = '', color: string | null = null): string {
-    const e: SubjectEvent = { id: uid(), subjectId, title, date, time, ...(time && endTime && endTime > time && { endTime }), ...(description.trim() && { description }), ...(color && { color }), repeat: repeat ? { ...repeat } : null };
+    const e: SubjectEvent = { id: uid(), subjectId, title, date, time, ...(endAfterStart(time, endTime) && { endTime: endTime! }), ...(description.trim() && { description }), ...(color && { color }), repeat: repeat ? { ...repeat } : null };
     this.events.push(e);
     this.save();
     return e.id;
@@ -316,8 +316,23 @@ class Store {
       this.save();
     });
   }
-  /** Call after editing an event's fields in place. */
-  touchEvent() { this.save(); }
+  /**
+   * Changes fields of a date. A date needs a day; its end must come after its start (clearing the start drops the end);
+   * a blank description or color is taken away, and a blank title becomes "Untitled".
+   */
+  updateDate(id: string, patch: { title?: string; date?: string; time?: string | null; endTime?: string | null; repeat?: Repeat | null; description?: string; color?: string | null }) {
+    const e = this.events.find((x) => x.id === id);
+    if (!e) return;
+    if (patch.title !== undefined) e.title = patch.title;
+    if (patch.date) e.date = patch.date;
+    if (patch.time !== undefined) e.time = patch.time;
+    if (patch.repeat !== undefined) e.repeat = patch.repeat;
+    if (patch.description !== undefined) { if (patch.description.trim()) e.description = patch.description; else delete e.description; }
+    if (patch.color !== undefined) { if (patch.color) e.color = patch.color; else delete e.color; }
+    const end = endAfterStart(e.time, patch.endTime === undefined ? e.endTime : patch.endTime);
+    if (end) e.endTime = end; else delete e.endTime;
+    this.save();
+  }
   /** Moves a one-off date to another day and/or time, or changes its end (null takes the end away). Undo puts it back. */
   moveDate(id: string, to: { date?: string; time?: string | null; endTime?: string | null }) {
     const ev = this.events.find((e) => e.id === id);
@@ -330,7 +345,8 @@ class Store {
       if (v.endTime) cur.endTime = v.endTime; else delete cur.endTime;
       this.save();
     };
-    put({ ...old, ...to, endTime: to.endTime === undefined ? old.endTime : to.endTime });
+    const next = { ...old, ...to };
+    put({ ...next, endTime: endAfterStart(next.time, to.endTime === undefined ? old.endTime : to.endTime) ?? undefined });
     history.record(() => put(old));
   }
   removeEvent(id: string) {
@@ -492,7 +508,22 @@ class Store {
     if (on) { t.steps ??= []; t.repeat = null; } else delete t.steps;
     this.save();
   }
-  /** Call after editing a task's fields in place. */
+  /**
+   * Changes fields of a task. Taking away its due day takes away its time and spreads a project's steps again;
+   * a repeat with no due day starts from its first occurrence on or after today.
+   */
+  updateTask(id: string, patch: { title?: string; subjectId?: string | null; description?: string; due?: string | null; dueTime?: string | null; repeat?: Repeat | null }) {
+    const t = this.tasks.find((x) => x.id === id);
+    if (!t) return;
+    if (patch.title !== undefined) t.title = patch.title;
+    if (patch.subjectId !== undefined) t.subjectId = patch.subjectId;
+    if (patch.description !== undefined) t.description = patch.description;
+    if (patch.repeat !== undefined) { t.repeat = patch.repeat; if (t.repeat && !t.due && patch.due === undefined) t.due = firstOccurrence(t.repeat, clock.today); }
+    if (patch.due !== undefined) { t.due = patch.due; if (!patch.due) delete t.dueTime; this.respread(t); }
+    if (patch.dueTime !== undefined && t.due) { if (patch.dueTime) t.dueTime = patch.dueTime; else delete t.dueTime; }
+    this.save();
+  }
+  /** Call after editing a project's steps in place (adding, ticking and removing have their own methods). */
   touchTask() { this.save(); }
   /**
    * Gives a task, or one of a project's steps, another due day. A project's steps are spread again over its new
