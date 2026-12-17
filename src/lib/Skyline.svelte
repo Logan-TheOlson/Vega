@@ -1,11 +1,11 @@
 <script lang="ts">
   /**
    * A little night sky behind a page header, with scattered stars and, now and then, a shooting star. Each page has a scene of its own:
-   * `lyra` (subject pages: the constellation with Vega drawn as the app's logo star), `cygnus` (Today: the Northern Cross and a ringed planet)
+   * `lyra` (subject pages: the constellation with Vega drawn as the app's logo star), `orion` (Today: the hunter and a ringed planet)
    * and `orrery` (Calendar: a star with planets going round it on flat orbits).
    * The picture is as wide as its header (it is drawn 40 units tall, shown 34px tall), so nothing is stretched.
    */
-  let { scene = 'lyra' }: { scene?: 'lyra' | 'cygnus' | 'orrery' } = $props();
+  let { scene = 'lyra' }: { scene?: 'lyra' | 'orion' | 'orrery' } = $props();
   const HEIGHT = 40, SHOWN = 34;
   let width = $state(1000);
   const w = $derived(Math.max(300, width) * HEIGHT / SHOWN);
@@ -14,13 +14,13 @@
   // Each scene's stars, relative to its own middle ([x, y, radius]; radius 0 draws the logo star), and the lines joining them.
   const SCENES = {
     lyra: { stars: [[-26, 12, 0], [-6, 6, 1.4], [-2, 17, 1.5], [14, 23, 1.4], [8, 34, 1.5], [26, 35, 1.3]] as [number, number, number][], links: [[0, 1], [0, 2], [1, 2], [2, 3], [2, 4], [3, 5], [4, 5]] as [number, number][], zone: 52 },
-    cygnus: { stars: [[0, 6, 2.2], [0, 19, 1.7], [0, 34, 1.6], [-15, 17, 1.3], [15, 20, 1.4]] as [number, number, number][], links: [[0, 1], [1, 2], [3, 1], [1, 4]] as [number, number][], zone: 30 },
+    orion: { stars: [[0, 5, 1.3], [-11, 8, 2.2], [10, 9, 1.5], [-4, 20, 1.4], [0, 19, 1.5], [4, 18, 1.4], [-9, 35, 1.4], [11, 32, 2.2], [0, 27, 0.9]] as [number, number, number][], links: [[1, 0], [0, 2], [1, 3], [2, 5], [3, 4], [4, 5], [3, 6], [5, 7], [4, 8]] as [number, number][], zone: 28 },
     orrery: { stars: [[0, 20, 0]] as [number, number, number][], links: [] as [number, number][], zone: 14 }
   };
   const piece = $derived(SCENES[scene]);
   const lyra = $derived(piece.stars);
   const links = $derived(piece.links);
-  // Cygnus has a ringed planet to the right; the orrery's orbits are drawn around its star.
+  // Orion has a ringed planet to the right; the orrery's orbits are drawn around its star.
   const planetX = $derived(w * 0.8);
   const ORBITS = [{ rx: 80, ry: 6, dur: 90, from: -20, r: 1.6 }, { rx: 150, ry: 10, dur: 160, from: -90, r: 2.2 }, { rx: 240, ry: 14, dur: 260, from: -30, r: 1.8 }];
   const loop = (rx: number, ry: number) => `M${mid - rx} 20a${rx} ${ry} 0 1 0 ${2 * rx} 0a${rx} ${ry} 0 1 0 ${-2 * rx} 0`;
@@ -34,7 +34,7 @@
   const stars = $derived.by(() => {
     // (Lyra's stars, by their place on the page, count too.)
     const placed: { x: number; y: number; k: number }[] = lyra.map(([x, y, r]) => ({ x: mid + x, y, k: r === 0 ? 11 : r * 1.2 + 1 }));
-    if (scene === 'cygnus') placed.push({ x: planetX, y: 20, k: 15 });
+    if (scene === 'orion') placed.push({ x: planetX, y: 20, k: 15 });
     const out: (typeof scatter[number] & { x: number })[] = [];
     for (const s of scatter) {
       if (out.length >= 80) break;
@@ -75,7 +75,7 @@
       <circle class="sky-planet" r={o.r}><animateMotion dur="{o.dur}s" begin="{o.from}s" repeatCount="indefinite" path={loop(o.rx, o.ry)} /></circle>
     {/each}
   {/if}
-  {#if scene === 'cygnus'}
+  {#if scene === 'orion'}
     <g class="sky-saturn" transform="translate({planetX} 20)">
       <circle r="5.5" class="sky-body" />
       <ellipse rx="12.5" ry="3.2" transform="rotate(-18)" />
