@@ -1,0 +1,77 @@
+{
+    "name": "Vega day",
+    "icon": "today",
+    "version": "1.0",
+    "author": "Vega",
+    "description": "Today as a line across the day, with what is on now and what is next.",
+    "category": "productivity",
+    "main": "VegaDay.qml",
+    "defaultConfig": {
+        "placementStrategy": "free",
+        "widgetScale": 100,
+        "widgetOpacity": 100,
+        "useBlur": false,
+        "backgroundOpacity": 0.14,
+        "borderWidth": 1,
+        "borderOpacity": 0.16,
+        "cornerRadius": -1,
+        "colorMode": "auto",
+        "dim": 0,
+        "x": 840,
+        "y": 160,
+        "showHeader": true,
+        "showOpenButton": true,
+        "showDetails": true,
+        "fontScale": 100
+    },
+    "options": [
+        {
+            "key": "showHeader",
+            "label": "Show title",
+            "type": "switch",
+            "default": true
+        },
+        {
+            "key": "showOpenButton",
+            "label": "Show Open Vega button",
+            "type": "switch",
+            "default": true
+        },
+        {
+            "key": "showDetails",
+            "label": "Show the rest of today",
+            "type": "switch",
+            "default": true
+        },
+        {
+            "key": "fontScale",
+            "page": "look",
+            "label": "Text size",
+            "type": "range",
+            "default": 100,
+            "min": 70,
+            "max": 160,
+            "step": 5,
+            "unit": " %",
+            "tune": true
+        }
+    ],
+    "resizableAxes": {
+        "uniform": "widgetScale"
+    },
+    "defaultSize": {
+        "width": 320,
+        "height": 220
+    },
+    "sizes": [
+        "medium",
+        "small",
+        "large"
+    ],
+    "iris": {
+        "desktop": {
+            "iris": "IrisFace.qml",
+            "prism": "PrismFace.qml"
+        }
+    }
+}

@@ -31,7 +31,10 @@ AbstractBackgroundWidget {
     // The Size row: small shows fewer tasks and drops the details line; large shows more, in larger text.
     readonly property string sizeClass: String(_readConfigKey("sizeClass") ?? "medium")
     readonly property bool compact: sizeClass === "small"
-    readonly property int shownMax: cfgMax
+    // How many rows the view has room for, set by the view that is showing.
+    property int fit: 99
+    readonly property int shownMax: Math.min(cfgMax, fit)
+    readonly property string todayKey: { const n = new Date(); return n.getFullYear() + "-" + String(n.getMonth() + 1).padStart(2, "0") + "-" + String(n.getDate()).padStart(2, "0") }
     readonly property int undoMs: Number(_readConfigKey("undoSeconds") ?? 4) * 1000
     readonly property bool cfgHeader: _readConfigKey("showHeader") ?? true
     readonly property bool cfgOpen: _readConfigKey("showOpenButton") ?? true
@@ -118,7 +121,7 @@ AbstractBackgroundWidget {
         for (let i = items.count - 1; i >= 0; i--) if (keys.indexOf(items.get(i).key) < 0) items.remove(i)
         for (let i = 0; i < want.length; i++) {
             const t = want[i]
-            const row = { key: keys[i], tid: t.id, stepId: t.stepId ?? "", title: t.title ?? "", project: t.project ?? "", due: t.due ?? "", dueTime: t.dueTime ?? "", color: t.color ?? "" }
+            const row = { key: keys[i], tid: t.id, stepId: t.stepId ?? "", title: t.title ?? "", project: t.project ?? "", subject: t.subject ?? "", due: t.due ?? "", dueTime: t.dueTime ?? "", color: t.color ?? "" }
             if (i < items.count && items.get(i).key === row.key) { items.set(i, row); continue }
             let j = -1
             for (let k = i + 1; k < items.count; k++) if (items.get(k).key === row.key) { j = k; break }
@@ -169,5 +172,8 @@ AbstractBackgroundWidget {
         ink: root.widgetInk
         inkSub: root.widgetInkSubtle
         accent: root.widgetAccent
+        danger: Appearance.colors.colError
+        fs: root.fs
+        u: root.scaleFactor
     }
 }

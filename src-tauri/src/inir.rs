@@ -21,6 +21,13 @@ const WIDGETS: &[(&str, &[(&str, &str)])] = &[
         ("IrisFace.qml", include_str!("../inir-widgets/vega-tasks/IrisFace.qml")),
         ("PrismFace.qml", include_str!("../inir-widgets/vega-tasks/PrismFace.qml")),
     ]),
+    ("vega-day", &[
+        ("widget.json", include_str!("../inir-widgets/vega-day/widget.json")),
+        ("VegaDay.qml", include_str!("../inir-widgets/vega-day/VegaDay.qml")),
+        ("VegaDayView.qml", include_str!("../inir-widgets/vega-day/VegaDayView.qml")),
+        ("IrisFace.qml", include_str!("../inir-widgets/vega-day/IrisFace.qml")),
+        ("PrismFace.qml", include_str!("../inir-widgets/vega-day/PrismFace.qml")),
+    ]),
     ("vega-dates", &[
         ("widget.json", include_str!("../inir-widgets/vega-dates/widget.json")),
         ("VegaDates.qml", include_str!("../inir-widgets/vega-dates/VegaDates.qml")),

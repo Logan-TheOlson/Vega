@@ -30,7 +30,9 @@ AbstractBackgroundWidget {
     // The Size row: small shows fewer dates and drops the details line; large shows more, in larger text.
     readonly property string sizeClass: String(_readConfigKey("sizeClass") ?? "medium")
     readonly property bool compact: sizeClass === "small"
-    readonly property int shownMax: cfgMax
+    // How many rows the view has room for, set by the view that is showing.
+    property int fit: 99
+    readonly property int shownMax: Math.min(cfgMax, fit)
     readonly property bool cfgHeader: _readConfigKey("showHeader") ?? true
     readonly property bool cfgOpen: _readConfigKey("showOpenButton") ?? true
     readonly property bool cfgDot: _readConfigKey("showSubjectDot") ?? true
@@ -62,6 +64,15 @@ AbstractBackgroundWidget {
         snap = s
     }
 
+    function key(x): string { return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0") }
+    function isToday(date: string): bool { return date === key(new Date()) }
+    function dayLabel(date: string): string {
+        const now = new Date()
+        if (date === key(now)) return "Today"
+        if (date === key(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1))) return "Tomorrow"
+        const [y, m, d] = date.split("-").map(Number)
+        return new Date(y, m - 1, d).toLocaleDateString(Qt.locale(), "ddd d MMM")
+    }
     function whenLabel(d): string {
         const now = new Date()
         const key = (x) => x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0")
@@ -98,5 +109,7 @@ AbstractBackgroundWidget {
         ink: root.widgetInk
         inkSub: root.widgetInkSubtle
         accent: root.widgetAccent
+        fs: root.fs
+        u: root.scaleFactor
     }
 }

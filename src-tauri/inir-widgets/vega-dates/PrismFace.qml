@@ -28,5 +28,9 @@ PrismFolder {
         ink: root.ink
         inkSub: root.inkSecondary
         accent: root.shelf
+        danger: root.danger
+        fs: root.px(12.5)
+        u: root.k * root.type(0.82, 0.82, 0.94)
+        family: root.fontMain
     }
 }

@@ -41,6 +41,10 @@ IrisWidgetFace {
             ink: root.ink
             inkSub: root.inkSecondary
             accent: root.accent
+            danger: root.danger
+            fs: root.px(13)
+            u: root.k
+            family: root.fontMain
         }
     }
 }
