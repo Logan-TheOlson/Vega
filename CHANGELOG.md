@@ -3,6 +3,13 @@
 What each version of Vega changed, newest first. Vega shows this inside the app when it updates (Settings → About → What's new).
 Add the next version's entry here before running `npm run release -- X.Y.Z`; the release is refused without one, and the entry becomes the release's notes.
 
+## 0.4.3
+
+- New optional module, Windows widgets (Settings → Modules → Get; Windows only): put Tasks, Dates and Day on the desktop as small widgets behind your other windows, with size, scale, text size, colors, background, corner radius, border and what each shows all adjustable. Tick a task there to complete it in Vega; tick it again within a few seconds to undo.
+- While a widget is shown, closing Vega's window keeps Vega running in the system tray (Open Vega, Quit Vega) so the widgets stay; with no widgets, closing quits as before.
+- On Windows, Vega now draws its own title bar in the theme's colors instead of the system one.
+- Modules can now put small windows on the desktop (module API 3). Existing modules are unaffected.
+
 ## 0.4.2
 
 - The iNiR module now starts sharing your tasks and dates as soon as it is on (it failed silently before, so the widgets stayed on "waiting").
