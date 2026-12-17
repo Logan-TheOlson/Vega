@@ -10,6 +10,10 @@ use tauri::{
 };
 
 const TRAY: &str = "vega-tray";
+/// Windows: every window of Vega shares one WebView2 and must be made with the same arguments (see tauri.windows.conf.json,
+/// which holds the same text). One renderer for all of them, instead of one more process for each widget.
+#[cfg(windows)]
+const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --renderer-process-limit=1";
 const PREFIX: &str = "dw-";
 
 #[derive(Deserialize, Clone, PartialEq)]
@@ -48,7 +52,10 @@ fn place(w: &WebviewWindow, p: &Panel) {
 fn open(app: &AppHandle, p: &Panel) -> Result<(), String> {
     let id = p.id.clone();
     let handle = app.clone();
-    let win = WebviewWindowBuilder::new(app, label(&p.id), WebviewUrl::App("desktop".into()))
+    let builder = WebviewWindowBuilder::new(app, label(&p.id), WebviewUrl::App("desktop".into()));
+    #[cfg(windows)]
+    let builder = builder.additional_browser_args(BROWSER_ARGS);
+    let win = builder
         .title("Vega widget").inner_size(p.w, p.h).position(p.x, p.y)
         .decorations(false).transparent(true).shadow(false).resizable(false).skip_taskbar(true).always_on_bottom(true).focused(false)
         .build().map_err(|e| e.to_string())?;
@@ -115,4 +122,16 @@ pub fn desktop_hide_main(app: AppHandle, state: State<Desktop>) -> bool {
     let keep = state.0.lock().map(|s| s.keep_running).unwrap_or(false);
     if keep { if let Some(w) = app.get_webview_window("main") { let _ = w.hide(); } }
     keep
+}
+
+#[cfg(test)]
+mod tests {
+    /// The main window (tauri.windows.conf.json) and the panels must start WebView2 with the same arguments, or the panels fail to open.
+    #[test]
+    fn the_windows_config_and_the_panels_use_the_same_browser_arguments() {
+        let conf: serde_json::Value = serde_json::from_str(include_str!("../tauri.windows.conf.json")).unwrap();
+        let args = conf["app"]["windows"][0]["additionalBrowserArgs"].as_str().expect("the main window sets its browser arguments");
+        let src = include_str!("desktop.rs");
+        assert!(src.contains(&format!("const BROWSER_ARGS: &str = \"{args}\";")));
+    }
 }

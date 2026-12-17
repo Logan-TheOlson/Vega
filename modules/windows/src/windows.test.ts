@@ -37,6 +37,15 @@ describe('Layout', () => {
     expect(again.items.map((i) => i.id)).toEqual(['b']);
     expect(a.kind).toBe('tasks');
   });
+  it('never puts a new widget exactly on top of another, even after one was removed', () => {
+    const l = new Layout();
+    for (const id of ['a', 'b', 'c']) l.add('tasks', id);
+    l.remove('a');
+    l.add('tasks', 'd');
+    l.add('tasks', 'e');
+    const spots = l.items.map((i) => `${i.x},${i.y}`);
+    expect(new Set(spots).size).toBe(spots.length);
+  });
   it('ignores a kind it does not have, bad ids, repeats and unreadable text', () => {
     expect(new Layout('nope').items).toEqual([]);
     expect(new Layout(JSON.stringify([{ id: 'a', kind: 'tasks' }, { id: 'a', kind: 'tasks' }, { id: 'b', kind: 'zzz' }, { id: 'Bad Id', kind: 'tasks' }])).items.map((i) => i.id)).toEqual(['a']);

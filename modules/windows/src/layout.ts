@@ -20,12 +20,14 @@ export class Layout {
     } catch { /* nothing saved yet, or not readable: start empty */ }
   }
 
-  /** Puts a new widget of the kind on the desktop, a little below-right of the last one. */
+  /** Puts a new widget of the kind on the desktop, at the first spot of a diagonal run that no widget is on (so it never lands exactly on top of another). */
   add(kindId: string, id = `w${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`): Item | undefined {
     const k = kind(kindId);
     if (!k) return;
-    const n = this.items.length % 8;
-    const item = { id, kind: k.id, x: 120 + n * 32, y: 160 + n * 32, pinned: false, options: values(k, {}) };
+    let n = 0;
+    const taken = (n: number) => this.items.some((i) => Math.abs(i.x - (120 + (n % 8) * 32 + Math.floor(n / 8) * 16)) < 8 && Math.abs(i.y - (160 + (n % 8) * 32)) < 8);
+    while (taken(n) && n < 64) n++;
+    const item = { id, kind: k.id, x: 120 + (n % 8) * 32 + Math.floor(n / 8) * 16, y: 160 + (n % 8) * 32, pinned: false, options: values(k, {}) };
     this.items.push(item);
     return item;
   }

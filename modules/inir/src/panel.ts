@@ -15,8 +15,11 @@ export function mountPanel(host: Host, inir: Inir) {
         const b = Object.assign(host.el('button', '', row), { textContent: label, disabled });
         b.onclick = go;
       };
-      button(inir.status.installed ? 'Update widgets' : 'Install widgets', !inir.status.found, () => void inir.install());
-      button('Remove widgets', !inir.status.installed, () => void inir.remove());
+      // Once the widgets are in iNiR, Remove takes the place of Install (Update stays beside it).
+      if (inir.status.installed) {
+        button('Remove widgets', false, () => void inir.remove());
+        button('Update widgets', !inir.status.found, () => void inir.install());
+      } else button('Install widgets', !inir.status.found, () => void inir.install());
       const label = host.el('label', 'lrow', root);
       label.append('Dates shown: the next ');
       const select = host.el('select', '', label) as HTMLSelectElement;
