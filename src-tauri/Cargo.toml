@@ -1,6 +1,6 @@
 [package]
 name = "vega"
-version = "0.4.6"
+version = "0.5.0"
 description = "Vega, a space-themed productivity app"
 authors = ["you"]
 edition = "2024"
