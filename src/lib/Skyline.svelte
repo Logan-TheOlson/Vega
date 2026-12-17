@@ -1,29 +1,32 @@
 <script lang="ts">
   /**
-   * A little night sky behind a page header, with scattered stars and, now and then, a shooting star. Each page has a scene of its own:
-   * `lyra` (subject pages: the constellation with Vega drawn as the app's logo star), `north` (Today: the whole of Ursa Major, the Great Bear, with its pointer line heading up toward Polaris, and a ringed planet)
-   * and `orrery` (Calendar: a star with planets going round it on flat orbits).
+   * A little night sky behind a page header, with scattered stars and, now and then, a shooting star. The scene in the middle is
+   * the one chosen for the page in Settings (or a random one): a constellation, the orrery, a moon, clouds, an aurora or a comet (see skyscenes.ts).
    * The picture is as wide as its header (it is drawn 40 units tall, shown 34px tall), so nothing is stretched.
    */
   import { sky } from './sky.svelte';
-  let { scene = 'lyra', centre }: { scene?: 'lyra' | 'north' | 'orrery'; /** Where the scene's middle goes, in pixels from the left (the header's middle if not given). */ centre?: number } = $props();
+  import { randomScene } from './sky';
+  import { sceneOf, type SceneId } from './skyscenes';
+  let { page, centre }: { page: 'today' | 'calendar' | { subject: string }; /** Where the scene's middle goes, in pixels from the left (the header's middle if not given). */ centre?: number } = $props();
   const HEIGHT = 40, SHOWN = 34;
   let width = $state(1000);
   const w = $derived(Math.max(300, width) * HEIGHT / SHOWN);
-  const mid = $derived(centre === undefined ? w / 2 : (centre * HEIGHT) / SHOWN);
 
-  // Each scene's stars, relative to its own middle ([x, y, radius]; radius 0 draws the logo star), and the lines joining them.
-  const SCENES = {
-    lyra: { stars: [[-26, 12, 0], [-6, 6, 1.4], [-2, 17, 1.5], [14, 23, 1.4], [8, 34, 1.5], [26, 35, 1.3]] as [number, number, number][], links: [[0, 1], [0, 2], [1, 2], [2, 3], [2, 4], [3, 5], [4, 5]] as [number, number][], guides: [] as [number, number, number, number][], zone: 52 },
-    north: { stars: [[-71.0, 25.4, 1.3], [-51.5, 18.6, 1.5], [-31.7, 15.2, 1.6], [-9.2, 15.7, 1.4], [-5.3, 30.6, 1.3], [21.9, 27.4, 1.5], [25.4, 10.2, 1.6], [38.8, 4.8, 1.1], [53.6, 1.8, 1.1], [68.9, 4.7, 1.3], [54.4, 10.2, 1.0], [36.8, 25.2, 1.0], [54.7, 27.9, 1.3], [39.8, 15.7, 1.0], [56.3, 18.4, 1.0], [71.7, 23.0, 1.3], [-22.8, 33.0, 1.0], [-39.8, 37.8, 1.3], [-24.7, 24.7, 1.0], [-41.8, 30.4, 1.3], [-51.8, 14.8, 0.7]] as [number, number, number][], links: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 3], [6, 7], [7, 8], [8, 9], [9, 10], [10, 7], [5, 11], [11, 12], [6, 13], [13, 14], [14, 15], [4, 16], [16, 17], [3, 18], [18, 19]] as [number, number][], guides: [[21.9, 27.4, 27.3, 1]] as [number, number, number, number][], zone: 0 },
-    orrery: { stars: [[0, 20, 0]] as [number, number, number][], links: [] as [number, number][], guides: [] as [number, number, number, number][], zone: 14 }
-  };
-  const piece = $derived(SCENES[scene]);
-  const lyra = $derived(piece.stars);
-  const links = $derived(piece.links);
-  const guides = $derived(piece.guides);
+  const place = Math.random();
+  // 'Random' picks a scene when the page is opened and keeps it until it is opened again.
+  const chance = Math.random();
+  const choice = $derived(sky.choice(page));
+  const scene: SceneId = $derived(choice === 'random' ? randomScene(chance) : choice);
+  const piece = $derived(sceneOf(scene));
+  const extra = $derived(piece.extra);
+  // Where the scene's middle goes: the Calendar's is fixed to its layout; the others sit somewhere along the header (kept whole within it) or in the middle.
+  const spread = $derived(Math.max(30, ...piece.stars.map((st) => Math.abs(st[0]))) + 18);
+  const mid = $derived(centre !== undefined ? (centre * HEIGHT) / SHOWN : sky.varied ? Math.min(w - spread, Math.max(spread, w * (0.12 + 0.76 * place))) : w / 2);
+  const lyra = $derived(piece.stars as [number, number, number][]);
+  const links = $derived(piece.links as [number, number][]);
+  const guides = $derived(piece.guides as [number, number, number, number][]);
   // the northern sky has a ringed planet to the right; the orrery's orbits are drawn around its star.
-  const planetX = $derived(w * 0.8);
+  const planetX = $derived(mid < w / 2 ? w * 0.8 : w * 0.2);
   // The orbits are wide, but flat enough to stay within the header; each planet goes round at an even speed, forever.
   const ORBITS = [{ rx: 80, ry: 16, dur: 70, from: -20, r: 2 }, { rx: 170, ry: 17, dur: 130, from: -90, r: 2.6 }, { rx: 280, ry: 18, dur: 210, from: -30, r: 2.2 }, { rx: 400, ry: 19, dur: 320, from: -150, r: 3 }];
   const loop = (rx: number, ry: number) => `M${mid - rx} 20a${rx} ${ry} 0 1 0 ${2 * rx} 0a${rx} ${ry} 0 1 0 ${-2 * rx} 0`;
@@ -43,7 +46,7 @@
   const stars = $derived.by(() => {
     // (Lyra's stars, by their place on the page, count too.)
     const placed: { x: number; y: number; k: number }[] = lyra.map(([x, y, r]) => ({ x: mid + x, y, k: r === 0 ? 11 : r * 1.2 + 1 }));
-    if (scene === 'north') placed.push({ x: planetX, y: 20, k: 15 });
+    if (extra === 'planet') placed.push({ x: planetX, y: 20, k: 15 });
     const out: (typeof scatter[number] & { x: number })[] = [];
     for (const s of scatter) {
       if (out.length >= 80) break;
@@ -59,10 +62,32 @@
 
   // Shooting stars: where each starts (a fraction of the width), how far it travels, and when it goes in the 44 s round.
   const DX = 150, TAIL = 42;
-  const shooters = [{ fx: 0.1, y: 2, dy: 30, d: 6 }, { fx: 0.31, y: 5, dy: 24, d: 17 }, { fx: 0.7, y: 1, dy: 32, d: 28 }, { fx: 0.87, y: 6, dy: 22, d: 38 }].map((s) => {
-    const len = Math.hypot(DX, s.dy); // the tail trails straight back along the way it is going
-    return { ...s, tx: (-DX / len) * TAIL, ty: (-s.dy / len) * TAIL };
+  const aim = (s: { fx: number; y: number; dx: number; dy: number; d: number }) => {
+    const len = Math.hypot(s.dx, s.dy); // the tail trails straight back along the way it is going
+    return { ...s, tx: (-s.dx / len) * TAIL, ty: (-s.dy / len) * TAIL };
+  };
+  const shooters = [{ fx: 0.1, y: 2, dy: 30, d: 6 }, { fx: 0.31, y: 5, dy: 24, d: 17 }, { fx: 0.7, y: 1, dy: 32, d: 28 }, { fx: 0.87, y: 6, dy: 22, d: 38 }].map((s) => aim({ ...s, dx: DX }));
+  // The meteor shower: all start at one point (the radiant, at the scene's middle) and fan out.
+  const shower = $derived([[-150, 22, 3], [-90, 30, 10], [-40, 18, 17], [50, 20, 24], [110, 30, 31], [160, 24, 38], [-120, 26, 41], [75, 28, 6]].map(([dx, dy, d]) => aim({ fx: mid / w, y: 2, dx, dy, d })));
+  // The aurora: curtains of light, each a wide wavy band that fades toward the bottom and sways slowly side to side.
+  const CURTAINS = [{ base: 12, amp: 5, len: 170, ph: 0, dur: 19, sway: 0.1 }, { base: 20, amp: 4, len: 120, ph: 2, dur: 26, sway: -0.12 }, { base: 7, amp: 3.5, len: 95, ph: 4, dur: 33, sway: 0.08 }];
+  const curtain = (c: { base: number; amp: number; len: number; ph: number }) => {
+    let d = `M${-0.2 * w} ${HEIGHT}`;
+    for (let x = -0.2 * w; x <= 1.2 * w; x += 12) d += `L${x} ${(c.base + c.amp * Math.sin((x / c.len) * 6.283 + c.ph) + c.amp * 0.5 * Math.sin((x / c.len) * 15 + c.ph)).toFixed(1)}`;
+    return d + `L${1.2 * w} ${HEIGHT}Z`;
+  };
+  // Clouds: where each floats (height, size, how long to cross, and how far across it already is).
+  const CLOUDS = [{ y: 15, k: 1, dur: 150, at: 0.15 }, { y: 24, k: 1.3, dur: 210, at: 0.5 }, { y: 18, k: 0.8, dur: 180, at: 0.8 }];
+  // The comet crosses the whole width on a gentle slope, tail trailing behind.
+  const comet = $derived.by(() => {
+    const dx = w + 160, dy = 14, len = Math.hypot(dx, dy);
+    return { y: 9, dy, tx: (-dx / len) * 70, ty: (-dy / len) * 70 };
   });
+  // Jupiter's four moons swing to and fro along the line of their orbits (reach, height, seconds for a swing, how far along they are).
+  const MOONS = [{ amp: 16, y: 0.5, r: 1, dur: 7, at: 0.1 }, { amp: 24, y: -0.5, r: 1.1, dur: 13, at: 0.6 }, { amp: 35, y: 0.8, r: 1.3, dur: 25, at: 0.3 }, { amp: 52, y: -0.8, r: 1.2, dur: 55, at: 0.8 }];
+  // Two stars round a point between them: each goes to and fro across, and (a quarter-turn later) up and down, which makes an ellipse.
+  const PAIR = [{ ax: 9, ay: 3.5, r: 2.8, at: 0 }, { ax: 16, ay: 6.5, r: 1.7, at: 1 }];
+  const satY = 30;
 </script>
 
 {#if sky.any}
@@ -81,7 +106,7 @@
   {/if}
 
   {#if sky.parts.constellations}
-  {#if scene === 'orrery'}
+  {#if extra === 'orbits'}
     <g class="sky-orbits">
       {#each ORBITS as o}<path d={loop(o.rx, o.ry)} />{/each}
     </g>
@@ -89,10 +114,79 @@
       <circle class="sky-planet" r={o.r}><animateMotion dur="{o.dur}s" begin="{o.from}s" repeatCount="indefinite" path={loop(o.rx, o.ry)} calcMode="paced" /></circle>
     {/each}
   {/if}
-  {#if scene === 'north'}
-    <g class="sky-saturn" transform="translate({planetX} 20)">
+  {#if extra === 'planet' || extra === 'saturn'}
+    <g class="sky-saturn" transform="translate({extra === 'saturn' ? mid : planetX} 20) scale({extra === 'saturn' ? 1.5 : 1})">
       <circle r="5.5" class="sky-body" />
       <ellipse rx="12.5" ry="3.2" transform="rotate(-18)" />
+    </g>
+  {/if}
+
+  {#if extra === 'aurora'}
+    {#each CURTAINS as c, i}
+      <path class="sky-aurora" d={curtain(c)} fill="url(#sky-aurora-fade)" style:--sway="{w * c.sway}px" style:animation-duration="{c.dur}s" style:animation-delay="-{i * 7}s" />
+    {/each}
+    <linearGradient id="sky-aurora-fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".32" /><stop offset="1" stop-color="currentColor" stop-opacity="0" /></linearGradient>
+  {/if}
+  {#if extra === 'moon' || extra === 'clouds'}
+    <g class="sky-moon" transform="translate({mid} 20)">
+      <circle r="9" class="sky-moonlit" />
+      <path d="M0 -9A9 9 0 1 0 0 9A5 9 0 1 1 0 -9Z" />
+    </g>
+  {/if}
+  {#if extra === 'clouds'}
+    {#each CLOUDS as c, i}
+      <g class="sky-cloud" style:--y="{c.y}px" style:--from="-70px" style:--to="{w + 70}px" style:animation-duration="{c.dur}s" style:animation-delay="-{c.dur * c.at}s">
+        <ellipse rx={22 * c.k} ry={4 * c.k} /><ellipse cx={13 * c.k} cy={-3 * c.k} rx={13 * c.k} ry={4 * c.k} /><ellipse cx={-12 * c.k} cy={-2 * c.k} rx={11 * c.k} ry={3.5 * c.k} />
+      </g>
+    {/each}
+  {/if}
+  {#if extra === 'comet'}
+    <linearGradient id="sky-comet-tail" gradientUnits="userSpaceOnUse" x1={comet.tx} y1={comet.ty} x2="0" y2="0"><stop offset="0" stop-color="currentColor" stop-opacity="0" /><stop offset="1" stop-color="currentColor" stop-opacity=".85" /></linearGradient>
+    <g class="sky-comet" style:--x0="-80px" style:--y0="{comet.y}px" style:--dx="{w + 160}px" style:--dy="{comet.dy}px">
+      <line x1={comet.tx} y1={comet.ty} x2="0" y2="0" stroke="url(#sky-comet-tail)" stroke-width="2.2" stroke-linecap="round" /><circle r="2.4" />
+    </g>
+  {/if}
+  {#if extra === 'jupiter'}
+    <g class="sky-jupiter" transform="translate({mid} 20)">
+      <circle r="8" class="sky-body" />
+      <path d="M-7.4 -3H7.4M-8 0H8M-7.4 3H7.4M-5.5 -5.8H5.5M-5.5 5.8H5.5" />
+      {#each MOONS as m}
+        <circle class="sky-jmoon" r={m.r} cy={m.y} style:--amp="{m.amp}px" style:animation-duration="{m.dur}s" style:animation-delay="-{m.dur * m.at}s" />
+      {/each}
+    </g>
+  {/if}
+  {#if extra === 'binary'}
+    <g class="sky-binary" transform="translate({mid} 20)">
+      <ellipse rx="9" ry="3.5" class="sky-trail" /><ellipse rx="16" ry="6.5" class="sky-trail" />
+      {#each PAIR as b}
+        <g class="sky-swx" style:--amp="{b.ax}px" style:animation-delay="-{b.at * 12}s"><g class="sky-swy" style:--amp="{b.ay}px" style:animation-delay="-{b.at * 12 + 6}s"><circle r={b.r} /></g></g>
+      {/each}
+    </g>
+  {/if}
+  {#if extra === 'satellite'}
+    <g class="sky-sat" style:--x0="-20px" style:--y0="{satY}px" style:--dx="{w + 40}px" style:--dy="-10px"><circle r="1.3" /></g>
+  {/if}
+  {#if extra === 'blackhole'}
+    <g class="sky-hole" transform="translate({mid} 20)">
+      <circle r="11" class="sky-halo-hole" />
+      <g transform="rotate(-24)"><ellipse rx="19" ry="5" class="sky-accrete" /><circle r="5.4" class="sky-umbra" /><path d="M-19 0A19 5 0 0 0 19 0" class="sky-accrete sky-front" /></g>
+      <circle r="6.2" class="sky-photon" />
+    </g>
+  {/if}
+  {#if extra === 'galaxy'}
+    <g class="sky-galaxy" transform="translate({mid} 20) rotate(-18)">
+      <ellipse rx="40" ry="9" /><ellipse rx="26" ry="6" /><ellipse rx="12" ry="3.2" /><circle r="1.6" />
+    </g>
+  {/if}
+  {#if extra === 'eclipse'}
+    <g class="sky-eclipse" transform="translate({mid} 20)">
+      <circle class="sky-corona" r="17" /><circle class="sky-corona" r="13" style:animation-delay="-2s" /><circle class="sky-corona" r="10.5" style:animation-delay="-4s" />
+      <circle r="8" class="sky-umbra" /><circle cx="5.5" cy="-5.8" r="1.5" class="sky-bead" />
+    </g>
+  {/if}
+  {#if extra === 'halos'}
+    <g class="sky-halos" transform="translate({mid} 0)">
+      {#each lyra as [x, y, r], i}<circle cx={x} cy={y} r={r * 3.4} style:animation-delay="{i * 0.9}s" />{/each}
     </g>
   {/if}
 
@@ -117,15 +211,19 @@
   </g>
   {/if}
 
-  {#if sky.parts.shooting}
-  {#each shooters as sh, i}
-    <linearGradient id="sky-{scene}-tail-{i}" gradientUnits="userSpaceOnUse" x1={sh.tx} y1={sh.ty} x2="0" y2="0">
+  {#snippet meteor(sh: ReturnType<typeof aim>, id: string)}
+    <linearGradient id={id} gradientUnits="userSpaceOnUse" x1={sh.tx} y1={sh.ty} x2="0" y2="0">
       <stop offset="0" stop-color="currentColor" stop-opacity="0" /><stop offset="1" stop-color="currentColor" stop-opacity=".9" />
     </linearGradient>
-    <g class="sky-shoot" style:--x0="{sh.fx * w}px" style:--y0="{sh.y}px" style:--dx="{DX}px" style:--dy="{sh.dy}px" style:animation-delay="{sh.d}s">
-      <line x1={sh.tx} y1={sh.ty} x2="0" y2="0" stroke="url(#sky-{scene}-tail-{i})" stroke-width="1.2" stroke-linecap="round" /><circle r="1.5" />
+    <g class="sky-shoot" style:--x0="{sh.fx * w}px" style:--y0="{sh.y}px" style:--dx="{sh.dx}px" style:--dy="{sh.dy}px" style:animation-delay="{sh.d}s">
+      <line x1={sh.tx} y1={sh.ty} x2="0" y2="0" stroke="url(#{id})" stroke-width="1.2" stroke-linecap="round" /><circle r="1.5" />
     </g>
-  {/each}
+  {/snippet}
+  {#if sky.parts.shooting}
+    {#each shooters as sh, i}{@render meteor(sh, `sky-tail-${i}`)}{/each}
+  {/if}
+  {#if sky.parts.constellations && extra === 'shower'}
+    {#each shower as sh, i}{@render meteor(sh, `sky-shower-${i}`)}{/each}
   {/if}
 
 </svg>

@@ -54,7 +54,7 @@
     <header class="hub-head sp-head" style:--dl-w={dayWidth}>
       <span class="dot" style:background={subject.color}></span>
       <h1>{subject.name}</h1>
-      <Skyline />
+      <Skyline page={{ subject: subjectId }} />
       <DayLine {events} color={subject.color} {today} onopen={(id) => (nav.reveal = { kind: 'event', id })} />
     </header>
 
