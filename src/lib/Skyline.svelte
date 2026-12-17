@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
    * A little night sky behind a page header, with scattered stars and, now and then, a shooting star. Each page has a scene of its own:
-   * `lyra` (subject pages: the constellation with Vega drawn as the app's logo star), `north` (Today: the whole of Ursa Major, the Great Bear, with its pointer line heading up toward Polaris, Cassiopeia as a W, and a ringed planet)
+   * `lyra` (subject pages: the constellation with Vega drawn as the app's logo star), `north` (Today: the whole of Ursa Major, the Great Bear, with its pointer line heading up toward Polaris, and a ringed planet)
    * and `orrery` (Calendar: a star with planets going round it on flat orbits).
    * The picture is as wide as its header (it is drawn 40 units tall, shown 34px tall), so nothing is stretched.
    */
@@ -14,7 +14,7 @@
   // Each scene's stars, relative to its own middle ([x, y, radius]; radius 0 draws the logo star), and the lines joining them.
   const SCENES = {
     lyra: { stars: [[-26, 12, 0], [-6, 6, 1.4], [-2, 17, 1.5], [14, 23, 1.4], [8, 34, 1.5], [26, 35, 1.3]] as [number, number, number][], links: [[0, 1], [0, 2], [1, 2], [2, 3], [2, 4], [3, 5], [4, 5]] as [number, number][], guides: [] as [number, number, number, number][], zone: 52 },
-    north: { stars: [[47.2, 19, 1.3], [27.2, 13, 1.5], [7.2, 11, 1.6], [-15.2, 14, 1.4], [-17.8, 32, 1.3], [-45.2, 31, 1.5], [-50.2, 11, 1.6], [-64.0, 6, 1.1], [-79.0, 4, 1.1], [-94.0, 9, 1.3], [-79.0, 14, 1.0], [-60.2, 30, 1.0], [-77.8, 35, 1.3], [-64.0, 19, 1.0], [-80.2, 24, 1.0], [-95.2, 31, 1.3], [-0.2, 33, 1.0], [17.2, 37, 1.3], [1.0, 23, 1.0], [18.5, 28, 1.3], [27.2, 8.5, 0.7], [73, 6, 1.4], [83, 24, 1.6], [95, 13, 1.4], [107, 27, 1.4], [117, 12, 1.3]] as [number, number, number][], links: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 3], [6, 7], [7, 8], [8, 9], [9, 10], [10, 7], [5, 11], [11, 12], [6, 13], [13, 14], [14, 15], [4, 16], [16, 17], [3, 18], [18, 19], [21, 22], [22, 23], [23, 24], [24, 25]] as [number, number][], guides: [[-45.2, 31, -52.7, 1]] as [number, number, number, number][], zone: 0 },
+    north: { stars: [[71.2, 19, 1.3], [51.2, 13, 1.5], [31.2, 11, 1.6], [8.8, 14, 1.4], [6.2, 32, 1.3], [-21.2, 31, 1.5], [-26.2, 11, 1.6], [-40.0, 6, 1.1], [-55.0, 4, 1.1], [-70.0, 9, 1.3], [-55.0, 14, 1.0], [-36.2, 30, 1.0], [-53.8, 35, 1.3], [-40.0, 19, 1.0], [-56.2, 24, 1.0], [-71.2, 31, 1.3], [23.8, 33, 1.0], [41.2, 37, 1.3], [25.0, 23, 1.0], [42.5, 28, 1.3], [51.2, 8.5, 0.7]] as [number, number, number][], links: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 3], [6, 7], [7, 8], [8, 9], [9, 10], [10, 7], [5, 11], [11, 12], [6, 13], [13, 14], [14, 15], [4, 16], [16, 17], [3, 18], [18, 19]] as [number, number][], guides: [[-21.2, 31, -28.7, 1]] as [number, number, number, number][], zone: 0 },
     orrery: { stars: [[0, 20, 0]] as [number, number, number][], links: [] as [number, number][], guides: [] as [number, number, number, number][], zone: 14 }
   };
   const piece = $derived(SCENES[scene]);
