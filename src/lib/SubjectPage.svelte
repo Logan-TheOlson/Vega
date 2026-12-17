@@ -2,7 +2,6 @@
   import { store, ymd } from './store.svelte';
   import { layoutStore } from './layout.svelte';
   import { nav } from './nav.svelte';
-  import QuickAdd from './QuickAdd.svelte';
   import Dock from './Dock.svelte';
   import DatesPanel from './DatesPanel.svelte';
   import Tasks from './Tasks.svelte';
@@ -43,11 +42,10 @@
 
 {#if subject}
   <div class="sp">
-    <header class="hub-head">
-      <span class="dot-lg" style:background={subject.color}></span>
+    <header class="hub-head sp-head">
+      <span class="dot" style:background={subject.color}></span>
       <h1>{subject.name}</h1>
-      <QuickAdd {subjectId} />
-      <DayLine {events} color={subject.color} {today} onopen={(id) => (nav.reveal = { kind: 'event', id })} />
+      {#if events.length}<DayLine {events} color={subject.color} {today} onopen={(id) => (nav.reveal = { kind: 'event', id })} />{/if}
     </header>
 
     <Dock labels={LABELS} {badges}>

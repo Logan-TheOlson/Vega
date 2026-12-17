@@ -19,6 +19,7 @@
   import Logo from '$lib/Logo.svelte';
   import { togglePinchDebug } from '$lib/format/pinchdebug';
   import Search from '$lib/Search.svelte';
+  import QuickAdd from '$lib/QuickAdd.svelte';
   import { nav } from '$lib/nav.svelte';
   import { focus } from '$lib/focus.svelte';
   import type { Hit } from '$lib/search';
@@ -155,7 +156,10 @@
       const dest = ({ '1': 'today', '2': 'calendar' } as const)[e.key as '1' | '2'];
       if (dest) { e.preventDefault(); go(dest); }
       else if (e.key === '?') { e.preventDefault(); go('settings'); }
+      else if (e.key === 'a') { e.preventDefault(); startAdd(); }
     }
+    // Ctrl/Cmd+Shift+A adds something, from anywhere (even while typing).
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'a') { e.preventDefault(); startAdd(); }
     // Ctrl+Shift+Alt+P shows the raw touchpad events (for tracking down a pinch that does nothing).
     if (e.ctrlKey && e.shiftKey && e.altKey && e.key.toLowerCase() === 'p') { e.preventDefault(); togglePinchDebug(); }
     // Ctrl/Cmd+Shift+F searches everything.
@@ -168,16 +172,15 @@
     }
   }
 
+  /** The quick-add dialog, and the subject it starts on: the one on screen, else the first. */
+  let quickAdding = $state<string | null>(null);
+  function startAdd(subject?: string) { quickAdding = subject ?? subjectId ?? store.subjects[0]?.id ?? MISC_ID; }
   let searching = $state(false);
   /** A subject to search within (from its right-click menu); null searches everything. */
   let searchIn = $state<string | null>(null);
   function startSearch(subject: string | null = null) { searchIn = subject; searching = true; }
   /** Goes to a subject and puts the cursor in its Add box. */
-  async function newTaskIn(id: string) {
-    pickSubject(id);
-    await tick();
-    setTimeout(() => document.querySelector<HTMLInputElement>('input[data-quickadd]')?.focus(), 50);
-  }
+  function newTaskIn(id: string) { pickSubject(id); startAdd(id); }
 
   /** Jumps to what a search result (or a Today row) points at. */
   function reveal(kind: 'task' | 'note', id: string) {
@@ -345,6 +348,11 @@
           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14l-8 7 8 7H5" /></svg>
         <span class="lbl">KaTeX syntax</span>
       </button>
+      <button class="navitem" title="Add a task, date, link or note" onclick={() => startAdd()} aria-label="Add something">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+        <span class="lbl">Add</span> <kbd class="hint">Ctrl+Shift+A</kbd>
+      </button>
       <button class="navitem" title="Search" onclick={() => startSearch()} aria-label="Search everything">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
@@ -373,6 +381,10 @@
       {/key}
     </main>
   </div>
+{/if}
+
+{#if quickAdding}
+  <QuickAdd subjectId={quickAdding} onclose={() => (quickAdding = null)} />
 {/if}
 
 {#if searching}

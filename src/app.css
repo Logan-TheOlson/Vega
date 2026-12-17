@@ -1374,3 +1374,36 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .tl-loose { display: inline-flex; align-items: center; gap: 4px; }
 .tl-loose .tl-dot { position: static; transform: none; opacity: .7; }
 .tl-hint { font-size: .78rem; }
+
+/* ---------- quick add as a dialog, like search ---------- */
+.search.qa { margin: 0; }
+.search.qa > input { border-bottom: 1px solid var(--line); }
+.search.qa .qa-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 14px 4px; }
+.search.qa .qa-row .primary { margin-left: auto; }
+.search.qa .shint { padding: 6px 16px 12px; }
+
+/* ---------- subject title: small, above the panels ---------- */
+.sp-head { gap: 8px; margin-bottom: 6px; }
+.sp-head h1 { font-size: 1.05rem; font-weight: 500; }
+.sp-head .dl { margin-left: auto; }
+.sp-head .dot { width: 10px; height: 10px; }
+
+/* ---------- notes: tab row and title row as one line ---------- */
+.dock-group[data-lone] > .dock-tabs { display: none; }
+.dock-group[data-lone] .dock-body h2.thead { border-bottom: 0; padding-bottom: 0; margin-bottom: 6px; }
+.thead .ntitle { flex: 1 1 140px; min-width: 0; width: auto; padding: 2px 0; font-size: 1.5rem; font-weight: 700; line-height: 1.2; background: transparent; border: 0; border-radius: 0; box-shadow: none; color: var(--text); }
+.dock-body h2.thead > input.ntitle { font-size: 1.5rem; }
+.thead .ntitle:focus { outline: none; border: 0; box-shadow: none; }
+.thead .ntitle::placeholder { color: var(--muted); opacity: .6; }
+.thead .hbtns { flex-wrap: nowrap; }
+.thead .hbtns.lead { margin-left: 0; gap: 4px; }
+.thead .trashbtn { flex: none; }
+.dock-body h2.thead:has(.ntitle) { align-items: center; }
+/* collapse and maximize sit together over the line between the list and the note */
+.seam-pair { display: inline-flex; gap: 2px; margin-left: 4px; }
+.seam-pair button { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); }
+.seam-pair button:hover { color: var(--text); background: var(--surface); }
+.seam-pair .focusbtn.on { color: var(--accent); }
+.thead.list-open .hbtns.lead { position: relative; flex: 0 0 260px; justify-content: flex-start; }
+.thead.list-open .seam-pair { position: absolute; left: 240px; top: 50%; transform: translate(-50%, -50%); margin-left: 0; }
+.nlist-wrap { margin-right: 28px; } /* room for the buttons that sit on the line */

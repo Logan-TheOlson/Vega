@@ -86,24 +86,37 @@
 <svelte:window onkeydown={onKey} />
 
 <section class="panel notes">
-  <h2 class="thead">
-    <button class="listtoggle" use:toTabBar={'start'} onclick={() => showList(!open)} aria-expanded={open} aria-label={open ? 'Hide the file list' : 'Show the file list'} title={open ? 'Hide the file list' : 'Show the file list'}>
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" />{#if open}<path d="M16 10l-2 2 2 2" />{:else}<path d="M14 10l2 2-2 2" />{/if}</svg>
-    </button>
-    Notes
-    <span class="hbtns" use:toTabBar>
+  <h2 class="thead" class:list-open={open}>
+    <span class="hbtns lead" use:toTabBar={'start'}>
+      {#if open}
       <button onclick={() => { showList(true); tick().then(() => tree?.newFolder()); }} title="New folder" aria-label="New folder">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M12 10v6 M9 13h6" /></svg>
-        Folder
       </button>
       <button class="primary addbtn" onclick={newNote}>＋ New note</button>
-      <button class="focusbtn" class:on={focus.active} onclick={() => focus.toggle()} aria-pressed={focus.active}
-        aria-label={focus.active ? 'Show everything again' : 'Collapse everything to focus on the note'} title={focus.active ? 'Show everything again' : 'Collapse everything to focus on the note'}>
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          {#if focus.active}<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />{:else}<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />{/if}
-        </svg>
+      {/if}
+      <span class="seam-pair">
+          <button class="listtoggle" onclick={() => showList(!open)} aria-expanded={open} aria-label={open ? 'Hide the file list' : 'Show the file list'} title={open ? 'Hide the file list' : 'Show the file list'}>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" />{#if open}<path d="M16 10l-2 2 2 2" />{:else}<path d="M14 10l2 2-2 2" />{/if}</svg>
       </button>
+          <button class="focusbtn" class:on={focus.active} onclick={() => focus.toggle()} aria-pressed={focus.active}
+        aria-label={focus.active ? 'Show everything again' : 'Collapse everything to focus on the note'} title={focus.active ? 'Show everything again' : 'Collapse everything to focus on the note'}>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          {#if focus.active}<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />{:else}<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />{/if}
+          </svg>
+      </button>
+      </span>
     </span>
+    Notes
+    {#if active}
+      <input class="ntitle" placeholder="Untitled" aria-label="Title" bind:value={active.title} oninput={() => store.touchNote(active)} />
+      <div class="save-state" aria-live="polite"><span class:err={store.workspace.status === 'error'} class:busy={store.workspace.status === 'saving' || (store.workspace.status === 'pending' && store.saveNotesAtOnce)}>{store.workspace.status === 'error' ? 'Not saved' : store.workspace.status === 'saved' ? 'Saved' : store.workspace.status === 'pending' && !store.saveNotesAtOnce ? 'Not saved yet' : 'Saving…'}</span></div>
+    {/if}
+    {#if active}
+      <button class="trashbtn" class:armed onclick={remove} onblur={() => (armed = false)} aria-label={armed ? 'Click again to delete this note' : 'Delete note'} title={armed ? 'Click again to delete this note' : 'Delete note'}>
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+            {#if armed}<span>Delete?</span>{/if}
+          </button>
+    {/if}
   </h2>
   <div class="notes-body" class:list-closed={!open}>
     <div class="nlist-wrap" inert={!open}>
@@ -113,14 +126,6 @@
     </div>
     {#if active}
       <div class="editor">
-        <div class="nhead">
-          <input class="ntitle" placeholder="Untitled" aria-label="Title" bind:value={active.title} oninput={() => store.touchNote(active)} />
-          <div class="save-state" aria-live="polite"><span class:err={store.workspace.status === 'error'} class:busy={store.workspace.status === 'saving' || (store.workspace.status === 'pending' && store.saveNotesAtOnce)}>{store.workspace.status === 'error' ? 'Not saved' : store.workspace.status === 'saved' ? 'Saved' : store.workspace.status === 'pending' && !store.saveNotesAtOnce ? 'Not saved yet' : 'Saving…'}</span></div>
-          <button class="trashbtn" class:armed onclick={remove} onblur={() => (armed = false)} aria-label={armed ? 'Click again to delete this note' : 'Delete note'} title={armed ? 'Click again to delete this note' : 'Delete note'}>
-            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
-            {#if armed}<span>Delete?</span>{/if}
-          </button>
-        </div>
         <div class="nmeta">
           {#if !subjectId}
             <Select variant="pill" align="left" label="Subject" value={active.subjectId} options={subjectOptions}

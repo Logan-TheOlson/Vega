@@ -5,7 +5,9 @@
  * Outside a dock it does nothing. The element is removed with the panel.
  */
 export function toTabBar(node: HTMLElement, where: 'start' | 'end' = 'end') {
-  const host = node.closest<HTMLElement>('[data-group]')?.querySelector<HTMLElement>(where === 'start' ? '.dock-lead' : '.dock-actions');
+  const group = node.closest<HTMLElement>('[data-group]');
+  if (group && 'lone' in group.dataset) return; // a panel alone in its group has no tab row: its buttons stay put
+  const host = group?.querySelector<HTMLElement>(where === 'start' ? '.dock-lead' : '.dock-actions');
   if (!host) return;
   host.appendChild(node);
   return { destroy: () => node.remove() };

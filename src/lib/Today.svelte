@@ -3,7 +3,6 @@
   import { formatDue, formatTime, type SubjectEvent } from './model';
   import { ago, dayChip, dayItems, recentNotes, todayView, weekStrip } from './today';
   import { isProject, nextStep, progress, status, STATUS_LABEL } from './project';
-  import QuickAdd from './QuickAdd.svelte';
   import Select from './Select.svelte';
   import DayRow from './DayRow.svelte';
   import type { DayItem } from './today';
@@ -84,8 +83,6 @@
 <section class="today">
   <header class="hub-head">
     <h1>Today <span class="today-date">{heading}</span></h1>
-    <QuickAdd subjectId={addTarget} />
-    <Select value={addTarget} options={addOptions} onchange={(v) => v && (addTo = v)} label="Subject to add to" variant="pill" align="right" float />
   </header>
 
   <div class="today-grid">

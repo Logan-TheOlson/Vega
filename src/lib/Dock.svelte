@@ -181,7 +181,7 @@
             onpointerdown={(e) => startResize(e, 'y', gi - 1, col.id)} onkeydown={(e) => dividerKey(e, 'y', gi - 1, col.id)}></div>
         {/if}
         {@const folded = isFolded(g)}
-        <section class="dock-group" class:folded data-group={g.id} style:flex={folded ? '0 0 41px' : `${g.size} 1 0`}>
+        <section class="dock-group" class:folded data-group={g.id} data-lone={g.panels.length === 1 && g.panels[0] === 'notes' ? '' : undefined} style:flex={folded ? '0 0 41px' : `${g.size} 1 0`}>
           <div class="dock-tabs" role="tablist">
             <div class="dock-lead"></div>
             {#each g.panels as p, i (p)}
@@ -206,7 +206,7 @@
             </div>
           </div>
           <div class="dock-body" role="tabpanel" inert={folded} use:narrowBelow={300}>
-            {@render panel(g.active)}
+            {#key g.panels.length}{@render panel(g.active)}{/key}
           </div>
 
           {#if drop && drop.groupId === g.id}
