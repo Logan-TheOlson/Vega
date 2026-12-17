@@ -3,11 +3,13 @@
 What each version of Vega changed, newest first. Vega shows this inside the app when it updates (Settings → About → What's new).
 Add the next version's entry here before running `npm run release -- X.Y.Z`; the release is refused without one, and the entry becomes the release's notes.
 
-## 0.5.0
+## 0.4.8
 
 - Cloud accounts: Dropbox and WebDAV (Nextcloud, ownCloud, NAS boxes such as Synology) join Google Drive and OneDrive. For WebDAV you give the folder's address, a user name and a password; files Vega removes there go to a `Vega trash` folder. To keep the workspace in any other synced folder (iCloud Drive, Proton Drive, Syncthing), use Settings → Workspace → Change workspace….
 - Settings → Cloud accounts is redesigned: each drive is a card with its logo and the result of its last sync, and Sync automatically is a slider (Never, every 30 minutes, every 5 minutes, every minute, as you type) with the sync status key beside it.
 - Windows widgets module 1.1.3: the module's icon is the plain four-square Windows logo.
+- Module updates now have their own popup and install in place without restarting Vega; the Modules page has Check for updates and Update buttons. iNiR module 1.0.4: the widgets' open button focuses the Vega window (niri pans to it), or launches Vega if it isn't on your PATH.
+- Under the hood: one place decides what today is (a window left open rolls over at midnight), opening a task, note or date goes through one path, date and task edits share their rules, and the safe-write code is shared, which fixes rare clashes between temporary file names when saving pictures and syncing. In notes, links and code fences no longer reveal themselves while you edit a heading.
 - Night sky: twenty-eight new scenes for the page headers — Orion, the Swan, Cassiopeia, the Scorpion, the Southern Cross, the Lion, the Dragon, Pegasus, the Twins, the Bull, Perseus, the Little Bear, the Teapot, the Centaur, the Pleiades, a crescent moon, a moon with drifting clouds, an aurora, a comet, a meteor shower, Jupiter and its moons, binary stars, a satellite pass, a black hole, a galaxy, an eclipse, a ringed planet and plain stars (some animated). The scene now sits somewhere different along the header each time (switch off with Vary the position). Settings → Night sky now lets you choose the scene for Today, Calendar, subjects in general and each subject, or pick Random for a new one each time a page is opened.
 
 ## 0.4.6
