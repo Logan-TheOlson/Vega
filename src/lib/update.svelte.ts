@@ -24,8 +24,6 @@ class Updater {
   /** The new version's release notes (the release's text), if it came with any. */
   notes = $state('');
   progress = $state(0);
-  /** What is new is only modules: the banner then names them (`version`), and updating just brings them up to date, as an app update would. */
-  modulesOnly = $state(false);
   error = $state('');
   /** The banner was put away with "Later" (it comes back at the next check). */
   hidden = $state(false);
@@ -60,16 +58,8 @@ class Updater {
       try { localStorage.setItem(LAST_KEY, String(Date.now())); } catch {}
       if (r.app) {
         this.#update = null; // (the installer is fetched when you choose "Update")
-        this.modulesOnly = false;
         this.version = r.app.version;
         this.notes = r.app.notes ?? '';
-        this.hidden = false;
-        this.status = 'available';
-      } else if (modules.updates.length) { // a newer module counts as a new version of Vega: it is offered, and installed, the same way
-        this.#update = null;
-        this.modulesOnly = true;
-        this.notes = '';
-        this.version = modules.updates.map((e) => `${e.name} ${e.version}`).join(', ');
         this.hidden = false;
         this.status = 'available';
       } else this.status = manual ? 'uptodate' : 'idle';
@@ -86,17 +76,14 @@ class Updater {
     this.progress = 0;
     let total: number | undefined, done = 0;
     try {
-      if (!this.modulesOnly) {
-        const update = (this.#update = await check()); // (you asked for it, so this is the one request for the installer's address)
-        if (!update) throw new Error('gone');
-        await update.download((e) => {
-          if (e.event === 'Started') total = e.data.contentLength;
-          else if (e.event === 'Progress') { done += e.data.chunkLength; this.progress = fraction(done, total); }
-        });
-      }
-      // the modules you have come up to date together with the app, and only then (one that cannot be does not hold the app back)
+      const update = (this.#update = await check()); // (you asked for it, so this is the one request for the installer's address)
+      if (!update) throw new Error('gone');
+      await update.download((e) => {
+        if (e.event === 'Started') total = e.data.contentLength;
+        else if (e.event === 'Progress') { done += e.data.chunkLength; this.progress = fraction(done, total); }
+      });
+      // the modules you have come up to date together with the app (one that cannot be does not hold the app back)
       const late = await modules.updateAll();
-      if (this.modulesOnly && late.length) throw new Error('modules'); // (nothing else was to be updated)
       if (late.length) history.notify(`Could not update ${late.join(', ')}. They stay as they are.`, 10000);
       this.status = 'ready';
     } catch {
@@ -107,10 +94,10 @@ class Updater {
 
   /** Installs what was downloaded and starts the new version. (On Windows the installer closes the app itself.) */
   async restart() {
-    if ((!this.#update && !this.modulesOnly) || this.status !== 'ready') return;
+    if (!this.#update || this.status !== 'ready') return;
     try {
       await store.workspace.flush(); // (everything is saved before the app closes)
-      await this.#update?.install();
+      await this.#update.install();
       await relaunch();
     } catch {
       this.status = 'error';
