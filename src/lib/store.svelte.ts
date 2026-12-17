@@ -10,6 +10,7 @@ import { settingsSync } from './settingsSync.svelte';
 import { history, take } from './undo.svelte';
 import { picturesInUse } from './images';
 import { Pictures } from './pictures';
+import { clock } from './clock.svelte';
 import { Workspace } from './workspace.svelte';
 import { CURRENT_VERSION, SUBJECT_COLORS, firstOccurrence, formatDue, nextOccurrence, parseData, ymd, type Attachment, type Data, type Folder, type Note, type Repeat, type Step, type Subject, type SubjectEvent, type Task } from './model';
 
@@ -162,7 +163,7 @@ class Store {
     try {
       await this.workspace.flush();
       await settingsSync.flush();
-      const path = await save({ title: 'Save a zip of the workspace', defaultPath: `vega-workspace-${ymd(new Date())}.zip`, filters: [{ name: 'Zip file', extensions: ['zip'] }] });
+      const path = await save({ title: 'Save a zip of the workspace', defaultPath: `vega-workspace-${clock.today}.zip`, filters: [{ name: 'Zip file', extensions: ['zip'] }] });
       if (!path) return;
       await this.workspace.serial(() => invoke('backup_workspace', { path }));
       history.notify('Workspace saved as a zip');
@@ -439,7 +440,7 @@ class Store {
   addTask(title: string, due: string | null, subjectId: string | null = null, description = '', repeat: Repeat | null = null, steps?: Step[], dueTime: string | null = null): string {
     // A repeating task needs a due date to repeat from.
     if (steps) repeat = null; // a project is done once, in steps
-    const first = due ?? (repeat ? firstOccurrence(repeat, ymd(new Date())) : null);
+    const first = due ?? (repeat ? firstOccurrence(repeat, clock.today) : null);
     const id = uid();
     this.tasks.unshift({ id, title, due: first, done: false, created: Date.now(), subjectId, description, repeat: repeat ? { ...repeat } : null, ...(due && dueTime && { dueTime }), ...(steps && { steps: steps.map((x) => ({ ...x })) }) });
     this.save();
@@ -484,7 +485,7 @@ class Store {
   }
   /** Spreads dates over the steps that have none (or had one spread for them), from today to the deadline; dates set by hand stay. Call after steps or the deadline change. */
   respread(t: Task) {
-    if (t.steps && t.due) spreadSteps(t.steps, ymd(new Date()), t.due);
+    if (t.steps && t.due) spreadSteps(t.steps, clock.today, t.due);
   }
   /** Turns a task into a project (no steps yet), or a project back into a plain task. */
   setProject(t: Task, on: boolean) {
@@ -556,7 +557,7 @@ class Store {
   }
   #spawnNext(t: Task): string | undefined {
     if (t.nextId && this.tasks.some((x) => x.id === t.nextId && !x.done)) return; // already scheduled
-    const due = nextOccurrence(t.repeat!, t.due, ymd(new Date()));
+    const due = nextOccurrence(t.repeat!, t.due, clock.today);
     if (t.repeat!.until && due > t.repeat!.until) {
       // The series has reached its end date: this was the last occurrence.
       return `That was the last one: the repeat ends ${formatDue(t.repeat!.until)}`;

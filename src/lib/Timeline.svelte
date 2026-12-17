@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clock } from './clock.svelte';
   import { store, ymd } from './store.svelte';
   import TaskEditor from './TaskEditor.svelte';
   import EventEditor from './EventEditor.svelte';
@@ -9,7 +10,7 @@
   /** Everything coming up for a subject, tasks and dates together, soonest first. */
   let { subjectId }: { subjectId: string } = $props();
 
-  const today = ymd(new Date());
+  const today = $derived(clock.today);
   let days = $state(14);
   let openTask = $state<string | null>(null);
   let openEvent = $state<string | null>(null);

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clock } from './clock.svelte';
   import { store, ymd } from './store.svelte';
   import { layoutStore } from './layout.svelte';
   import { nav } from './nav.svelte';
@@ -16,7 +17,7 @@
   let { subjectId }: { subjectId: string } = $props();
 
   const subject = $derived(store.subject(subjectId));
-  const today = ymd(new Date());
+  const today = $derived(clock.today);
 
   const openTasks = $derived(store.tasks.filter((t) => t.subjectId === subjectId && !t.done));
   const events = $derived(store.events.filter((e) => e.subjectId === subjectId));

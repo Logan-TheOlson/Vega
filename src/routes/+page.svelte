@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clock } from '$lib/clock.svelte';
   import { onMount, tick } from 'svelte';
   import { freezeTextWhileResizing } from '$lib/resizeFreeze';
   import { getCurrentWindow } from '@tauri-apps/api/window';
@@ -56,6 +57,7 @@
   let narrow = $state(typeof matchMedia === 'function' && matchMedia('(max-width: 1000px)').matches);
   let peek = $state(false);
   onMount(() => {
+    clock.start();
     void modules.start(); // (downloaded modules start in the background; the editor picks them up as they arrive)
     const q = matchMedia('(max-width: 1000px)');
     const on = () => { narrow = q.matches; peek = false; };

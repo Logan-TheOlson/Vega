@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clock } from './clock.svelte';
   import { store } from './store.svelte';
   import DatePicker from './DatePicker.svelte';
   import StepTimeline from './StepTimeline.svelte';
@@ -64,26 +65,26 @@
     else { nSteps = nSteps?.filter((x) => x.id !== st.id); spreadDraft(); }
   }
   /** Steps of a task not added yet get dates the same way (see store.respread). */
-  const spreadDraft = () => { if (nSteps) spreadSteps(nSteps, ymd(new Date()), nDue); };
+  const spreadDraft = () => { if (nSteps) spreadSteps(nSteps, clock.today, nDue); };
   const touchStep = () => task && store.touchTask();
   const dueDate = $derived(task ? task.due : nDue);
-  const canSpread = $derived(!!dueDate && dueDate >= ymd(new Date()) && !!steps?.some((s) => !s.done));
+  const canSpread = $derived(!!dueDate && dueDate >= clock.today && !!steps?.some((s) => !s.done));
   /** Gives the steps still to do dates, evenly from today to the deadline (each date can still be changed). */
-  function spread() { if (steps && spreadSteps(steps, ymd(new Date()), dueDate, true)) touchStep(); }
+  function spread() { if (steps && spreadSteps(steps, clock.today, dueDate, true)) touchStep(); }
 
   /** A marker dragged on the timeline is a date set by hand, like one picked in the date field. */
   function moveStep(st: Step, day: string) { st.due = day; delete st.auto; touchStep(); }
-  const showTimeline = $derived(!!dueDate && dueDate >= ymd(new Date()) && !!steps?.length);
+  const showTimeline = $derived(!!dueDate && dueDate >= clock.today && !!steps?.length);
 
   function setRepeat(next: Repeat | null) {
     // A repeating task needs a due date to repeat from.
     if (task) {
       task.repeat = next;
-      if (next && !task.due) task.due = firstOccurrence(next, ymd(new Date()));
+      if (next && !task.due) task.due = firstOccurrence(next, clock.today);
       store.touchTask();
     } else {
       nRepeat = next;
-      if (next && !nDue) nDue = firstOccurrence(next, ymd(new Date()));
+      if (next && !nDue) nDue = firstOccurrence(next, clock.today);
     }
   }
 
@@ -176,7 +177,7 @@
             <button type="button" class="link" onclick={stopProject} onblur={() => (confirmStop = false)}>{confirmStop ? 'Click again to remove all steps' : 'Remove steps'}</button>
           </div>
           {#if prog.total}<div class="pbar" role="progressbar" aria-valuenow={prog.pct} aria-valuemin="0" aria-valuemax="100"><span style:width="{prog.pct}%"></span></div>{/if}
-          {#if showTimeline && steps && dueDate}<StepTimeline {steps} from={ymd(new Date())} due={dueDate} onmove={moveStep} />{:else if steps.length && !dueDate}<span class="muted tl-hint">Set a due date to arrange the steps on a timeline.</span>{/if}
+          {#if showTimeline && steps && dueDate}<StepTimeline {steps} from={clock.today} due={dueDate} onmove={moveStep} />{:else if steps.length && !dueDate}<span class="muted tl-hint">Set a due date to arrange the steps on a timeline.</span>{/if}
           <ul class="steplist">
             {#each steps as st (st.id)}
               <li class="step" class:done={st.done}>

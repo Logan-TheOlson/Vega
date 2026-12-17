@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clock } from './clock.svelte';
   import Skyline from './Skyline.svelte';
   import { flushSync, onMount, tick } from 'svelte';
   import { onPinch } from './format/pinch';
@@ -23,17 +24,17 @@
   type View = 'month' | 'week' | '3day';
   const VIEWS: [View, string][] = [['month', 'Month'], ['week', 'Week'], ['3day', '3 days']];
   const VIEW_KEY = 'vega.calendar.view';
-  const today = ymd(new Date());
+  const today = $derived(clock.today);
   const asView = (v: unknown): View => (v === 'week' || v === '3day' ? v : 'month');
   let view = $state<View>((() => { try { return asView(localStorage.getItem(VIEW_KEY)); } catch { return 'month'; } })());
-  let cursor = $state(today);
+  let cursor = $state(clock.today);
   /** The month in the middle of the view; days of other months are darker. */
-  let focus = $state(today.slice(0, 7));
+  let focus = $state(clock.today.slice(0, 7));
   const refocus = () => { focus = cursor.slice(0, 7); };
   /** What the body is keyed on. Navigating moves both; panning moves only `cursor`, so dragging does not redraw or rescroll the grid. */
-  let anchor = $state(today);
+  let anchor = $state(clock.today);
   /** The first day of the month grid. Navigating puts the grid on a month; dragging slides it by whole weeks. */
-  let monthStart = $state(monthStartFor(today));
+  let monthStart = $state(monthStartFor(clock.today));
   /** Month view: how far the weeks are slid vertically, and how many extra weeks are drawn each side while that is going on. */
   let panY = 0;
   let extra = $state(0);
@@ -54,7 +55,7 @@
   function easeOut() {
     requestAnimationFrame(() => requestAnimationFrame(() => { settle = true; panX = 0; panY = 0; void tick().then(paint); }));
   }
-  let now = $state(new Date());
+  const now = $derived(clock.now);
   /** Which way the last move went (1 = later), so the grid slides the right way; 0 = just fade. */
   let dir = $state(0);
   let dialog = $state<{ eventId: string; occurrence: string; anchor?: Anchor; proposed?: { date: string; time: string | null; endTime: string | null } } | { date: string; time: string | null; endTime: string | null; anchor?: Anchor } | null>(null);
@@ -592,8 +593,7 @@
   const hours = Array.from({ length: 24 }, (_, h) => h);
 
   onMount(() => {
-    const id = setInterval(() => (now = new Date()), 30_000);
-    return () => { clearInterval(id); clearTimeout(wheelTimer); endDrag(); };
+    return () => { clearTimeout(wheelTimer); endDrag(); };
   });
   $effect(() => {
     view; anchor; // scroll the time grid to the working day (or to now) whenever it appears

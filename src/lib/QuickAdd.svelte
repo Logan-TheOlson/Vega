@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clock } from './clock.svelte';
   import { store, ymd } from './store.svelte';
   import { history } from './undo.svelte';
   import { describeQuick, parseQuickAdd, type QuickKind } from './quickadd';
@@ -12,7 +13,7 @@
   const subjectOptions = $derived(store.subjects.map((x) => ({ value: x.id, label: x.name, color: x.color })));
 
   const KINDS: [QuickKind, string][] = [['task', 'Task'], ['project', 'Project'], ['date', 'Date'], ['link', 'Link'], ['note', 'Note']];
-  const today = ymd(new Date());
+  const today = $derived(clock.today);
 
   let text = $state('');
   let override = $state<QuickKind | null>(null); // the user picked a kind, instead of the guess

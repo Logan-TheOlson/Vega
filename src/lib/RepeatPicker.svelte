@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clock } from './clock.svelte';
   import { slide } from 'svelte/transition';
   import { repeatLabel, ymd, type Repeat } from './model';
   import DatePicker from './DatePicker.svelte';
@@ -29,7 +30,7 @@
   const bump = (d: number) => setEvery(String(every + d));
 
   const base = () => {
-    const [y, m, d] = (due ?? ymd(new Date())).split('-').map(Number);
+    const [y, m, d] = (due ?? clock.today).split('-').map(Number);
     return new Date(y, m - 1, d);
   };
 

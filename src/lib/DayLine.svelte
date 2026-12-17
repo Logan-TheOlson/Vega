@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { minuteNow } from './minute.svelte';
+  import { clock as wallClock } from './clock.svelte';
   import { clock, dayLine, status, wait } from './dayline';
   import type { SubjectEvent } from './model';
 
   /** A subject's day as a line, with what it is doing under it. */
   let { events, color, today, onopen }: { events: SubjectEvent[]; color: string; today: string; onopen: (eventId: string) => void } = $props();
 
-  const minute = $derived(minuteNow());
+  const minute = $derived(wallClock.minute);
 
   const line = $derived(dayLine(events, today, minute));
   const seed = Math.random(); // (which closing line: chosen each time the page is shown, and kept while it is; the quote line is Today's only)

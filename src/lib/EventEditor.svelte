@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clock } from './clock.svelte';
   import { store, ymd, MISC_ID } from './store.svelte';
   import Select from './Select.svelte';
   import DatePicker from './DatePicker.svelte';
@@ -35,7 +36,7 @@
   // svelte-ignore state_referenced_locally
   let nTitle = $state(draftMode ? src!.title : '');
   // svelte-ignore state_referenced_locally
-  let nDate = $state<string>(draftMode ? (proposed?.date ?? occurrence!) : (date ?? ymd(new Date())));
+  let nDate = $state<string>(draftMode ? (proposed?.date ?? occurrence!) : (date ?? clock.today));
   // svelte-ignore state_referenced_locally
   let nTime = $state<string | null>(draftMode ? (proposed ? proposed.time : src!.time) : startTime);
   // svelte-ignore state_referenced_locally

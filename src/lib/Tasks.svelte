@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clock } from './clock.svelte';
   import { MISC_ID, store, ymd, type Task } from './store.svelte';
   import TaskEditor from './TaskEditor.svelte';
   import { formatDue, formatTime, repeatLabel } from './model';
@@ -63,7 +64,7 @@
     try { localStorage.setItem('vega.collapsed', v); } catch {}
   });
 
-  const today = ymd(new Date());
+  const today = $derived(clock.today);
 
   // Search and Today can ask for one of this subject's tasks to be shown open.
   $effect(() => {
