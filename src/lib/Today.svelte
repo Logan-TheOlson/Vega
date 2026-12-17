@@ -83,7 +83,7 @@
 
 <section class="today">
   <header class="hub-head today-head">
-    <Skyline scene="draco" />
+    <Skyline scene="north" />
     <h1>Today <span class="today-date">{heading}</span></h1>
   </header>
 
