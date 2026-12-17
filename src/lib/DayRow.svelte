@@ -49,7 +49,7 @@
     <div class="hl-hours">
       {#each hours as h, i (h)}{#if i % every === 0}<span style:left="{x((i / (hours.length - 1)) * 100)}px">{hour(h)}</span>{/if}{/each}
     </div>
-    <div class="hl-track" role="img" aria-label="Today's dates across the day">
+    <div class="hl-track" role="img" aria-label="Today's dates across the day" style:--hours={line.to - line.from}>
       {#each line.blocks as b (b.key)}
         <button class="hl-block" class:past={b.past} title="{b.title}, {clock(b.start)}–{clock(b.end)}" aria-label={b.title} onclick={() => onopen(b.subjectId)}
           style:left="{b.left}%" style:width="{b.width}%" style:top="{b.top}%" style:height="{b.height}%" style:background={color(b)}></button>

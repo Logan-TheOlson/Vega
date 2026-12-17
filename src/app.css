@@ -1441,3 +1441,6 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 }
 @media (prefers-reduced-motion: reduce) { .sky-dust circle, .sky-spark { animation: none; } .sky-shoot { display: none; } }
 @media (max-width: 800px) { .sky { display: none; } }
+
+/* faint hour ticks along the day line on the Today page, like the subject header's */
+.hl-track { background-image: repeating-linear-gradient(90deg, transparent 0, transparent calc(100% / var(--hours, 15) - 1px), rgba(127, 127, 127, .2) calc(100% / var(--hours, 15) - 1px), rgba(127, 127, 127, .2) calc(100% / var(--hours, 15))); }
