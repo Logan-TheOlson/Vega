@@ -87,14 +87,27 @@ AbstractBackgroundWidget {
     readonly property var upcoming: events.filter(e => e.start > nowMin)
     readonly property var featured: current ?? upcoming[0] ?? null
     readonly property var rest: events.filter(e => e.end > nowMin && e !== featured)
-    function wait(d: int): string { return d < 60 ? d + " min" : Math.floor(d / 60) + "h" + (d % 60 ? " " + (d % 60) + "m" : "") }
+    function wait(d: int): string {
+        if (d >= 1440) return Math.floor(d / 1440) + " d" + (Math.floor(d % 1440 / 60) ? " " + Math.floor(d % 1440 / 60) + "h" : "")
+        return d < 60 ? d + " min" : Math.floor(d / 60) + "h" + (d % 60 ? " " + (d % 60) + "m" : "")
+    }
+    // The first date after today, for when today is over.
+    readonly property var later: snap.dates.filter(d => d.date > todayKey)[0] ?? null
+    function untilLater(d): int {
+        const p = d.date.split("-").map(Number), t = d.time ? mins(d.time) : 0
+        return Math.max(1, Math.round((new Date(p[0], p[1] - 1, p[2], Math.floor(t / 60), t % 60) - new Date()) / 60000))
+    }
+    // How long to what is next: the date on now ends in, the next one starts in, or the next day's first date.
+    readonly property string countdown: current ? "Ends in " + wait(current.end - nowMin)
+        : upcoming.length > 0 ? "Starts in " + wait(upcoming[0].start - nowMin)
+        : later ? later.title + " in " + wait(untilLater(later)) : ""
     readonly property string eyebrow: current ? "NOW · until " + current.endTime
         : upcoming.length > 0 ? "NEXT · in " + wait(upcoming[0].start - nowMin)
         : events.length > 0 ? "DONE" : "FREE"
-    readonly property string headline: featured ? featured.title : events.length > 0 ? events.length + (events.length === 1 ? " event" : " events") + " today, all done" : "Nothing timed today"
-    readonly property string kicker: current ? "Now" : upcoming.length > 0 ? "Next" : events.length > 0 ? "Done" : "Free"
+    readonly property string headline: featured ? featured.title : events.length > 0 ? "That's the day." : "Nothing timed today."
+    readonly property string kicker: current ? "Now" : upcoming.length > 0 ? "Next" : events.length > 0 ? "–" : "Free"
     readonly property string kickerNote: current ? "until " + current.endTime : upcoming.length > 0 ? "in " + wait(upcoming[0].start - nowMin) : ""
-    readonly property string figure: featured ? featured.time : events.length > 0 ? "Done" : "Free"
+    readonly property string figure: featured ? featured.time : events.length > 0 ? "–" : "Free"
     readonly property string short: current ? "now" : upcoming.length > 0 ? "in " + wait(upcoming[0].start - nowMin) : events.length > 0 ? "done" : "free"
 
     // With sizes the shell sets the box (small, medium, large); an older iNiR gets a fixed one.

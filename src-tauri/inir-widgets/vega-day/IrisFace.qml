@@ -44,8 +44,10 @@ IrisWidgetFace {
             spacing: 0
             FaceFigure { face: root; text: root.card.figure; size: 34 }
             FaceText { face: root; Layout.fillWidth: true; text: root.card.headline; weight: Font.DemiBold; size: 13; wrapMode: Text.WordWrap; maximumLineCount: 2 }
+            FaceText { face: root; Layout.fillWidth: true; visible: root.card.countdown.length > 0; text: root.card.countdown; color: root.accent; size: 12.5; weight: Font.Medium }
             Item { Layout.fillHeight: true }
         }
+        FaceText { face: root; Layout.fillWidth: true; visible: !root.small && root.card.countdown.length > 0; text: root.card.countdown; color: root.accent; size: 13; weight: Font.DemiBold }
         // Medium and large: today's dates.
         Item {
             visible: !root.small

@@ -28,8 +28,8 @@ PrismFolder {
         card: root.card
         ink: root.ink; inkSub: root.inkSecondary; accent: root.shelf; danger: root.danger
         fs: root.px(12.5); u: root.k * root.type(0.82, 0.82, 0.94); family: root.fontMain
-        lead: root.small ? 1.15 : 1.4
-        details: root.large
+        lead: 1.12
+        details: root.large || root.medium
         showWhen: !root.small
     }
     FaceText {

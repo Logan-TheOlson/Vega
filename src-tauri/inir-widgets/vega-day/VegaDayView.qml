@@ -87,6 +87,14 @@ Item {
             }
             T {
                 Layout.fillWidth: true
+                visible: view.w.countdown.length > 0
+                text: view.w.countdown
+                elide: Text.ElideRight
+                font { pixelSize: Math.round(view.fs * 0.9); weight: Font.Medium }
+                color: view.accent
+            }
+            T {
+                Layout.fillWidth: true
                 visible: view.w.cfgDetails && !view.w.compact && view.w.featured !== null
                 text: view.w.featured ? [view.w.featured.time + (view.w.featured.endTime ? "–" + view.w.featured.endTime : ""), view.w.featured.subject].filter(s => s).join(" · ") : ""
                 elide: Text.ElideRight

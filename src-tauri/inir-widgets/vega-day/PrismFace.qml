@@ -44,6 +44,19 @@ PrismFolder {
         elide: Text.ElideRight
     }
 
+    FaceText {
+        visible: !root.small && root.card.countdown.length > 0
+        face: root
+        x: hour.x + hour.width + root.dp(14)
+        width: root.width - root.inset - x
+        y: root.paneBottom - height - root.dp(root.large ? 14 : 6)
+        text: root.card.countdown
+        color: root.shelf
+        size: root.type(12, 12.5, 14)
+        weight: Font.Medium
+        elide: Text.ElideRight
+    }
+
     // ── the foot: the day line, and what is left of it ──
     DayLine {
         id: line
