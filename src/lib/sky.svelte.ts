@@ -13,11 +13,14 @@ class Sky {
 
   get parts(): SkyParts { return this.#all; }
   get scenes() { return this.#all.scenes; }
+  get varied() { return this.#all.varied; }
   get any() { return this.parts.stars || this.parts.shooting || this.parts.constellations; }
 
   choice(page: 'today' | 'calendar' | { subject: string }): SceneChoice { return choiceFor(this.#all.scenes, page); }
 
   toggle(key: keyof SkyParts, on: boolean) { this.#set({ ...this.#all, [key]: on }); settingsSync.changed(); }
+
+  setVaried(on: boolean) { this.#set({ ...this.#all, varied: on }); settingsSync.changed(); }
 
   setPage(page: 'today' | 'calendar' | 'subjects', c: SceneChoice) {
     this.#set({ ...this.#all, scenes: { ...this.#all.scenes, [page]: c } });

@@ -11,19 +11,22 @@
   const HEIGHT = 40, SHOWN = 34;
   let width = $state(1000);
   const w = $derived(Math.max(300, width) * HEIGHT / SHOWN);
-  const mid = $derived(centre === undefined ? w / 2 : (centre * HEIGHT) / SHOWN);
 
+  const place = Math.random();
   // 'Random' picks a scene when the page is opened and keeps it until it is opened again.
   const chance = Math.random();
   const choice = $derived(sky.choice(page));
   const scene: SceneId = $derived(choice === 'random' ? randomScene(chance) : choice);
   const piece = $derived(sceneOf(scene));
   const extra = $derived(piece.extra);
+  // Where the scene's middle goes: the Calendar's is fixed to its layout; the others sit somewhere along the header (kept whole within it) or in the middle.
+  const spread = $derived(Math.max(30, ...piece.stars.map((st) => Math.abs(st[0]))) + 18);
+  const mid = $derived(centre !== undefined ? (centre * HEIGHT) / SHOWN : sky.varied ? Math.min(w - spread, Math.max(spread, w * (0.12 + 0.76 * place))) : w / 2);
   const lyra = $derived(piece.stars as [number, number, number][]);
   const links = $derived(piece.links as [number, number][]);
   const guides = $derived(piece.guides as [number, number, number, number][]);
   // the northern sky has a ringed planet to the right; the orrery's orbits are drawn around its star.
-  const planetX = $derived(w * 0.8);
+  const planetX = $derived(mid < w / 2 ? w * 0.8 : w * 0.2);
   // The orbits are wide, but flat enough to stay within the header; each planet goes round at an even speed, forever.
   const ORBITS = [{ rx: 80, ry: 16, dur: 70, from: -20, r: 2 }, { rx: 170, ry: 17, dur: 130, from: -90, r: 2.6 }, { rx: 280, ry: 18, dur: 210, from: -30, r: 2.2 }, { rx: 400, ry: 19, dur: 320, from: -150, r: 3 }];
   const loop = (rx: number, ry: number) => `M${mid - rx} 20a${rx} ${ry} 0 1 0 ${2 * rx} 0a${rx} ${ry} 0 1 0 ${-2 * rx} 0`;
@@ -59,10 +62,13 @@
 
   // Shooting stars: where each starts (a fraction of the width), how far it travels, and when it goes in the 44 s round.
   const DX = 150, TAIL = 42;
-  const shooters = [{ fx: 0.1, y: 2, dy: 30, d: 6 }, { fx: 0.31, y: 5, dy: 24, d: 17 }, { fx: 0.7, y: 1, dy: 32, d: 28 }, { fx: 0.87, y: 6, dy: 22, d: 38 }].map((s) => {
-    const len = Math.hypot(DX, s.dy); // the tail trails straight back along the way it is going
-    return { ...s, tx: (-DX / len) * TAIL, ty: (-s.dy / len) * TAIL };
-  });
+  const aim = (s: { fx: number; y: number; dx: number; dy: number; d: number }) => {
+    const len = Math.hypot(s.dx, s.dy); // the tail trails straight back along the way it is going
+    return { ...s, tx: (-s.dx / len) * TAIL, ty: (-s.dy / len) * TAIL };
+  };
+  const shooters = [{ fx: 0.1, y: 2, dy: 30, d: 6 }, { fx: 0.31, y: 5, dy: 24, d: 17 }, { fx: 0.7, y: 1, dy: 32, d: 28 }, { fx: 0.87, y: 6, dy: 22, d: 38 }].map((s) => aim({ ...s, dx: DX }));
+  // The meteor shower: all start at one point (the radiant, at the scene's middle) and fan out.
+  const shower = $derived([[-150, 22, 3], [-90, 30, 10], [-40, 18, 17], [50, 20, 24], [110, 30, 31], [160, 24, 38], [-120, 26, 41], [75, 28, 6]].map(([dx, dy, d]) => aim({ fx: mid / w, y: 2, dx, dy, d })));
   // The aurora: curtains of light, each a wide wavy band that fades toward the bottom and sways slowly side to side.
   const CURTAINS = [{ base: 12, amp: 5, len: 170, ph: 0, dur: 19, sway: 0.1 }, { base: 20, amp: 4, len: 120, ph: 2, dur: 26, sway: -0.12 }, { base: 7, amp: 3.5, len: 95, ph: 4, dur: 33, sway: 0.08 }];
   const curtain = (c: { base: number; amp: number; len: number; ph: number }) => {
@@ -103,8 +109,8 @@
       <circle class="sky-planet" r={o.r}><animateMotion dur="{o.dur}s" begin="{o.from}s" repeatCount="indefinite" path={loop(o.rx, o.ry)} calcMode="paced" /></circle>
     {/each}
   {/if}
-  {#if extra === 'planet'}
-    <g class="sky-saturn" transform="translate({planetX} 20)">
+  {#if extra === 'planet' || extra === 'saturn'}
+    <g class="sky-saturn" transform="translate({extra === 'saturn' ? mid : planetX} 20) scale({extra === 'saturn' ? 1.5 : 1})">
       <circle r="5.5" class="sky-body" />
       <ellipse rx="12.5" ry="3.2" transform="rotate(-18)" />
     </g>
@@ -135,6 +141,17 @@
       <line x1={comet.tx} y1={comet.ty} x2="0" y2="0" stroke="url(#sky-comet-tail)" stroke-width="2.2" stroke-linecap="round" /><circle r="2.4" />
     </g>
   {/if}
+  {#if extra === 'galaxy'}
+    <g class="sky-galaxy" transform="translate({mid} 20) rotate(-18)">
+      <ellipse rx="40" ry="9" /><ellipse rx="26" ry="6" /><ellipse rx="12" ry="3.2" /><circle r="1.6" />
+    </g>
+  {/if}
+  {#if extra === 'eclipse'}
+    <g class="sky-eclipse" transform="translate({mid} 20)">
+      <circle class="sky-corona" r="17" /><circle class="sky-corona" r="13" style:animation-delay="-2s" /><circle class="sky-corona" r="10.5" style:animation-delay="-4s" />
+      <circle r="8" class="sky-umbra" /><circle cx="5.5" cy="-5.8" r="1.5" class="sky-bead" />
+    </g>
+  {/if}
   {#if extra === 'halos'}
     <g class="sky-halos" transform="translate({mid} 0)">
       {#each lyra as [x, y, r], i}<circle cx={x} cy={y} r={r * 3.4} style:animation-delay="{i * 0.9}s" />{/each}
@@ -162,15 +179,19 @@
   </g>
   {/if}
 
-  {#if sky.parts.shooting}
-  {#each shooters as sh, i}
-    <linearGradient id="sky-{scene}-tail-{i}" gradientUnits="userSpaceOnUse" x1={sh.tx} y1={sh.ty} x2="0" y2="0">
+  {#snippet meteor(sh: ReturnType<typeof aim>, id: string)}
+    <linearGradient id={id} gradientUnits="userSpaceOnUse" x1={sh.tx} y1={sh.ty} x2="0" y2="0">
       <stop offset="0" stop-color="currentColor" stop-opacity="0" /><stop offset="1" stop-color="currentColor" stop-opacity=".9" />
     </linearGradient>
-    <g class="sky-shoot" style:--x0="{sh.fx * w}px" style:--y0="{sh.y}px" style:--dx="{DX}px" style:--dy="{sh.dy}px" style:animation-delay="{sh.d}s">
-      <line x1={sh.tx} y1={sh.ty} x2="0" y2="0" stroke="url(#sky-{scene}-tail-{i})" stroke-width="1.2" stroke-linecap="round" /><circle r="1.5" />
+    <g class="sky-shoot" style:--x0="{sh.fx * w}px" style:--y0="{sh.y}px" style:--dx="{sh.dx}px" style:--dy="{sh.dy}px" style:animation-delay="{sh.d}s">
+      <line x1={sh.tx} y1={sh.ty} x2="0" y2="0" stroke="url(#{id})" stroke-width="1.2" stroke-linecap="round" /><circle r="1.5" />
     </g>
-  {/each}
+  {/snippet}
+  {#if sky.parts.shooting}
+    {#each shooters as sh, i}{@render meteor(sh, `sky-tail-${i}`)}{/each}
+  {/if}
+  {#if sky.parts.constellations && extra === 'shower'}
+    {#each shower as sh, i}{@render meteor(sh, `sky-shower-${i}`)}{/each}
   {/if}
 
 </svg>

@@ -15,7 +15,7 @@ export type Scene = {
   links: [number, number][];
   guides: [number, number, number, number][];
   zone: number;
-  extra?: 'planet' | 'orbits' | 'moon' | 'clouds' | 'aurora' | 'comet' | 'halos';
+  extra?: 'planet' | 'orbits' | 'moon' | 'clouds' | 'aurora' | 'comet' | 'halos' | 'saturn' | 'galaxy' | 'eclipse' | 'shower';
 };
 
 const none = { stars: [] as Pt[], links: [] as [number, number][], guides: [] as [number, number, number, number][], zone: 0 };
@@ -43,6 +43,18 @@ export const SCENES = [
   { id: 'drift', label: 'Moon and clouds', note: 'A moon with thin clouds drifting slowly past.', animated: true, extra: 'clouds', ...none, zone: 20 },
   { id: 'aurora', label: 'Aurora', note: 'Slow curtains of light swaying across the sky.', animated: true, extra: 'aurora', ...none },
   { id: 'comet', label: 'Comet', note: 'A comet crossing the whole sky, once in a long while.', animated: true, extra: 'comet', ...none },
+  { id: 'scorpius', label: 'The Scorpion', note: 'Scorpius, its claws, red Antares and a curling tail.', animated: false,
+    stars: [[-34, 6, 1.1], [-28, 10, 1.2], [-24, 15, 1.2], [-14, 18, 1.7], [-6, 24, 1.2], [2, 30, 1.2], [12, 34, 1.2], [22, 33, 1.3], [29, 27, 1.3], [31, 20, 1.1], [-29, 19, 1.0]],
+    links: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [8, 9], [10, 2]], guides: [], zone: 44 },
+  { id: 'crux', label: 'Southern Cross', note: 'Crux, the small bright cross of the south.', animated: false,
+    stars: [[0, 5, 1.6], [0, 33, 1.6], [-12, 20, 1.4], [12, 17, 1.4], [6, 26, 0.8]], links: [[0, 1], [2, 3]], guides: [], zone: 26 },
+  { id: 'leo', label: 'The Lion', note: 'Leo: the sickle of its head and mane, and its tail.', animated: false,
+    stars: [[-30, 31, 1.6], [-27, 22, 1.2], [-25, 14, 1.2], [-18, 8, 1.3], [-9, 6, 1.2], [-6, 12, 1.2], [28, 16, 1.5], [14, 12, 1.3], [12, 25, 1.3]],
+    links: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 7], [7, 6], [6, 8], [8, 7], [5, 8]], guides: [], zone: 40 },
+  { id: 'saturn', label: 'Ringed planet', note: 'A large ringed planet on its own.', animated: false, extra: 'saturn', ...none, zone: 24 },
+  { id: 'galaxy', label: 'Galaxy', note: 'A faint galaxy that slowly brightens and fades.', animated: true, extra: 'galaxy', ...none, zone: 34 },
+  { id: 'eclipse', label: 'Eclipse', note: 'A dark disc with a corona that pulses gently.', animated: true, extra: 'eclipse', ...none, zone: 20 },
+  { id: 'shower', label: 'Meteor shower', note: 'Meteors streaming out from a single point.', animated: true, extra: 'shower', ...none },
   { id: 'plain', label: 'Plain stars', note: 'Just the stars.', animated: false, ...none }
 ] as const satisfies readonly Scene[];
 

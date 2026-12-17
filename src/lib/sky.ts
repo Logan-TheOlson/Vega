@@ -15,10 +15,11 @@ export type SceneChoice = SceneId | 'random';
 /** Which scene each page shows: Today, Calendar, subjects in general, and any subject that has its own. */
 export type SkyScenes = { today: SceneChoice; calendar: SceneChoice; subjects: SceneChoice; bySubject: Record<string, SceneChoice> };
 
-export type SkySettings = SkyParts & { scenes: SkyScenes };
+/** `varied`: the scene sits at a different place along the header each time a page is opened, rather than in the middle. */
+export type SkySettings = SkyParts & { scenes: SkyScenes; varied: boolean };
 
 export const defaultScenes = (): SkyScenes => ({ today: 'north', calendar: 'orrery', subjects: 'lyra', bySubject: {} });
-export const defaultSky = (): SkySettings => ({ stars: true, shooting: true, constellations: true, scenes: defaultScenes() });
+export const defaultSky = (): SkySettings => ({ stars: true, shooting: true, constellations: true, scenes: defaultScenes(), varied: true });
 
 const choice = (v: unknown, fallback: SceneChoice): SceneChoice => (v === 'random' || isSceneId(v) ? v : fallback);
 
@@ -32,7 +33,7 @@ export function normalizeSky(raw: unknown): SkySettings {
     for (const [id, v] of Object.entries(s.bySubject as Record<string, unknown>)) if (v === 'random' || isSceneId(v)) bySubject[id] = v;
   }
   return {
-    stars: r.stars !== false, shooting: r.shooting !== false, constellations: r.constellations !== false,
+    stars: r.stars !== false, shooting: r.shooting !== false, constellations: r.constellations !== false, varied: r.varied !== false,
     scenes: { today: choice(s.today, d.today), calendar: choice(s.calendar, d.calendar), subjects: choice(s.subjects, d.subjects), bySubject }
   };
 }

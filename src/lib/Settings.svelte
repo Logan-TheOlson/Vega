@@ -158,6 +158,7 @@
     {#each SKY_PARTS as p (p.key)}
       <label class="lrow"><input type="checkbox" checked={sky.parts[p.key]} onchange={(e) => sky.toggle(p.key, e.currentTarget.checked)} />{p.label}<span class="muted"> — {p.note}</span></label>
     {/each}
+    <label class="lrow"><input type="checkbox" checked={sky.varied} onchange={(e) => sky.setVaried(e.currentTarget.checked)} />Vary the position<span class="muted"> — the scene sits somewhere different along the header each time a page is opened (the Calendar's stays put).</span></label>
     {#snippet picker(value: string, onpick: (v: string) => void, same?: string)}
       <select value={value} onchange={(e) => onpick(e.currentTarget.value)}>
         {#if same}<option value="">{same}</option>{/if}
