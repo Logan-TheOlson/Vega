@@ -5,7 +5,8 @@ See `GLOSSARY.md` for the words, and `docs/wayfinder/` for how the system was de
 
 ```
 modules/<id>/
-  manifest.json   id, name, version, apiVersion, and the widgets it adds (fence, label, icon, starter text)
+  manifest.json   id, name, version, apiVersion, and the widgets it adds (fence, label, icon, starter text);
+                  a module with no widgets gives `icon`, and may ask for `access.config` (folders of the user's config folder)
   src/main.ts     export function activate(host) → { extensions, dispose }
   style.css       its look (added when it is switched on, removed when off)
   docs.md         shown in the module list
@@ -14,6 +15,7 @@ modules/<id>/
 - **The host.** A module reaches the app only through the `host` object given to `activate` (`src/lib/modules/host.ts`).
   Import the editor libraries (`@codemirror/state`, `/view`, `/commands`) as usual: the build points them at the editor's own
   copy. Everything else a module needs it bundles itself.
+- **API 2** adds, for a module that works with the notes' data rather than a widget: `host.app` (`ready`, `data` copies, `onSaved`, `tick`), `host.files` (its own folder, and the config folders its manifest asked for; enforced in `module_files.rs`), `host.storage` (small per-module settings) and `host.settings.panel` (its part of its details in Settings → Modules). `modules/inir` is the example: it also carries non-code files (`widgets/`, bundled as text with `import.meta.glob`).
 - **Build:** `npm run modules` builds each module into `modules/<id>/dist` (what a package will hold). The default modules
   (listed in `scripts/build-modules.mjs`) are also copied to `src-tauri/default-modules/`, which the app carries and installs on
   first launch. `npm run dev` and `npm run build` do this first. A dev build (`dev:sandbox`, `release:dev`) carries every module, so

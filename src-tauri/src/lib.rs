@@ -4,7 +4,7 @@ mod cloud_microsoft;
 mod convert;
 mod files;
 mod images;
-mod inir;
+mod module_files;
 mod modules;
 mod modules_net;
 mod sync;
@@ -104,7 +104,7 @@ pub fn run() {
             workspace::read_workspace, workspace::write_workspace, workspace::read_legacy, workspace::finish_migration,
             workspace::workspace_location, workspace::set_workspace_location, workspace::backup_workspace, workspace::read_settings, workspace::write_settings,
             cloud::cloud_status, cloud::cloud_connect, cloud::cloud_cancel, cloud::cloud_sync, cloud::cloud_disconnect,
-            inir::inir_status, inir::inir_install_widgets, inir::inir_remove_widgets, inir::inir_write_snapshot, inir::inir_write_calendar, inir::inir_calendar_set, inir::inir_take_inbox, inir::inir_inbox_done, inir::inir_clear,
+            module_files::module_files,
             read_backup, write_text_file, save_pre_import,
             modules_net::update_check, modules_net::modules_index, modules_net::modules_install_from_index,
             modules::modules_docs,

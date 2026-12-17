@@ -14,5 +14,11 @@
       "figure"
     ],
     "icon": "M4 4v16h16 M7 15c3-9 6-9 8-3s3 3 5-6"
+  },
+  {
+    "id": "inir",
+    "name": "iNiR",
+    "fences": [],
+    "icon": "M9 6h11 M9 12h11 M9 18h11 M4 6l1 1 2-2 M4 12l1 1 2-2 M4 18l1 1 2-2"
   }
 ]

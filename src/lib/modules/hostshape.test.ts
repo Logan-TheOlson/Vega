@@ -17,19 +17,23 @@ describe('what a module is handed', () => {
   it('has the shape the modules already installed were made for', () => {
     // If this fails, an installed module may break. Adding a name is fine (update this); renaming, removing or changing
     // what a name is, is a break: raise API_VERSION in host.ts and say so in modules/README.md.
-    expect(API_VERSION).toBe(1);
+    expect(API_VERSION).toBe(2);
     expect(shape(makeHost() as never)).toEqual({
       apiVersion: 'number',
+      app: { data: 'function', onSaved: 'function', ready: 'function', tick: 'function' },
       cm: ['commands', 'state', 'view'],
       color: { css: 'function' },
       el: 'function',
+      files: { isDir: 'function', list: 'function', path: 'function', read: 'function', remove: 'function', rename: 'function', write: 'function' },
       focus: { field: 'object', touches: 'function' },
       insert: { blocks: 'function' },
       katex: { renderToString: 'function' },
       pinch: { addTarget: 'function' },
       scroll: { owns: 'function', registerOwner: 'function' },
+      settings: { panel: 'function' },
       source: { active: 'function', field: 'object' },
       snippets: { current: 'function', find: 'function' },
+      storage: { get: 'function', set: 'function' },
       strokes: { COLOR: 'object', bounds: 'function', cleanStroke: 'function', distToSegment: 'function', round1: 'function', simplify: 'function', strokePath: 'function', touches: 'function' }
     });
   });

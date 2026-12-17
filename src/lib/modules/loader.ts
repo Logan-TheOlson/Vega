@@ -28,7 +28,7 @@ export type Deps = {
   importModule: (url: string) => Promise<Mod>;
   /** Adds a stylesheet; resolves with the function that removes it, rejects if it cannot load. */
   addStyle: (url: string) => Promise<() => void>;
-  makeHost: () => unknown;
+  makeHost: (moduleId: string) => unknown;
   /** The newest module version this app can run. */
   apiVersion: number;
   windows: boolean;
@@ -108,7 +108,7 @@ export class ModuleLoader {
       if (e.files['style.css']) run.removeStyle = await this.d.addStyle(url('style.css'));
       const mod = await this.d.importModule(`${url('main.js')}?start=${++this.#starts}`); // (a new query fetches, and so checks, the file again)
       if (typeof mod.activate !== 'function') throw new Error('The module has no activate function.');
-      const out = await mod.activate(this.d.makeHost());
+      const out = await mod.activate(this.d.makeHost(m.id));
       const given = Array.isArray(out) ? { extensions: out } : out || {};
       m.extensions = given.extensions ?? [];
       run.dispose = given.dispose;

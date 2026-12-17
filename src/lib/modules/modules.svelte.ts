@@ -44,7 +44,7 @@ class Modules {
       invoke,
       importModule,
       addStyle,
-      makeHost: () => host,
+      makeHost: (id) => makeHost(id),
       apiVersion: API_VERSION,
       windows: typeof navigator !== 'undefined' && navigator.userAgent.includes('Windows'),
       lastViolation: () => violation

@@ -11,6 +11,9 @@ import { addPinchTarget } from '../format/pinch';
 import { ownsScroll, registerScrollOwner } from '../format/scroll';
 import { findSnippet, noteSnippets } from '../latex/snippets';
 import * as strokes from '../strokes';
+import { store } from '../store.svelte';
+import { moduleFiles } from './files';
+import { panels, type Mount } from './panels.svelte';
 
 /**
  * What a module is handed when it starts, and its only way into the app. The version is raised only for changes that
@@ -20,9 +23,9 @@ import * as strokes from '../strokes';
  * the editor. (Modules built with `scripts/build-modules.mjs` get them without any effort: the build points their imports
  * of the editor libraries here.) Everything else it needs it bundles itself.
  */
-export const API_VERSION = 1;
+export const API_VERSION = 2;
 
-export function makeHost() {
+export function makeHost(moduleId = '') {
   return {
     apiVersion: API_VERSION,
     /** The editor's own libraries. */
@@ -46,7 +49,23 @@ export function makeHost() {
     /** The pen-stroke geometry shared with the pen on text. */
     strokes,
     /** Puts text in the note as its own paragraph(s), the way the Insert menu does. */
-    insert: { blocks: insertBlocks }
+    insert: { blocks: insertBlocks },
+    /** (API 2) The notes' data, for a module that works with it rather than with a widget: copies, never the live data. `ready` resolves once the workspace has loaded; `onSaved(fn)` is called after each save and returns what stops it; `tick` completes a task, or one step of a project. */
+    app: {
+      ready: () => store.whenReady,
+      data: () => $state.snapshot({ subjects: store.subjects, tasks: store.tasks, events: store.events }),
+      onSaved: (fn: () => void) => store.onSaved(fn),
+      tick: (taskId: string, stepId: string | null) => store.tick(taskId, stepId)
+    },
+    /** (API 2) The module's way to files: its own folder, and the config folders its manifest asked for. */
+    files: moduleFiles(moduleId),
+    /** (API 2) Small settings kept on this computer, for this module only. */
+    storage: {
+      get: (key: string) => localStorage.getItem(`module:${moduleId}:${key}`),
+      set: (key: string, value: string) => localStorage.setItem(`module:${moduleId}:${key}`, value)
+    },
+    /** (API 2) The module's part of its details in Settings → Modules: `panel(mount)` where `mount(root)` fills `root`; returns what removes the panel. */
+    settings: { panel: (mount: Mount) => panels.add(moduleId, mount) }
   };
 }
 

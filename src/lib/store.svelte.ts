@@ -44,7 +44,7 @@ class Store {
 
   #savedListeners: (() => void)[] = [];
   /** Calls `fn` each time the workspace folder was written. */
-  onSaved(fn: () => void) { this.#savedListeners.push(fn); }
+  onSaved(fn: () => void) { this.#savedListeners.push(fn); return () => { this.#savedListeners = this.#savedListeners.filter((f) => f !== fn); }; }
 
   #install(d: Data) {
     this.subjects = d.subjects;
@@ -59,7 +59,12 @@ class Store {
   async init() {
     await this.workspace.init();
     if (this.workspace.writable) void this.#moveImagesOut();
+    this.#opened();
   }
+
+  #opened: () => void = () => {};
+  /** Resolves once the workspace has loaded for the first time (modules that read the notes wait for it). */
+  readonly whenReady = new Promise<void>((ok) => { this.#opened = ok; });
 
   /**
    * Points the app at another workspace folder (an existing one, or an empty one to start fresh) and loads it,

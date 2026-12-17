@@ -2,8 +2,8 @@
  * The iNiR integration's two files, as pure functions (see docs/adr/0003-inir-file-channel.md). The Snapshot is what
  * iNiR's desktop widgets read; the Inbox is where they record Tasks ticked there.
  */
-import { addDays, eventOccurrences, type Subject, type SubjectEvent, type Task } from './model';
-import { isProject, nextStep } from './project';
+import { addDays, eventOccurrences, type Subject, type SubjectEvent, type Task } from '../../../src/lib/model';
+import { isProject, nextStep } from '../../../src/lib/project';
 
 export const SNAPSHOT_VERSION = 1;
 export const DATES_WINDOW_DAYS = [7, 14, 30] as const;

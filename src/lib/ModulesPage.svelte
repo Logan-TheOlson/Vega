@@ -7,9 +7,10 @@
   import { invoke } from '@tauri-apps/api/core';
   import { inline, markdown } from './minimarkdown';
   import type { Loaded } from './modules/loader';
+  import { panel, panels } from './modules/panels.svelte';
 
   const nameOf = (m: Loaded) => m.manifest?.name ?? m.id;
-  const iconOf = (m: Loaded) => m.manifest?.widgets[0]?.icon ?? '';
+  const iconOf = (m: Loaded) => m.manifest?.icon ?? m.manifest?.widgets[0]?.icon ?? '';
   const sizeText = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`);
   const stateText = (m: Loaded) => (m.status === 'incompatible' ? 'made for a newer Vega' : m.status === 'failed' ? 'could not start' : m.status === 'loading' ? 'starting…' : '');
 
@@ -81,7 +82,8 @@
           {#if docs[`${m.id}@${m.version}`]}<div class="mp-docs" onclick={openLinks}>{@html markdown(docs[`${m.id}@${m.version}`])}</div>{/if}
           {#if m.error}<p class="err">{m.error}</p>{/if}
           {#if newerVersion(m.id)}<p class="muted">Version {newerVersion(m.id)} comes with the next Vega update{updater.version && !updater.modulesOnly ? ` (${updater.version})` : ''}: use Update in the banner.</p>{/if}
-          {#if m.manifest}<p class="muted">Adds {m.manifest.widgets.map((w) => `the ${w.fence} widget`).join(', ')} to the Insert menu.</p>{/if}
+          {#if m.manifest?.widgets.length}<p class="muted">Adds {m.manifest.widgets.map((w) => `the ${w.fence} widget`).join(', ')} to the Insert menu.</p>{/if}
+          {#if m.status === 'active' && panels.mounts[m.id]}<div class="mp-panel" use:panel={panels.mounts[m.id]}></div>{/if}
           <div class="set-actions">
             {#if m.status === 'failed' && listed(m.id)}<button onclick={() => void modules.get(m.id)} disabled={!!note(m.id)}>{note(m.id) ?? 'Reinstall'}</button>{/if}
             <button onclick={() => void modules.uninstall(m.id)}>Uninstall</button>
@@ -127,6 +129,7 @@
   .mp > li > :global(button:not(.mp-more)) { padding: 8px 20px; }
   .mp-detail { grid-column: 2 / -1; padding: 16px 0 0; font-size: .9rem; }
   .mp-detail p { margin: 0 0 10px; }
+  .mp-panel { margin: 0 0 14px; }
   .mp-docs { margin: 0 0 14px; font-size: .92rem; padding: 16px 20px; max-height: 340px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: rgba(var(--accent-rgb), .03); line-height: 1.55; }
   .mp-docs :global(h4), .mp-docs :global(h5), .mp-docs :global(h6) { margin: 18px 0 6px; font-weight: 600; }
   .mp-docs :global(h4) { font-size: 1.05rem; margin-top: 0; }

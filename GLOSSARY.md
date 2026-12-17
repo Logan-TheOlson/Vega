@@ -72,11 +72,11 @@ When a file changed both here and on the drive, the drive's version saved beside
 The workspace folder where files that were deleted on the drive are moved. Vega never empties it.
 
 **iNiR integration**:
-An optional, Linux-only link between Vega and the iNiR desktop shell, turned on under Settings → iNiR (off by default). Vega shows its Tasks and Dates as widgets on the iNiR desktop, and a Task ticked there is completed in Vega.
+An optional, Linux-only link between Vega and the iNiR desktop shell, provided by the optional `inir` module (download it under Settings → Modules, then Install widgets in its details). Vega shows its Tasks and Dates as widgets on the iNiR desktop, and a Task ticked there is completed in Vega.
 _Avoid_: sync (that word is for Cloud accounts), plugin
 
 **Desktop widget**:
-A Vega Tasks or Vega Dates card drawn by iNiR on the desktop, installed from Settings → iNiR. Not a Widget in a note.
+A Vega Tasks or Vega Dates card drawn by iNiR on the desktop, installed from the iNiR module's details. Not a Widget in a note.
 _Avoid_: widget alone, where it could be read as a Widget in a note
 
 **Snapshot**:

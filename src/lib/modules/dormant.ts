@@ -25,7 +25,7 @@ export function dormantFences(list: Loaded[], ready: boolean, known: Known[], no
     for (const f of fences) if (!live.has(f) && !out.has(f)) out.set(f, { moduleId: id, name, icon, state, ...((m?.error ?? notes[id]) && { error: m?.error ?? notes[id] }) });
   };
   for (const k of known) add(k.id, k.name, k.icon, k.fences);
-  for (const m of list) if (m.manifest && !known.some((k) => k.id === m.id)) add(m.id, m.manifest.name, m.manifest.widgets[0]?.icon ?? '', m.manifest.widgets.map((w) => w.fence));
+  for (const m of list) if (m.manifest && !known.some((k) => k.id === m.id)) add(m.id, m.manifest.name, m.manifest.icon ?? m.manifest.widgets[0]?.icon ?? '', m.manifest.widgets.map((w) => w.fence));
   return out;
 }
 

@@ -20,8 +20,6 @@
   import { modules } from './modules/modules.svelte';
   import CalendarIo from './CalendarIo.svelte';
   import CloudAccounts from './CloudAccounts.svelte';
-  import InirPage from './InirPage.svelte';
-  import { inirAvailable } from './inir.svelte';
   import { snippetStore } from './latex/snippetStore.svelte';
   import { sky } from './sky.svelte';
   import { SKY_PARTS } from './sky';
@@ -68,7 +66,6 @@
     { id: 'notes', label: 'Notes & layout' },
     { id: 'data', label: 'Workspace' },
     { id: 'modules', label: 'Modules' },
-    { id: 'inir', label: 'iNiR' },
     { id: 'keys', label: 'Shortcuts' },
     { id: 'about', label: 'About' }
   ] as const;
@@ -93,7 +90,7 @@
   <h2 class="thead">Settings</h2>
   <div class="set-layout">
   <div class="set-nav" role="tablist" aria-orientation="vertical">
-    {#each GROUPS.filter((g) => g.id !== 'inir' || inirAvailable()) as g (g.id)}
+    {#each GROUPS as g (g.id)}
       <button role="tab" class:on={group === g.id} aria-selected={group === g.id} onclick={() => jump(g.id)}>{g.label}</button>
     {/each}
   </div>
@@ -233,12 +230,6 @@
     <section class="set-section" id="set-modules">
   <h2 class="set-group">Modules</h2>
   <div class="set-block wide"><h3>Modules</h3><p class="muted set-note">Widgets you can add to your notes. Download the ones you want; switch them on and off any time.</p><ModulesPage /></div>
-    </section>
-    {/if}
-    {#if group === 'inir'}
-    <section class="set-section" id="set-inir">
-  <h2 class="set-group">iNiR</h2>
-  <InirPage />
     </section>
     {/if}
     {#if group === 'keys'}
