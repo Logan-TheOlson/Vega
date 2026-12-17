@@ -3,6 +3,13 @@
 What each version of Vega changed, newest first. Vega shows this inside the app when it updates (Settings → About → What's new).
 Add the next version's entry here before running `npm run release -- X.Y.Z`; the release is refused without one, and the entry becomes the release's notes.
 
+## 0.3.2
+
+- The Today and Calendar headers have skies of their own: Today shows constellations (Ursa Major, Draco) and the Calendar an orrery of orbiting planets, with stars that keep clear of the lines.
+- Subject pages: a little night sky with a shooting star behind the title, a day line that always shows today's timeline with faint hour ticks, and a small quick-add dialog in place of the Add bar.
+- The subject page's day line no longer shows a closing quote, so its card keeps a fixed height (quotes stay on Today).
+- Notes: the tab row and title row are merged.
+
 ## 0.3.1
 
 - Pinching the calendar to zoom no longer flashes an empty calendar when it lands: the new view now appears smoothly under the one fading away.
