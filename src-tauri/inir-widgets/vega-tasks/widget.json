@@ -101,5 +101,12 @@
             "iris": "IrisFace.qml",
             "prism": "PrismFace.qml"
         }
+    },
+    "ii": {
+        "main": "SidebarTasks.qml",
+        "slots": [
+            "sidebar.left",
+            "sidebar.right"
+        ]
     }
 }

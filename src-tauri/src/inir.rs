@@ -8,6 +8,9 @@ use tauri::AppHandle;
 use crate::{data_dir, workspace::write_atomic};
 
 const SNAPSHOT: &str = "snapshot.json";
+/// Vega's dates as an iCalendar file, which iNiR's calendar reads as an external source.
+const CALENDAR: &str = "vega.ics";
+const SOURCE_ID: &str = "vega-dates";
 const INBOX: &str = "inbox.jsonl";
 /// An inbox being applied. It stays until Vega says it is done, so a crash in between loses no tick.
 const TAKING: &str = "inbox.taking";
@@ -22,6 +25,8 @@ const WIDGETS: &[(&str, &[(&str, &str)])] = &[
         ("PrismFace.qml", include_str!("../inir-widgets/vega-tasks/PrismFace.qml")),
         ("TaskRow.qml", include_str!("../inir-widgets/vega-tasks/TaskRow.qml")),
         ("TaskList.qml", include_str!("../inir-widgets/vega-tasks/TaskList.qml")),
+        ("TasksCore.qml", include_str!("../inir-widgets/vega-tasks/TasksCore.qml")),
+        ("SidebarTasks.qml", include_str!("../inir-widgets/vega-tasks/SidebarTasks.qml")),
     ]),
     ("vega-day", &[
         ("widget.json", include_str!("../inir-widgets/vega-day/widget.json")),
@@ -87,12 +92,13 @@ fn remove(widgets: &Path) -> io::Result<()> {
 }
 
 #[derive(serde::Serialize)]
-pub struct InirStatus { found: bool, installed: bool }
+pub struct InirStatus { found: bool, installed: bool, calendar: bool }
 
 #[tauri::command(async)]
 pub fn inir_status() -> InirStatus {
     let cfg = inir_config();
     InirStatus {
+        calendar: cfg.as_ref().is_some_and(|c| fs::read_to_string(c.join("config.json")).is_ok_and(|t| has_source(&t))),
         found: cfg.as_ref().is_some_and(|c| c.is_dir()),
         installed: cfg.is_some_and(|c| WIDGETS.iter().all(|(n, _)| c.join("widgets").join(n).join("widget.json").is_file())),
     }
@@ -126,11 +132,60 @@ pub fn inir_inbox_done(app: AppHandle) -> Result<(), String> {
     match fs::remove_file(channel_dir(&app)?.join(TAKING)) { Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e.to_string()), _ => Ok(()) }
 }
 
+/// Whether iNiR's config lists Vega's calendar source.
+fn has_source(config: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(config).ok()
+        .and_then(|v| v.pointer("/calendar/externalSync/sources").and_then(|s| s.as_array()).map(|a| a.iter().any(|x| x["id"] == SOURCE_ID)))
+        .unwrap_or(false)
+}
+
+/// iNiR's config with Vega's calendar source added (pointing at `url`) or, with `None`, taken out. Nothing else changes.
+fn with_source(config: &str, url: Option<&str>) -> Result<String, String> {
+    use serde_json::{json, Value};
+    let mut v: Value = serde_json::from_str(config).map_err(|e| format!("iNiR's config is not readable: {e}"))?;
+    let sync = v.as_object_mut().ok_or("iNiR's config is not an object")?
+        .entry("calendar").or_insert_with(|| json!({})).as_object_mut().ok_or("iNiR's calendar settings are not an object")?
+        .entry("externalSync").or_insert_with(|| json!({}));
+    let sync = sync.as_object_mut().ok_or("iNiR's calendar sync settings are not an object")?;
+    let sources = sync.entry("sources").or_insert_with(|| json!([])).as_array_mut().ok_or("iNiR's calendar sources are not a list")?;
+    sources.retain(|x| x["id"] != SOURCE_ID);
+    if let Some(url) = url {
+        sources.push(json!({ "color": "#7C5CFF", "enabled": true, "id": SOURCE_ID, "name": "Vega", "url": url }));
+        sync.insert("enable".into(), json!(true));
+    }
+    let mut out = Vec::new();
+    let mut ser = serde_json::Serializer::with_formatter(&mut out, serde_json::ser::PrettyFormatter::with_indent(b"    "));
+    serde::Serialize::serialize(&v, &mut ser).map_err(|e| e.to_string())?;
+    String::from_utf8(out).map_err(|e| e.to_string())
+}
+
+fn edit_config(on: Option<&Path>) -> Result<(), String> {
+    let path = inir_config().filter(|c| c.is_dir()).ok_or("iNiR was not found on this computer.")?.join("config.json");
+    let text = match fs::read_to_string(&path) { Ok(t) => t, Err(e) if e.kind() == io::ErrorKind::NotFound && on.is_none() => return Ok(()), Err(e) => return Err(e.to_string()) };
+    let url = on.map(|f| format!("file://{}", f.to_string_lossy().replace(' ', "%20")));
+    let next = with_source(&text, url.as_deref())?;
+    if next.trim() != text.trim() { write_atomic(&path, &next).map_err(|e| e.to_string())?; }
+    Ok(())
+}
+
+/// The dates as an .ics (Vega builds it), for iNiR's calendar to read.
+#[tauri::command(async)]
+pub fn inir_write_calendar(app: AppHandle, ics: String) -> Result<(), String> {
+    write_atomic(&channel_dir(&app)?.join(CALENDAR), &ics).map_err(|e| e.to_string())
+}
+
+/// Adds Vega's dates to iNiR's calendar sources, or takes them out again.
+#[tauri::command(async)]
+pub fn inir_calendar_set(app: AppHandle, on: bool) -> Result<(), String> {
+    if on { edit_config(Some(&channel_dir(&app)?.join(CALENDAR))) } else { edit_config(None) }
+}
+
 /// Switching the integration off: nothing of it is left behind.
 #[tauri::command(async)]
 pub fn inir_clear(app: AppHandle) -> Result<(), String> {
     let dir = channel_dir(&app)?;
-    for f in [SNAPSHOT, INBOX, TAKING] {
+    edit_config(None).ok(); // Vega's calendar source goes too; iNiR not being there is fine
+    for f in [SNAPSHOT, INBOX, TAKING, CALENDAR] {
         match fs::remove_file(dir.join(f)) { Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e.to_string()), _ => {} }
     }
     Ok(())
@@ -175,12 +230,28 @@ mod tests {
         fs::create_dir_all(w.join("someone-elses")).unwrap();
         install(&w, Path::new("/data/app.vega.desktop.dev/inir")).unwrap();
         for (n, files) in WIDGETS { for (f, _) in *files { assert!(w.join(n).join(f).is_file()); } }
-        let qml = fs::read_to_string(w.join("vega-tasks/VegaTasks.qml")).unwrap();
+        let qml = fs::read_to_string(w.join("vega-tasks/TasksCore.qml")).unwrap();
         assert!(qml.contains("\"/data/app.vega.desktop.dev/inir\"") && !qml.contains("@CHANNEL_DIR@"));
         remove(&w).unwrap();
         remove(&w).unwrap(); // already gone is fine
         assert!(w.join("someone-elses").is_dir() && !w.join("vega-tasks").exists());
         fs::remove_dir_all(w).unwrap();
+    }
+
+    #[test]
+    fn the_calendar_source_is_added_once_and_removed_cleanly() {
+        let cfg = r#"{"calendar":{"externalSync":{"enable":false,"sources":[{"id":"mine","url":"https://x"}]}},"z":1}"#;
+        let on = with_source(cfg, Some("file:///d/vega.ics")).unwrap();
+        let on = with_source(&on, Some("file:///d/vega.ics")).unwrap(); // twice is still one source
+        let v: serde_json::Value = serde_json::from_str(&on).unwrap();
+        assert_eq!(v["calendar"]["externalSync"]["sources"].as_array().unwrap().len(), 2);
+        assert_eq!(v["calendar"]["externalSync"]["enable"], true);
+        assert!(has_source(&on) && !has_source(cfg));
+        let off: serde_json::Value = serde_json::from_str(&with_source(&on, None).unwrap()).unwrap();
+        assert_eq!(off["calendar"]["externalSync"]["sources"][0]["id"], "mine");
+        assert_eq!(off["z"], 1);
+        // a config with no calendar section at all
+        assert!(has_source(&with_source("{}", Some("file:///v.ics")).unwrap()));
     }
 
     #[test]

@@ -14,3 +14,8 @@ Vega shows its Tasks and Dates on the iNiR desktop and lets a Task be ticked the
 Consequences:
 - **Later, separately:** single-instance and deep links (so a click can open the item), and publishing the widgets to the iNiR Hub.
 - **Limit:** a second Vega window opens if a click is made while Vega is already running.
+
+## Shell integration (sidebar card and calendar)
+
+- **Tasks card:** `vega-tasks` also declares `ii.main` (`SidebarTasks.qml`), so iNiR shows it in the left sidebar's Widgets column and as an optional tab of the right sidebar. It shares `TasksCore.qml` (snapshot reader, tick, undo) with the desktop widget.
+- **Calendar:** while the integration is on, Vega also writes `vega.ics` (its Dates only) next to the Snapshot. A Settings button adds it as a source in iNiR's `calendar.externalSync.sources` (id `vega-dates`, a `file://` URL) and can remove it again. This is the one place Vega edits iNiR's config, and only on that click; switching the integration off also removes the source. iNiR's own to-do list is not touched: it has no ids, so ticking, repeats and Project steps would not survive in it.

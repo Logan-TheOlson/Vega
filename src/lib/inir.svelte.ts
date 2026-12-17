@@ -1,11 +1,12 @@
 import { invoke } from '@tauri-apps/api/core';
 import { applyTicks, buildSnapshot, DEFAULT_DATES_WINDOW, parseInbox } from './inir';
+import { toIcs } from './ics';
 import { ymd } from './model';
 import { store } from './store.svelte';
 
 const ON = 'vega.inir.on';
 const DAYS = 'vega.inir.days';
-export type InirStatus = { found: boolean; installed: boolean };
+export type InirStatus = { found: boolean; installed: boolean; calendar: boolean };
 
 /** iNiR is a Linux desktop shell: the integration exists only there. */
 export const inirAvailable = () => typeof navigator !== 'undefined' && /Linux/.test(navigator.userAgent);
@@ -17,7 +18,7 @@ export const inirAvailable = () => typeof navigator !== 'undefined' && /Linux/.t
 class Inir {
   on = $state(read(ON) === '1');
   days = $state(Number(read(DAYS)) || DEFAULT_DATES_WINDOW);
-  status = $state<InirStatus>({ found: false, installed: false });
+  status = $state<InirStatus>({ found: false, installed: false, calendar: false });
   error = $state('');
   #busy = false;
   #debounce: ReturnType<typeof setTimeout> | undefined;
@@ -49,17 +50,24 @@ class Inir {
     if (this.on) void this.writeSnapshot();
   }
 
+  /** Adds Vega's dates to iNiR's calendar (or takes them out). Only ever from the button: it edits iNiR's config. */
+  async setCalendar(on: boolean) { await this.#act('inir_calendar_set', { on }); }
+
   async install() { await this.#act('inir_install_widgets'); }
   async remove() { await this.#act('inir_remove_widgets'); }
-  async #act(cmd: string) {
+  async #act(cmd: string, args?: Record<string, unknown>) {
     this.error = '';
-    try { await invoke(cmd); } catch (e) { this.error = String(e); }
+    try { await invoke(cmd, args); } catch (e) { this.error = String(e); }
     await this.refreshStatus();
   }
 
   async writeSnapshot() {
     const snap = buildSnapshot(store, ymd(new Date()), this.days, Date.now());
-    try { await invoke('inir_write_snapshot', { json: JSON.stringify(snap) }); } catch (e) { this.error = String(e); }
+    const name = (id: string | null) => store.subjects.find((s) => s.id === id)?.name;
+    try {
+      await invoke('inir_write_snapshot', { json: JSON.stringify(snap) });
+      await invoke('inir_write_calendar', { ics: toIcs($state.snapshot(store.events), [], name) });
+    } catch (e) { this.error = String(e); }
   }
 
   #soon() {
