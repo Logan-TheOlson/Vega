@@ -1,11 +1,11 @@
 <script lang="ts">
   /**
    * A little night sky behind a page header, with scattered stars and, now and then, a shooting star. Each page has a scene of its own:
-   * `lyra` (subject pages: the constellation with Vega drawn as the app's logo star), `scorpius` (Today: the scorpion, long and low, and a ringed planet)
+   * `lyra` (subject pages: the constellation with Vega drawn as the app's logo star), `draco` (Today: the dragon winding across the header, and a ringed planet)
    * and `orrery` (Calendar: a star with planets going round it on flat orbits).
    * The picture is as wide as its header (it is drawn 40 units tall, shown 34px tall), so nothing is stretched.
    */
-  let { scene = 'lyra', centre }: { scene?: 'lyra' | 'scorpius' | 'orrery'; /** Where the scene's middle goes, in pixels from the left (the header's middle if not given). */ centre?: number } = $props();
+  let { scene = 'lyra', centre }: { scene?: 'lyra' | 'draco' | 'orrery'; /** Where the scene's middle goes, in pixels from the left (the header's middle if not given). */ centre?: number } = $props();
   const HEIGHT = 40, SHOWN = 34;
   let width = $state(1000);
   const w = $derived(Math.max(300, width) * HEIGHT / SHOWN);
@@ -14,13 +14,13 @@
   // Each scene's stars, relative to its own middle ([x, y, radius]; radius 0 draws the logo star), and the lines joining them.
   const SCENES = {
     lyra: { stars: [[-26, 12, 0], [-6, 6, 1.4], [-2, 17, 1.5], [14, 23, 1.4], [8, 34, 1.5], [26, 35, 1.3]] as [number, number, number][], links: [[0, 1], [0, 2], [1, 2], [2, 3], [2, 4], [3, 5], [4, 5]] as [number, number][], zone: 52 },
-    scorpius: { stars: [[-52, 8, 1.3], [-46, 15, 1.5], [-52, 24, 1.2], [-36, 16, 1.3], [-28, 19, 1.7], [-22, 22, 1.2], [-8, 28, 1.4], [4, 32, 1.3], [14, 34, 1.3], [26, 35, 1.3], [38, 31, 1.4], [45, 24, 1.2], [49, 17, 1.3], [47, 8, 1.6], [52, 9, 1.3]] as [number, number, number][], links: [[0, 1], [1, 2], [1, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [8, 9], [9, 10], [10, 11], [11, 12], [12, 13], [13, 14]] as [number, number][], zone: 58 },
+    draco: { stars: [[96, 5, 1.4], [105, 12, 1.7], [97, 19, 1.2], [88, 12, 1.3], [76, 24, 1.3], [62, 30, 1.4], [48, 25, 1.3], [36, 31, 1.5], [22, 26, 1.2], [10, 33, 1.3], [-4, 28, 1.2], [-18, 21, 1.4], [-30, 14, 1.3], [-44, 9, 1.5], [-58, 13, 1.2], [-72, 8, 1.3], [-86, 14, 1.2], [-100, 10, 1.4]] as [number, number, number][], links: [[0, 1], [1, 2], [2, 3], [3, 0], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [8, 9], [9, 10], [10, 11], [11, 12], [12, 13], [13, 14], [14, 15], [15, 16], [16, 17]] as [number, number][], zone: 0 },
     orrery: { stars: [[0, 20, 0]] as [number, number, number][], links: [] as [number, number][], zone: 14 }
   };
   const piece = $derived(SCENES[scene]);
   const lyra = $derived(piece.stars);
   const links = $derived(piece.links);
-  // Scorpius has a ringed planet to the right; the orrery's orbits are drawn around its star.
+  // Draco has a ringed planet to the right; the orrery's orbits are drawn around its star.
   const planetX = $derived(w * 0.8);
   // The orbits are wide, but flat enough to stay within the header; each planet goes round at an even speed, forever.
   const ORBITS = [{ rx: 80, ry: 16, dur: 70, from: -20, r: 2 }, { rx: 170, ry: 17, dur: 130, from: -90, r: 2.6 }, { rx: 280, ry: 18, dur: 210, from: -30, r: 2.2 }, { rx: 400, ry: 19, dur: 320, from: -150, r: 3 }];
@@ -31,16 +31,23 @@
   const scatter = Array.from({ length: 260 }, () => ({ fx: rand(), y: 3 + rand() * 34, r: 0.45 + rand() * rand() * 1.5, d: rand() * 5, big: rand() < 0.12 }));
   /** How much room a star takes: sparkles are drawn about 6.4 units across. */
   const room = (s: { r: number; big: boolean }) => (s.big ? 3.4 : s.r + 0.6);
+  /** How far the point (px, py) is from the line segment between two stars. */
+  const nearSegment = (px: number, py: number, ax: number, ay: number, bx: number, by: number) => {
+    const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
+    const t = len2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2)) : 0;
+    return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+  };
   const GAP = 5; // clear space kept between any two stars
   const stars = $derived.by(() => {
     // (Lyra's stars, by their place on the page, count too.)
     const placed: { x: number; y: number; k: number }[] = lyra.map(([x, y, r]) => ({ x: mid + x, y, k: r === 0 ? 11 : r * 1.2 + 1 }));
-    if (scene === 'scorpius') placed.push({ x: planetX, y: 20, k: 15 });
+    if (scene === 'draco') placed.push({ x: planetX, y: 20, k: 15 });
     const out: (typeof scatter[number] & { x: number })[] = [];
     for (const s of scatter) {
       if (out.length >= 80) break;
       const x = 8 + s.fx * (w - 16), k = room(s);
       if (Math.abs(x - mid) < piece.zone) continue;
+      if (links.some(([i, j]) => nearSegment(x, s.y, mid + lyra[i][0], lyra[i][1], mid + lyra[j][0], lyra[j][1]) < k + 3)) continue;
       if (placed.some((q) => Math.hypot(q.x - x, q.y - s.y) < q.k + k + GAP)) continue;
       placed.push({ x, y: s.y, k });
       out.push({ ...s, x });
@@ -76,7 +83,7 @@
       <circle class="sky-planet" r={o.r}><animateMotion dur="{o.dur}s" begin="{o.from}s" repeatCount="indefinite" path={loop(o.rx, o.ry)} calcMode="paced" /></circle>
     {/each}
   {/if}
-  {#if scene === 'scorpius'}
+  {#if scene === 'draco'}
     <g class="sky-saturn" transform="translate({planetX} 20)">
       <circle r="5.5" class="sky-body" />
       <ellipse rx="12.5" ry="3.2" transform="rotate(-18)" />
