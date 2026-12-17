@@ -2,6 +2,7 @@ mod cloud;
 mod cloud_google;
 mod cloud_microsoft;
 mod convert;
+mod desktop;
 mod files;
 mod images;
 mod module_files;
@@ -83,6 +84,7 @@ fn pinch_to_app(app: &tauri::App) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .manage(desktop::Desktop::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -105,6 +107,7 @@ pub fn run() {
             workspace::workspace_location, workspace::set_workspace_location, workspace::backup_workspace, workspace::read_settings, workspace::write_settings,
             cloud::cloud_status, cloud::cloud_connect, cloud::cloud_cancel, cloud::cloud_sync, cloud::cloud_disconnect,
             module_files::module_files,
+            desktop::desktop_sync, desktop::desktop_content, desktop::desktop_action, desktop::desktop_drag, desktop::desktop_show_main, desktop::desktop_hide_main,
             read_backup, write_text_file, save_pre_import,
             modules_net::update_check, modules_net::modules_index, modules_net::modules_install_from_index,
             modules::modules_docs,

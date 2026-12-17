@@ -13,6 +13,7 @@ import { findSnippet, noteSnippets } from '../latex/snippets';
 import * as strokes from '../strokes';
 import type { Subject, SubjectEvent, Task } from '../model';
 import { store } from '../store.svelte';
+import { desktop } from '../desktop';
 import { moduleFiles } from './files';
 import { panels, type Mount } from './panels.svelte';
 
@@ -24,7 +25,7 @@ import { panels, type Mount } from './panels.svelte';
  * the editor. (Modules built with `scripts/build-modules.mjs` get them without any effort: the build points their imports
  * of the editor libraries here.) Everything else it needs it bundles itself.
  */
-export const API_VERSION = 2;
+export const API_VERSION = 3;
 
 export function makeHost(moduleId = '') {
   return {
@@ -66,7 +67,9 @@ export function makeHost(moduleId = '') {
       set: (key: string, value: string) => localStorage.setItem(`module:${moduleId}:${key}`, value)
     },
     /** (API 2) The module's part of its details in Settings → Modules: `panel(mount)` where `mount(root)` fills `root`; returns what removes the panel. */
-    settings: { panel: (mount: Mount) => panels.add(moduleId, mount) }
+    settings: { panel: (mount: Mount) => panels.add(moduleId, mount) },
+    /** (API 3) Small windows pinned behind everything on the desktop, drawn from HTML and CSS the module gives, with Vega kept running in the tray while any are shown: `sync(panels, keepRunning)` makes them exactly the list; `onAction` and `onMoved` return what stops them. See `desktop.ts`. */
+    desktop
   };
 }
 

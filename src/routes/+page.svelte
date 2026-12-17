@@ -240,6 +240,7 @@
           });
           if (!quit) return;
         }
+        if (await invoke<boolean>('desktop_hide_main')) return; // kept running in the tray for the desktop widgets
         await getCurrentWindow().destroy();
       })
       .then((u) => (unlisten = u));

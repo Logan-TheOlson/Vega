@@ -1,0 +1,8 @@
+{
+  "id": "windows",
+  "name": "Windows widgets",
+  "version": "1.0.0",
+  "apiVersion": 3,
+  "description": "Shows your tasks and dates as widgets on the Windows desktop, and lets you tick a task there to complete it in Vega.",
+  "icon": "M3 4.5L10.5 3.5V11H3Z M12 3.3L21 2V11H12Z M3 12.5H10.5V20.5L3 19.5Z M12 12.5H21V22L12 20.7Z"
+}

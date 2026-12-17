@@ -1,5 +1,5 @@
 import type { Host } from '../../../src/lib/modules/host';
-import { DATES_WINDOW_DAYS } from './snapshot';
+import { DATES_WINDOW_DAYS } from '../../../src/lib/snapshot';
 import type { Inir } from './inir';
 
 /** The module's part of Settings → Modules: install or remove the widgets in iNiR, and how far ahead the dates reach. */

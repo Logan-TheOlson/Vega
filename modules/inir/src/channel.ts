@@ -3,7 +3,7 @@
  * a Snapshot Vega writes, and an Inbox the widgets append to. Written against the host's file functions so it can be tested.
  */
 import type { ModuleFiles } from '../../../src/lib/modules/files';
-import type { Snapshot } from './snapshot';
+import type { Snapshot } from '../../../src/lib/snapshot';
 
 export type Files = Pick<ModuleFiles, 'read' | 'write' | 'remove' | 'rename' | 'list'>;
 

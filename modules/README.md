@@ -16,6 +16,7 @@ modules/<id>/
   Import the editor libraries (`@codemirror/state`, `/view`, `/commands`) as usual: the build points them at the editor's own
   copy. Everything else a module needs it bundles itself.
 - **API 2** adds, for a module that works with the notes' data rather than a widget: `host.app` (`ready`, `data` copies, `onSaved`, `tick`), `host.files` (its own folder, and the config folders its manifest asked for; enforced in `module_files.rs`), `host.storage` (small per-module settings) and `host.settings.panel` (its part of its details in Settings → Modules). `modules/inir` is the example: it also carries non-code files (`widgets/`, bundled as text with `import.meta.glob`).
+- **API 3** adds `host.desktop` (`sync(panels, keepRunning)`, `onAction`, `onMoved`, `openApp`): small windows behind everything on the desktop, drawn from HTML and CSS the module gives, and Vega kept in the tray while any is shown. `modules/windows` is the example (see `docs/adr/0004-windows-widgets.md`).
 - **Build:** `npm run modules` builds each module into `modules/<id>/dist` (what a package will hold). The default modules
   (listed in `scripts/build-modules.mjs`) are also copied to `src-tauri/default-modules/`, which the app carries and installs on
   first launch. `npm run dev` and `npm run build` do this first. A dev build (`dev:sandbox`, `release:dev`) carries every module, so

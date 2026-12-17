@@ -84,3 +84,7 @@ The file Vega keeps current for the iNiR integration: every open Task (overdue f
 
 **Inbox**:
 The file where iNiR records Tasks ticked on the desktop. Vega applies them as if ticked in Vega (repeats run, Undo history records them) when it is open, or at its next launch.
+
+**Windows widgets**:
+An optional, Windows-only module (`windows`, under Settings → Modules) that puts Tasks, Dates and Day on the desktop as small windows Vega draws itself. While any is shown, closing Vega's window keeps it running in the system tray.
+_Avoid_: Desktop widget (that is the iNiR word, a card iNiR draws), gadget, Rainmeter

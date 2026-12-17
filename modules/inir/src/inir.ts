@@ -1,6 +1,6 @@
 import type { Host } from '../../../src/lib/modules/host';
 import { clear, inboxDone, takeInbox, writeSnapshot } from './channel';
-import { applyTicks, buildSnapshot, DEFAULT_DATES_WINDOW, parseInbox } from './snapshot';
+import { applyTicks, buildSnapshot, DEFAULT_DATES_WINDOW, parseInbox } from '../../../src/lib/snapshot';
 import { installWidgets, removeWidgets, widgetStatus } from './widgets';
 
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
