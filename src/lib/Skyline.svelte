@@ -5,6 +5,7 @@
    * and `orrery` (Calendar: a star with planets going round it on flat orbits).
    * The picture is as wide as its header (it is drawn 40 units tall, shown 34px tall), so nothing is stretched.
    */
+  import { sky } from './sky.svelte';
   let { scene = 'lyra', centre }: { scene?: 'lyra' | 'north' | 'orrery'; /** Where the scene's middle goes, in pixels from the left (the header's middle if not given). */ centre?: number } = $props();
   const HEIGHT = 40, SHOWN = 34;
   let width = $state(1000);
@@ -64,8 +65,10 @@
   });
 </script>
 
+{#if sky.any}
 <svg class="sky" viewBox="0 0 {w} {HEIGHT}" preserveAspectRatio="xMidYMid meet" bind:clientWidth={width} aria-hidden="true">
 
+  {#if sky.parts.stars}
   <g class="sky-dust">
     {#each stars as s}
       {#if s.big}
@@ -75,7 +78,9 @@
       {/if}
     {/each}
   </g>
+  {/if}
 
+  {#if sky.parts.constellations}
   {#if scene === 'orrery'}
     <g class="sky-orbits">
       {#each ORBITS as o}<path d={loop(o.rx, o.ry)} />{/each}
@@ -110,7 +115,9 @@
       {/if}
     {/each}
   </g>
+  {/if}
 
+  {#if sky.parts.shooting}
   {#each shooters as sh, i}
     <linearGradient id="sky-{scene}-tail-{i}" gradientUnits="userSpaceOnUse" x1={sh.tx} y1={sh.ty} x2="0" y2="0">
       <stop offset="0" stop-color="currentColor" stop-opacity="0" /><stop offset="1" stop-color="currentColor" stop-opacity=".9" />
@@ -119,5 +126,7 @@
       <line x1={sh.tx} y1={sh.ty} x2="0" y2="0" stroke="url(#sky-{scene}-tail-{i})" stroke-width="1.2" stroke-linecap="round" /><circle r="1.5" />
     </g>
   {/each}
+  {/if}
 
 </svg>
+{/if}

@@ -21,6 +21,8 @@
   import CalendarIo from './CalendarIo.svelte';
   import CloudAccounts from './CloudAccounts.svelte';
   import { snippetStore } from './latex/snippetStore.svelte';
+  import { sky } from './sky.svelte';
+  import { SKY_PARTS } from './sky';
   import { themeStore } from './themes.svelte';
   import { THEMES, BASE_KEYS, HEADING_KEYS, CUSTOM_ID, SYSTEM_ID, type Colors } from './themes';
 
@@ -68,21 +70,15 @@
     { id: 'about', label: 'About' }
   ] as const;
   let themeName = $state('');
-  /** The section in view. Settings is one long page; the list on the left jumps between its sections and follows the scroll. */
+  /** The page shown. Each group is a page of its own; the list on the left switches between them. */
   let group = $state<(typeof GROUPS)[number]['id']>('look');
-  function jump(id: (typeof GROUPS)[number]['id'], smooth = true) {
+  let scroller: HTMLElement | undefined = $state();
+  function jump(id: (typeof GROUPS)[number]['id']) {
     group = id;
-    document.getElementById(`set-${id}`)?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
+    tick().then(() => scroller?.scrollIntoView({ block: 'nearest' }));
   }
-  onMount(() => {
-    const seen = new IntersectionObserver((entries) => {
-      for (const e of entries) if (e.isIntersecting) group = (e.target as HTMLElement).dataset.group as typeof group;
-    }, { rootMargin: '-10% 0px -80% 0px' }); // (the section crossing near the top is the one being read)
-    document.querySelectorAll('.set-section').forEach((el) => seen.observe(el));
-    if (nav.modulesFocus) jump('modules', false);
-    return () => seen.disconnect();
-  });
-  $effect(() => { if (nav.modulesRequest) tick().then(() => jump('modules')); }); // (a dormant widget's card asked to see Modules)
+  onMount(() => { if (nav.modulesFocus) group = 'modules'; });
+  $effect(() => { if (nav.modulesRequest) jump('modules'); }); // (a dormant widget's card asked to see Modules)
 
   const REPO = 'https://github.com/Logan-TheOlson/Vega';
   const openUrl = (url: string) => invoke('open_link', { url }).catch(() => {});
@@ -98,9 +94,10 @@
       <button role="tab" class:on={group === g.id} aria-selected={group === g.id} onclick={() => jump(g.id)}>{g.label}</button>
     {/each}
   </div>
-  <div class="set-grid">
+  <div class="set-grid" bind:this={scroller}>
 
-    <section class="set-section" id="set-look" data-group="look">
+    {#if group === 'look'}
+    <section class="set-section" id="set-look">
   <h2 class="set-group">Appearance</h2>
   <div class="set-block wide">
     <h3>Theme</h3>
@@ -154,8 +151,17 @@
       <label class="lrow"><input type="checkbox" checked={themeStore.light} onchange={(e) => themeStore.setLight(e.currentTarget.checked)} />Light colors (dark text, no stars)</label>
     {/if}
   </div>
+  <div class="set-block">
+    <h3>Night sky</h3>
+    <p class="muted set-note">The little sky behind page headers. Switch off any part you don't want.</p>
+    {#each SKY_PARTS as p (p.key)}
+      <label class="lrow"><input type="checkbox" checked={sky.parts[p.key]} onchange={(e) => sky.toggle(p.key, e.currentTarget.checked)} />{p.label}<span class="muted"> — {p.note}</span></label>
+    {/each}
+  </div>
     </section>
-    <section class="set-section" id="set-notes" data-group="notes">
+    {/if}
+    {#if group === 'notes'}
+    <section class="set-section" id="set-notes">
   <h2 class="set-group">Notes & layout</h2>
   <div class="set-block">
     <h3>Layout</h3>
@@ -194,7 +200,9 @@
     </div>
   </div>
     </section>
-    <section class="set-section" id="set-data" data-group="data">
+    {/if}
+    {#if group === 'data'}
+    <section class="set-section" id="set-data">
   <h2 class="set-group">Workspace</h2>
   <div class="set-block">
     <h3>Workspace</h3>
@@ -217,18 +225,24 @@
     </div>
   </div>
     </section>
-    <section class="set-section" id="set-modules" data-group="modules">
+    {/if}
+    {#if group === 'modules'}
+    <section class="set-section" id="set-modules">
   <h2 class="set-group">Modules</h2>
   <div class="set-block wide"><h3>Modules</h3><p class="muted set-note">Widgets you can add to your notes. Download the ones you want; switch them on and off any time.</p><ModulesPage /></div>
     </section>
-    <section class="set-section" id="set-keys" data-group="keys">
+    {/if}
+    {#if group === 'keys'}
+    <section class="set-section" id="set-keys">
   <h2 class="set-group">Shortcuts</h2>
   <div class="set-block wide">
     <h3>Keyboard shortcuts</h3>
     <Shortcuts />
   </div>
     </section>
-    <section class="set-section" id="set-about" data-group="about">
+    {/if}
+    {#if group === 'about'}
+    <section class="set-section" id="set-about">
   <h2 class="set-group">About</h2>
   <div class="set-block about"><div class="about-body">
     <img class="about-icon" src="/favicon.png" alt="" width="64" height="64" />
@@ -248,6 +262,7 @@
     <p class="muted set-path about-fine">Math editing adapted from Obsidian Latex Suite (MIT). Other libraries are credited in the project's third-party notices.</p>
   </div></div>
     </section>
+    {/if}
   </div>
   </div>
 </section>
