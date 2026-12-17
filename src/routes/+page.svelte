@@ -21,7 +21,7 @@
   import { togglePinchDebug } from '$lib/format/pinchdebug';
   import Search from '$lib/Search.svelte';
   import QuickAdd from '$lib/QuickAdd.svelte';
-  import { nav } from '$lib/nav.svelte';
+  import { nav, type RevealKind } from '$lib/nav.svelte';
   import { focus } from '$lib/focus.svelte';
   import type { Hit } from '$lib/search';
   import { hasModifier, inside, isTyping } from '$lib/keys';
@@ -185,15 +185,13 @@
   function newTaskIn(id: string) { pickSubject(id); startAdd(id); }
 
   /** Jumps to what a search result (or a Today row) points at. */
-  function reveal(kind: 'task' | 'note', id: string) {
-    const owner = kind === 'task' ? store.tasks.find((t) => t.id === id) : store.notes.find((n) => n.id === id);
-    if (!owner) return;
-    pickSubject(owner.subjectId ?? MISC_ID);
-    nav.reveal = { kind, id };
+  function reveal(kind: RevealKind, id: string) {
+    const subject = nav.show(kind, id);
+    if (subject) pickSubject(subject);
   }
   function openHit(h: Hit) {
     searching = false;
-    if (h.kind === 'task' || h.kind === 'note') reveal(h.kind, h.id);
+    if (h.kind === 'task' || h.kind === 'note' || h.kind === 'date') reveal(h.kind, h.id);
     else if (h.subjectId) pickSubject(h.subjectId);
   }
 

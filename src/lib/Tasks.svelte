@@ -66,11 +66,11 @@
 
   // Search and Today can ask for one of this subject's tasks to be shown open.
   $effect(() => {
-    const r = nav.reveal;
-    if (r?.kind !== 'task' || !subjectId || filterDate || store.tasks.find((t) => t.id === r.id)?.subjectId !== subjectId) return;
-    nav.reveal = null;
-    openTask(r.id);
-    tick().then(() => document.querySelector(`li.task[data-id="${r.id}"]`)?.scrollIntoView({ block: 'center' }));
+    if (filterDate) return;
+    const id = nav.take('task', subjectId);
+    if (!id) return;
+    openTask(id);
+    tick().then(() => document.querySelector(`li.task[data-id="${id}"]`)?.scrollIntoView({ block: 'center' }));
   });
   const subject = $derived(store.subject(subjectId));
   const view = $derived(taskView(store.tasks, store.subjects, { show, sort: sortBy, desc, group: groupBy, subjectId: subject?.id ?? null, subjectFilter: subjFilter, date: filterDate, query: q, keepOpen: openId, today }));

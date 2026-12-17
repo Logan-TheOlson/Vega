@@ -11,11 +11,10 @@
   let focus = $state<{ id: string } | null>(null); // (a new object each time, so asking for the same date again works)
   // The day line can ask for one of this subject's dates to be opened.
   $effect(() => {
-    const r = nav.reveal;
-    if (r?.kind !== 'event' || store.events.find((e) => e.id === r.id)?.subjectId !== subjectId) return;
-    nav.reveal = null;
+    const id = nav.take('date', subjectId);
+    if (!id) return;
     showAll = true;
-    focus = { id: r.id };
+    focus = { id };
   });
   const count = $derived(store.events.filter((e) => e.subjectId === subjectId).length);
 </script>
