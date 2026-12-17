@@ -5,7 +5,7 @@ Add the next version's entry here before running `npm run release -- X.Y.Z`; the
 
 ## Next
 
-- Night sky: twenty-two new scenes for the page headers — Orion, the Swan, Cassiopeia, the Scorpion, the Southern Cross, the Lion, the Dragon, Pegasus, the Twins, the Bull, Perseus, the Little Bear, the Pleiades, a crescent moon, a moon with drifting clouds, an aurora, a comet, a meteor shower, a galaxy, an eclipse, a ringed planet and plain stars (some animated). The scene now sits somewhere different along the header each time (switch off with Vary the position). Settings → Night sky now lets you choose the scene for Today, Calendar, subjects in general and each subject, or pick Random for a new one each time a page is opened.
+- Night sky: twenty-four new scenes for the page headers — Orion, the Swan, Cassiopeia, the Scorpion, the Southern Cross, the Lion, the Dragon, Pegasus, the Twins, the Bull, Perseus, the Little Bear, the Teapot, the Centaur, the Pleiades, a crescent moon, a moon with drifting clouds, an aurora, a comet, a meteor shower, a galaxy, an eclipse, a ringed planet and plain stars (some animated). The scene now sits somewhere different along the header each time (switch off with Vary the position). Settings → Night sky now lets you choose the scene for Today, Calendar, subjects in general and each subject, or pick Random for a new one each time a page is opened.
 
 ## 0.4.6
 
