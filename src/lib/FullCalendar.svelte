@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { litPath, moonPhase, phaseName } from './moon';
   import { flushSync, onMount, tick } from 'svelte';
   import { onPinch } from './format/pinch';
   import { store, ymd } from './store.svelte';
@@ -96,6 +97,8 @@
   const shown = $derived(view === 'month' ? weeksFrom(addDays(monthStart, -7 * extra), 6 + 2 * extra) : Array.from({ length: days.length * 3 }, (_, i) => addDays(days[0], i - days.length)));
   const items = $derived(itemsByDay(store.tasks, store.events, shown[0], shown[shown.length - 1]));
   /** Alternate day shading follows the date, not the column, so it does not flicker while sliding. */
+  /** The moon for each day in view (this month's days, or the week's or three days'): the phase at noon, drawn small along the header. */
+  const moons = $derived((view === 'month' ? days.filter((d) => d.slice(0, 7) === focus) : days).map((d) => { const f = moonPhase(new Date(parseKey(d).getTime() + 12 * 3_600_000)); return { d, f, path: litPath(f, 6), name: phaseName(f) }; }));
   const alt = (key: string) => Math.round(parseKey(key).getTime() / 86_400_000) % 2 === 0;
   const cursorMonth = $derived(cursor.slice(0, 7));
 
@@ -640,6 +643,16 @@
       <button onclick={() => go(1)} aria-label="Next">›</button>
     </div>
     <h2 class="fc-title">{title}</h2>
+    <div class="fc-moons" role="group" aria-label="Phases of the moon">
+      {#each moons as m (m.d)}
+        <button class="fc-moon" class:today={m.d === today} title="{parseKey(m.d).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}: {m.name}" aria-label="{m.d}: {m.name}" onclick={() => goDay(m.d)}>
+          <svg viewBox="-8 -8 16 16" width="14" height="14" aria-hidden="true">
+            <circle r="6" class="fm-dark" />
+            {#if m.path}<path d={m.path} class="fm-lit" />{/if}
+          </svg>
+        </button>
+      {/each}
+    </div>
     <div class="seg" role="tablist" aria-label="View" bind:this={seg}>
       <span class="seg-thumb" style:left="{thumb.x}px" style:width="{thumb.w}px" class:shown={thumb.w > 0} class:ready={thumbPlaced && !fingers}></span>
       {#each VIEWS as [v, label] (v)}

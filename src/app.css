@@ -1056,7 +1056,7 @@ body.dock-resizing-x .dock-col, body.dock-resizing-y .dock-group { transition: n
 .fc { display: flex; flex-direction: column; gap: 12px; height: calc(100vh - 56px); min-height: 520px; }
 .fc-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .fc-nav { display: flex; gap: 4px; }
-.fc-title { flex: 1; margin: 0; font-size: 1.15rem; font-weight: 500; min-width: 0; }
+.fc-title { flex: none; margin: 0; font-size: 1.15rem; font-weight: 500; min-width: 0; }
 .seg { position: relative; display: inline-flex; padding: 2px; border: 1px solid var(--line); border-radius: 10px; }
 .seg-thumb { position: absolute; top: 2px; bottom: 2px; border-radius: 8px; background: var(--chip); pointer-events: none; opacity: 0; }
 .seg-thumb.shown { opacity: 1; }
@@ -1418,7 +1418,7 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .sp-head .dl:has(.dl-text) { padding: 0; }
 .sp-head .dl-row { gap: 10px; font-size: .68rem; }
 .sp-head .dl-bar { height: 14px; border-radius: 7px;
-  background-image: repeating-linear-gradient(90deg, transparent 0, transparent calc(100% / var(--hours, 15) - 1px), rgba(127, 127, 127, .2) calc(100% / var(--hours, 15) - 1px), rgba(127, 127, 127, .2) calc(100% / var(--hours, 15))), repeating-linear-gradient(90deg, transparent 0, transparent calc(100% / (var(--hours, 15) * 4) - 1px), rgba(127, 127, 127, .09) calc(100% / (var(--hours, 15) * 4) - 1px), rgba(127, 127, 127, .09) calc(100% / (var(--hours, 15) * 4))); }
+  background-image: repeating-linear-gradient(90deg, transparent 0, transparent calc(100% / var(--hours, 15) - 1px), rgba(127, 127, 127, .2) calc(100% / var(--hours, 15) - 1px), rgba(127, 127, 127, .2) calc(100% / var(--hours, 15))); }
 @media (max-width: 800px) { .sp-head .dl { width: 100%; } }
 
 /* a little night sky in the header's gap */
@@ -1446,3 +1446,27 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 
 /* faint hour ticks along the day line on the Today page, like the subject header's */
 .hl-track { background-image: repeating-linear-gradient(90deg, transparent 0, transparent calc(100% / var(--hours, 15) - 1px), rgba(127, 127, 127, .2) calc(100% / var(--hours, 15) - 1px), rgba(127, 127, 127, .2) calc(100% / var(--hours, 15))), repeating-linear-gradient(90deg, transparent 0, transparent calc(100% / (var(--hours, 15) * 4) - 1px), rgba(127, 127, 127, .09) calc(100% / (var(--hours, 15) * 4) - 1px), rgba(127, 127, 127, .09) calc(100% / (var(--hours, 15) * 4))); }
+
+/* ---------- Today header: the sky as a clock ---------- */
+.today-head { position: relative; min-height: 56px; }
+.today-head > :not(.skyclock) { position: relative; z-index: 1; }
+.skyclock { position: absolute; left: 0; top: 50%; margin-top: -28px; width: 100%; height: 56px; pointer-events: none; z-index: 0; color: var(--accent2); }
+.sc-ground { stroke: currentColor; stroke-width: .6; opacity: .22; }
+.sc-arc { fill: none; stroke: currentColor; stroke-width: 1; stroke-linecap: round; stroke-dasharray: .1 5; opacity: .5; }
+.sc-sun circle:not(.sc-halo), .sc-star path { fill: currentColor; }
+.sc-sun line { stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; opacity: .8; }
+.sc-halo { fill: currentColor; opacity: .16; }
+.sc-star path { filter: drop-shadow(0 0 3px currentColor); }
+.sc-cloud path { fill: currentColor; opacity: .16; }
+.sc-cloud { animation: sc-drift linear infinite; }
+@keyframes sc-drift { from { translate: -60px 0; } to { translate: var(--w, 1000px) 0; } }
+@media (prefers-reduced-motion: reduce) { .sc-cloud { animation: none; } }
+@media (max-width: 800px) { .skyclock { display: none; } }
+
+/* ---------- Calendar header: the moon through the days in view ---------- */
+.fc-moons { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 2px; max-width: 760px; overflow: hidden; }
+.fc-moon { flex: 0 1 20px; min-width: 8px; display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--accent2); opacity: .75; }
+.fc-moon:hover { opacity: 1; background: var(--surface); }
+.fc-moon.today { opacity: 1; box-shadow: 0 0 0 1px var(--accent); }
+.fm-dark { fill: currentColor; opacity: .14; stroke: currentColor; stroke-width: .5; stroke-opacity: .4; }
+.fm-lit { fill: currentColor; }

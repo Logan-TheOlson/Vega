@@ -5,6 +5,7 @@
   import { isProject, nextStep, progress, status, STATUS_LABEL } from './project';
   import Select from './Select.svelte';
   import DayRow from './DayRow.svelte';
+  import SkyClock from './SkyClock.svelte';
   import type { DayItem } from './today';
   import type { StepRef } from './project';
   import { Completion } from './completion.svelte';
@@ -81,7 +82,8 @@
 {/snippet}
 
 <section class="today">
-  <header class="hub-head">
+  <header class="hub-head today-head">
+    <SkyClock />
     <h1>Today <span class="today-date">{heading}</span></h1>
   </header>
 
