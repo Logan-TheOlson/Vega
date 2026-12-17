@@ -3,6 +3,11 @@
 What each version of Vega changed, newest first. Vega shows this inside the app when it updates (Settings → About → What's new).
 Add the next version's entry here before running `npm run release -- X.Y.Z`; the release is refused without one, and the entry becomes the release's notes.
 
+## 0.4.0
+
+- New optional module, iNiR (Settings → Modules → Get): shows your open tasks, dates and today's timeline as widgets on the iNiR desktop (Linux), in iNiR's own looks and sizes. Tick a task there to complete it in Vega; tick it again within a few seconds to undo. Nothing is shared until you get the module and press Install widgets.
+- Modules can now work with your notes' data, keep small settings and add a panel to their details in Settings → Modules (module API 2). Sketch and Figure are unaffected.
+
 ## 0.3.2
 
 - The Today and Calendar headers have skies of their own: Today shows constellations (Ursa Major, Draco) and the Calendar an orrery of orbiting planets, with stars that keep clear of the lines.
