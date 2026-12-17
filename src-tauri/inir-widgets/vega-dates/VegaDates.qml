@@ -24,7 +24,8 @@ AbstractBackgroundWidget {
         x: 480, y: 160
     })
 
-    readonly property string channelDir: (Quickshell.env("XDG_DATA_HOME") || (Quickshell.env("HOME") + "/.local/share")) + "/app.vega.desktop/inir"
+    // Vega fills this in when it installs the widget: the folder of the Vega that installed it.
+    readonly property string channelDir: "@CHANNEL_DIR@"
     readonly property string cfgSurfaceStyle: _readConfigKey("surfaceStyle") ?? "card"
     readonly property int cfgMax: Number(_readConfigKey("maxItems") ?? 5)
     readonly property real textScale: Math.max(0.7, Math.min(1.6, Number(_readConfigKey("fontScale") ?? 100) / 100))

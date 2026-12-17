@@ -46,9 +46,11 @@ fn take_inbox(dir: &Path) -> io::Result<String> {
     Ok(text)
 }
 
-fn install(widgets: &Path) -> io::Result<()> {
+/// Copies the widgets in, each pointed at `channel` (the folder this Vega writes to, which differs between builds).
+fn install(widgets: &Path, channel: &Path) -> io::Result<()> {
+    let channel = channel.to_string_lossy().replace('\\', "\\\\").replace('"', "\\\"");
     for (name, files) in WIDGETS {
-        for (file, text) in *files { write_atomic(&widgets.join(name).join(file), text)?; }
+        for (file, text) in *files { write_atomic(&widgets.join(name).join(file), &text.replace("@CHANNEL_DIR@", &channel))?; }
     }
     Ok(())
 }
@@ -73,9 +75,9 @@ pub fn inir_status() -> InirStatus {
 }
 
 #[tauri::command(async)]
-pub fn inir_install_widgets() -> Result<(), String> {
+pub fn inir_install_widgets(app: AppHandle) -> Result<(), String> {
     let cfg = inir_config().filter(|c| c.is_dir()).ok_or("iNiR was not found on this computer.")?;
-    install(&cfg.join("widgets")).map_err(|e| e.to_string())
+    install(&cfg.join("widgets"), &channel_dir(&app)?).map_err(|e| e.to_string())
 }
 
 #[tauri::command(async)]
@@ -139,8 +141,10 @@ mod tests {
     fn widgets_install_and_remove_only_their_own_folders() {
         let w = temp("widgets");
         fs::create_dir_all(w.join("someone-elses")).unwrap();
-        install(&w).unwrap();
+        install(&w, Path::new("/data/app.vega.desktop.dev/inir")).unwrap();
         for (n, files) in WIDGETS { for (f, _) in *files { assert!(w.join(n).join(f).is_file()); } }
+        let qml = fs::read_to_string(w.join("vega-tasks/VegaTasks.qml")).unwrap();
+        assert!(qml.contains("\"/data/app.vega.desktop.dev/inir\"") && !qml.contains("@CHANNEL_DIR@"));
         remove(&w).unwrap();
         remove(&w).unwrap(); // already gone is fine
         assert!(w.join("someone-elses").is_dir() && !w.join("vega-tasks").exists());
