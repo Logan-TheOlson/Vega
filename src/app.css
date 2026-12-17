@@ -1407,3 +1407,8 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .thead.list-open .hbtns.lead { position: relative; flex: 0 0 260px; justify-content: flex-start; }
 .thead.list-open .seam-pair { position: absolute; left: 240px; top: 50%; transform: translate(-50%, -50%); margin-left: 0; }
 .nlist-wrap { margin-right: 28px; } /* room for the buttons that sit on the line */
+
+/* the subject header sits evenly between the window edge and the panels */
+.sp-head { margin: -8px 0 14px; min-height: 34px; align-items: center; }
+.sp-head .dl { padding: 7px 8px; }
+.sp-head .dl:has(.dl-text) { padding-bottom: 3px; }
