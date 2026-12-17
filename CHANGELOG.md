@@ -3,6 +3,12 @@
 What each version of Vega changed, newest first. Vega shows this inside the app when it updates (Settings → About → What's new).
 Add the next version's entry here before running `npm run release -- X.Y.Z`; the release is refused without one, and the entry becomes the release's notes.
 
+## 0.4.4
+
+- On Windows, the title bar now holds the Vega logo and name, with the sync, refresh and collapse buttons beside them; the sidebar's list starts higher up, and the name still folds away when the sidebar collapses.
+- Windows widgets: each widget has a pin that keeps it where it is, and the widgets follow Vega's theme colors by default (Follow Windows, Dark and Light are still choices). Get the updated module under Settings → Modules.
+- Fixed a rare hang in cloud sign-in when the browser's reply arrived in pieces.
+
 ## 0.4.3
 
 - New optional module, Windows widgets (Settings → Modules → Get; Windows only): put Tasks, Dates and Day on the desktop as small widgets behind your other windows, with size, scale, text size, colors, background, corner radius, border and what each shows all adjustable. Tick a task there to complete it in Vega; tick it again within a few seconds to undo.
