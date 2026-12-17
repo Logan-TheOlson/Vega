@@ -13,42 +13,45 @@ Item {
 
     required property var widget
     readonly property var w: widget
-
-    implicitWidth: Math.round(320 * w.scaleFactor)
-    implicitHeight: col.implicitHeight + w.pad * 2
+    // Its host (the widget's own card, or an iRiS or Prism face) gives the room and the ink.
+    property real margin: 0
+    property bool head: false
+    property color ink: "white"
+    property color inkSub: "gray"
+    property color accent: "white"
 
     ColumnLayout {
         id: col
-        anchors { left: parent.left; right: parent.right; top: parent.top; margins: view.w.pad }
+        anchors { fill: parent; margins: view.margin }
         spacing: Math.round(6 * view.w.scaleFactor)
 
         RowLayout {
             Layout.fillWidth: true
-            visible: view.w.cfgHeader || view.w.cfgOpen
-            MaterialSymbol { visible: view.w.cfgHeader; text: "task_alt"; iconSize: Math.round(18 * view.w.scaleFactor); color: view.w.widgetAccent }
+            visible: view.head && (view.w.cfgHeader || view.w.cfgOpen)
+            MaterialSymbol { visible: view.w.cfgHeader; text: "task_alt"; iconSize: Math.round(18 * view.w.scaleFactor); color: view.accent }
             StyledText {
                 Layout.fillWidth: true
                 text: view.w.cfgHeader ? "Tasks" : ""
                 font { pixelSize: Math.round(view.w.fs * 1.1); weight: Font.DemiBold }
-                color: view.w.widgetInk
+                color: view.ink
             }
             MouseArea {
                 visible: view.w.cfgOpen
                 Layout.preferredWidth: Math.round(24 * view.w.scaleFactor); Layout.preferredHeight: Math.round(24 * view.w.scaleFactor)
                 cursorShape: Qt.PointingHandCursor
                 onClicked: view.w.openVega()
-                MaterialSymbol { anchors.centerIn: parent; text: "open_in_new"; iconSize: Math.round(16 * view.w.scaleFactor); color: view.w.widgetInkSubtle }
+                MaterialSymbol { anchors.centerIn: parent; text: "open_in_new"; iconSize: Math.round(16 * view.w.scaleFactor); color: view.inkSub }
             }
         }
 
         ListView {
             id: list
             Layout.fillWidth: true
-            implicitHeight: contentHeight
+            Layout.fillHeight: true
+            clip: true
             interactive: false
             spacing: Math.round(6 * view.w.scaleFactor)
             model: view.w.itemsModel
-            Behavior on implicitHeight { NumberAnimation { duration: view.w.dur; easing.type: Easing.OutCubic } }
 
             add: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: view.w.dur } }
             remove: Transition { NumberAnimation { property: "opacity"; to: 0; duration: view.w.dur } }
@@ -88,7 +91,7 @@ Item {
                             anchors.centerIn: parent
                             text: row.done ? "check_circle" : "radio_button_unchecked"
                             iconSize: Math.round(20 * view.w.scaleFactor)
-                            color: row.done ? view.w.widgetAccent : view.w.widgetInkSubtle
+                            color: row.done ? view.accent : view.inkSub
                             Behavior on color { ColorAnimation { duration: view.w.dur } }
                         }
                         SequentialAnimation {
@@ -120,14 +123,14 @@ Item {
                                 text: row.title
                                 elide: Text.ElideRight
                                 font.pixelSize: view.w.fs
-                                color: view.w.widgetInk
+                                color: view.ink
                             }
                             // The cross-out draws itself from the left across the text, and back again on undo.
                             Rectangle {
                                 anchors.verticalCenter: label.verticalCenter
                                 height: Math.max(1, Math.round(1.5 * view.w.scaleFactor))
                                 radius: height / 2
-                                color: view.w.widgetInk
+                                color: view.ink
                                 width: row.done ? Math.min(label.contentWidth, label.width) : 0
                                 Behavior on width { NumberAnimation { duration: view.w.dur; easing.type: Easing.OutCubic } }
                             }
@@ -138,7 +141,7 @@ Item {
                             text: row.details
                             elide: Text.ElideRight
                             font.pixelSize: Math.round(view.w.fs * 0.8)
-                            color: view.w.widgetInkSubtle
+                            color: view.inkSub
                         }
                     }
                 }
@@ -151,21 +154,21 @@ Item {
             text: view.w.snap.updated === 0 ? "Waiting for Vega. Turn the integration on in Vega's settings." : "Nothing to do."
             wrapMode: Text.Wrap
             font.pixelSize: view.w.fs
-            color: view.w.widgetInkSubtle
+            color: view.inkSub
         }
         StyledText {
             Layout.fillWidth: true
             visible: view.w.snap.tasks.length > view.w.shownMax
             text: "+" + (view.w.snap.tasks.length - view.w.shownMax) + " more in Vega"
             font.pixelSize: Math.round(view.w.fs * 0.8)
-            color: view.w.widgetInkSubtle
+            color: view.inkSub
         }
         StyledText {
             Layout.fillWidth: true
             visible: view.w.stale
             text: "Last updated " + new Date(view.w.snap.updated).toLocaleString(Qt.locale(), "d MMM, HH:mm")
             font.pixelSize: Math.round(view.w.fs * 0.8)
-            color: view.w.widgetInkSubtle
+            color: view.inkSub
         }
     }
 }

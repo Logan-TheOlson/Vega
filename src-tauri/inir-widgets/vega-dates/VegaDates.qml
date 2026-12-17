@@ -30,23 +30,23 @@ AbstractBackgroundWidget {
     // The Size row: small shows fewer dates and drops the details line; large shows more, in larger text.
     readonly property string sizeClass: String(_readConfigKey("sizeClass") ?? "medium")
     readonly property bool compact: sizeClass === "small"
-    readonly property int shownMax: sizeClass === "small" ? Math.min(cfgMax, 3) : sizeClass === "large" ? Math.min(cfgMax + 4, 16) : cfgMax
-    readonly property real sizeScale: sizeClass === "large" ? 1.15 : sizeClass === "small" ? 0.92 : 1
+    readonly property int shownMax: cfgMax
     readonly property bool cfgHeader: _readConfigKey("showHeader") ?? true
     readonly property bool cfgOpen: _readConfigKey("showOpenButton") ?? true
     readonly property bool cfgDot: _readConfigKey("showSubjectDot") ?? true
     readonly property bool cfgDetails: _readConfigKey("showDetails") ?? true
     readonly property real textScale: Math.max(0.7, Math.min(1.6, Number(_readConfigKey("fontScale") ?? 100) / 100))
     readonly property int pad: Math.round(14 * scaleFactor)
-    readonly property real fs: Math.round(Appearance.font.pixelSize.small * scaleFactor * textScale * sizeScale)
+    readonly property real fs: Math.round(Appearance.font.pixelSize.small * scaleFactor * textScale)
 
     property var snap: ({ dates: [], updated: 0 })
     property string lastText: ""
     readonly property var shown: snap.dates.slice(0, shownMax)
     readonly property bool stale: snap.updated > 0 && (Date.now() - snap.updated) > 86400000
 
-    implicitWidth: Math.round(320 * scaleFactor)
-    implicitHeight: (familyFaced && faceView ? faceView.implicitHeight : base.implicitHeight)
+    // With sizes the shell sets the box (small, medium, large); an older iNiR gets a fixed one.
+    implicitWidth: sized ? footprintWidth : Math.round(320 * scaleFactor)
+    implicitHeight: sized ? footprintHeight : Math.round(240 * scaleFactor)
     resizableAxes: ({ uniform: "widgetScale" })
     resizeMinWidth: 200
     resizeMinHeight: 80
@@ -90,9 +90,13 @@ AbstractBackgroundWidget {
 
     // Under an iRiS or Prism design the family's face (IrisFace.qml, PrismFace.qml) draws this instead, on its glass.
     VegaDatesView {
-        id: base
         anchors.fill: parent
+        margin: root.pad
         visible: !root.familyFaced
         widget: root
+        head: true
+        ink: root.widgetInk
+        inkSub: root.widgetInkSubtle
+        accent: root.widgetAccent
     }
 }
