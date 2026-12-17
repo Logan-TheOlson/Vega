@@ -61,3 +61,20 @@ export function dropAction(d: Drag): DropAction | null {
       return null;
   }
 }
+
+/** The small window the calendar can show, without where it sits: to make a date (with a start day and, if timed, its stretch), or to edit one (with the changes a drag proposed for a repeating date). */
+export type CalDialog =
+  | { eventId: string; occurrence: string; proposed?: Proposed }
+  | { date: string; time: string | null; endTime: string | null };
+/** What the window sits beside: a stretch of a day in the time grid, or a day cell in the month. */
+export type Beside = Spot | { cell: string };
+
+/** The window a drop asks for, and what it sits beside; null when the drop is not a window (a move or a due day goes straight to the store). */
+export function dialogFor(a: DropAction): { dialog: CalDialog; beside: Beside } | null {
+  switch (a.kind) {
+    case 'new': return { dialog: { date: a.spot.date, time: fromMinutes(a.spot.start), endTime: endOf(a.spot.end) }, beside: a.spot };
+    case 'open': return { dialog: { eventId: a.eventId, occurrence: a.occurrence }, beside: a.spot };
+    case 'ask': return { dialog: { eventId: a.eventId, occurrence: a.occurrence, proposed: a.proposed }, beside: a.at };
+    default: return null;
+  }
+}

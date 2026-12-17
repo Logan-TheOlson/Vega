@@ -1,5 +1,6 @@
 // Reading and writing iCalendar (.ics) files. Pure: text in, plain objects out; the app code decides what to do with them.
 // Vega keeps one local timezone, so times are converted to local time on the way in and written as floating local times on the way out.
+import { endOf, toMinutes } from './calendar';
 import { addDays, nextOccurrence, parseKey, ymd, type Repeat, type SubjectEvent, type Task } from './model';
 
 export type IcsEvent = Omit<SubjectEvent, 'id' | 'subjectId' | 'uid'> & { uid: string };
@@ -235,7 +236,7 @@ export function toIcs(events: SubjectEvent[], tasks: Task[], subjectName: (id: s
     common(e.uid ?? `${e.id}@vega`, e.title, e.description, subjectName(e.subjectId));
     out.push(dated('DTSTART', e.date, e.time));
     if (e.time) {
-      const end = e.endTime ?? (() => { const m = +e.time!.slice(0, 2) * 60 + +e.time!.slice(3) + 60; return m >= 1440 ? '23:59' : `${pad(Math.floor(m / 60))}:${pad(m % 60)}`; })();
+      const end = e.endTime ?? endOf(toMinutes(e.time) + 60);
       out.push(`DTEND:${stampOf(e.date, end)}`);
     } else out.push(`DTEND;VALUE=DATE:${day(addDays(e.date, 1))}`);
     if (e.repeat) {
