@@ -18,6 +18,19 @@
   // waits on a thread that is busy moving the window (the window froze).
   const looksMaximized = () => window.outerWidth >= screen.availWidth - 2 && window.outerHeight >= screen.availHeight - 2;
 
+  // Moving the window starts only once the mouse has really moved with the button held. Asking Windows to start a move at the
+  // press itself (what data-tauri-drag-region does) can start it after the button was already let go, and then the move
+  // never ends: a single click froze the window.
+  let press: { x: number; y: number } | null = null;
+  const onBar = (e: MouseEvent) => !(e.target as Element).closest('button');
+  const down = (e: MouseEvent) => { press = e.button === 0 && e.detail === 1 && onBar(e) ? { x: e.clientX, y: e.clientY } : null; };
+  const move = (e: MouseEvent) => {
+    if (!press || !win) return;
+    if (!(e.buttons & 1)) { press = null; return; }
+    if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > 4) { press = null; void win.startDragging(); }
+  };
+  const dbl = (e: MouseEvent) => { if (onBar(e)) void win?.toggleMaximize(); };
+
   onMount(() => {
     if (!win) return;
     let wait: ReturnType<typeof setTimeout> | undefined;
@@ -32,10 +45,12 @@
   });
 </script>
 
+<svelte:window onmousemove={move} onmouseup={() => (press = null)} onblur={() => (press = null)} />
 {#if custom && win}
-  <header class="titlebar" data-tauri-drag-region>
-    <div class="tb-name" data-tauri-drag-region>
-      <Logo size={18} /><span class="tb-title" class:folded={collapsed} data-tauri-drag-region>Vega</span>
+  <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_static_element_interactions -->
+  <header class="titlebar" onmousedown={down} ondblclick={dbl}>
+    <div class="tb-name">
+      <Logo size={18} /><span class="tb-title" class:folded={collapsed}>Vega</span>
       {#if tools}<div class="tb-tools">{@render tools()}</div>{/if}
     </div>
     <div class="tb-btns">
