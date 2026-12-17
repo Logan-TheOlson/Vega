@@ -1,0 +1,14 @@
+# iNiR integration talks through two files outside the workspace
+
+Vega shows its Tasks and Dates on the iNiR desktop and lets a Task be ticked there. iNiR is a separate program that may run when Vega does not, and Vega has no single-instance or deep-link support, so the two share files, not a live connection.
+
+- **Snapshot out, inbox in.** Vega writes a *Snapshot* (open Tasks, Dates in the next 14 days, each with subject name and color; no note text) and reads an *Inbox* of `{taskId, stepId?}` ticks. Both sit in `~/.local/share/app.vega.desktop/inir/`, never in the workspace, so Cloud sync never uploads them and a synced workspace never holds one computer's desktop state.
+- **iNiR never edits workspace files.** A tick goes through `store.tick`, the same path as ticking in Vega, so repeat and Project rules live in one place and the change enters the Undo history. A tick for a Task that is gone is ignored.
+- **Closed Vega.** Ticks wait in the inbox and are applied at the next launch. The widget shows the item done meanwhile; the Snapshot is stale until then, and the widgets say "last updated" once it is over a day old.
+- **Off means off.** The integration is off by default and Linux-only. While off, Vega writes no Snapshot and reads no Inbox; turning it off deletes the Snapshot.
+- **New widgets, built-ins untouched.** iNiR scans `~/.config/inir/widgets/` for custom widgets. Vega bundles a Tasks and a Dates widget and copies them to `~/.config/inir/widgets/vega` (Install widgets, Remove) in iNiR's own look with a subject-colored dot. iNiR's own todo, month calendar and upcoming widgets and its `CalendarSync` are left alone.
+- **Ticking only.** The Tasks widget can complete a Task or Project step; no untick, add, edit or delete. The Dates widget is read-only. Clicking opens Vega (no jump to an item).
+
+Consequences:
+- **Later, separately:** single-instance and deep links (so a click can open the item), publishing the widgets to the iNiR Hub, and un-ticking from iNiR.
+- **Limit:** a second Vega window opens if a click is made while Vega is already running.
