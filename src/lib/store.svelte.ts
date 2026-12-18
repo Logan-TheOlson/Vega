@@ -1,10 +1,10 @@
-import { invoke } from '@tauri-apps/api/core';
 import { folderContents, moveFolder, moveNote, type Target } from './folders';
-import { ask, open, save } from '@tauri-apps/plugin-dialog';
+import { nativeFiles } from './nativeFiles';
+import { plural } from './plural';
+import { backupWorkspace, importBackup, type BackupContext } from './backup';
 import { moveBefore } from './reorder';
 import { spreadSteps } from './project';
 import { applyScope, endAfterStart, type Draft, type Scope } from './dateedit';
-import { uniqueAttachmentNames } from './workspace';
 import type { IcsEvent, IcsTask } from './ics';
 import { settingsSync } from './settingsSync.svelte';
 import { history, take } from './undo.svelte';
@@ -12,13 +12,12 @@ import { picturesInUse } from './picturelink';
 import { Pictures } from './pictures';
 import { clock } from './clock.svelte';
 import { Workspace } from './workspace.svelte';
-import { CURRENT_VERSION, SUBJECT_COLORS, firstOccurrence, formatDue, nextOccurrence, parseData, ymd, type Attachment, type Data, type Folder, type Note, type Repeat, type Step, type Subject, type SubjectDate, type Task } from './model';
+import { CURRENT_VERSION, SUBJECT_COLORS, firstOccurrence, formatDue, nextOccurrence, ymd, type Attachment, type Data, type Folder, type Note, type Repeat, type Step, type Subject, type SubjectDate, type Task } from './model';
 
 export { ymd };
 export type { Attachment, Folder, Note, Step, Subject, SubjectDate, Task };
 
 const uid = () => crypto.randomUUID();
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** The subject that holds everything not filed under another one. It can't be deleted. */
 export const MISC_ID = 'misc';
@@ -139,11 +138,6 @@ class Store {
     try { await this.pictures.prune(keep); } catch { /* tried again after the next save */ }
   }
 
-  /** The data for a backup: one file, so pictures are put back into the note text. */
-  async #backupSnapshot(snap: Data = this.#snapshot()): Promise<Data> {
-    return { ...snap, notes: await this.pictures.inlineNotes(snap.notes) };
-  }
-
   /** Queues a save shortly after the last change. */
   save() {
     this.adoptStrays();
@@ -158,53 +152,10 @@ class Store {
     this.save();
   }
 
-  /** A one-time copy of the whole workspace (notes, settings, files, pictures) as a zip file, wherever the user puts it. */
-  async backupWorkspace() {
-    try {
-      await this.workspace.flush();
-      await settingsSync.flush();
-      const path = await save({ title: 'Save a zip of the workspace', defaultPath: `vega-workspace-${clock.today}.zip`, filters: [{ name: 'Zip file', extensions: ['zip'] }] });
-      if (!path) return;
-      await this.workspace.serial(() => invoke('backup_workspace', { path }));
-      history.notify('Workspace saved as a zip');
-    } catch (e) {
-      history.notify(`Could not save the zip: ${e}`, 10000);
-    }
-  }
-
-  async importBackup() {
-    if (!this.workspace.writable) {
-      history.notify("Vega couldn't read your data file, so importing is turned off to protect it.", 10000);
-      return;
-    }
-    try {
-      const path = await open({ title: 'Import Vega backup', multiple: false, directory: false, filters: [{ name: 'Vega backup', extensions: ['json'] }] });
-      if (!path || Array.isArray(path)) return;
-      const incoming = parseData(await invoke<string>('read_backup', { path }));
-      const summary = `${plural(incoming.tasks.length, 'task')}, ${plural(incoming.subjects.length, 'subject')}, ${plural(incoming.notes.length, 'note')}, ${plural(incoming.attachments.length, 'file or link')}`;
-      const ok = await ask(`Replace your current data with this backup?\n\nThe backup contains ${summary}. A copy of your current data is kept, and you can undo this right after.`, {
-        title: 'Import backup', kind: 'warning', okLabel: 'Replace', cancelLabel: 'Cancel'
-      });
-      if (!ok) return;
-      await this.workspace.flush();
-      const prev = this.#snapshot();
-      await invoke('save_pre_import', { json: JSON.stringify(await this.#backupSnapshot(prev)) });
-      // The files of a subject share one folder, so their names must not clash.
-      uniqueAttachmentNames(incoming);
-      const dirs = this.workspace.planDirs(incoming.subjects);
-      const items = incoming.attachments.filter((a) => a.kind === 'file').map((a) => ({ id: a.id, dir: dirs.get(a.subjectId)!, name: a.name }));
-      let missing: string[] = [];
-      if (items.length) missing = await this.workspace.serial(() => invoke<string[]>('import_backup_files', { path, items }));
-      this.workspace.adoptDirs(dirs);
-      await this.pictures.externalize(incoming.notes, (id) => dirs.get(id));
-      // Files that came with neither the backup nor this computer can't be opened, so their entries are dropped.
-      if (missing.length) incoming.attachments = incoming.attachments.filter((a) => !missing.includes(a.id));
-      this.#replaceAll(incoming);
-      const lost = missing.length ? `; ${plural(missing.length, 'file')} not found beside the backup, so left out` : '';
-      history.record(() => this.#replaceAll(prev), `Backup imported (${summary})${lost}`, 10000);
-    } catch (e) {
-      history.notify(`Could not import backup: ${e}`, 10000);
-    }
+  backupWorkspace() { return backupWorkspace(this.#backupContext()); }
+  importBackup() { return importBackup(this.#backupContext()); }
+  #backupContext(): BackupContext {
+    return { workspace: this.workspace, pictures: this.pictures, snapshot: () => this.#snapshot(), replaceAll: (d) => this.#replaceAll(d) };
   }
 
   /**
@@ -273,7 +224,7 @@ class Store {
     const attachments = take(() => this.attachments, inSubject);
     const files = attachments.items.filter((a) => a.kind === 'file');
     const goneSubject = take(() => this.subjects, (s) => s.id === id);
-    for (const a of files) this.#fileCall('trash_file', dir, a.name);
+    for (const a of files) this.#fileCall('trashFile', dir, a.name);
     this.save();
 
     history.record(() => {
@@ -284,7 +235,7 @@ class Store {
       for (const f of this.folders) if (folders.includes(f.id) && f.subjectId === MISC_ID) f.subjectId = id;
       events.restore();
       attachments.restore();
-      for (const a of files) this.#fileCall('restore_file', dir, a.name);
+      for (const a of files) this.#fileCall('restoreFile', dir, a.name);
       this.save();
     }, `Subject “${subject.name}” deleted`);
   }
@@ -374,8 +325,8 @@ class Store {
   // ---- Files and links ----
 
   /** Fire-and-forget call to the file commands; failures are reported but never block the UI. */
-  #fileCall(cmd: 'trash_file' | 'restore_file', dir: string, name: string) {
-    this.workspace.serial(() => invoke(cmd, { dir, name })).catch((e) => history.notify(`Could not update a file: ${e}`, 8000));
+  #fileCall(cmd: 'trashFile' | 'restoreFile', dir: string, name: string) {
+    this.workspace.serial(() => nativeFiles[cmd](dir, name)).catch((e) => history.notify(`Could not update a file: ${e}`, 8000));
   }
 
   /** Adds a web or mail link. A bare address like "example.com" gets https:// in front. Returns false if it isn't a usable link. */
@@ -397,7 +348,7 @@ class Store {
     for (const source of paths) {
       const id = uid();
       try {
-        const info = await this.workspace.serial(() => invoke<{ name: string; size: number }>('add_file', { dir: this.workspace.dirFor(subjectId), source }));
+        const info = await this.workspace.serial(() => nativeFiles.addFile(this.workspace.dirFor(subjectId), source));
         this.attachments.push({ id, subjectId, kind: 'file', name: info.name, size: info.size, added: Date.now() });
         added++;
       } catch (e) {
@@ -412,9 +363,8 @@ class Store {
   /** Opens the system file picker and attaches whatever was chosen. */
   async pickFiles(subjectId: string) {
     try {
-      const picked = await open({ title: 'Add files', multiple: true, directory: false });
-      if (!picked) return;
-      await this.addFiles(subjectId, Array.isArray(picked) ? picked : [picked]);
+      const picked = await nativeFiles.pickFiles();
+      if (picked) await this.addFiles(subjectId, picked);
     } catch (e) {
       history.notify(`Could not add files: ${e}`, 10000);
     }
@@ -422,8 +372,8 @@ class Store {
 
   async openAttachment(a: Attachment) {
     try {
-      if (a.kind === 'file') await this.workspace.serial(() => invoke('open_file', { dir: this.workspace.dirFor(a.subjectId), name: a.name }));
-      else await invoke('open_link', { url: a.url });
+      if (a.kind === 'file') await this.workspace.serial(() => nativeFiles.openFile(this.workspace.dirFor(a.subjectId), a.name));
+      else await nativeFiles.openLink(a.url);
     } catch (e) {
       history.notify(String(e), 8000);
     }
@@ -432,7 +382,7 @@ class Store {
   /** Shows a subject's folder in the file manager. */
   async openSubjectFolder(subjectId: string) {
     try {
-      await this.workspace.serial(() => invoke('open_subject_folder', { dir: this.workspace.dirFor(subjectId) }));
+      await this.workspace.serial(() => nativeFiles.openSubjectFolder(this.workspace.dirFor(subjectId)));
     } catch (e) {
       history.notify(String(e), 8000);
     }
@@ -444,11 +394,11 @@ class Store {
     const dir = this.workspace.dirFor(found.subjectId);
     const gone = take(() => this.attachments, (a) => a.id === id);
     const removed = gone.items[0];
-    if (removed.kind === 'file') this.#fileCall('trash_file', dir, removed.name);
+    if (removed.kind === 'file') this.#fileCall('trashFile', dir, removed.name);
     this.save();
     history.record(() => {
       gone.restore();
-      if (removed.kind === 'file') this.#fileCall('restore_file', dir, removed.name);
+      if (removed.kind === 'file') this.#fileCall('restoreFile', dir, removed.name);
       this.save();
     }, removed.kind === 'file' ? 'File removed' : 'Link removed');
   }

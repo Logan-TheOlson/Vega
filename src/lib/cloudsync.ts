@@ -12,7 +12,7 @@ export type SyncSummary = {
 /** Did the run change files in the workspace, so the open notes need reading again? */
 export const pulledAnything = (r: SyncSummary) => r.downloaded + r.removedHere + r.conflicts > 0;
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+import { plural } from './plural';
 
 /** One line for Settings: only what happened is listed. */
 export function describeSync(r: SyncSummary, at: Date): string {
