@@ -1,11 +1,10 @@
 import { choiceFor, defaultSky, normalizeSky, type SceneChoice, type SkyParts, type SkySettings } from './sky';
 import { settingsSync } from './settingsSync.svelte';
-
-const KEY = 'vega.sky';
+import { KEYS, load, saveJson } from './persist';
 
 /** Which parts of the night sky are shown, and which scene each page has. A setting, kept with the workspace. */
 class Sky {
-  #all = $state<SkySettings>((() => { try { const s = localStorage.getItem(KEY); return s ? normalizeSky(JSON.parse(s)) : defaultSky(); } catch { return defaultSky(); } })());
+  #all = $state<SkySettings>((() => { try { const s = load(KEYS.sky); return s ? normalizeSky(JSON.parse(s)) : defaultSky(); } catch { return defaultSky(); } })());
 
   constructor() {
     settingsSync.register('sky', { get: () => $state.snapshot(this.#all), apply: (v) => this.#set(normalizeSky(v)) });
@@ -37,7 +36,7 @@ class Sky {
 
   #set(all: SkySettings) {
     this.#all = all;
-    try { localStorage.setItem(KEY, JSON.stringify(all)); } catch { /* not remembered */ }
+    saveJson(KEYS.sky, all);
   }
 }
 

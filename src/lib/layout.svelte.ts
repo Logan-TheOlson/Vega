@@ -4,32 +4,27 @@ import {
 } from './layout';
 
 import { settingsSync } from './settingsSync.svelte';
+import { KEYS, load as loadText, loadJson, save, saveJson } from './persist';
 
-const KEY = 'vega.layout.v1';
-const LOCK_KEY = 'vega.layout.locked';
-const COLLAPSED_KEY = 'vega.layout.collapsed';
-const REV_KEY = 'vega.layout.rev';
 /** Bumped when the default arrangement changes on purpose: layouts saved before it start over from the new default, once. */
 const REV = 2;
 
 function load(): Layout {
   try {
-    const raw = localStorage.getItem(KEY);
-    return raw && localStorage.getItem(REV_KEY) === String(REV) ? normalizeLayout(JSON.parse(raw)) : defaultLayout();
+    const raw = loadText(KEYS.layout);
+    return raw && loadText(KEYS.layoutRev) === String(REV) ? normalizeLayout(JSON.parse(raw)) : defaultLayout();
   } catch {
     return defaultLayout(); // unreadable or storage unavailable
   }
 }
 
 function loadLocked(): boolean {
-  try { return localStorage.getItem(LOCK_KEY) === '1'; } catch { return false; }
+  return loadText(KEYS.layoutLocked) === '1';
 }
 
 function loadCollapsed(): string[] {
-  try {
-    const v = JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? '[]');
-    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
-  } catch { return []; }
+  const v = loadJson<unknown>(KEYS.layoutCollapsed, []);
+  return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
 }
 
 /** The page layout shared by every subject, remembered between launches. */
@@ -56,12 +51,10 @@ class LayoutStore {
 
   /** Keeps this computer's copy up to date, so the next launch looks right before the workspace has been read. */
   #remember() {
-    try {
-      localStorage.setItem(KEY, JSON.stringify($state.snapshot(this.layout)));
-      localStorage.setItem(REV_KEY, String(REV));
-      localStorage.setItem(LOCK_KEY, this.locked ? '1' : '0');
-      localStorage.setItem(COLLAPSED_KEY, JSON.stringify($state.snapshot(this.collapsed)));
-    } catch { /* not remembered */ }
+    saveJson(KEYS.layout, $state.snapshot(this.layout));
+    save(KEYS.layoutRev, String(REV));
+    save(KEYS.layoutLocked, this.locked ? '1' : '0');
+    saveJson(KEYS.layoutCollapsed, $state.snapshot(this.collapsed));
   }
 
   isCollapsed(groupId: string) { return this.collapsed.includes(groupId); }
@@ -70,18 +63,19 @@ class LayoutStore {
     this.#saveCollapsed();
   }
   #saveCollapsed() {
-    try { localStorage.setItem(COLLAPSED_KEY, JSON.stringify($state.snapshot(this.collapsed))); } catch { /* not remembered */ }
+    saveJson(KEYS.layoutCollapsed, $state.snapshot(this.collapsed));
     settingsSync.changed();
   }
 
   toggleLock() {
     this.locked = !this.locked;
-    try { localStorage.setItem(LOCK_KEY, this.locked ? '1' : '0'); } catch { /* the lock just won't be remembered */ }
+    save(KEYS.layoutLocked, this.locked ? '1' : '0');
     settingsSync.changed();
   }
 
   #save() {
-    try { localStorage.setItem(KEY, JSON.stringify($state.snapshot(this.layout))); localStorage.setItem(REV_KEY, String(REV)); } catch { /* the layout just won't be remembered */ }
+    saveJson(KEYS.layout, $state.snapshot(this.layout));
+    save(KEYS.layoutRev, String(REV));
     settingsSync.changed();
     const ids = new Set(this.layout.columns.flatMap((c) => c.groups.map((g) => g.id)));
     if (this.collapsed.some((id) => !ids.has(id))) { this.collapsed = this.collapsed.filter((id) => ids.has(id)); this.#saveCollapsed(); }

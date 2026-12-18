@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { KEYS, loadJson, saveJson } from './persist';
   import { ask } from '@tauri-apps/plugin-dialog';
   import { tick, untrack } from 'svelte';
   import { slide } from 'svelte/transition';
@@ -16,19 +17,16 @@
   const slideMs = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 170;
 
   // ---------- what is open ----------
-  const KEY = 'vega.notes.tree.v1';
   type Saved = { open: string[]; collapsed: string[] };
-  function load(): Saved {
-    try {
-      const s = JSON.parse(localStorage.getItem(KEY) ?? '');
-      return { open: Array.isArray(s.open) ? s.open : [], collapsed: Array.isArray(s.collapsed) ? s.collapsed : [] };
-    } catch { return { open: [], collapsed: [] }; }
+  function readSaved(): Saved {
+    const s = loadJson<Partial<Saved> | null>(KEYS.notesTree, null);
+    return { open: Array.isArray(s?.open) ? s.open : [], collapsed: Array.isArray(s?.collapsed) ? s.collapsed : [] };
   }
-  const saved = load();
+  const saved = readSaved();
   /** Folders opened by the user. Subject rows are open unless collapsed, so a new subject starts open. */
   let open = $state(new Set<string>(saved.open));
   let collapsed = $state(new Set<string>(saved.collapsed));
-  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify({ open: [...open], collapsed: [...collapsed] })); } catch { /* not remembered */ } };
+  const persist = () => saveJson(KEYS.notesTree, { open: [...open], collapsed: [...collapsed] });
 
   const expanded = $derived.by(() => {
     const e = new Set(open);

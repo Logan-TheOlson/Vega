@@ -1,10 +1,10 @@
 <script lang="ts">
+  import { openLink } from './desktop';
   import { nav } from './nav.svelte';
   import { tick } from 'svelte';
   import { API_VERSION } from './modules/host';
   import { modules } from './modules/modules.svelte';
   import { updater } from './update.svelte';
-  import { invoke } from '@tauri-apps/api/core';
   import { inline, markdown } from './minimarkdown';
   import type { Loaded } from './modules/loader';
   import { panel, panels } from './modules/panels.svelte';
@@ -45,7 +45,7 @@
     const a = (e.target as HTMLElement).closest('a');
     if (!a) return;
     e.preventDefault();
-    invoke('open_link', { url: a.getAttribute('href') ?? '' }).catch(() => {});
+    void openLink(a.getAttribute('href') ?? '');
   }
   const note = (id: string) => modules.notes[id];
   const checking = $derived(updater.status === 'checking');

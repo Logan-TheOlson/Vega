@@ -1,12 +1,11 @@
 import { normalizeMinutes } from './autosave';
 import { settingsSync } from './settingsSync.svelte';
 import { store } from './store.svelte';
-
-const KEY = 'vega.autosave';
+import { KEYS, load, save } from './persist';
 
 /** Notes are saved when closed and every few minutes while open. The interval is a setting, kept with the workspace. */
 class Autosave {
-  minutes = $state(normalizeMinutes((() => { try { return localStorage.getItem(KEY) === null ? 0 : Number(localStorage.getItem(KEY)); } catch { return 0; } })()));
+  minutes = $state(normalizeMinutes((() => { const v = load(KEYS.autosave); return v === null ? 0 : Number(v); })()));
   #timer: ReturnType<typeof setInterval> | undefined;
 
   constructor() {
@@ -18,7 +17,7 @@ class Autosave {
 
   #set(minutes: number) {
     this.minutes = minutes;
-    try { localStorage.setItem(KEY, String(minutes)); } catch { /* not remembered */ }
+    save(KEYS.autosave, String(minutes));
     this.#restart();
   }
   #restart() {

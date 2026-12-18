@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { openLink } from '$lib/desktop';
+  import { KEYS, load, remove, save } from '$lib/persist';
   import { clock } from '$lib/clock.svelte';
   import { onMount, tick } from 'svelte';
   import { freezeTextWhileResizing } from '$lib/resizeFreeze';
@@ -41,8 +43,7 @@
     gloss = gloss?.id === id ? null : { id, left: r.right + 10, bottom: Math.max(10, innerHeight - r.bottom - 6) };
   }
   $effect(() => { if (gloss && !glossaries.entries[gloss.id]) gloss = null; });
-  const openLink = (url: string) => invoke('open_link', { url }).catch(() => {});
-
+  
   const tabs = [
     { id: 'today', label: 'Today', icon: 'M12 3v2M12 19v2M5 12H3M21 12h-2M6.3 6.3 4.9 4.9M19.1 19.1l-1.4-1.4M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z' },
     { id: 'calendar', label: 'Calendar', icon: 'M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z' }
@@ -50,15 +51,11 @@
   /** 'subject' is a subject's hub; it has no item of its own in the list above, the subjects listed under Subjects open it. */
   type TabId = (typeof tabs)[number]['id'] | 'subject' | 'settings';
 
-  const saved = (() => {
-    try { return localStorage.getItem('vega.tab'); } catch { return null; }
-  })();
+  const saved = load(KEYS.tab);
   let tab = $state<TabId>(tabs.some((t) => t.id === saved) || saved === 'subject' ? (saved as TabId) : 'today');
 
   // The subject whose hub is open. Remembered across launches.
-  const savedSubject = (() => {
-    try { return localStorage.getItem('vega.subject'); } catch { return null; }
-  })();
+  const savedSubject = load(KEYS.subject);
   let subjectPick = $state<string | null>(savedSubject);
   const subjectId = $derived(store.subject(subjectPick) ? subjectPick : null);
   // A hub for a subject that no longer exists falls back to Today.
@@ -66,7 +63,7 @@
   /** The subjects in the sidebar, with Miscellaneous last. */
   const subjectList = $derived([...store.subjects.filter((x) => x.id !== MISC_ID), ...store.subjects.filter((x) => x.id === MISC_ID)]);
   // The sidebar can shrink to icons. Remembered across launches.
-  let sbCollapsed = $state((() => { try { return localStorage.getItem('vega.sidebar') === 'collapsed'; } catch { return false; } })());
+  let sbCollapsed = $state(load(KEYS.sidebar) === 'collapsed');
   // In a narrow window (about half a screen) it is icons only, whatever was chosen, until opened with the button.
   let narrow = $state(typeof matchMedia === 'function' && matchMedia('(max-width: 1000px)').matches);
   let peek = $state(false);
@@ -85,7 +82,7 @@
   function toggleSidebar() {
     if (narrow && !focus.active) { peek = !peek; return; }
     if (focus.rail) { focus.rail = false; sbCollapsed = false; } else if (focus.active) { focus.off(); sbCollapsed = false; } else sbCollapsed = !sbCollapsed;
-    try { localStorage.setItem('vega.sidebar', sbCollapsed ? 'collapsed' : 'open'); } catch {}
+    save(KEYS.sidebar, sbCollapsed ? 'collapsed' : 'open');
   }
   // ---- drag a subject to reorder (Miscellaneous always stays last) ----
   let subDrag = $state<{ id: string; x: number; y: number; x0: number; y0: number; moved: boolean; before: string | null } | null>(null);
@@ -137,7 +134,7 @@
   function pickSubject(id: string | null) {
     subjectPick = id;
     select(id ? 'subject' : 'today');
-    try { id ? localStorage.setItem('vega.subject', id) : localStorage.removeItem('vega.subject'); } catch {}
+    if (id) save(KEYS.subject, id); else remove(KEYS.subject);
   }
   function createSubject(e: SubmitEvent) {
     e.preventDefault();
@@ -226,7 +223,7 @@
 
   function select(id: TabId) {
     tab = id;
-    try { localStorage.setItem('vega.tab', id); } catch {}
+    save(KEYS.tab, id);
   }
   $effect(() => { if (nav.modulesRequest) go('settings'); }); // (a dormant widget's card asked to see Modules)
   function go(id: TabId) {

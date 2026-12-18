@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { openLink } from './desktop';
   import Select from './Select.svelte';
   import StepSlider from './StepSlider.svelte';
   import { nav } from './nav.svelte';
@@ -82,7 +83,7 @@
   $effect(() => { if (nav.modulesRequest) jump('modules'); }); // (a dormant widget's card asked to see Modules)
 
   const REPO = 'https://github.com/Logan-TheOlson/Vega';
-  const openUrl = (url: string) => invoke('open_link', { url }).catch(() => {});
+  const openUrl = openLink;
   let version = $state('');
   onMount(() => { loadUnused(); getVersion().then((v) => (version = v)).catch(() => {}); });
 </script>

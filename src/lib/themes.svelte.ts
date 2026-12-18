@@ -2,15 +2,13 @@ import { CUSTOM_ID, SYSTEM_ID, SYSTEM_LIGHT, THEMES, DEFAULT_THEME, cssVars, nor
 
 import { settingsSync } from './settingsSync.svelte';
 
-const KEY = 'vega.theme';
+import { KEYS, loadJson, saveJson } from './persist';
 
-function load() {
-  try { return normalizeSaved(JSON.parse(localStorage.getItem(KEY) ?? 'null')); } catch { return normalizeSaved(null); }
-}
+const readSaved = () => normalizeSaved(loadJson(KEYS.theme, null));
 
 /** The color theme, chosen in Settings and remembered. Applied as CSS variables on the page. */
 class ThemeStore {
-  #saved = $state(load());
+  #saved = $state(readSaved());
 
   constructor() {
     this.#apply();
@@ -75,7 +73,7 @@ class ThemeStore {
   }
   #save(sync = true) {
     this.#apply();
-    try { localStorage.setItem(KEY, JSON.stringify(this.#saved)); } catch { /* not remembered */ }
+    saveJson(KEYS.theme, this.#saved);
     if (sync) settingsSync.changed();
   }
   #apply() {

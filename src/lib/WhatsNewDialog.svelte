@@ -1,14 +1,14 @@
 <script lang="ts">
+  import { openLink } from './desktop';
   import { onMount } from 'svelte';
   import { getVersion } from '@tauri-apps/api/app';
-  import { invoke } from '@tauri-apps/api/core';
   import { whatsNew } from './whatsnew.svelte';
 
   /** What changed, in a window of its own: after Vega updates, from the update box, and from Settings → About. */
   onMount(() => { getVersion().then((v) => whatsNew.afterUpdate(v)).catch(() => {}); });
   let dialog = $state<HTMLElement>();
   $effect(() => { if (whatsNew.shown) dialog?.focus(); });
-  const all = () => invoke('open_link', { url: 'https://github.com/Logan-TheOlson/Vega/releases' }).catch(() => {});
+  const all = () => openLink('https://github.com/Logan-TheOlson/Vega/releases');
 </script>
 
 {#if whatsNew.shown}

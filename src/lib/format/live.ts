@@ -8,7 +8,7 @@ import { indentWithTab } from '@codemirror/commands';
 import { syntaxTree } from '@codemirror/language';
 import { Prec, type EditorState, type Extension, type Range } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, WidgetType, keymap, type DecorationSet, type ViewUpdate } from '@codemirror/view';
-import { invoke } from '@tauri-apps/api/core';
+import { openLink } from '../desktop';
 import type { MathRange } from '../latex/mathmode';
 import {
   blockOf, clearFormatting, indentList, indentText, insertImage, moveInTable, setAlign, setBlock, stepSize, toggleBold, toggleCode, toggleItalic, toggleStrike,
@@ -323,7 +323,7 @@ const openLinks = EditorView.domEventHandlers({
         const url = n.getChild('URL');
         if (url) {
           const href = view.state.doc.sliceString(url.from, url.to);
-          if (/^https?:\/\//i.test(href)) invoke('open_link', { url: href }).catch(() => {});
+          if (/^https?:\/\//i.test(href)) void openLink(href);
           e.preventDefault();
           return true;
         }

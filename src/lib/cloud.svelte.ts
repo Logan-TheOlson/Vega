@@ -3,11 +3,9 @@ import { listen } from '@tauri-apps/api/event';
 import { DEFAULT_SYNC_LEVEL, SYNC_LEVELS, describeSync, isOffline, shortSync, pulledAnything, Scheduler, syncStatus, type SyncSummary } from './cloudsync';
 import { history } from './undo.svelte';
 import { store } from './store.svelte';
+import { KEYS, load, save } from './persist';
 
 export type Drive = { provider: string; label: string; configured: boolean; account: string | null; syncable: boolean };
-
-const KEY = 'vega.cloud.autosync';
-const LEVEL_KEY = 'vega.cloud.syncpace';
 
 /** Cloud accounts and syncing with them, by hand or by itself. One sync runs at a time, whoever asked for it. */
 class Cloud {
@@ -22,11 +20,10 @@ class Cloud {
   last = $state<Date | null>(null);
   /** How often syncing happens by itself (an index into `SYNC_LEVELS`; 0: never). Kept on this computer only. */
   level = $state((() => {
-    try {
-      const n = Number(localStorage.getItem(LEVEL_KEY));
-      if (localStorage.getItem(LEVEL_KEY) !== null && Number.isInteger(n) && n >= 0 && n < SYNC_LEVELS.length) return n;
-      return localStorage.getItem(KEY) === '0' ? 0 : DEFAULT_SYNC_LEVEL; // (an earlier version kept only on or off)
-    } catch { return DEFAULT_SYNC_LEVEL; }
+    const saved = load(KEYS.cloudSyncPace);
+    const n = Number(saved);
+    if (saved !== null && Number.isInteger(n) && n >= 0 && n < SYNC_LEVELS.length) return n;
+    return load(KEYS.cloudAutosync) === '0' ? 0 : DEFAULT_SYNC_LEVEL; // (an earlier version kept only on or off)
   })());
   get auto() { return this.level > 0; }
 
@@ -58,7 +55,7 @@ class Cloud {
 
   setLevel(i: number) {
     this.level = i;
-    try { localStorage.setItem(LEVEL_KEY, String(i)); } catch { /* not remembered */ }
+    save(KEYS.cloudSyncPace, String(i));
     this.#scheduler.setTiming(SYNC_LEVELS[i].saveMs, SYNC_LEVELS[i].everyMs);
     // (a short wait, so sliding past several stops does not sync at each one)
     clearTimeout(this.#settle);

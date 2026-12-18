@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
-import { codeLanguage } from '../latex/extensions';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { codeLanguage, languagesReady } from '../latex/codeLanguage';
 import { LANGUAGES } from './live';
 
 describe('code languages', () => {
+  beforeAll(() => languagesReady);
   it('finds a parser for every language in the menu', () => {
     expect(LANGUAGES.filter((l) => l && !codeLanguage(l))).toEqual([]);
   });

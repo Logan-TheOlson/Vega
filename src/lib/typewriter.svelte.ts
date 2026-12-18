@@ -1,11 +1,10 @@
 import { normalizeTypewriter, type TypewriterMode } from './typewriter';
 import { settingsSync } from './settingsSync.svelte';
-
-const KEY = 'vega.typewriter';
+import { KEYS, load, save } from './persist';
 
 /** Where typing is kept on screen in notes. A setting, kept with the workspace. */
 class Typewriter {
-  mode = $state<TypewriterMode>(normalizeTypewriter((() => { try { return localStorage.getItem(KEY); } catch { return null; } })()));
+  mode = $state<TypewriterMode>(normalizeTypewriter(load(KEYS.typewriter)));
 
   constructor() {
     settingsSync.register('typewriter', { get: () => this.mode, apply: (v) => this.#set(normalizeTypewriter(v)) });
@@ -15,7 +14,7 @@ class Typewriter {
 
   #set(mode: TypewriterMode) {
     this.mode = mode;
-    try { localStorage.setItem(KEY, mode); } catch { /* not remembered */ }
+    save(KEYS.typewriter, mode);
   }
 }
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { KEYS, loadJson, saveJson } from './persist';
   import { clock } from './clock.svelte';
   import { taskView, NONE, type Group, type GroupBy, type Show, type SortBy } from './taskview';
   import { MISC_ID, store, ymd, type Task } from './store.svelte';
@@ -35,9 +36,7 @@
   const SORT: [SortBy, string][] = [['subject', 'Subject'], ['due', 'Due date'], ['added', 'Date added'], ['name', 'Name']];
 
   // View preferences, remembered across launches.
-  const prefs = (() => {
-    try { return JSON.parse(localStorage.getItem('vega.view.v2') ?? '{}'); } catch { return {}; }
-  })();
+  const prefs = loadJson<Record<string, any>>(KEYS.tasksView, {});
   let show = $state<Show>(SHOW.some(([v]) => v === prefs.show) ? prefs.show : 'active');
   let sortBy = $state<SortBy>(SORT.some(([v]) => v === prefs.sortBy) ? prefs.sortBy : 'subject');
   let desc = $state<boolean>(prefs.desc === true);
@@ -50,16 +49,14 @@
 
   // Which groups are folded away (key: "<groupBy>:<group>"), remembered across launches.
   let collapsed = $state<Record<string, boolean>>(
-    (() => { try { return JSON.parse(localStorage.getItem('vega.collapsed') ?? '{}'); } catch { return {}; } })()
+    loadJson<Record<string, boolean>>(KEYS.tasksCollapsed, {})
   );
 
   $effect(() => {
-    const v = JSON.stringify({ show, sortBy, desc, subjFilter, groupBy });
-    try { localStorage.setItem('vega.view.v2', v); } catch {}
+    saveJson(KEYS.tasksView, { show, sortBy, desc, subjFilter, groupBy });
   });
   $effect(() => {
-    const v = JSON.stringify(collapsed);
-    try { localStorage.setItem('vega.collapsed', v); } catch {}
+    saveJson(KEYS.tasksCollapsed, collapsed);
   });
 
   const today = $derived(clock.today);

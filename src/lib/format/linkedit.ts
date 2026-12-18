@@ -6,7 +6,7 @@
 import { syntaxTree } from '@codemirror/language';
 import { StateField, type EditorState } from '@codemirror/state';
 import { EditorView, showTooltip, type Tooltip } from '@codemirror/view';
-import { invoke } from '@tauri-apps/api/core';
+import { openLink } from '../desktop';
 import { focusState } from './focus';
 import { inSourceMode } from './visibility';
 
@@ -82,7 +82,7 @@ function popover(view: EditorView, link: LinkAt): HTMLElement {
     b.addEventListener('click', run);
     buttons.append(b);
   };
-  button('Open', () => { if (SAFE.test(url.input.value)) invoke('open_link', { url: url.input.value }).catch(() => {}); });
+  button('Open', () => { if (SAFE.test(url.input.value)) void openLink(url.input.value); });
   button('Remove link', () => {
     at = place();
     view.dispatch({ changes: { from: at.from, to: at.to, insert: at.text }, userEvent: 'input.format' });

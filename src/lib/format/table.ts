@@ -1,5 +1,6 @@
 import { syntaxTree } from '@codemirror/language';
 import katex from 'katex';
+import { KATEX_OPTIONS } from '../latex/katexOptions';
 import { StateField, type EditorState, type Range } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
 import { inlineParts, parseTable, type Align, type Table } from '../tablemd';
@@ -57,7 +58,7 @@ function fillCell(c: HTMLElement, text: string) {
       const m = document.createElement('span');
       m.contentEditable = 'false';
       m.dataset.math = p.text;
-      katex.render(p.text, m, { throwOnError: false, strict: false, trust: false });
+      katex.render(p.text, m, KATEX_OPTIONS);
       c.append(m);
       continue;
     }

@@ -5,9 +5,9 @@ import { store } from './store.svelte';
 import { history } from './undo.svelte';
 import { modules } from './modules/modules.svelte';
 import type { CheckResult } from './modules/index';
+import { KEYS, load, save } from './persist';
 import { autoCheckOn, fraction, setAutoCheck, shouldCheck } from './updates';
 
-const LAST_KEY = 'vega.updateCheck';
 const inApp = () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window; // (a plain browser has nothing to update)
 
 type Status = 'idle' | 'checking' | 'uptodate' | 'available' | 'downloading' | 'ready' | 'error';
@@ -38,7 +38,8 @@ class Updater {
     const tick = () => {
       if (!this.auto) return;
       let last: number | null = null;
-      try { const v = localStorage.getItem(LAST_KEY); last = v ? Number(v) : null; } catch {}
+      const v = load(KEYS.updateCheck);
+      last = v ? Number(v) : null;
       if (shouldCheck(last, Date.now())) void this.check(false);
     };
     setTimeout(tick, 4000); // (not while the app is still opening)
@@ -55,7 +56,7 @@ class Updater {
       const r = await invoke<CheckResult>('update_check');
       modules.applyCheck(r);
       if (!r.ok) throw new Error(r.error ?? 'offline');
-      try { localStorage.setItem(LAST_KEY, String(Date.now())); } catch {}
+      save(KEYS.updateCheck, String(Date.now()));
       if (r.app) {
         this.#update = null; // (the installer is fetched when you choose "Update")
         this.version = r.app.version;

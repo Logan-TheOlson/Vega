@@ -1,8 +1,8 @@
 import changelog from '../../CHANGELOG.md?raw';
 import { entriesBetween, parseChangelog, type Entry } from './whatsnew';
+import { KEYS, load, save } from './persist';
 
 export const ENTRIES: Entry[] = parseChangelog(changelog);
-const SEEN_KEY = 'vega.seenVersion';
 
 /** The "What's new" dialog: what it shows right now (null while it is closed), and when Vega opens it by itself. */
 class WhatsNew {
@@ -13,8 +13,8 @@ class WhatsNew {
   recent(title = "What's new") { this.show(title, ENTRIES.slice(0, 3)); }
   /** After Vega was updated: shows what changed since the version this device last ran. The first run only remembers the version. */
   afterUpdate(current: string) {
-    let seen: string | null = null;
-    try { seen = localStorage.getItem(SEEN_KEY); localStorage.setItem(SEEN_KEY, current); } catch { return; }
+    const seen = load(KEYS.seenVersion);
+    if (!save(KEYS.seenVersion, current)) return;
     if (!seen || seen === current) return;
     const entries = entriesBetween(ENTRIES, seen, current);
     if (entries.length) this.show(`Vega is now ${current}`, entries);

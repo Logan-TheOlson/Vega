@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { openLink } from './desktop';
   import { onMount } from 'svelte';
-  import { invoke } from '@tauri-apps/api/core';
   import { updater } from './update.svelte';
   import { whatsNew } from './whatsnew.svelte';
   import { bullets } from './whatsnew';
@@ -8,7 +8,7 @@
   function news() {
     const items = bullets(updater.notes);
     if (items.length) whatsNew.show(`Vega ${updater.version}`, [{ version: updater.version, items }]);
-    else invoke('open_link', { url: `https://github.com/Logan-TheOlson/Vega/releases/tag/v${updater.version}` }).catch(() => {});
+    else openLink(`https://github.com/Logan-TheOlson/Vega/releases/tag/v${updater.version}`);
   }
 
   /** A new version, offered at the bottom right: Update downloads it, then you choose when to restart. */

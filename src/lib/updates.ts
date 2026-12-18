@@ -1,3 +1,5 @@
+import { KEYS } from './persist';
+
 /** Rules for checking for a new version. Pure, so they are easy to test (the checking itself is in update.svelte.ts). */
 
 /** How long to wait between automatic checks. */
@@ -8,13 +10,12 @@ export function shouldCheck(lastCheck: number | null, now: number, hours = CHECK
   return lastCheck === null || now < lastCheck || now - lastCheck >= hours * 3_600_000;
 }
 
-const AUTO_KEY = 'vega.autoUpdateCheck';
 /** Whether Vega may check for updates by itself (on by default; a check you start by hand always works). Kept on this device. */
 export function autoCheckOn(store: Pick<Storage, 'getItem'> = localStorage): boolean {
-  try { return store.getItem(AUTO_KEY) !== 'off'; } catch { return true; }
+  try { return store.getItem(KEYS.autoUpdateCheck) !== 'off'; } catch { return true; }
 }
 export function setAutoCheck(on: boolean, store: Pick<Storage, 'setItem'> = localStorage) {
-  try { store.setItem(AUTO_KEY, on ? 'on' : 'off'); } catch {}
+  try { store.setItem(KEYS.autoUpdateCheck, on ? 'on' : 'off'); } catch {}
 }
 
 /** How much of a download is done, from 0 to 1 (0 while the size is not known). */

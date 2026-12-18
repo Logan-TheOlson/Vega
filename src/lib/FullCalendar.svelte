@@ -12,6 +12,7 @@
   import CalPreview from './CalPreview.svelte';
   import QuickDate from './QuickDate.svelte';
   import Popover, { type Anchor } from './Popover.svelte';
+  import { KEYS, load, save } from './persist';
   import { settingsSync } from './settingsSync.svelte';
   import {
     HOUR_PX, STEP_MIN, addDays, addMonths, endOf, formatSpan, fromMinutes, itemsByDay, layoutColumns, monthStartFor, inkOn, monthAt, parseKey, rangeTitle, snap, toMinutes, weekDays, weeksFrom,
@@ -23,10 +24,9 @@
 
   type View = 'month' | 'week' | '3day';
   const VIEWS: [View, string][] = [['month', 'Month'], ['week', 'Week'], ['3day', '3 days']];
-  const VIEW_KEY = 'vega.calendar.view';
   const today = $derived(clock.today);
   const asView = (v: unknown): View => (v === 'week' || v === '3day' ? v : 'month');
-  let view = $state<View>((() => { try { return asView(localStorage.getItem(VIEW_KEY)); } catch { return 'month'; } })());
+  let view = $state<View>(asView(load(KEYS.calendarView)));
   let cursor = $state(clock.today);
   /** The month in the middle of the view; days of other months are darker. */
   let focus = $state(clock.today.slice(0, 7));
@@ -96,7 +96,7 @@
     anchor = cursor;
     monthStart = monthStartFor(cursor);
     refocus();
-    try { localStorage.setItem(VIEW_KEY, v); } catch { /* not remembered */ }
+    save(KEYS.calendarView, v);
     settingsSync.changed();
   }
   settingsSync.register('calendarView', {

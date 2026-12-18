@@ -1,5 +1,6 @@
 <script lang="ts">
   import { store } from './store.svelte';
+  import { KEYS, load, loadJson, save, saveJson } from './persist';
   import { history } from './undo.svelte';
   import { hasModifier, isTyping } from './keys';
   import Select from './Select.svelte';
@@ -16,8 +17,7 @@
 
   let activeId = $state<string | null>(null);
   let tree = $state<NotesTree>();
-  const OPEN_KEY = 'vega.notes.listOpen';
-  let listOpen = $state((() => { try { return localStorage.getItem(OPEN_KEY) !== '0'; } catch { return true; } })());
+  let listOpen = $state(load(KEYS.notesListOpen) !== '0');
   /** The list is shown unless it was hidden, or focus mode is on. */
   const open = $derived(listOpen && !focus.active);
   /** The list's own button, and anything that needs the list: ends focus mode, since that hides it. */
@@ -27,11 +27,10 @@
   }
   function setListOpen(v: boolean) {
     listOpen = v;
-    try { localStorage.setItem(OPEN_KEY, v ? '1' : '0'); } catch { /* not remembered */ }
+    save(KEYS.notesListOpen, v ? '1' : '0');
   }
   // Each subject remembers the note it last had open, and opens it again next time.
-  const LAST_KEY = 'vega.lastNote';
-  const lastNotes = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(LAST_KEY) ?? '{}'); } catch { return {}; } };
+  const lastNotes = () => loadJson<Record<string, string>>(KEYS.lastNote, {});
   $effect(() => {
     const sid = subjectId;
     if (!sid) return;
@@ -41,7 +40,7 @@
   $effect(() => {
     const id = activeId, sid = subjectId;
     if (!sid || !id || store.notes.find((n) => n.id === id)?.subjectId !== sid) return;
-    try { localStorage.setItem(LAST_KEY, JSON.stringify({ ...lastNotes(), [sid]: id })); } catch { /* not remembered */ }
+    saveJson(KEYS.lastNote, { ...lastNotes(), [sid]: id });
   });
   // Closing a note (opening another, leaving Notes) saves it.
   $effect(() => { activeId; return () => void store.workspace.flush(); });

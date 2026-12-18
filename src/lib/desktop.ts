@@ -1,6 +1,9 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 
+/** Opens a web address in the user's browser. Nothing to do if it fails. */
+export const openLink = (url: string): Promise<void> => invoke<void>('open_link', { url }).catch(() => {});
+
 /** A small window on the desktop: where it is, how big, and what it shows (HTML and the CSS for it). Ids are letters, digits and hyphens. */
 export type Panel = { id: string; x: number; y: number; w: number; h: number; html: string; css: string };
 

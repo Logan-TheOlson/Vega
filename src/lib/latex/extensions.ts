@@ -12,12 +12,13 @@ import { blockNavigation } from '../format/blocknav';
 import { deletionKeys } from '../format/deletion';
 import { clipboardHandlers } from '../format/clipboard';
 import { inSourceMode, sourceMode, syntaxVisibility } from '../format/visibility';
-import { HighlightStyle, LanguageDescription, syntaxHighlighting } from '@codemirror/language';
-import { languages } from '@codemirror/language-data';
+import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
+import { codeLanguage } from './codeLanguage';
 import { Compartment, EditorState, Prec, StateField, type Extension, type Range } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType, keymap, placeholder, showTooltip, tooltips, type DecorationSet, type Tooltip } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import katex from 'katex';
+import { KATEX_OPTIONS } from './katexOptions';
 import 'katex/contrib/mhchem';
 import { enlargeChanges, handleExitMatrix, handleNewRow, handleTab, handleTabBack, handleTyped, type Action, type Compiled } from './input';
 import { highlightLatex } from './highlight';
@@ -33,7 +34,7 @@ export function renderMath(src: string, display: boolean): string {
   const key = (display ? 'D' : 'I') + src;
   let html = cache.get(key);
   if (html === undefined) {
-    html = katex.renderToString(src, { displayMode: display, throwOnError: false, strict: false, trust: false });
+    html = katex.renderToString(src, { ...KATEX_OPTIONS, displayMode: display });
     cache.set(key, html);
     if (cache.size > 400) cache.delete(cache.keys().next().value!);
   }
@@ -148,13 +149,6 @@ const mathPopup = StateField.define<Tooltip | null>({
 });
 
 // ---------- markdown that renders as you type ----------
-
-/** The parser for the language named on a code block's fence; each is loaded when first needed. A block with no name, or an unknown one, stays plain. */
-export const codeLanguage = (info: string) => {
-  const first = info.trim().split(/\s+/)[0].toLowerCase();
-  const name = ({ matlab: 'octave' } as Record<string, string>)[first] ?? first; // (MATLAB code reads as Octave)
-  return name ? LanguageDescription.matchLanguageName(languages, name, true) : null;
-};
 
 /** Code colors, drawn from the theme's own colors so every theme has them. */
 const codeStyle = HighlightStyle.define([
