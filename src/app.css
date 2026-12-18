@@ -1589,3 +1589,22 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .sky-pick { max-width: 480px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--raise, transparent); row-gap: 6px; }
 .sky-pick .sub { padding-left: 14px; font-size: .85rem; position: relative; }
 .sky-pick .sub::before { content: ''; position: absolute; left: 3px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: rgba(127, 127, 127, .55); }
+
+/* Night sky: two layered cards, the scene for each page on the left and what to show on the right */
+.sky-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 14px; margin-top: 10px; max-width: 900px; align-items: start; }
+@media (max-width: 760px) { .sky-grid { grid-template-columns: minmax(0, 1fr); } }
+.sky-card { padding: 12px 14px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--raise, transparent); }
+.sky-cap { margin: 0 0 8px; font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.sky-card .sky-pick { max-width: none; margin: 0; padding: 8px 10px; border-radius: 10px; background: rgba(var(--accent-rgb), .06); border: 1px solid rgba(var(--line-rgb), .6); grid-template-columns: max-content minmax(0, 1fr); }
+.sky-card .sky-sub { margin-top: 6px; background: rgba(var(--accent-rgb), .03); }
+.sky-more { display: flex; align-items: center; gap: 6px; margin-top: 8px; padding: 4px 6px; border: 0; background: none; color: var(--muted); font-size: .85rem; }
+.sky-more:hover { color: var(--text); }
+.sky-more svg { transition: transform .2s var(--ease); }
+.sky-more[aria-expanded='true'] svg { transform: rotate(180deg); }
+.sky-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 7px 10px; margin-bottom: 6px; border-radius: 10px; background: rgba(var(--accent-rgb), .06); border: 1px solid rgba(var(--line-rgb), .6); cursor: pointer; }
+.sky-row:last-child { margin-bottom: 0; }
+.sky-row .lr-t > .muted { font-size: .78rem; }
+input.switch[type='checkbox'] { flex: none; width: 34px; height: 20px; border-radius: 99px; border: 1px solid var(--line); background: var(--field); position: relative; transition: background .15s, border-color .15s; }
+input.switch[type='checkbox']::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--muted); transition: transform .15s var(--ease), background .15s; }
+input.switch[type='checkbox']:checked { background: rgba(var(--accent-rgb), .25); border-color: var(--accent); }
+input.switch[type='checkbox']:checked::after { transform: translateX(14px); background: var(--accent); }
