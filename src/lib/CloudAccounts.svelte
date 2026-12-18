@@ -92,7 +92,7 @@
   @media (max-width: 1100px) { .cols { grid-template-columns: minmax(0, 1fr); } }
   .status { display: flex; flex-direction: column; justify-content: space-between; gap: 16px; }
   .status { margin-top: 12px; }
-  .drives { display: grid; gap: 8px; margin-top: 12px; max-width: 860px; padding: 8px; border-radius: 14px; background: rgba(127, 127, 127, .09); }
+  .drives { display: grid; gap: 8px; margin-top: 12px; max-width: 860px; padding: 8px; border-radius: 14px; background: var(--set-inner); }
   .card { display: flex; flex-direction: column; justify-content: center; padding: 12px 14px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); }
   .drive { display: flex; align-items: center; gap: 12px; }
   .drive-actions { flex: none; }
