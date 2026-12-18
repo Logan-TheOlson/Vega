@@ -18,14 +18,12 @@
     HOUR_PX, STEP_MIN, addDays, addMonths, endOf, formatSpan, fromMinutes, itemsByDay, layoutColumns, monthStartFor, inkOn, monthAt, parseKey, rangeTitle, snap, toMinutes, weekDays, weeksFrom,
     slotSpan, type CalItem
   } from './calendar';
+  import { STEP, VIEWS, ZOOM, asView, blendAt, ghostScaleAt, neighbors as neighborsOf, pinchProgress, pinchTarget as pinchTargetOf, shownDays, stepDate, viewDays, type View } from './calview';
 
   /** Month, week and day views of everything dated: dates (timed and all-day), tasks and project steps. */
   let { onopen }: { onopen?: (taskId: string) => void } = $props();
 
-  type View = 'month' | 'week' | '3day';
-  const VIEWS: [View, string][] = [['month', 'Month'], ['week', 'Week'], ['3day', '3 days']];
   const today = $derived(clock.today);
-  const asView = (v: unknown): View => (v === 'week' || v === '3day' ? v : 'month');
   let view = $state<View>(asView(load(KEYS.calendarView)));
   let cursor = $state(clock.today);
   /** The month in the middle of the view; days of other months are darker. */
@@ -103,11 +101,11 @@
     get: () => view,
     apply: (v) => { view = asView(v); anchor = cursor; monthStart = monthStartFor(cursor); refocus(); }
   });
-  const step = $derived(view === 'month' ? (n: number) => addMonths(cursor, n) : (n: number) => addDays(cursor, n * (view === 'week' ? 7 : 3)));
-  const days = $derived(view === 'month' ? weeksFrom(monthStart, 6) : view === 'week' ? weekDays(cursor) : [cursor, addDays(cursor, 1), addDays(cursor, 2)]);
+  const step = $derived((n: number) => stepDate(view, cursor, n));
+  const days = $derived(viewDays(view, cursor, monthStart));
   const title = $derived(rangeTitle(view, cursor));
   /** The time-grid views draw a screenful of extra days on each side (clipped away), so there is something to slide in while panning. */
-  const shown = $derived(view === 'month' ? weeksFrom(addDays(monthStart, -7 * extra), 6 + 2 * extra) : Array.from({ length: days.length * 3 }, (_, i) => addDays(days[0], i - days.length)));
+  const shown = $derived(shownDays(view, days, monthStart, extra));
   const items = $derived(itemsByDay(store.tasks, store.events, shown[0], shown[shown.length - 1]));
   /** Alternate day shading follows the date, not the column, so it does not flicker while sliding. */
   const alt = (key: string) => Math.round(parseKey(key).getTime() / 86_400_000) % 2 === 0;
@@ -366,9 +364,6 @@
    * grows out of it and takes over, so the two blend at the point being pinched. Letting go finishes the zoom if it went
    * far enough, or eases back.
    */
-  const ZOOM: View[] = ['month', 'week', '3day'];
-  /** How much bigger one view is than the next: pinching this far brings the other view to full size. */
-  const STEP = 2;
   let pinchScale = $state(1);
   let fingers = $state(false);
   /** Where the pinch is, as a point on the calendar, so the zoom goes there. */
@@ -379,15 +374,15 @@
   let ghostTimer: ReturnType<typeof setTimeout> | undefined;
   let landed = $state(false);
   let pinchTimer: ReturnType<typeof setTimeout> | undefined;
-  const pinchTarget = (scale: number) => ZOOM[Math.max(0, Math.min(ZOOM.length - 1, ZOOM.indexOf(view) + (scale > 1 ? 1 : -1)))];
+  const pinchTarget = (scale: number) => pinchTargetOf(view, scale);
   const zoomIn = $derived(pinchScale >= 1);
   /** The views one pinch step away, kept drawn ahead of time. */
-  const neighbors = $derived(ZOOM.includes(view) ? ZOOM.filter((_, i) => Math.abs(i - ZOOM.indexOf(view)) === 1) : []);
+  const neighbors = $derived(neighborsOf(view));
   /** 0 when the pinch has not started, 1 when the other view is at full size. */
-  const progress = $derived(pinchTarget(pinchScale) === view ? 0 : Math.min(1, Math.abs(Math.log(pinchScale)) / Math.log(STEP)));
+  const progress = $derived(pinchProgress(view, pinchScale));
   /** The other view blends in over the middle of the zoom. */
-  const blend = $derived((() => { const t = Math.max(0, Math.min(1, (progress - 0.2) / 0.6)); return t * t * (3 - 2 * t); })());
-  const ghostScale = $derived(landed ? 1 : zoomIn ? pinchScale / STEP : pinchScale * STEP);
+  const blend = $derived(blendAt(progress));
+  const ghostScale = $derived(ghostScaleAt(pinchScale, landed));
   /** `phase`: 0 fingers down, 1 moving, 2 and 3 fingers up; `scale` is how far they have spread since the start; x and y where. */
   function pinch(scale: number, phase: number, x: number, y: number) {
     clearTimeout(pinchTimer);
