@@ -28,6 +28,7 @@ describe('what a module is handed', () => {
       el: 'function',
       files: { isDir: 'function', list: 'function', path: 'function', read: 'function', remove: 'function', rename: 'function', write: 'function' },
       focus: { field: 'object', touches: 'function' },
+      glossary: { add: 'function' },
       insert: { blocks: 'function' },
       katex: { renderToString: 'function' },
       pinch: { addTarget: 'function' },

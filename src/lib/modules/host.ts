@@ -15,7 +15,7 @@ import type { Subject, SubjectEvent, Task } from '../model';
 import { store } from '../store.svelte';
 import { desktop } from '../desktop';
 import { moduleFiles } from './files';
-import { panels, type Mount } from './panels.svelte';
+import { glossaries, panels, type Glossary, type Mount } from './panels.svelte';
 
 /**
  * What a module is handed when it starts, and its only way into the app. The version is raised only for changes that
@@ -69,7 +69,9 @@ export function makeHost(moduleId = '') {
     /** (API 2) The module's part of its details in Settings → Modules: `panel(mount)` where `mount(root)` fills `root`; returns what removes the panel. */
     settings: { panel: (mount: Mount) => panels.add(moduleId, mount) },
     /** (API 3) Small windows pinned behind everything on the desktop, drawn from HTML and CSS the module gives, with Vega kept running in the tray while any are shown: `sync(panels, keepRunning)` makes them exactly the list; `onAction` and `onMoved` return what stops them. See `desktop.ts`. */
-    desktop
+    desktop,
+    /** (Added within API 3, so a module checks it is there) A reference page of its own, opened from a button in the sidebar above the syntax links: `add({ label, icon, mount })` where `icon` is an SVG path and `mount(root)` fills `root`; returns what removes it. */
+    glossary: { add: (g: Glossary) => glossaries.add(moduleId, g) }
   };
 }
 

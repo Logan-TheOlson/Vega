@@ -379,6 +379,19 @@ export class FigureList {
     const warn = row('cm-figure-warn', el); // what is wrong with the line
     const help = row('cm-figure-help', el); // how the command is written (a note beside the row while it is being edited)
     const r = { el, input, dot, color, math, info, warn, help, n: 0 } as FigureList['rows'][number];
+    // The note sits to the right of the list, level with its row, so it never covers the rows or the add box. (It lives in the figure itself: the list clips what is inside it.)
+    const place = () => {
+      const fig = el.closest<HTMLElement>('.cm-figure');
+      if (!fig) return;
+      fig.querySelectorAll(':scope > .cm-figure-help').forEach((h) => { if (h !== help) h.remove(); });
+      if (help.parentElement !== fig) fig.append(help);
+      help.style.left = `${el.closest('.cm-figure-rows')!.getBoundingClientRect().right - fig.getBoundingClientRect().left + 8}px`;
+      help.style.top = `${el.getBoundingClientRect().top - fig.getBoundingClientRect().top}px`;
+      help.classList.add('on');
+    };
+    el.addEventListener('focusin', place);
+    el.addEventListener('input', place);
+    el.addEventListener('focusout', (e) => { if (!el.contains(e.relatedTarget as Node | null)) help.classList.remove('on'); });
     math.addEventListener('mousedown', (e) => { if ((e.target as HTMLElement).closest('input')) return; e.preventDefault(); el.classList.add('editing'); input.focus(); });
     input.addEventListener('blur', () => el.classList.remove('editing'));
     input.addEventListener('input', () => { expandSnippet(input); clearTimeout(r.timer); r.timer = setTimeout(save, 300); });

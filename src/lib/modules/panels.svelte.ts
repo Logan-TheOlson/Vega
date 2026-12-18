@@ -16,3 +16,16 @@ export function panel(node: HTMLElement, mount: Mount) {
   const off = mount(node);
   return { destroy() { off?.(); node.replaceChildren(); } };
 }
+
+/** A module's reference page, opened from a button in the sidebar: a name, an icon (an SVG path) and what fills it. */
+export type Glossary = { label: string; icon: string; mount: Mount };
+
+class Glossaries {
+  entries = $state<Record<string, Glossary>>({});
+  add(id: string, g: Glossary) {
+    this.entries = { ...this.entries, [id]: g };
+    return () => { if (this.entries[id] === g) { const { [id]: _gone, ...rest } = this.entries; this.entries = rest; } };
+  }
+}
+
+export const glossaries = new Glossaries();

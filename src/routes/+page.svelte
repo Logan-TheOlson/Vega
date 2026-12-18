@@ -7,6 +7,7 @@
   import { MISC_ID, store } from '$lib/store.svelte';
   import { history } from '$lib/undo.svelte';
   import { modules } from '$lib/modules/modules.svelte';
+  import { glossaries, panel } from '$lib/modules/panels.svelte';
   import { settingsSync } from '$lib/settingsSync.svelte';
   import '$lib/autosave.svelte';
   import FullCalendar from '$lib/FullCalendar.svelte';
@@ -31,6 +32,14 @@
   import { hasModifier, inside, isTyping } from '$lib/keys';
   import { SUBJECT_COLORS } from '$lib/model';
   import { ask } from '@tauri-apps/plugin-dialog';
+  /** The module reference page that is open (its module's id) and where its button is, so the page opens beside it. */
+  let gloss = $state<{ id: string; left: number; bottom: number } | null>(null);
+  const glossList = $derived(Object.entries(glossaries.entries));
+  function toggleGloss(id: string, e: MouseEvent) {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    gloss = gloss?.id === id ? null : { id, left: r.right + 10, bottom: Math.max(10, innerHeight - r.bottom - 6) };
+  }
+  $effect(() => { if (gloss && !glossaries.entries[gloss.id]) gloss = null; });
   const openLink = (url: string) => invoke('open_link', { url }).catch(() => {});
 
   const tabs = [
@@ -155,9 +164,10 @@
   }
   function onWindowClick(e: MouseEvent) {
     if (menuId && !inside(e, '.subrow')) menuId = null;
+    if (gloss && !inside(e, '.gloss-pop, [data-gloss]')) gloss = null;
   }
   function onWindowKey(e: KeyboardEvent) {
-    if (e.key === 'Escape') menuId = null;
+    if (e.key === 'Escape') { menuId = null; gloss = null; }
     // Single-key shortcuts (ignored while typing, or when Ctrl/Cmd/Alt is held).
     if (!hasModifier(e) && !isTyping(e) && !(e.target as Element).closest('.fmenu, .dp')) {
       const dest = ({ '1': 'today', '2': 'calendar' } as const)[e.key as '1' | '2'];
@@ -350,7 +360,14 @@
           {/if}
         </div>
       </div>
-      <button class="navitem syn helpbtn" title="Markdown syntax (opens in your browser)" onclick={() => openLink('https://www.markdownguide.org/basic-syntax/')} aria-label="Markdown syntax">
+      {#each glossList as [id, g], i (id)}
+        <button class="navitem syn" class:helpbtn={i === 0} class:active={gloss?.id === id} title={g.label} aria-expanded={gloss?.id === id} aria-label={g.label} data-gloss onclick={(e) => toggleGloss(id, e)}>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={g.icon} /></svg>
+          <span class="lbl">{g.label}</span>
+        </button>
+      {/each}
+      <button class="navitem syn" class:helpbtn={!glossList.length} title="Markdown syntax (opens in your browser)" onclick={() => openLink('https://www.markdownguide.org/basic-syntax/')} aria-label="Markdown syntax">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2" /><path d="M6 15V9l3 3.5L12 9v6M16 9v6m0 0l-2-2m2 2l2-2" /></svg>
         <span class="lbl">Markdown syntax</span>
@@ -392,6 +409,14 @@
       </div>
       {/key}
     </main>
+  </div>
+{/if}
+
+{#if gloss && glossaries.entries[gloss.id]}
+  {@const g = glossaries.entries[gloss.id]}
+  <div class="gloss-pop" style:left="{gloss.left}px" style:bottom="{gloss.bottom}px" role="dialog" aria-label={g.label}>
+    <div class="gloss-head"><span>{g.label}</span><button class="x" onclick={() => (gloss = null)} aria-label="Close">×</button></div>
+    <div class="gloss-body" use:panel={g.mount}></div>
   </div>
 {/if}
 

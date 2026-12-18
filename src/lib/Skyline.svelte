@@ -4,6 +4,7 @@
    * the one chosen for the page in Settings (or a random one): a constellation, the orrery, a moon, clouds, an aurora or a comet (see skyscenes.ts).
    * The picture is as wide as its header (it is drawn 40 units tall, shown 34px tall), so nothing is stretched.
    */
+  import { onMount } from 'svelte';
   import { sky } from './sky.svelte';
   import { randomScene } from './sky';
   import { sceneOf, type SceneId } from './skyscenes';
@@ -11,6 +12,32 @@
   const HEIGHT = 40, SHOWN = 34;
   let width = $state(1000);
   const w = $derived(Math.max(300, width) * HEIGHT / SHOWN);
+
+  // What the header has on top of the sky: its title (on the left) and the day line (on the right), as spans of the width in pixels. Scenes keep clear of both; stars only of the day line.
+  let svg: SVGSVGElement | undefined = $state();
+  let title = $state<[number, number] | null>(null);
+  let line = $state<[number, number] | null>(null);
+  onMount(() => {
+    const head = svg?.parentElement;
+    if (!head) return;
+    const span = (sel: string, pad: number): [number, number] | null => {
+      const e = head.querySelector<HTMLElement>(`:scope > ${sel}`), me = svg!.getBoundingClientRect();
+      if (!e) return null;
+      const r = e.getBoundingClientRect();
+      return r.width ? [r.left - me.left - pad, r.right - me.left + pad] : null;
+    };
+    const measure = () => { title = span('h1', 12); line = span('.dl', 6); };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(head);
+    for (const e of head.children) ro.observe(e);
+    return () => ro.disconnect();
+  });
+  const unit = $derived(w / Math.max(1, width)); // sky units per pixel
+  const lo = $derived(title ? title[1] * unit : 0);
+  const hi = $derived(line ? line[0] * unit : w);
+  const veil = $derived([title, line].filter((b): b is [number, number] => !!b).map(([a, b]) => [a * unit, b * unit] as const));
+  const maskId = `sky-clear-${Math.random().toString(36).slice(2, 8)}`;
 
   const place = Math.random();
   // 'Random' picks a scene when the page is opened and keeps it until it is opened again.
@@ -21,7 +48,14 @@
   const extra = $derived(piece.extra);
   // Where the scene's middle goes: the Calendar's is fixed to its layout; the others sit somewhere along the header (kept whole within it) or in the middle.
   const spread = $derived(Math.max(30, ...piece.stars.map((st) => Math.abs(st[0]))) + 18);
-  const mid = $derived(centre !== undefined ? (centre * HEIGHT) / SHOWN : sky.varied ? Math.min(w - spread, Math.max(spread, w * (0.12 + 0.76 * place))) : w / 2);
+  const half = $derived(extra === 'orbits' ? 400 : Math.max(spread, extra === 'galaxy' ? 40 : 0));
+  // The scene goes in the free stretch between the title and the day line (the middle of it if it does not fit); the Calendar's is fixed to its layout.
+  const mid = $derived.by(() => {
+    if (centre !== undefined) return (centre * HEIGHT) / SHOWN;
+    const room = hi - lo - 2 * half;
+    if (room <= 0) return (lo + hi) / 2;
+    return sky.varied ? lo + half + room * (0.08 + 0.84 * place) : (lo + hi) / 2;
+  });
   const lyra = $derived(piece.stars as [number, number, number][]);
   const links = $derived(piece.links as [number, number][]);
   const guides = $derived(piece.guides as [number, number, number, number][]);
@@ -52,6 +86,7 @@
       if (out.length >= 80) break;
       const x = 8 + s.fx * (w - 16), k = room(s);
       if (Math.abs(x - mid) < piece.zone) continue;
+      if (line && x > line[0] * unit && x < line[1] * unit) continue; // (a star never shows through the day line)
       if (links.some(([i, j]) => nearSegment(x, s.y, mid + lyra[i][0], lyra[i][1], mid + lyra[j][0], lyra[j][1]) < k + 3)) continue;
       if (placed.some((q) => Math.hypot(q.x - x, q.y - s.y) < q.k + k + GAP)) continue;
       placed.push({ x, y: s.y, k });
@@ -91,7 +126,7 @@
 </script>
 
 {#if sky.any}
-<svg class="sky" viewBox="0 0 {w} {HEIGHT}" preserveAspectRatio="xMidYMid meet" bind:clientWidth={width} aria-hidden="true">
+<svg class="sky" bind:this={svg} viewBox="0 0 {w} {HEIGHT}" preserveAspectRatio="xMidYMid meet" bind:clientWidth={width} aria-hidden="true">
 
   {#if sky.parts.stars}
   <g class="sky-dust">
@@ -106,6 +141,11 @@
   {/if}
 
   {#if sky.parts.constellations}
+  <mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width={w} height={HEIGHT}>
+    <rect width={w} height={HEIGHT} fill="white" />
+    {#each veil as [a, b]}<rect x={a} width={b - a} height={HEIGHT} fill="black" />{/each}
+  </mask>
+  <g mask="url(#{maskId})">
   {#if extra === 'orbits'}
     <g class="sky-orbits">
       {#each ORBITS as o}<path d={loop(o.rx, o.ry)} />{/each}
@@ -208,6 +248,7 @@
         </svg>
       {/if}
     {/each}
+  </g>
   </g>
   {/if}
 
