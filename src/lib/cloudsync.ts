@@ -71,7 +71,7 @@ export const SYNC_LEVELS: { label: string; saveMs: number; everyMs: number }[] =
   { label: 'Every minute', saveMs: 0, everyMs: 60_000 },
   { label: 'As you type', saveMs: 3_000, everyMs: 2 * 60_000 }
 ];
-export const DEFAULT_SYNC_LEVEL = 3;
+export const DEFAULT_SYNC_LEVEL = 4;
 
 export type Timers = { set: (fn: () => void, ms: number) => unknown; clear: (handle: unknown) => void };
 export type SchedulerOptions = {
