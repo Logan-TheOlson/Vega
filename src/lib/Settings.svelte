@@ -8,8 +8,6 @@
   import { updater } from './update.svelte';
   import { AUTOSAVE_MINUTES } from './autosave';
   import { autosave } from './autosave.svelte';
-  import { typewriter } from './typewriter.svelte';
-  import { TYPEWRITER_MODES, TYPEWRITER_LABELS } from './typewriter';
   import { ask, open } from '@tauri-apps/plugin-dialog';
   import { store } from './store.svelte';
   import { history } from './undo.svelte';
@@ -205,30 +203,6 @@
         <div class="set-actions"><button onclick={() => (showSnippets = true)}>Edit snippets…</button></div>
       </div>
     </div>
-    <div class="ws-row">
-      <span class="ws-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h16"/></svg></span>
-      <div class="ws-body">
-        <h3>Typing position</h3>
-        <p class="muted set-note">Keeps the line you are typing on at the top, middle or bottom of the note as you write. Scroll with the wheel or scrollbar to move freely; click in the text to start following again.</p>
-        <div class="seg">
-          {#each TYPEWRITER_MODES as m (m)}
-            <button class:on={typewriter.mode === m} aria-pressed={typewriter.mode === m} onclick={() => typewriter.set(m)}>{TYPEWRITER_LABELS[m]}</button>
-          {/each}
-        </div>
-      </div>
-    </div>
-    <div class="ws-row">
-      <span class="ws-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg></span>
-      <div class="ws-body">
-        <h3>Saving</h3>
-        <p class="muted set-note">Tasks and dates save as you change them. Notes save a moment after you stop typing, or, if you pick an interval, when you close them (open another, leave Notes, quit) and at that interval while open.</p>
-        <div class="seg">
-          {#each AUTOSAVE_MINUTES as m (m)}
-            <button class:on={autosave.minutes === m} aria-pressed={autosave.minutes === m} onclick={() => autosave.set(m)}>{m === 0 ? 'As you type' : m === 60 ? '1 hour' : `${m} min`}</button>
-          {/each}
-        </div>
-      </div>
-    </div>
   </div>
     </section>
     {/if}
@@ -250,6 +224,18 @@
       </div>
     </div>
     <CalendarIo />
+    <div class="ws-row">
+      <span class="ws-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg></span>
+      <div class="ws-body">
+        <h3>Saving</h3>
+        <p class="muted set-note">Tasks and dates save as you change them. Notes save a moment after you stop typing, or, if you pick an interval, when you close them (open another, leave Notes, quit) and at that interval while open.</p>
+        <div class="seg">
+          {#each AUTOSAVE_MINUTES as m (m)}
+            <button class:on={autosave.minutes === m} aria-pressed={autosave.minutes === m} onclick={() => autosave.set(m)}>{m === 0 ? 'As you type' : m === 60 ? '1 hour' : `${m} min`}</button>
+          {/each}
+        </div>
+      </div>
+    </div>
     <div class="ws-row">
       <span class="ws-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-8 8"/></svg></span>
       <div class="ws-body">

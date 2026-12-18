@@ -8,11 +8,14 @@ import { settingsSync } from './settingsSync.svelte';
 const KEY = 'vega.layout.v1';
 const LOCK_KEY = 'vega.layout.locked';
 const COLLAPSED_KEY = 'vega.layout.collapsed';
+const REV_KEY = 'vega.layout.rev';
+/** Bumped when the default arrangement changes on purpose: layouts saved before it start over from the new default, once. */
+const REV = 2;
 
 function load(): Layout {
   try {
     const raw = localStorage.getItem(KEY);
-    return raw ? normalizeLayout(JSON.parse(raw)) : defaultLayout();
+    return raw && localStorage.getItem(REV_KEY) === String(REV) ? normalizeLayout(JSON.parse(raw)) : defaultLayout();
   } catch {
     return defaultLayout(); // unreadable or storage unavailable
   }
@@ -40,10 +43,10 @@ class LayoutStore {
 
   constructor() {
     settingsSync.register('layout', {
-      get: () => ({ layout: $state.snapshot(this.layout), locked: this.locked, collapsed: $state.snapshot(this.collapsed) }),
+      get: () => ({ layout: $state.snapshot(this.layout), locked: this.locked, collapsed: $state.snapshot(this.collapsed), rev: REV }),
       apply: (v) => {
         const r = v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
-        this.layout = r.layout ? normalizeLayout(r.layout) : defaultLayout();
+        this.layout = r.layout && r.rev === REV ? normalizeLayout(r.layout) : defaultLayout();
         this.locked = r.locked === true;
         this.collapsed = Array.isArray(r.collapsed) ? r.collapsed.filter((x): x is string => typeof x === 'string') : [];
         this.#remember();
@@ -55,6 +58,7 @@ class LayoutStore {
   #remember() {
     try {
       localStorage.setItem(KEY, JSON.stringify($state.snapshot(this.layout)));
+      localStorage.setItem(REV_KEY, String(REV));
       localStorage.setItem(LOCK_KEY, this.locked ? '1' : '0');
       localStorage.setItem(COLLAPSED_KEY, JSON.stringify($state.snapshot(this.collapsed)));
     } catch { /* not remembered */ }
@@ -77,7 +81,7 @@ class LayoutStore {
   }
 
   #save() {
-    try { localStorage.setItem(KEY, JSON.stringify($state.snapshot(this.layout))); } catch { /* the layout just won't be remembered */ }
+    try { localStorage.setItem(KEY, JSON.stringify($state.snapshot(this.layout))); localStorage.setItem(REV_KEY, String(REV)); } catch { /* the layout just won't be remembered */ }
     settingsSync.changed();
     const ids = new Set(this.layout.columns.flatMap((c) => c.groups.map((g) => g.id)));
     if (this.collapsed.some((id) => !ids.has(id))) { this.collapsed = this.collapsed.filter((id) => ids.has(id)); this.#saveCollapsed(); }

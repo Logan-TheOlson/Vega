@@ -1554,3 +1554,9 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .ws-card.compact .set-actions { margin-top: 6px; gap: 6px; }
 .ws-card.compact button { padding: 4px 10px; font-size: .85rem; }
 .ws-card.compact .ws-path { font-size: .72rem; padding: 1px 7px; }
+
+/* Today: no rule under the last row of a card (the card's own divider follows) */
+.today-card .list li:last-child { border-bottom: 0; }
+/* Notes tab bar: the list and focus buttons sit on the middle of the row */
+.seam-pair { align-items: center; align-self: center; }
+.dock-lead .hbtns, .dock-lead > span { align-items: center; }
