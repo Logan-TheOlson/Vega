@@ -3,6 +3,13 @@
 What each version of Vega changed, newest first. Vega shows this inside the app when it updates (Settings → About → What's new).
 Add the next version's entry here before running `npm run release -- X.Y.Z`; the release is refused without one, and the entry becomes the release's notes.
 
+## 0.4.10
+
+- Safer syncing: before a synced file overwrites one on this computer, Vega checks the local file has not changed since it was read, under the same lock as saving. If it has, the drive's version is kept as a conflicted copy instead. A sync that fails partway no longer leaves "syncing" switched on, and the drive's own `Deleted by sync` folder is no longer read as notes.
+- Tighter permissions: each Vega command now needs its own permission, and the small desktop-widget windows get only the few they use. Saving a calendar file and reading a backup accept only .ics and .json files, and a module can no longer remove its whole folder.
+- Modules: a damaged module list is set aside (as `modules.json.bad`) instead of being lost, installing an older version over a newer one is refused, a failed install puts the old copy back, and the signed module list can no longer be rolled back to an older one.
+- Under the hood: the code now says Date and Picture where it used to say event and image (saved files and backups are unchanged); the backup code, file commands and calendar view and drag arithmetic moved into their own tested files; the style sheet is split by feature; modules share a small SDK; and the release workflow is locked down.
+
 ## 0.4.9
 
 - Settings are redesigned in tiers: a card holds soft gray trays, and the trays hold lighter boxes, in every tab. Round check marks and switches replace the square boxes, and cards fill the window's width.
