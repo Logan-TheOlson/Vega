@@ -1,7 +1,7 @@
 {
   "id": "figure",
   "name": "Figure",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "apiVersion": 1,
   "description": "Graphs, geometry and 3D, drawn from a few lines of text and moved by dragging.",
   "widgets": [
