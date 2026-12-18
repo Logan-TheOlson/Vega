@@ -1521,7 +1521,7 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .sky-guides line { stroke: currentColor; stroke-width: .7; stroke-dasharray: 1 2.5; stroke-linecap: round; opacity: .45; }
 
 /* Settings → Night sky: which scene each page has */
-.sky-pick { display: grid; grid-template-columns: max-content minmax(0, 260px); gap: 8px 14px; align-items: center; margin-top: 12px; }
+.sky-pick { display: grid; grid-template-columns: max-content minmax(0, 260px); gap: 8px 14px; justify-content: start; align-items: center; margin-top: 12px; }
 .sky-pick .selwrap { min-width: 0; }
 
 /* Workspace page: folder, calendar files and pictures share one card */
@@ -1576,3 +1576,16 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 
 /* Stars in the page's gaps (see Gutter.svelte): only in bare spots, so they never sit behind a panel */
 .gutter { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; color: var(--accent2); opacity: .8; }
+
+/* Night sky options: dots on a rail, like the sliders, with the explanation under each name */
+.sky-opts { position: relative; margin-top: 6px; }
+.sky-opts::before { content: ''; position: absolute; left: 9px; top: 20px; bottom: 20px; width: 2px; margin-left: -1px; border-radius: 1px; background: rgba(127, 127, 127, .3); }
+.sky-opts .lrow { position: relative; align-items: flex-start; padding: 6px 0; min-height: 0; gap: 14px; }
+.sky-opts .lrow input[type='checkbox'] { margin-top: 2px; box-shadow: none; }
+.sky-opts .lrow input[type='checkbox']:checked { box-shadow: 0 0 0 3px var(--bg, transparent), 0 0 0 4px rgba(var(--accent-rgb), .35); }
+.lr-t { display: flex; flex-direction: column; gap: 1px; min-width: 0; max-width: 640px; }
+.lr-t > .muted { font-size: .8rem; }
+/* the scene pickers, in a card whose rows line up */
+.sky-pick { max-width: 480px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--raise, transparent); row-gap: 6px; }
+.sky-pick .sub { padding-left: 14px; font-size: .85rem; position: relative; }
+.sky-pick .sub::before { content: ''; position: absolute; left: 3px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: rgba(127, 127, 127, .55); }
