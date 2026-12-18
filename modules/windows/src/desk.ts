@@ -1,5 +1,4 @@
-import type { Host } from '../../../src/lib/modules/host';
-import { buildSnapshot, type Snapshot } from '../../../src/lib/snapshot';
+import type { Host, Snapshot } from '../../../src/lib/modules/host';
 import { cleanTheme, draw, type Theme } from './faces';
 import { Layout } from './layout';
 
@@ -70,7 +69,7 @@ export class Desk {
   /** Reads the data afresh and redraws. */
   refresh() {
     if (this.#stopped) return;
-    this.#snap = buildSnapshot(this.host.app.data(), ymd(new Date()), WINDOW_DAYS, Date.now());
+    this.#snap = this.host.snapshot.buildSnapshot(this.host.app.data(), ymd(new Date()), WINDOW_DAYS, Date.now());
     this.#render();
   }
 

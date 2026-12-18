@@ -1,5 +1,5 @@
 /** What a widget looks like: pure functions from the Snapshot and the widget's settings to HTML and CSS. */
-import type { Snapshot, SnapDate, SnapTask } from '../../../src/lib/snapshot';
+import type { Snapshot, SnapDate, SnapTask } from '../../../src/lib/modules/host';
 import type { Values } from './catalog';
 
 export type Drawn = { w: number; h: number; html: string; css: string };

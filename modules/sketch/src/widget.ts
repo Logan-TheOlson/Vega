@@ -1,7 +1,7 @@
 import { undo } from '@codemirror/commands';
 import { StateField, type EditorState, type Range } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
-import type { Stroke } from '../../../src/lib/strokes';
+import type { Stroke } from '../../../src/lib/modules/host';
 import { MAX_H, MIN_H, SPACINGS, findSketches, serializeSketch, type Backdrop, type Sketch } from './sketch';
 import { host } from './host';
 
