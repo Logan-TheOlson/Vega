@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dialogFor, dropAction, type Drag } from './caldrop';
+import { advanceDrag, dialogFor, dropAction, type Drag, type Geometry } from './caldrop';
 import type { CalItem } from './calendar';
 import type { SubjectDate, Step, Task } from './model';
 
@@ -124,5 +124,52 @@ describe('dialogFor', () => {
   it('a move or a due day is not a window', () => {
     expect(dialogFor({ kind: 'move', dateId: 'e', to: { date: '2026-12-12' } })).toBeNull();
     expect(dialogFor({ kind: 'due', taskId: 't', stepId: null, date: '2026-12-12' })).toBeNull();
+  });
+});
+
+describe('advanceDrag', () => {
+  // two day columns, 52px an hour, the first starting at y=100
+  const geo = (): Geometry => ({
+    colAt: (x) => (x < 100 ? { date: '2026-03-10', top: 100 } : x < 200 ? { date: '2026-03-11', top: 100 } : null),
+    colTop: (date) => (date === '2026-03-10' || date === '2026-03-11' ? 100 : null),
+    dateAt: (x) => (x < 100 ? '2026-03-10' : null)
+  });
+  const sd = { id: 'e' } as any;
+
+  it('stretches a new date in the day it began in, snapping to quarter hours', () => {
+    const d: any = { kind: 'create', date: '2026-03-10', anchor: 60, to: 60, moved: false };
+    advanceDrag(d, { x: 50, y: 100 + 52 * 2 }, geo()); // two hours down: 120 min
+    expect(d.to).toBe(120);
+    expect(d.moved).toBe(true);
+    advanceDrag(d, { x: 150, y: 100 + 52 * 5 }, geo()); // another day: ignored
+    expect(d.to).toBe(120);
+  });
+  it('does not move a date until the pointer has gone a few pixels', () => {
+    const d: any = { kind: 'move', ev: sd, date: '2026-03-10', occ: '2026-03-10', start: 540, len: 60, offY: 0, x0: 50, y0: 200, moved: false };
+    advanceDrag(d, { x: 52, y: 202 }, geo());
+    expect(d.moved).toBe(false);
+    advanceDrag(d, { x: 150, y: 100 + 52 * 3 }, geo());
+    expect(d).toMatchObject({ moved: true, date: '2026-03-11', start: 180 });
+  });
+  it('keeps a moved date inside the day', () => {
+    const d: any = { kind: 'move', ev: sd, date: '2026-03-10', occ: '', start: 540, len: 120, offY: 0, x0: 0, y0: 0, moved: true };
+    advanceDrag(d, { x: 50, y: 100 + 52 * 30 }, geo());
+    expect(d.start).toBe(24 * 60 - 120);
+  });
+  it('stretches the end but never above the start plus a step', () => {
+    const d: any = { kind: 'resize', ev: sd, date: '2026-03-10', start: 600, end: 660, moved: false };
+    advanceDrag(d, { x: 50, y: 100 + 52 * 12 }, geo());
+    expect(d.end).toBe(720);
+    advanceDrag(d, { x: 50, y: 100 }, geo());
+    expect(d.end).toBe(615);
+  });
+  it('follows a task chip over the days', () => {
+    const d: any = { kind: 'chip', item: {}, x: 0, y: 0, x0: 50, y0: 50, moved: false, over: null };
+    advanceDrag(d, { x: 51, y: 51 }, geo());
+    expect(d.moved).toBe(false);
+    advanceDrag(d, { x: 60, y: 90 }, geo());
+    expect(d).toMatchObject({ moved: true, over: '2026-03-10' });
+    advanceDrag(d, { x: 300, y: 90 }, geo());
+    expect(d.over).toBeNull();
   });
 });

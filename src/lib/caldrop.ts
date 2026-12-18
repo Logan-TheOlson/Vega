@@ -1,4 +1,4 @@
-import { STEP_MIN, endOf, fromMinutes, type CalItem } from './calendar';
+import { HOUR_PX, STEP_MIN, endOf, fromMinutes, snap, type CalItem } from './calendar';
 import type { SubjectDate } from './model';
 
 /** What the pointer is doing on the calendar since it was pressed. Times are minutes from midnight. */
@@ -76,5 +76,56 @@ export function dialogFor(a: DropAction): { dialog: CalDialog; beside: Beside } 
     case 'open': return { dialog: { dateId: a.dateId, occurrence: a.occurrence }, beside: a.spot };
     case 'ask': return { dialog: { dateId: a.dateId, occurrence: a.occurrence, proposed: a.proposed }, beside: a.at };
     default: return null;
+  }
+}
+
+/** Where things are on the screen, as the drag needs to ask it (the component answers from the page; a test from a table). */
+export interface Geometry {
+  /** The day column under x, and where it starts on screen (`top`) — null outside the drawable days. */
+  colAt(x: number): { date: string; top: number } | null;
+  /** The top of a given day's column, if it is drawn. */
+  colTop(date: string): number | null;
+  /** The day cell under the point, if any. */
+  dateAt(x: number, y: number): string | null;
+}
+/** The pointer: where it is, in screen pixels. */
+export type Point = { x: number; y: number };
+
+const minutesAt = (top: number, y: number) => ((y - top) / HOUR_PX) * 60;
+
+/**
+ * Moves a drag that is about dates and times (not panning) to where the pointer now is: stretching a new date, carrying
+ * one, resizing it, or carrying a task chip over the days. Changes `d` in place.
+ */
+export function advanceDrag(d: Exclude<Drag, { kind: 'pan' | 'mpan' }>, p: Point, g: Geometry): void {
+  switch (d.kind) {
+    case 'create': {
+      const c = g.colAt(p.x);
+      if (!c || c.date !== d.date) return; // stretching stays in the day it began in
+      d.to = Math.max(0, Math.min(24 * 60, snap(minutesAt(c.top, p.y))));
+      d.moved = d.moved || Math.abs(d.to - d.anchor) >= STEP_MIN;
+      return;
+    }
+    case 'move': {
+      if (!d.moved && Math.hypot(p.x - d.x0, p.y - d.y0) < 5) return;
+      d.moved = true;
+      const c = g.colAt(p.x);
+      if (!c) return;
+      d.date = c.date;
+      d.start = Math.max(0, Math.min(24 * 60 - d.len, snap(minutesAt(c.top, p.y - d.offY))));
+      return;
+    }
+    case 'resize': {
+      d.moved = true;
+      const top = g.colTop(d.date);
+      if (top === null) return;
+      d.end = Math.max(d.start + STEP_MIN, Math.min(24 * 60, snap(minutesAt(top, p.y))));
+      return;
+    }
+    case 'chip':
+      d.x = p.x; d.y = p.y;
+      if (!d.moved && Math.hypot(d.x - d.x0, d.y - d.y0) < 5) return;
+      d.moved = true;
+      d.over = g.dateAt(p.x, p.y);
   }
 }

@@ -6,7 +6,7 @@
   import { store, ymd } from './store.svelte';
   import { formatTime, type SubjectDate } from './model';
   import { hasModifier, isTyping } from './keys';
-  import { dialogFor, dropAction, type Drag, type DropAction } from './caldrop';
+  import { advanceDrag, dialogFor, dropAction, type Drag, type DropAction, type Geometry } from './caldrop';
   import { FLING_MIN_SPEED, Flick, flingStep, landDays, landMonth, slideDays, slideMonth, wheelSlide } from './calmotion';
   import DateEditor from './DateEditor.svelte';
   import CalPreview from './CalPreview.svelte';
@@ -131,16 +131,21 @@
   /** Off while the grid is held (it follows the pointer exactly); on to ease it into place after letting go. */
   let settle = $state(true);
 
-  const minutesAt = (rect: DOMRect, y: number) => ((y - rect.top) / HOUR_PX) * 60;
-  function colAt(x: number): { date: string; rect: DOMRect } | null {
+  function colAt(x: number): { date: string; top: number } | null {
     const area = gridEl?.querySelector('.wk-body .wk-days')?.getBoundingClientRect();
     if (area && (x < area.left || x >= area.right)) return null; // the extra days beyond the edges are not there to drop on
     for (const el of gridEl?.querySelectorAll<HTMLElement>('.wk-col') ?? []) {
       const r = el.getBoundingClientRect();
-      if (x >= r.left && x < r.right) return { date: el.dataset.date!, rect: r };
+      if (x >= r.left && x < r.right) return { date: el.dataset.date!, top: r.top };
     }
     return null;
   }
+  const minutesAt = (rect: DOMRect, y: number) => ((y - rect.top) / HOUR_PX) * 60;
+  const geometry: Geometry = {
+    colAt,
+    colTop: (date) => gridEl?.querySelector<HTMLElement>(`.wk-col[data-date="${date}"]`)?.getBoundingClientRect().top ?? null,
+    dateAt
+  };
   function dateAt(x: number, y: number): string | null {
     for (const el of document.elementsFromPoint(x, y)) {
       const d = el.closest<HTMLElement>('[data-date]')?.dataset.date;
@@ -183,11 +188,9 @@
     const d = drag;
     if (!d) return;
     if (e.buttons === 0) return onUp(e);
-    if (d.kind === 'create') {
-      const c = colAt(e.clientX);
-      if (!c || c.date !== d.date) return;
-      d.to = Math.max(0, Math.min(24 * 60, snap(minutesAt(c.rect, e.clientY))));
-      d.moved = d.moved || Math.abs(d.to - d.anchor) >= STEP_MIN;
+    if (d.kind === 'create' || d.kind === 'move' || d.kind === 'resize' || d.kind === 'chip') {
+      advanceDrag(d, { x: e.clientX, y: e.clientY }, geometry);
+      if (d.moved && d.kind !== 'create') document.body.classList.add('cal-dragging'); // (stretching a new date does not dim the page)
     } else if (d.kind === 'pan') {
       // Grab the calendar: up and down scrolls the hours, left and right slides through the days.
       const dx = e.clientX - d.x0, dy = e.clientY - d.y0;
@@ -216,27 +219,6 @@
       panY = py;
       focus = monthAt(d.start0, -panY / d.rowH).slice(0, 7); // the month in the middle of the view
       paint();
-    } else if (d.kind === 'move') {
-      if (!d.moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 5) return;
-      d.moved = true;
-      document.body.classList.add('cal-dragging');
-      const c = colAt(e.clientX);
-      if (!c) return;
-      d.date = c.date;
-      const top = snap(minutesAt(c.rect, e.clientY - d.offY));
-      d.start = Math.max(0, Math.min(24 * 60 - d.len, top));
-    } else if (d.kind === 'resize') {
-      d.moved = true;
-      document.body.classList.add('cal-dragging');
-      const col = gridEl?.querySelector<HTMLElement>(`.wk-col[data-date="${d.date}"]`);
-      if (!col) return;
-      d.end = Math.max(d.start + STEP_MIN, Math.min(24 * 60, snap(minutesAt(col.getBoundingClientRect(), e.clientY))));
-    } else {
-      d.x = e.clientX; d.y = e.clientY;
-      if (!d.moved && Math.hypot(d.x - d.x0, d.y - d.y0) < 5) return;
-      d.moved = true;
-      document.body.classList.add('cal-dragging');
-      d.over = dateAt(e.clientX, e.clientY);
     }
   }
 
