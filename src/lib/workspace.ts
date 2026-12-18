@@ -15,9 +15,9 @@
  *
  * A "tree" is a map from a relative path to its text. A path ending in "/" stands for an empty folder.
  */
-import { fromDiskBody, toDiskBody } from './images';
+import { fromDiskBody, toDiskBody } from './picturelink';
 import { joinInk, splitInk } from './ink';
-import { CURRENT_VERSION, parseData, type Attachment, type Data, type Folder, type Note, type Subject, type SubjectEvent, type Task } from './model';
+import { CURRENT_VERSION, parseData, type Attachment, type Data, type Folder, type Note, type Subject, type SubjectDate, type Task } from './model';
 
 export type Files = Map<string, string>;
 
@@ -220,7 +220,7 @@ export function fromTree(files: Files): { data: Data; dirs: Map<string, string>;
   for (const p of files.keys()) { const parts = p.split('/'); if (parts.length === 2 && parts[1] === 'subject.json') found.add(parts[0]); }
   const dirList = [...order.filter((d) => found.has(d)), ...[...found].filter((d) => !order.includes(d)).sort((a, b) => a.localeCompare(b))];
 
-  const subjects: Subject[] = [], tasks: Task[] = [], events: SubjectEvent[] = [], attachments: Attachment[] = [], notes: Note[] = [], folders: Folder[] = [];
+  const subjects: Subject[] = [], tasks: Task[] = [], events: SubjectDate[] = [], attachments: Attachment[] = [], notes: Note[] = [], folders: Folder[] = [];
   const dirs = new Map<string, string>();
   const seen = new Set<string>(); // ids already used by a note
   const seenFolders = new Set<string>(); // ids already used by a folder
@@ -235,7 +235,7 @@ export function fromTree(files: Files): { data: Data; dirs: Map<string, string>;
     subjects.push({ id: meta.id, name: typeof meta.name === 'string' && meta.name ? meta.name : d, color: typeof meta.color === 'string' ? meta.color : '#8ab4ff', created: typeof meta.created === 'number' ? meta.created : 0 });
     const own = <T extends object>(list: any[]) => list.filter((x) => x && typeof x === 'object').map((x) => ({ ...x, subjectId: meta.id }) as T);
     tasks.push(...own<Task>(parseList(files, `${d}/tasks.json`)));
-    events.push(...own<SubjectEvent>(parseList(files, `${d}/dates.json`)));
+    events.push(...own<SubjectDate>(parseList(files, `${d}/dates.json`)));
     attachments.push(...own<Attachment>(parseList(files, `${d}/attachments.json`)));
 
     const root = `${d}/notes/`;

@@ -3,19 +3,19 @@ import { folderContents, moveFolder, moveNote, type Target } from './folders';
 import { ask, open, save } from '@tauri-apps/plugin-dialog';
 import { moveBefore } from './reorder';
 import { spreadSteps } from './project';
-import { applyScope, endAfterStart, type Draft, type Scope } from './eventedit';
+import { applyScope, endAfterStart, type Draft, type Scope } from './dateedit';
 import { uniqueAttachmentNames } from './workspace';
 import type { IcsEvent, IcsTask } from './ics';
 import { settingsSync } from './settingsSync.svelte';
 import { history, take } from './undo.svelte';
-import { picturesInUse } from './images';
+import { picturesInUse } from './picturelink';
 import { Pictures } from './pictures';
 import { clock } from './clock.svelte';
 import { Workspace } from './workspace.svelte';
-import { CURRENT_VERSION, SUBJECT_COLORS, firstOccurrence, formatDue, nextOccurrence, parseData, ymd, type Attachment, type Data, type Folder, type Note, type Repeat, type Step, type Subject, type SubjectEvent, type Task } from './model';
+import { CURRENT_VERSION, SUBJECT_COLORS, firstOccurrence, formatDue, nextOccurrence, parseData, ymd, type Attachment, type Data, type Folder, type Note, type Repeat, type Step, type Subject, type SubjectDate, type Task } from './model';
 
 export { ymd };
-export type { Attachment, Folder, Note, Step, Subject, SubjectEvent, Task };
+export type { Attachment, Folder, Note, Step, Subject, SubjectDate, Task };
 
 const uid = () => crypto.randomUUID();
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -28,7 +28,7 @@ class Store {
   tasks = $state<Task[]>([]);
   notes = $state<Note[]>([]);
   folders = $state<Folder[]>([]);
-  events = $state<SubjectEvent[]>([]);
+  events = $state<SubjectDate[]>([]);
   attachments = $state<Attachment[]>([]);
   /** The workspace folder and the app's data kept in step (reading, saving, folder names). */
   readonly workspace = new Workspace({
@@ -291,15 +291,15 @@ class Store {
 
   // ---- Dates / events ----
 
-  addEvent(subjectId: string, title: string, date: string, time: string | null = null, repeat: Repeat | null = null, endTime: string | null = null, description = '', color: string | null = null): string {
-    const e: SubjectEvent = { id: uid(), subjectId, title, date, time, ...(endAfterStart(time, endTime) && { endTime: endTime! }), ...(description.trim() && { description }), ...(color && { color }), repeat: repeat ? { ...repeat } : null };
+  addDate(subjectId: string, title: string, date: string, time: string | null = null, repeat: Repeat | null = null, endTime: string | null = null, description = '', color: string | null = null): string {
+    const e: SubjectDate = { id: uid(), subjectId, title, date, time, ...(endAfterStart(time, endTime) && { endTime: endTime! }), ...(description.trim() && { description }), ...(color && { color }), repeat: repeat ? { ...repeat } : null };
     this.events.push(e);
     this.save();
     return e.id;
   }
   /** Edits (or, with a null draft, deletes) one occurrence, it and all after, or all of a repeating date. Ctrl+Z reverses it. */
-  editEventScope(id: string, scope: Scope, occurrence: string, draft: Draft | null) {
-    const before = $state.snapshot(this.events) as SubjectEvent[];
+  editDateScope(id: string, scope: Scope, occurrence: string, draft: Draft | null) {
+    const before = $state.snapshot(this.events) as SubjectDate[];
     const next = applyScope(before, id, scope, occurrence, draft, uid);
     if (next === before) return;
     this.events = next;
@@ -349,7 +349,7 @@ class Store {
     put({ ...next, endTime: endAfterStart(next.time, to.endTime === undefined ? old.endTime : to.endTime) ?? undefined });
     history.record(() => put(old));
   }
-  removeEvent(id: string) {
+  removeDate(id: string) {
     const gone = take(() => this.events, (e) => e.id === id);
     if (!gone.items.length) return;
     this.save();
@@ -358,7 +358,7 @@ class Store {
 
   /** Adds events and tasks read from a calendar file to a subject, as one step that Undo reverses. */
   addImported(subjectId: string, events: IcsEvent[], tasks: IcsTask[]) {
-    const evs: SubjectEvent[] = events.map((e) => ({ ...e, id: uid(), subjectId, repeat: e.repeat ? { ...e.repeat } : null }));
+    const evs: SubjectDate[] = events.map((e) => ({ ...e, id: uid(), subjectId, repeat: e.repeat ? { ...e.repeat } : null }));
     const tks: Task[] = tasks.map((t) => ({ ...t, id: uid(), subjectId, created: Date.now() }));
     this.events.push(...evs);
     this.tasks.unshift(...tks);

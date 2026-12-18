@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-delete-unused-pictures"
+description = "Enables the delete_unused_pictures command without any pre-configured scope."
+commands.allow = ["delete_unused_pictures"]
+
+[[permission]]
+identifier = "deny-delete-unused-pictures"
+description = "Denies the delete_unused_pictures command without any pre-configured scope."
+commands.deny = ["delete_unused_pictures"]

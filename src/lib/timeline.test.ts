@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { SubjectEvent, Task } from './model';
+import type { SubjectDate, Task } from './model';
 import { buildTimeline } from './timeline';
 
 const T = '2026-11-20'; // a Friday
 const task = (id: string, due: string | null, extra: Partial<Task> = {}): Task => ({ id, title: id, due, done: false, created: 1, subjectId: 's', description: '', repeat: null, ...extra });
-const event = (id: string, date: string, time: string | null = null, repeat: SubjectEvent['repeat'] = null): SubjectEvent => ({ id, subjectId: 's', title: id, date, time, repeat });
+const event = (id: string, date: string, time: string | null = null, repeat: SubjectDate['repeat'] = null): SubjectDate => ({ id, subjectId: 's', title: id, date, time, repeat });
 const shape = (g: ReturnType<typeof buildTimeline>) => g.map((x) => `${x.key}: ${x.items.map((i) => (i.kind === 'task' ? i.task.id : i.event.id)).join(',')}`);
 
 describe('buildTimeline', () => {

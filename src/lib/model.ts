@@ -42,7 +42,7 @@ export type Note = { id: string; title: string; body: string; updated: number; s
   ink?: string };
 
 /** Something with a date that belongs to a subject: an exam, a deadline, a class meeting (which can repeat). */
-export type SubjectEvent = { id: string; subjectId: string; title: string; date: string; time: string | null;
+export type SubjectDate = { id: string; subjectId: string; title: string; date: string; time: string | null;
   /** When a timed date ends (same day, after `time`); without it the date is shown as an hour long. */
   endTime?: string | null; repeat: Repeat | null;
   /** Occurrences of a repeating date that were removed or edited on their own (yyyy-mm-dd). */
@@ -57,7 +57,7 @@ export type SubjectEvent = { id: string; subjectId: string; title: string; date:
 export type Attachment =
   | { id: string; subjectId: string; kind: 'file'; name: string; size: number; added: number }
   | { id: string; subjectId: string; kind: 'link'; name: string; url: string; added: number };
-export type Data = { version: number; subjects: Subject[]; tasks: Task[]; notes: Note[]; folders: Folder[]; events: SubjectEvent[]; attachments: Attachment[] };
+export type Data = { version: number; subjects: Subject[]; tasks: Task[]; notes: Note[]; folders: Folder[]; events: SubjectDate[]; attachments: Attachment[] };
 
 /** Bump when the stored shape changes, and add a step to `migrations`. */
 export const CURRENT_VERSION = 6;
@@ -167,7 +167,7 @@ export function parseData(raw: string): Data {
     .filter((n: any) => n && typeof n === 'object' && typeof n.id === 'string')
     .map((n: any) => ({ id: n.id, title: str(n.title), body: str(n.body), updated: num(n.updated), subjectId: ref(n.subjectId), folderId: typeof n.folderId === 'string' ? n.folderId : null, ...(typeof n.ink === 'string' && n.ink && { ink: n.ink }) })), known);
   // Dates and attachments only make sense inside a subject, so ones that lost theirs are dropped.
-  const events: SubjectEvent[] = list(d.events)
+  const events: SubjectDate[] = list(d.events)
     .filter((e: any) => e && typeof e.id === 'string' && typeof e.title === 'string' && isYmd(e.date) && ref(e.subjectId))
     .map((e: any) => ({ id: e.id, subjectId: e.subjectId, title: e.title, date: e.date, time: isTime(e.time) ? e.time : null,
       ...(isTime(e.time) && isTime(e.endTime) && e.endTime > e.time && { endTime: e.endTime }), repeat: normRepeat(e.repeat),
@@ -337,7 +337,7 @@ function repeatBase(rule: Repeat, locale?: string): string {
 }
 
 /** Dates (yyyy-mm-dd) an event falls on between `from` and `to`, oldest first. */
-export function eventOccurrences(ev: SubjectEvent, from: string, to: string): string[] {
+export function dateOccurrences(ev: SubjectDate, from: string, to: string): string[] {
   if (!ev.repeat) return ev.date >= from && ev.date <= to ? [ev.date] : [];
   const out: string[] = [];
   let d = ev.date;
@@ -350,7 +350,7 @@ export function eventOccurrences(ev: SubjectEvent, from: string, to: string): st
 }
 
 /** The event's next date on or after `today`, or null when it has none left. */
-export function nextEventDate(ev: SubjectEvent, today: string): string | null {
+export function nextDateOccurrence(ev: SubjectDate, today: string): string | null {
   if (!ev.repeat) return ev.date >= today ? ev.date : null;
   let d = ev.date;
   for (let i = 0; i < 5000; i++) {

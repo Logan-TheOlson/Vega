@@ -33,7 +33,7 @@ describe('asking to see a Task, Note or Date', () => {
   });
 
   it('names the subject that holds it, and the panel for it comes to the front', () => {
-    const id = store.addEvent(math, 'Midterm', '2026-12-10');
+    const id = store.addDate(math, 'Midterm', '2026-12-10');
     expect(nav.show('date', id)).toBe(math);
     expect(layoutStore.isHidden('dates')).toBe(false);
     const group = layoutStore.layout.columns.flatMap((c) => c.groups).find((g) => g.panels.includes('dates'));
@@ -41,7 +41,7 @@ describe('asking to see a Task, Note or Date', () => {
   });
 
   it('hands the request only to a panel of the subject that holds it, once', () => {
-    const id = store.addEvent(math, 'Midterm', '2026-12-10');
+    const id = store.addDate(math, 'Midterm', '2026-12-10');
     nav.show('date', id);
     expect(nav.take('date', bio)).toBeNull();
     expect(nav.take('task', math)).toBeNull();

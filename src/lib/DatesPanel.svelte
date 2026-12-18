@@ -1,6 +1,6 @@
 <script lang="ts">
   import Timeline from './Timeline.svelte';
-  import Events from './Events.svelte';
+  import DatesList from './DatesList.svelte';
   import { store } from './store.svelte';
   import { nav } from './nav.svelte';
 
@@ -24,5 +24,5 @@
   <button class="alldates" aria-expanded={showAll} onclick={() => (showAll = !showAll)}>
     {showAll ? '▾' : '▸'} All dates ({count})
   </button>
-  {#if showAll}<Events {subjectId} {focus} />{/if}
+  {#if showAll}<DatesList {subjectId} {focus} />{/if}
 </div>

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { applyTicks, buildSnapshot, parseInbox } from './snapshot';
-import type { Subject, SubjectEvent, Task } from './model';
+import type { Subject, SubjectDate, Task } from './model';
 
 const subj: Subject[] = [{ id: 's1', name: 'Math', color: '#123456', created: 0 }];
 const task = (o: Partial<Task>): Task => ({ id: 't', title: 'x', due: null, done: false, created: 0, subjectId: null, description: 'private notes', repeat: null, ...o });
-const ev = (o: Partial<SubjectEvent>): SubjectEvent => ({ id: 'e', subjectId: 's1', title: 'Exam', date: '2026-12-20', time: null, repeat: null, ...o });
-const snap = (tasks: Task[], events: SubjectEvent[] = [], days = 14) => buildSnapshot({ subjects: subj, tasks, events }, '2026-12-16', days, 1);
+const ev = (o: Partial<SubjectDate>): SubjectDate => ({ id: 'e', subjectId: 's1', title: 'Exam', date: '2026-12-20', time: null, repeat: null, ...o });
+const snap = (tasks: Task[], events: SubjectDate[] = [], days = 14) => buildSnapshot({ subjects: subj, tasks, events }, '2026-12-16', days, 1);
 
 describe('buildSnapshot', () => {
   it('skips done tasks, puts overdue first and undated last', () => {

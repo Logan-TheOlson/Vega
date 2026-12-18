@@ -1,13 +1,13 @@
 import { STEP_MIN, endOf, fromMinutes, type CalItem } from './calendar';
-import type { SubjectEvent } from './model';
+import type { SubjectDate } from './model';
 
 /** What the pointer is doing on the calendar since it was pressed. Times are minutes from midnight. */
 export type Drag =
   | { kind: 'mpan'; y0: number; x0: number; start0: string; rowH: number; moved: boolean }
   | { kind: 'create'; date: string; anchor: number; to: number; moved: boolean }
   | { kind: 'pan'; x0: number; y0: number; top0: number; cursor0: string; colW: number; moved: boolean }
-  | { kind: 'move'; ev: SubjectEvent; date: string; occ: string; start: number; len: number; offY: number; x0: number; y0: number; moved: boolean }
-  | { kind: 'resize'; ev: SubjectEvent; date: string; start: number; end: number; moved: boolean }
+  | { kind: 'move'; ev: SubjectDate; date: string; occ: string; start: number; len: number; offY: number; x0: number; y0: number; moved: boolean }
+  | { kind: 'resize'; ev: SubjectDate; date: string; start: number; end: number; moved: boolean }
   | { kind: 'chip'; item: CalItem; x: number; y: number; x0: number; y0: number; moved: boolean; over: string | null };
 
 /** A stretch of one day in the time grid. */
@@ -18,10 +18,10 @@ export type Proposed = { date: string; time: string | null; endTime: string | nu
 /** What letting go of a drag asks for. The screen then turns a `Spot` or a day cell into where the small window goes. */
 export type DropAction =
   | { kind: 'new'; spot: Spot }
-  | { kind: 'open'; eventId: string; occurrence: string; spot: Spot }
+  | { kind: 'open'; dateId: string; occurrence: string; spot: Spot }
   /** A repeating date was moved or stretched: ask which of its dates this applies to. */
-  | { kind: 'ask'; eventId: string; occurrence: string; at: Spot | { cell: string }; proposed: Proposed }
-  | { kind: 'move'; eventId: string; to: { date?: string; time?: string | null; endTime?: string | null } }
+  | { kind: 'ask'; dateId: string; occurrence: string; at: Spot | { cell: string }; proposed: Proposed }
+  | { kind: 'move'; dateId: string; to: { date?: string; time?: string | null; endTime?: string | null } }
   | { kind: 'due'; taskId: string; stepId: string | null; date: string };
 
 /**
@@ -37,16 +37,16 @@ export function dropAction(d: Drag): DropAction | null {
     }
     case 'move': {
       const spot = { date: d.date, start: d.start, end: d.start + d.len };
-      if (!d.moved) return { kind: 'open', eventId: d.ev.id, occurrence: d.occ, spot };
+      if (!d.moved) return { kind: 'open', dateId: d.ev.id, occurrence: d.occ, spot };
       const to = { date: d.date, time: fromMinutes(d.start), endTime: d.ev.endTime ? endOf(d.start + d.len) : null };
-      return d.ev.repeat ? { kind: 'ask', eventId: d.ev.id, occurrence: d.occ, at: spot, proposed: to } : { kind: 'move', eventId: d.ev.id, to };
+      return d.ev.repeat ? { kind: 'ask', dateId: d.ev.id, occurrence: d.occ, at: spot, proposed: to } : { kind: 'move', dateId: d.ev.id, to };
     }
     case 'resize': {
       if (!d.moved) return null;
       const endTime = endOf(d.end);
       return d.ev.repeat
-        ? { kind: 'ask', eventId: d.ev.id, occurrence: d.date, at: { date: d.date, start: d.start, end: d.end }, proposed: { date: d.date, time: d.ev.time, endTime } }
-        : { kind: 'move', eventId: d.ev.id, to: { endTime } };
+        ? { kind: 'ask', dateId: d.ev.id, occurrence: d.date, at: { date: d.date, start: d.start, end: d.end }, proposed: { date: d.date, time: d.ev.time, endTime } }
+        : { kind: 'move', dateId: d.ev.id, to: { endTime } };
     }
     case 'chip': {
       const { item, over } = d;
@@ -54,8 +54,8 @@ export function dropAction(d: Drag): DropAction | null {
       if (item.kind !== 'event') return { kind: 'due', taskId: item.task.id, stepId: item.kind === 'step' ? item.step.id : null, date: over };
       const e = item.event;
       return e.repeat
-        ? { kind: 'ask', eventId: e.id, occurrence: item.date, at: { cell: over }, proposed: { date: over, time: e.time, endTime: e.endTime ?? null } }
-        : { kind: 'move', eventId: e.id, to: { date: over } };
+        ? { kind: 'ask', dateId: e.id, occurrence: item.date, at: { cell: over }, proposed: { date: over, time: e.time, endTime: e.endTime ?? null } }
+        : { kind: 'move', dateId: e.id, to: { date: over } };
     }
     default:
       return null;
@@ -64,7 +64,7 @@ export function dropAction(d: Drag): DropAction | null {
 
 /** The small window the calendar can show, without where it sits: to make a date (with a start day and, if timed, its stretch), or to edit one (with the changes a drag proposed for a repeating date). */
 export type CalDialog =
-  | { eventId: string; occurrence: string; proposed?: Proposed }
+  | { dateId: string; occurrence: string; proposed?: Proposed }
   | { date: string; time: string | null; endTime: string | null };
 /** What the window sits beside: a stretch of a day in the time grid, or a day cell in the month. */
 export type Beside = Spot | { cell: string };
@@ -73,8 +73,8 @@ export type Beside = Spot | { cell: string };
 export function dialogFor(a: DropAction): { dialog: CalDialog; beside: Beside } | null {
   switch (a.kind) {
     case 'new': return { dialog: { date: a.spot.date, time: fromMinutes(a.spot.start), endTime: endOf(a.spot.end) }, beside: a.spot };
-    case 'open': return { dialog: { eventId: a.eventId, occurrence: a.occurrence }, beside: a.spot };
-    case 'ask': return { dialog: { eventId: a.eventId, occurrence: a.occurrence, proposed: a.proposed }, beside: a.at };
+    case 'open': return { dialog: { dateId: a.dateId, occurrence: a.occurrence }, beside: a.spot };
+    case 'ask': return { dialog: { dateId: a.dateId, occurrence: a.occurrence, proposed: a.proposed }, beside: a.at };
     default: return null;
   }
 }

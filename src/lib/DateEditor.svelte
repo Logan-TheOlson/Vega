@@ -5,11 +5,11 @@
   import DatePicker from './DatePicker.svelte';
   import RepeatPicker from './RepeatPicker.svelte';
   import { SUBJECT_COLORS, type Repeat } from './model';
-  import { endAfterStart, type Scope } from './eventedit';
+  import { endAfterStart, type Scope } from './dateedit';
 
-  /** Pass eventId to edit an existing date, or subjectId (and optional date) to create one. */
-  let { eventId = null, subjectId = null, date = null, occurrence = null, proposed = null, time: startTime = null, endTime: startEnd = null, chooseSubject = false, onclose }: {
-    eventId?: string | null;
+  /** Pass dateId to edit an existing date, or subjectId (and optional date) to create one. */
+  let { dateId = null, subjectId = null, date = null, occurrence = null, proposed = null, time: startTime = null, endTime: startEnd = null, chooseSubject = false, onclose }: {
+    dateId?: string | null;
     subjectId?: string | null;
     date?: string | null;
     /** Which occurrence of a repeating date was opened; edits then wait for Save and ask what they apply to. */
@@ -23,12 +23,12 @@
     onclose: () => void;
   } = $props();
 
-  const ev = $derived(eventId ? store.events.find((e) => e.id === eventId) : undefined);
-  const isNew = $derived(!eventId);
+  const ev = $derived(dateId ? store.events.find((e) => e.id === dateId) : undefined);
+  const isNew = $derived(!dateId);
 
   // A repeating date opened at one of its occurrences is edited as a draft, then saved for this one, the rest, or all.
   // svelte-ignore state_referenced_locally
-  const src = eventId && occurrence ? store.events.find((e) => e.id === eventId) : undefined;
+  const src = dateId && occurrence ? store.events.find((e) => e.id === dateId) : undefined;
   const draftMode = !!src?.repeat;
   const live = $derived(draftMode ? undefined : ev);
 
@@ -58,8 +58,8 @@
   );
   function apply(scope: Scope) {
     if (!src || !occurrence) return;
-    if (asking === 'delete') store.editEventScope(src.id, scope, occurrence, null);
-    else store.editEventScope(src.id, scope, occurrence, { title: nTitle.trim() || 'Untitled', date: nDate, time: nTime, endTime: nEnd, repeat: nRepeat, description: nDesc, color: nColor });
+    if (asking === 'delete') store.editDateScope(src.id, scope, occurrence, null);
+    else store.editDateScope(src.id, scope, occurrence, { title: nTitle.trim() || 'Untitled', date: nDate, time: nTime, endTime: nEnd, repeat: nRepeat, description: nDesc, color: nColor });
     onclose();
   }
 
@@ -98,13 +98,13 @@
     const t = nTitle.trim();
     const sid = subjectId ?? nSubject;
     if (!t || !sid) return;
-    store.addEvent(sid, t, nDate, nTime, nRepeat, nEnd, nDesc, nColor);
+    store.addDate(sid, t, nDate, nTime, nRepeat, nEnd, nDesc, nColor);
     onclose();
   }
   function remove() {
     if (!ev) return;
     if (!confirmDelete) { confirmDelete = true; return; }
-    store.removeEvent(ev.id);
+    store.removeDate(ev.id);
     onclose();
   }
 </script>

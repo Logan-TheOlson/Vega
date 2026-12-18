@@ -1,8 +1,8 @@
 /** What needs attention today and in the next few days, across every subject. Pure, so it is easy to test. */
-import { addDays, eventOccurrences, parseKey, type Note, type SubjectEvent, type Task } from './model';
+import { addDays, dateOccurrences, parseKey, type Note, type SubjectDate, type Task } from './model';
 import { datedSteps, type StepRef } from './project';
 
-export type DayPlan = { date: string; events: SubjectEvent[]; tasks: Task[]; /** Project steps with this date. */ steps: StepRef[] };
+export type DayPlan = { date: string; events: SubjectDate[]; tasks: Task[]; /** Project steps with this date. */ steps: StepRef[] };
 export type TodayView = {
   overdue: Task[];
   /** Project steps whose date has passed. */
@@ -14,15 +14,15 @@ export type TodayView = {
 
 export { addDays };
 
-const byTime = (a: SubjectEvent, b: SubjectEvent) => (a.time ?? '').localeCompare(b.time ?? '') || a.title.localeCompare(b.title);
+const byTime = (a: SubjectDate, b: SubjectDate) => (a.time ?? '').localeCompare(b.time ?? '') || a.title.localeCompare(b.title);
 const byDue = (a: Task, b: Task) => (a.due ?? '').localeCompare(b.due ?? '') || b.created - a.created;
 
-export function todayView(tasks: Task[], events: SubjectEvent[], today: string, days = 7): TodayView {
+export function todayView(tasks: Task[], events: SubjectDate[], today: string, days = 7): TodayView {
   const open = tasks.filter((t) => !t.done && t.due);
   const steps = datedSteps(tasks).sort((a, b) => a.step.due!.localeCompare(b.step.due!) || a.task.title.localeCompare(b.task.title));
   const plan = (date: string): DayPlan => ({
     date,
-    events: events.filter((e) => eventOccurrences(e, date, date).length > 0).sort(byTime),
+    events: events.filter((e) => dateOccurrences(e, date, date).length > 0).sort(byTime),
     tasks: open.filter((t) => t.due === date).sort(byDue),
     steps: steps.filter((r) => r.step.due === date)
   });

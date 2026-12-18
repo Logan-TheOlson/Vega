@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { inkOn, monthAt, nearestMonthStart, rangeTitle, addDays, addMonths, eventSpan, formatSpan, slotSpan, fromMinutes, itemsByDay, layoutColumns, monthOf, monthStartFor, snap, startOfWeek, toMinutes, weekDays, weeksFrom } from './calendar';
-import { formatTime, type SubjectEvent, type Task } from './model';
+import { inkOn, monthAt, nearestMonthStart, rangeTitle, addDays, addMonths, dateSpan, formatSpan, slotSpan, fromMinutes, itemsByDay, layoutColumns, monthOf, monthStartFor, snap, startOfWeek, toMinutes, weekDays, weeksFrom } from './calendar';
+import { formatTime, type SubjectDate, type Task } from './model';
 
-const ev = (o: Partial<SubjectEvent>): SubjectEvent => ({ id: 'e', subjectId: 's', title: 'E', date: '2026-12-07', time: null, repeat: null, ...o });
+const ev = (o: Partial<SubjectDate>): SubjectDate => ({ id: 'e', subjectId: 's', title: 'E', date: '2026-12-07', time: null, repeat: null, ...o });
 const task = (o: Partial<Task>): Task => ({ id: 't', title: 'T', due: null, done: false, created: 0, subjectId: null, description: '', repeat: null, ...o });
 
 describe('dates', () => {
@@ -34,10 +34,10 @@ describe('times', () => {
     expect(snap(53)).toBe(60);
   });
   it('gives a timed date an hour unless it has an end', () => {
-    expect(eventSpan({ time: null })).toBeNull();
-    expect(eventSpan({ time: '10:00' })).toEqual({ start: 600, end: 660 });
-    expect(eventSpan({ time: '10:00', endTime: '10:30' })).toEqual({ start: 600, end: 630 });
-    expect(eventSpan({ time: '23:30' })).toEqual({ start: 1410, end: 1440 });
+    expect(dateSpan({ time: null })).toBeNull();
+    expect(dateSpan({ time: '10:00' })).toEqual({ start: 600, end: 660 });
+    expect(dateSpan({ time: '10:00', endTime: '10:30' })).toEqual({ start: 600, end: 630 });
+    expect(dateSpan({ time: '23:30' })).toEqual({ start: 1410, end: 1440 });
   });
 });
 

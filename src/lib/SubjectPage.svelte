@@ -10,7 +10,7 @@
   import Files from './Files.svelte';
   import DayLine from './DayLine.svelte';
   import Skyline from './Skyline.svelte';
-  import { nextEventDate } from './model';
+  import { nextDateOccurrence } from './model';
   import { PANEL_LABELS as LABELS, type PanelId } from './layout';
 
   /** A subject's page: the header and add bar on top, and below them the panels in the user's own layout. */
@@ -33,7 +33,7 @@
   const badges = $derived<Partial<Record<PanelId, number>>>({
     notes: store.notes.filter((n) => n.subjectId === subjectId).length,
     tasks: openTasks.length,
-    dates: events.filter((e) => nextEventDate(e, today) !== null).length,
+    dates: events.filter((e) => nextDateOccurrence(e, today) !== null).length,
     files: store.attachments.filter((a) => a.subjectId === subjectId).length
   });
 </script>

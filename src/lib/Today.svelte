@@ -2,7 +2,7 @@
   import { clock } from './clock.svelte';
   import { openProjects } from './taskview';
   import { store, ymd, MISC_ID, type Task } from './store.svelte';
-  import { formatDue, formatTime, type SubjectEvent } from './model';
+  import { formatDue, formatTime, type SubjectDate } from './model';
   import { ago, dayChip, dayItems, recentNotes, todayView, weekStrip } from './today';
   import { isProject, nextStep, progress, status, STATUS_LABEL } from './project';
   import Select from './Select.svelte';
@@ -59,7 +59,7 @@
   </li>
 {/snippet}
 
-{#snippet eventRow(e: SubjectEvent)}
+{#snippet eventRow(e: SubjectDate)}
   {@const s = store.subject(e.subjectId)}
   <button class="dayev" style:--c={e.color ?? s?.color ?? 'var(--accent)'} onclick={() => onopen(e.subjectId)} title="Open {s?.name ?? 'subject'}">
     <span class="evbar"></span>

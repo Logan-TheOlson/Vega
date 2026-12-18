@@ -2,10 +2,10 @@
   import { clock as wallClock } from './clock.svelte';
   import { clock, dayLine, status, wait, type Block } from './dayline';
   import { labelRow } from './labelrow';
-  import type { SubjectEvent, Task } from './model';
+  import type { SubjectDate, Task } from './model';
 
   /** Today as a line across the page (every subject together): the hours, each timed date as a part of it, the tasks due at a time as marks, and where now is. Names sit under the line, level with their date. */
-  let { events, tasks = [], today, colorOf, nameOf, onopen }: { events: SubjectEvent[]; tasks?: Task[]; today: string; colorOf: (subjectId: string) => string; nameOf: (subjectId: string) => string; onopen: (subjectId: string) => void } = $props();
+  let { events, tasks = [], today, colorOf, nameOf, onopen }: { events: SubjectDate[]; tasks?: Task[]; today: string; colorOf: (subjectId: string) => string; nameOf: (subjectId: string) => string; onopen: (subjectId: string) => void } = $props();
 
   const ROW = 34;
   const minute = $derived(wallClock.minute);

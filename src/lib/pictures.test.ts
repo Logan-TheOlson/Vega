@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Pictures, type PictureDisk } from './pictures';
-import { bytesToBase64 } from './images';
+import { bytesToBase64 } from './picturelink';
 
 const png = new Uint8Array([137, 80, 78, 71, 9, 8, 7]);
 const uri = `data:image/png;base64,${bytesToBase64(png)}`;

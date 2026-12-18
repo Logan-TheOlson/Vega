@@ -6,7 +6,7 @@ import { GFM } from '@lezer/markdown';
 import { dormantWidgets, type DormantActions } from '../modules/dormantfield';
 import { noteSnippets } from './snippets';
 import { richText } from '../format/live';
-import type { NoteImages } from '../format/image';
+import type { NotePictures } from '../format/picture';
 import { focusState, touchesSelection, trackFocus } from '../format/focus';
 import { blockNavigation } from '../format/blocknav';
 import { deletionKeys } from '../format/deletion';
@@ -253,7 +253,7 @@ export type EditorOptions = {
   placeholderText?: string;
   onRequestLink?: () => void;
   onError?: (message: string) => void;
-  images?: NoteImages;
+  images?: NotePictures;
   onUpdate?: (view: EditorView) => void;
 };
 

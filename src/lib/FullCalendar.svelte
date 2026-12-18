@@ -4,11 +4,11 @@
   import { flushSync, onMount, tick } from 'svelte';
   import { onPinch } from './format/pinch';
   import { store, ymd } from './store.svelte';
-  import { formatTime, type SubjectEvent } from './model';
+  import { formatTime, type SubjectDate } from './model';
   import { hasModifier, isTyping } from './keys';
   import { dialogFor, dropAction, type Drag, type DropAction } from './caldrop';
   import { FLING_MIN_SPEED, Flick, flingStep, landDays, landMonth, slideDays, slideMonth, wheelSlide } from './calmotion';
-  import EventEditor from './EventEditor.svelte';
+  import DateEditor from './DateEditor.svelte';
   import CalPreview from './CalPreview.svelte';
   import QuickDate from './QuickDate.svelte';
   import Popover, { type Anchor } from './Popover.svelte';
@@ -58,7 +58,7 @@
   const now = $derived(clock.now);
   /** Which way the last move went (1 = later), so the grid slides the right way; 0 = just fade. */
   let dir = $state(0);
-  let dialog = $state<{ eventId: string; occurrence: string; anchor?: Anchor; proposed?: { date: string; time: string | null; endTime: string | null } } | { date: string; time: string | null; endTime: string | null; anchor?: Anchor } | null>(null);
+  let dialog = $state<{ dateId: string; occurrence: string; anchor?: Anchor; proposed?: { date: string; time: string | null; endTime: string | null } } | { date: string; time: string | null; endTime: string | null; anchor?: Anchor } | null>(null);
 
   /** The highlight behind the active view button slides to it, and follows a pinch from one view's button to the other's. */
   let seg = $state<HTMLElement>();
@@ -271,7 +271,7 @@
   function apply(a: DropAction) {
     const w = dialogFor(a);
     if (w) dialog = { ...w.dialog, anchor: 'cell' in w.beside ? cellAnchor(w.beside.cell) : anchorFor(w.beside.date, w.beside.start, w.beside.end) };
-    else if (a.kind === 'move') store.moveDate(a.eventId, a.to);
+    else if (a.kind === 'move') store.moveDate(a.dateId, a.to);
     else if (a.kind === 'due') store.setDue(a.taskId, a.stepId, a.date);
   }
 
@@ -469,7 +469,7 @@
   }
 
   function activate(item: CalItem, at?: Anchor) {
-    if (item.kind === 'event') dialog = { eventId: item.event.id, occurrence: item.date, anchor: at };
+    if (item.kind === 'event') dialog = { dateId: item.event.id, occurrence: item.date, anchor: at };
     else onopen?.(item.task.id);
   }
   function chipClick(e: MouseEvent, item: CalItem) {
@@ -477,13 +477,13 @@
     if (!justDragged) activate(item, rectAnchor(e.currentTarget as HTMLElement)); // the click that ends a drag must not also open the item
   }
 
-  function blockDown(e: PointerEvent, ev: SubjectEvent, date: string, start: number, len: number) {
+  function blockDown(e: PointerEvent, ev: SubjectDate, date: string, start: number, len: number) {
     if (e.button !== 0) return;
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     drag = { kind: 'move', ev, date, occ: date, start, len, offY: e.clientY - r.top, x0: e.clientX, y0: e.clientY, moved: false };
     listen();
   }
-  function resizeDown(e: PointerEvent, ev: SubjectEvent, date: string, start: number, end: number) {
+  function resizeDown(e: PointerEvent, ev: SubjectDate, date: string, start: number, end: number) {
     if (e.button !== 0) return;
     e.stopPropagation();
     e.preventDefault();
@@ -588,7 +588,7 @@
   /** The stretch being dragged out, which stays drawn while the small window for it is open. */
   const createGhost = $derived(
     drag?.kind === 'create' ? { date: drag.date, a: Math.min(drag.anchor, drag.to), b: Math.max(drag.anchor, drag.to) }
-    : dialog && !('eventId' in dialog) && dialog.anchor && dialog.time ? { date: dialog.date, a: slotSpan(dialog.time, dialog.endTime).start, b: slotSpan(dialog.time, dialog.endTime).end } : null);
+    : dialog && !('dateId' in dialog) && dialog.anchor && dialog.time ? { date: dialog.date, a: slotSpan(dialog.time, dialog.endTime).start, b: slotSpan(dialog.time, dialog.endTime).end } : null);
   const nowMin = $derived(now.getHours() * 60 + now.getMinutes());
   const hours = Array.from({ length: 24 }, (_, h) => h);
 
@@ -722,7 +722,7 @@
                   style:top="{(b.start / 60) * HOUR_PX}px" style:height="{Math.max(((b.end - b.start) / 60) * HOUR_PX - 2, 16)}px"
                   style:left="calc({(b.col / b.cols) * 100}% + 2px)" style:width="calc({100 / b.cols}% - 4px)"
                   title={tip(b.item)} onpointerdown={(e) => blockDown(e, ev, d, b.start, b.end - b.start)}
-                  onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), (dialog = { eventId: ev.id, occurrence: d, anchor: rectAnchor(e.currentTarget) }))}>
+                  onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), (dialog = { dateId: ev.id, occurrence: d, anchor: rectAnchor(e.currentTarget) }))}>
                   <span class="wk-et">{ev.title}</span>
                   <span class="wk-etime">{formatSpan(b.start, b.end)}</span>
                   {#if ev.description}<span class="wk-edesc">{ev.description}</span>{/if}
@@ -757,11 +757,11 @@
   <div class="drag-ghost" style:left="{drag.x + 12}px" style:top="{drag.y + 12}px" aria-hidden="true">{labelOf(drag.item)}</div>
 {/if}
 
-{#if dialog && !('eventId' in dialog)}
+{#if dialog && !('dateId' in dialog)}
   {@const slot = { date: dialog.date, time: dialog.time, endTime: dialog.endTime }}
   <QuickDate date={dialog.date} time={dialog.time} endTime={dialog.endTime} anchor={dialog.anchor ?? middle()} stillShown={() => slotShown(slot)} onclose={() => (dialog = null)} />
 {:else if dialog}
   <Popover anchor={dialog.anchor ?? middle()} width={340} label="Edit date" onclose={() => (dialog = null)}>
-    <EventEditor eventId={dialog.eventId} occurrence={dialog.occurrence} proposed={dialog.proposed ?? null} onclose={() => (dialog = null)} />
+    <DateEditor dateId={dialog.dateId} occurrence={dialog.occurrence} proposed={dialog.proposed ?? null} onclose={() => (dialog = null)} />
   </Popover>
 {/if}

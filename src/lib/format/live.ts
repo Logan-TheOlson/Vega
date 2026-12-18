@@ -19,8 +19,8 @@ import { focusLinkPopover, linkEditing } from './linkedit';
 import { inSourceMode, setSourceMode, toggleSourceMode } from './visibility';
 import { quoteMarkHides } from './marks';
 import { stepOverHidden } from './stepover';
-import { imageFiles, type NoteImages } from './image';
-import { IMAGE_SRC, splitAlt, withWidth } from '../images';
+import { pictureFiles, type NotePictures } from './picture';
+import { PICTURE_SRC, splitAlt, withWidth } from '../picturelink';
 import { bulletGlyph, letterStart, numberMark } from './listmark';
 import { effectiveAlign, lineAlign, scanInline, styleString, TAG_CSS } from './inline';
 
@@ -30,7 +30,7 @@ export type RichTextOptions = {
   onRequestLink: () => void;
   onError: (message: string) => void;
   /** Where pictures are kept. Without it, pasting a picture does nothing and only old inline pictures show. */
-  images?: NoteImages;
+  images?: NotePictures;
 };
 
 const touches = touchesSelection;
@@ -58,14 +58,14 @@ class CheckboxWidget extends WidgetType {
 }
 
 class ImageWidget extends WidgetType {
-  constructor(readonly src: string, readonly alt: string, readonly images?: NoteImages) { super(); }
+  constructor(readonly src: string, readonly alt: string, readonly images?: NotePictures) { super(); }
   eq(o: ImageWidget) { return o.src === this.src && o.alt === this.alt; }
   toDOM(view: EditorView) {
     const { text, width } = splitAlt(this.alt);
     const wrap = document.createElement('span');
     wrap.className = 'cm-img-wrap';
     const img = document.createElement('img');
-    if (IMAGE_SRC.test(this.src)) {
+    if (PICTURE_SRC.test(this.src)) {
       // a stored picture: fetched from its file
       this.images?.url(this.src).then((u) => { if (u) img.src = u; else img.title = 'Picture not found'; }).catch(() => (img.title = 'Picture not found'));
     } else img.src = this.src;
@@ -253,7 +253,7 @@ function build(view: EditorView, opts: RichTextOptions): DecorationSet {
       if (line.text.includes('![')) {
         for (const m of line.text.matchAll(/!\[([^\]]*)\]\(([^)\s]+)\)/g)) {
           const a = line.from + m.index!;
-          if (!(SAFE_IMAGE.test(m[2]) || (opts.images && IMAGE_SRC.test(m[2]))) || inMath(math, a, a + m[0].length)) continue;
+          if (!(SAFE_IMAGE.test(m[2]) || (opts.images && PICTURE_SRC.test(m[2]))) || inMath(math, a, a + m[0].length)) continue;
           out.push(Decoration.replace({ widget: new ImageWidget(m[2], m[1], opts.images) }).range(a, a + m[0].length));
         }
       }
@@ -406,14 +406,14 @@ function pictures(opts: RichTextOptions) {
   };
   return EditorView.domEventHandlers({
     paste(e, view) {
-      const files = imageFiles(e.clipboardData);
+      const files = pictureFiles(e.clipboardData);
       if (!files.length) return false;
       e.preventDefault();
       take(view, files);
       return true;
     },
     drop(e, view) {
-      const files = imageFiles(e.dataTransfer);
+      const files = pictureFiles(e.dataTransfer);
       if (!files.length) return false;
       e.preventDefault();
       const at = view.posAtCoords({ x: e.clientX, y: e.clientY });

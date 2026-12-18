@@ -34,14 +34,14 @@ The changes made this session that can still be reversed, newest first. Ctrl+Z, 
 
 **Picture**:
 An image placed in a note. It is kept in its subject's hidden folder and named after its content, so the same picture added twice is stored once. A picture no note uses any more is moved to the Unused images folder.
-_Avoid_: image (the older word in code and in some settings text for the same thing)
+_Avoid_: image (the older word for the same thing; code now says picture too, except on-disk names such as the `.images` folder and the `images/<name>` link in a note, which are kept so existing workspaces still read)
 
 **Workspace**:
 The folder that holds all of someone's subjects, notes and files, which they can switch to another folder in Settings. Vega reads it at launch and keeps it up to date as they work.
 
 **Date**:
 An entry in a subject that has a day, such as an exam, a deadline or a class meeting. It can have a start and end time, or last the whole day, and it can repeat.
-_Avoid_: event (the older word in code for the same thing), a calendar day (say "day")
+_Avoid_: event (the older word for the same thing; code now says date too, except the stored `events` field in the data and backup files and in the module API's `data()`, which are kept for compatibility, and iCalendar's own `VEVENT`), a calendar day (say "day")
 
 **Task**:
 Something to do, with an optional due day and time. A task can repeat; completing a repeating task creates its next one.

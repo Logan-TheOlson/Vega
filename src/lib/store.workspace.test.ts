@@ -11,9 +11,9 @@ const images = new Map<string, Uint8Array>(); // `${dir}/${name}` -> bytes
 const invokeMock = vi.fn(async (cmd: string, args?: any, opts?: any): Promise<any> => {
   calls.push(cmd);
   switch (cmd) {
-    case 'prune_images': pruned.push(args.keep); return 0;
-    case 'save_image': images.set(`${decodeURIComponent(opts.headers['x-dir'])}/${opts.headers['x-name']}`, args); return;
-    case 'read_image': { const b = images.get(`${args.dir}/${args.name}`); if (!b) throw new Error('missing'); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); }
+    case 'prune_pictures': pruned.push(args.keep); return 0;
+    case 'save_picture': images.set(`${decodeURIComponent(opts.headers['x-dir'])}/${opts.headers['x-name']}`, args); return;
+    case 'read_picture': { const b = images.get(`${args.dir}/${args.name}`); if (!b) throw new Error('missing'); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); }
     case 'read_workspace': return mem.read();
     case 'read_legacy': return mem.readLegacy();
     case 'finish_migration': return mem.finishMigration();
@@ -51,7 +51,7 @@ describe('the workspace folder', () => {
     const n = store.addNote(s);
     store.notes.find((x) => x.id === n)!.title = 'Lab 3';
     store.notes.find((x) => x.id === n)!.body = 'hello';
-    store.addEvent(s, 'Exam', '2026-12-10');
+    store.addDate(s, 'Exam', '2026-12-10');
     expect(await store.workspace.flush()).toBe(true);
     expect(keys()).toEqual(['Chemistry/dates.json', 'Chemistry/notes/Lab 3.md', 'Chemistry/subject.json', 'Chemistry/tasks.json', 'Miscellaneous/subject.json', 'vega.json']);
     expect(disk.get('Chemistry/notes/Lab 3.md')).toContain('hello');

@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { splitAlt, withWidth, bytesToBase64, externalize, fromDiskBody, imageName, imageNames, inline, picturesInUse, toDiskBody } from './images';
+import { splitAlt, withWidth, bytesToBase64, externalize, fromDiskBody, pictureName, pictureNames, inline, picturesInUse, toDiskBody } from './picturelink';
 
 const png = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
 const uri = `data:image/png;base64,${bytesToBase64(png)}`;
 
 describe('image names', () => {
   it('come from the content and the type', async () => {
-    const a = await imageName(png, 'image/png');
+    const a = await pictureName(png, 'image/png');
     expect(a).toMatch(/^[0-9a-f]{16}\.png$/);
-    expect(await imageName(png, 'image/png')).toBe(a);
-    expect(await imageName(new Uint8Array([1]), 'image/png')).not.toBe(a);
-    expect(await imageName(png, 'image/jpeg')).toMatch(/\.jpg$/);
-    await expect(imageName(png, 'image/bmp')).rejects.toThrow();
+    expect(await pictureName(png, 'image/png')).toBe(a);
+    expect(await pictureName(new Uint8Array([1]), 'image/png')).not.toBe(a);
+    expect(await pictureName(png, 'image/jpeg')).toMatch(/\.jpg$/);
+    await expect(pictureName(png, 'image/bmp')).rejects.toThrow();
   });
 });
 
@@ -26,7 +26,7 @@ describe('links on disk', () => {
     expect(fromDiskBody(toDiskBody(body, 1))).toBe(body);
     expect(fromDiskBody('![o](../images/0123456789abcdef.png)')).toBe('![o](images/0123456789abcdef.png)'); // the old visible folder
   });
-  it('are found by name', () => { expect(imageNames(body)).toEqual(['0123456789abcdef.png']); });
+  it('are found by name', () => { expect(pictureNames(body)).toEqual(['0123456789abcdef.png']); });
 });
 
 describe('moving pictures out of and back into the text', () => {

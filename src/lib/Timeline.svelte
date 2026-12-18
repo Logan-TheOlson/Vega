@@ -2,7 +2,7 @@
   import { clock } from './clock.svelte';
   import { store, ymd } from './store.svelte';
   import TaskEditor from './TaskEditor.svelte';
-  import EventEditor from './EventEditor.svelte';
+  import DateEditor from './DateEditor.svelte';
   import { Completion } from './completion.svelte';
   import { buildTimeline } from './timeline';
   import { formatDue, formatTime, repeatLabel } from './model';
@@ -13,7 +13,7 @@
   const today = $derived(clock.today);
   let days = $state(14);
   let openTask = $state<string | null>(null);
-  let openEvent = $state<string | null>(null);
+  let openDate = $state<string | null>(null);
 
   const groups = $derived(
     buildTimeline(
@@ -38,8 +38,8 @@
   };
   const completion = new Completion('.timeline', (id) => id === openTask, (id) => focusRow(id));
 
-  const showTask = (id: string) => { openEvent = null; openTask = id; };
-  const showEvent = (id: string) => { openTask = null; openEvent = id; };
+  const showTask = (id: string) => { openDate = null; openTask = id; };
+  const showDate = (id: string) => { openTask = null; openDate = id; };
 </script>
 
 <section class="panel timeline">
@@ -74,16 +74,16 @@
             </li>
           {:else}
             {@const e = item.event}
-            {@const isOpen = openEvent === e.id}
+            {@const isOpen = openDate === e.id}
             <li class="task event" class:open={isOpen} class:editing={isOpen}>
               {#if isOpen}
-                <EventEditor eventId={e.id} occurrence={item.date} onclose={() => (openEvent = null)} />
+                <DateEditor dateId={e.id} occurrence={item.date} onclose={() => (openDate = null)} />
               {:else}
                 <div class="trow">
                   <span class="evicon" aria-hidden="true" title="Date">
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>
                   </span>
-                  <button class="tmain" onclick={() => showEvent(e.id)}>
+                  <button class="tmain" onclick={() => showDate(e.id)}>
                     <span class="title">{e.title}</span>
                     <span class="subtitle">{e.time ? formatTime(e.time) : 'All day'}{e.repeat ? ` · ${repeatLabel(e.repeat)}` : ''}</span>
                     {#if e.description}<span class="subtitle">{e.description}</span>{/if}

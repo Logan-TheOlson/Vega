@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CURRENT_VERSION, eventOccurrences, formatSize, formatTime, nextEventDate, firstOccurrence, formatDue, nextOccurrence, normRepeat, parseData, repeatLabel, ymd, type Repeat, type SubjectEvent } from './model';
+import { CURRENT_VERSION, dateOccurrences, formatSize, formatTime, nextDateOccurrence, firstOccurrence, formatDue, nextOccurrence, normRepeat, parseData, repeatLabel, ymd, type Repeat, type SubjectDate } from './model';
 
 describe('parseData', () => {
   it('returns empty data for a first run', () => {
@@ -249,29 +249,29 @@ describe('subject hubs (data v5)', () => {
 
 describe('event dates', () => {
   // 2026-11-20 is a Friday
-  const ev = (date: string, repeat: Repeat | null = null): SubjectEvent => ({ id: 'e', subjectId: 's', title: 'x', date, time: null, repeat });
+  const ev = (date: string, repeat: Repeat | null = null): SubjectDate => ({ id: 'e', subjectId: 's', title: 'x', date, time: null, repeat });
   const weekly = (...days: number[]): Repeat => ({ unit: 'week', every: 1, days });
 
   it('a one-off event has one date, until it is past', () => {
-    expect(nextEventDate(ev('2026-12-10'), '2026-11-20')).toBe('2026-12-10');
-    expect(nextEventDate(ev('2026-11-20'), '2026-11-20')).toBe('2026-11-20'); // today still counts
-    expect(nextEventDate(ev('2026-11-19'), '2026-11-20')).toBeNull();
-    expect(eventOccurrences(ev('2026-12-10'), '2026-12-01', '2026-12-31')).toEqual(['2026-12-10']);
-    expect(eventOccurrences(ev('2026-12-10'), '2026-12-11', '2026-12-31')).toEqual([]);
+    expect(nextDateOccurrence(ev('2026-12-10'), '2026-11-20')).toBe('2026-12-10');
+    expect(nextDateOccurrence(ev('2026-11-20'), '2026-11-20')).toBe('2026-11-20'); // today still counts
+    expect(nextDateOccurrence(ev('2026-11-19'), '2026-11-20')).toBeNull();
+    expect(dateOccurrences(ev('2026-12-10'), '2026-12-01', '2026-12-31')).toEqual(['2026-12-10']);
+    expect(dateOccurrences(ev('2026-12-10'), '2026-12-11', '2026-12-31')).toEqual([]);
   });
   it('a repeating class meeting keeps coming up', () => {
     const lecture = ev('2026-09-07', weekly(1, 3)); // Mon/Wed since early September
-    expect(nextEventDate(lecture, '2026-11-20')).toBe('2026-11-23');
-    expect(eventOccurrences(lecture, '2026-11-20', '2026-12-02')).toEqual(['2026-11-23', '2026-11-25', '2026-11-30', '2026-12-02']);
+    expect(nextDateOccurrence(lecture, '2026-11-20')).toBe('2026-11-23');
+    expect(dateOccurrences(lecture, '2026-11-20', '2026-12-02')).toEqual(['2026-11-23', '2026-11-25', '2026-11-30', '2026-12-02']);
   });
   it('stops after the end date', () => {
     const ending = ev('2026-11-23', { ...weekly(1), until: '2026-12-07' });
-    expect(eventOccurrences(ending, '2026-11-01', '2026-12-31')).toEqual(['2026-11-23', '2026-11-30', '2026-12-07']);
-    expect(nextEventDate(ending, '2026-12-08')).toBeNull();
-    expect(nextEventDate(ending, '2026-12-01')).toBe('2026-12-07');
+    expect(dateOccurrences(ending, '2026-11-01', '2026-12-31')).toEqual(['2026-11-23', '2026-11-30', '2026-12-07']);
+    expect(nextDateOccurrence(ending, '2026-12-08')).toBeNull();
+    expect(nextDateOccurrence(ending, '2026-12-01')).toBe('2026-12-07');
   });
   it('starts counting from the first date, not before it', () => {
-    expect(eventOccurrences(ev('2026-12-16', weekly(3)), '2026-12-01', '2026-12-31')).toEqual(['2026-12-16', '2026-12-23', '2026-12-30']);
+    expect(dateOccurrences(ev('2026-12-16', weekly(3)), '2026-12-01', '2026-12-31')).toEqual(['2026-12-16', '2026-12-23', '2026-12-30']);
   });
 });
 

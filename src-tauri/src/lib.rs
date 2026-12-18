@@ -7,7 +7,7 @@ mod convert;
 mod desktop;
 mod files;
 mod fsafe;
-mod images;
+mod pictures;
 mod module_files;
 mod modules;
 mod modules_net;
@@ -110,7 +110,7 @@ pub fn run() {
             // Files deleted last session are gone for good now (their Undo has long expired).
             if let Ok(ws) = workspace::workspace_dir(app.handle()) {
                 files::purge_trash(&ws);
-                images::move_legacy(&ws);
+                pictures::move_legacy(&ws);
             }
             Ok(())
         })
@@ -124,7 +124,7 @@ pub fn run() {
             modules_net::update_check, modules_net::modules_index, modules_net::modules_install_from_index,
             modules::modules_docs,
             modules::modules_state, modules::modules_install_folder, modules::modules_set_enabled, modules::modules_uninstall, modules::modules_verify,
-            convert::read_pdf_file, convert::slides_to_pdf, files::add_file, files::import_backup_files, files::migrate_files, files::trash_file, files::restore_file, files::open_file, files::open_subject_folder, files::open_link, images::save_image, images::read_image, images::prune_images, images::unused_images, images::open_unused_images, images::delete_unused_images
+            convert::read_pdf_file, convert::slides_to_pdf, files::add_file, files::import_backup_files, files::migrate_files, files::trash_file, files::restore_file, files::open_file, files::open_subject_folder, files::open_link, pictures::save_picture, pictures::read_picture, pictures::prune_pictures, pictures::unused_pictures, pictures::open_unused_pictures, pictures::delete_unused_pictures
         ])
         .run(tauri::generate_context!())
         .expect("error while running Vega");

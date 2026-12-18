@@ -3,7 +3,7 @@
  * pure functions. iNiR reads it as files (docs/adr/0003-inir-file-channel.md); the Windows widgets draw it themselves
  * (docs/adr/0004-windows-widgets.md).
  */
-import { addDays, eventOccurrences, type Subject, type SubjectEvent, type Task } from './model';
+import { addDays, dateOccurrences, type Subject, type SubjectDate, type Task } from './model';
 import { isProject, nextStep } from './project';
 
 export const SNAPSHOT_VERSION = 1;
@@ -15,7 +15,7 @@ export type SnapTask = { id: string; stepId: string | null; title: string; proje
 export type SnapDate = { id: string; title: string; date: string; time: string | null; endTime: string | null; subject: string | null; color: string | null };
 export type Snapshot = { version: number; updated: number; today: string; tasks: SnapTask[]; dates: SnapDate[] };
 
-type Source = { subjects: Subject[]; tasks: Task[]; events: SubjectEvent[] };
+type Source = { subjects: Subject[]; tasks: Task[]; events: SubjectDate[] };
 
 /** Open Tasks, overdue first then by due day (undated last), and the Dates from `today` for `days` days. No note text. */
 export function buildSnapshot(src: Source, today: string, days: number, now: number): Snapshot {
@@ -38,7 +38,7 @@ export function buildSnapshot(src: Source, today: string, days: number, now: num
   const to = addDays(today, days);
   const dates: SnapDate[] = [];
   for (const e of src.events) {
-    for (const date of eventOccurrences(e, today, to)) {
+    for (const date of dateOccurrences(e, today, to)) {
       dates.push({ id: e.id, title: e.title, date, time: e.time, endTime: e.time ? (e.endTime ?? null) : null, subject: tag(e.subjectId).subject, color: e.color ?? tag(e.subjectId).color });
     }
   }

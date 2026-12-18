@@ -85,7 +85,7 @@ pub fn scan(ws: &Path) -> io::Result<Vec<Stat>> {
             let e = e?;
             let kind = e.file_type()?;
             let name = e.file_name().to_string_lossy().into_owned();
-            if kind.is_symlink() || (rel.is_empty() && (name == ".trash" || name == crate::images::UNUSED || name == SYNC_TRASH)) { continue; }
+            if kind.is_symlink() || (rel.is_empty() && (name == ".trash" || name == crate::pictures::UNUSED || name == SYNC_TRASH)) { continue; }
             let path = if rel.is_empty() { name.clone() } else { format!("{rel}/{name}") };
             if kind.is_dir() { walk(&e.path(), &path, out)?; continue; }
             if name.starts_with('.') && name.ends_with(".tmp") { continue; }

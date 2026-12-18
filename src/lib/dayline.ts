@@ -1,5 +1,5 @@
 import { itemsByDay, layoutColumns, toMinutes } from './calendar';
-import type { SubjectEvent, Task } from './model';
+import type { SubjectDate, Task } from './model';
 import { quoteLine } from './quotes';
 
 /** The hours the day line covers when nothing falls outside them. */
@@ -11,7 +11,7 @@ export type Mark = { id: string; subjectId: string | null; title: string; at: nu
 export type DayLine = { from: number; to: number; blocks: Block[]; marks: Mark[]; now: number | null };
 
 /** Today's timed dates as parts of a line (overlapping ones sharing its height) and where now is on it; percentages are along the line. */
-export function dayLine(events: SubjectEvent[], today: string, nowMin: number, tasks: Task[] = []): DayLine {
+export function dayLine(events: SubjectDate[], today: string, nowMin: number, tasks: Task[] = []): DayLine {
   const todays = (itemsByDay([], events, today, today).get(today)?.timed ?? []).flatMap((t) => (t.span ? [{ ...t, span: t.span }] : []));
   let from = FROM, to = TO;
   const timed = tasks.filter((t) => !t.done && t.due === today && t.dueTime);

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { applyScope, type Draft } from './eventedit';
-import { eventOccurrences, type SubjectEvent } from './model';
+import { applyScope, type Draft } from './dateedit';
+import { dateOccurrences, type SubjectDate } from './model';
 
-const weekly = (o: Partial<SubjectEvent> = {}): SubjectEvent => ({ id: 'a', subjectId: 's', title: 'Lecture', date: '2026-12-01', time: '10:00', repeat: { unit: 'week', every: 1, days: [2] }, ...o });
+const weekly = (o: Partial<SubjectDate> = {}): SubjectDate => ({ id: 'a', subjectId: 's', title: 'Lecture', date: '2026-12-01', time: '10:00', repeat: { unit: 'week', every: 1, days: [2] }, ...o });
 const draft = (o: Partial<Draft> = {}): Draft => ({ title: 'Lecture', date: '2026-12-15', time: '10:00', endTime: null, description: '', color: null, repeat: { unit: 'week', every: 1, days: [2] }, ...o });
 let n = 0;
 const nid = () => `n${++n}`;
-const occ = (e: SubjectEvent) => eventOccurrences(e, '2026-12-01', '2027-01-31');
+const occ = (e: SubjectDate) => dateOccurrences(e, '2026-12-01', '2027-01-31');
 
 describe('applyScope', () => {
   it('carries a description and color into the edited dates', () => {

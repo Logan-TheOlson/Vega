@@ -1,10 +1,10 @@
 <script lang="ts">
   import { clock as wallClock } from './clock.svelte';
   import { clock, dayLine, status, wait } from './dayline';
-  import type { SubjectEvent } from './model';
+  import type { SubjectDate } from './model';
 
   /** A subject's day as a line, with what it is doing under it. */
-  let { events, color, today, onopen }: { events: SubjectEvent[]; color: string; today: string; onopen: (eventId: string) => void } = $props();
+  let { events, color, today, onopen }: { events: SubjectDate[]; color: string; today: string; onopen: (dateId: string) => void } = $props();
 
   const minute = $derived(wallClock.minute);
 

@@ -32,7 +32,7 @@
   function add() {
     const t = title.trim();
     if (!t || !subject || !date) return;
-    store.addEvent(subject, t, date, time, repeat, end, desc, color);
+    store.addDate(subject, t, date, time, repeat, end, desc, color);
     onclose();
   }
 </script>

@@ -1,9 +1,9 @@
 /** Search across everything in Vega: tasks, notes, dates, files, links and subjects. Pure, so it is easy to test. */
-import type { Attachment, Note, Subject, SubjectEvent, Task } from './model';
+import type { Attachment, Note, Subject, SubjectDate, Task } from './model';
 
 export type HitKind = 'task' | 'note' | 'date' | 'file' | 'link' | 'subject';
 export type Hit = { kind: HitKind; id: string; title: string; detail: string; subjectId: string | null; score: number };
-export type Searchable = { subjects: Subject[]; tasks: Task[]; notes: Note[]; events: SubjectEvent[]; attachments: Attachment[] };
+export type Searchable = { subjects: Subject[]; tasks: Task[]; notes: Note[]; events: SubjectDate[]; attachments: Attachment[] };
 
 /** Lower case, accents folded away, so "Fermi" finds "fermí". */
 export const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();

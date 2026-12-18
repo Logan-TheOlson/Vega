@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-prune-pictures"
+description = "Enables the prune_pictures command without any pre-configured scope."
+commands.allow = ["prune_pictures"]
+
+[[permission]]
+identifier = "deny-prune-pictures"
+description = "Denies the prune_pictures command without any pre-configured scope."
+commands.deny = ["prune_pictures"]

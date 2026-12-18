@@ -59,11 +59,11 @@
     "allow-open-file",
     "allow-open-subject-folder",
     "allow-open-link",
-    "allow-save-image",
-    "allow-read-image",
-    "allow-prune-images",
-    "allow-unused-images",
-    "allow-open-unused-images",
-    "allow-delete-unused-images"
+    "allow-save-picture",
+    "allow-read-picture",
+    "allow-prune-pictures",
+    "allow-unused-pictures",
+    "allow-open-unused-pictures",
+    "allow-delete-unused-pictures"
   ]
 }

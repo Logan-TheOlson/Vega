@@ -1,8 +1,8 @@
-import { addDays, eventOccurrences, type SubjectEvent, type Task } from './model';
+import { addDays, dateOccurrences, type SubjectDate, type Task } from './model';
 
 export type TimelineItem =
   | { kind: 'task'; task: Task; date: string }
-  | { kind: 'event'; event: SubjectEvent; date: string };
+  | { kind: 'event'; event: SubjectDate; date: string };
 
 export type TimelineGroup = {
   /** "overdue" or the day (yyyy-mm-dd). */
@@ -16,7 +16,7 @@ export type TimelineGroup = {
  * `days` days ahead that has anything on it. A day lists its dates (all-day ones, then by time),
  * then its tasks. Finished tasks are left out.
  */
-export function buildTimeline(tasks: Task[], events: SubjectEvent[], today: string, days: number): TimelineGroup[] {
+export function buildTimeline(tasks: Task[], events: SubjectDate[], today: string, days: number): TimelineGroup[] {
   const groups: TimelineGroup[] = [];
 
   const late = tasks
@@ -28,7 +28,7 @@ export function buildTimeline(tasks: Task[], events: SubjectEvent[], today: stri
   const byDay = new Map<string, TimelineItem[]>();
   const push = (date: string, item: TimelineItem) => byDay.set(date, [...(byDay.get(date) ?? []), item]);
 
-  for (const event of events) for (const date of eventOccurrences(event, today, end)) push(date, { kind: 'event', event, date });
+  for (const event of events) for (const date of dateOccurrences(event, today, end)) push(date, { kind: 'event', event, date });
   for (const task of tasks) if (!task.done && task.due && task.due >= today && task.due <= end) push(task.due, { kind: 'task', task, date: task.due });
 
   const rank = (i: TimelineItem) => (i.kind === 'event' ? (i.event.time ? 1 : 0) : 2);

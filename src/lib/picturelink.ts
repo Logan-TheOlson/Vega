@@ -9,14 +9,14 @@ const EXT: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', '
 const MIME: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
 
 /** The link a note keeps for a picture. */
-export const IMAGE_SRC = /^images\/([0-9a-f]{16}\.(?:png|jpg|gif|webp))$/;
+export const PICTURE_SRC = /^images\/([0-9a-f]{16}\.(?:png|jpg|gif|webp))$/;
 
 export const mimeOf = (name: string) => MIME[name.slice(name.lastIndexOf('.') + 1)] ?? 'application/octet-stream';
 
 /** The name a picture is stored under. */
-export async function imageName(bytes: Uint8Array, mime: string): Promise<string> {
+export async function pictureName(bytes: Uint8Array, mime: string): Promise<string> {
   const ext = EXT[mime];
-  if (!ext) throw new Error('That kind of image is not supported (use PNG, JPEG, GIF or WebP).');
+  if (!ext) throw new Error('That kind of picture is not supported (use PNG, JPEG, GIF or WebP).');
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as BufferSource));
   return `${[...digest.slice(0, 8)].map((b) => b.toString(16).padStart(2, '0')).join('')}.${ext}`;
 }
@@ -44,7 +44,7 @@ export function fromDiskBody(body: string): string {
 }
 
 /** Every stored picture a body links to. */
-export function imageNames(body: string): string[] {
+export function pictureNames(body: string): string[] {
   return [...new Set([...body.matchAll(REF)].map((m) => m[2]))];
 }
 
@@ -55,7 +55,7 @@ export function picturesInUse(notes: { subjectId: string | null; body: string }[
     const dir = n.subjectId ? dirOf(n.subjectId) : undefined;
     if (!dir) continue;
     const used = (keep[dir] ??= []);
-    for (const name of imageNames(n.body)) if (!used.includes(name)) used.push(name);
+    for (const name of pictureNames(n.body)) if (!used.includes(name)) used.push(name);
   }
   return keep;
 }
@@ -78,7 +78,7 @@ export async function externalize(body: string, save: (mime: string, bytes: Uint
 
 /** The opposite, for backups: puts the pictures back into the text, so a backup is one self-contained file. */
 export async function inline(body: string, read: (name: string) => Promise<Uint8Array | null>): Promise<string> {
-  const names = imageNames(body);
+  const names = pictureNames(body);
   if (!names.length) return body;
   const uris = new Map<string, string>();
   for (const n of names) {

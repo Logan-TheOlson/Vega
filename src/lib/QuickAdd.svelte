@@ -38,7 +38,7 @@
       const id = store.addTask(title, p.date, subjectId, '', null, []);
       done('project', id, title);
     } else if (kind === 'date') {
-      const id = store.addEvent(subjectId, title, p.date ?? today, p.time, p.repeat);
+      const id = store.addDate(subjectId, title, p.date ?? today, p.time, p.repeat);
       done('date', id, title);
     } else if (kind === 'link') {
       if (!store.addLink(subjectId, p.url ? p.title : '', p.url ?? text.trim())) { error = "That doesn't look like a web address."; return; }

@@ -2,19 +2,19 @@
 
 const KEEP_AS_IS = 400 * 1024;
 const MAX_SIDE = 1600;
-export const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
+export const MAX_PICTURE_BYTES = 3 * 1024 * 1024;
 
 /** What the editor needs to put pictures in a note: store one (returning the link to write), and find one to show. */
-export type NoteImages = {
+export type NotePictures = {
   save: (file: File) => Promise<string>;
   url: (src: string) => Promise<string | null>;
 };
 
-/** A picked or pasted image as bytes ready to store, shrinking big pictures first. */
-export async function prepareImage(file: Blob): Promise<{ bytes: Uint8Array; mime: string }> {
-  if (!/^image\/(png|jpeg|gif|webp)$/.test(file.type)) throw new Error('That kind of image is not supported (use PNG, JPEG, GIF or WebP).');
+/** A picked or pasted picture as bytes ready to store, shrinking big pictures first. */
+export async function preparePicture(file: Blob): Promise<{ bytes: Uint8Array; mime: string }> {
+  if (!/^image\/(png|jpeg|gif|webp)$/.test(file.type)) throw new Error('That kind of picture is not supported (use PNG, JPEG, GIF or WebP).');
   const keep = async () => {
-    if (file.size > MAX_IMAGE_BYTES) throw new Error('That image is too large.');
+    if (file.size > MAX_PICTURE_BYTES) throw new Error('That picture is too large.');
     return { bytes: new Uint8Array(await file.arrayBuffer()), mime: file.type };
   };
   if (file.size <= KEEP_AS_IS || file.type === 'image/gif') return keep();
@@ -26,9 +26,9 @@ export async function prepareImage(file: Blob): Promise<{ bytes: Uint8Array; mim
   canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   const mime = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
   const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, mime, 0.85));
-  if (!blob || blob.size > MAX_IMAGE_BYTES) throw new Error('That image is too large, even after shrinking it.');
+  if (!blob || blob.size > MAX_PICTURE_BYTES) throw new Error('That picture is too large, even after shrinking it.');
   return { bytes: new Uint8Array(await blob.arrayBuffer()), mime };
 }
 
 /** The images in a paste or drop. */
-export const imageFiles = (items: DataTransfer | null): File[] => [...(items?.files ?? [])].filter((f) => f.type.startsWith('image/'));
+export const pictureFiles = (items: DataTransfer | null): File[] => [...(items?.files ?? [])].filter((f) => f.type.startsWith('image/'));

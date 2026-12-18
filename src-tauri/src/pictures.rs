@@ -14,13 +14,13 @@ const MAX_BYTES: usize = 12 * 1024 * 1024;
 
 /// `0123456789abcdef.png`: the only names a picture can have, so nothing can point outside the folder. Stricter than
 /// the other validators on purpose: a fixed shape (16 hex digits and an image extension), not just plain names.
-fn valid_image(name: &str) -> bool {
+fn valid_picture(name: &str) -> bool {
     let Some((stem, ext)) = name.split_once('.') else { return false };
     stem.len() == 16 && stem.chars().all(|c| matches!(c, '0'..='9' | 'a'..='f')) && matches!(ext, "png" | "jpg" | "gif" | "webp")
 }
 
 fn path_of(ws: &Path, dir: &str, name: &str) -> io::Result<PathBuf> {
-    if !valid_name(dir) || !valid_image(name) { return Err(bad("invalid picture location")); }
+    if !valid_name(dir) || !valid_picture(name) { return Err(bad("invalid picture location")); }
     Ok(ws.join(dir).join(".images").join(name))
 }
 
@@ -59,9 +59,9 @@ fn stored(ws: &Path) -> io::Result<Vec<(String, Vec<String>)>> {
     for e in fs::read_dir(ws)? {
         let e = e?;
         let dir = e.file_name().to_string_lossy().into_owned();
-        let images = e.path().join(".images");
-        if dir.starts_with('.') || dir == UNUSED || !images.is_dir() { continue; }
-        let names = fs::read_dir(&images)?.filter_map(|f| f.ok()).map(|f| f.file_name().to_string_lossy().into_owned()).filter(|n| valid_image(n)).collect();
+        let pictures = e.path().join(".images");
+        if dir.starts_with('.') || dir == UNUSED || !pictures.is_dir() { continue; }
+        let names = fs::read_dir(&pictures)?.filter_map(|f| f.ok()).map(|f| f.file_name().to_string_lossy().into_owned()).filter(|n| valid_picture(n)).collect();
         out.push((dir, names));
     }
     Ok(out)
@@ -92,7 +92,7 @@ pub fn move_legacy(ws: &Path) {
         let Ok(files) = fs::read_dir(&old) else { continue };
         for f in files.flatten() {
             let name = f.file_name().to_string_lossy().into_owned();
-            if !valid_image(&name) { continue; } // not one of ours: left alone
+            if !valid_picture(&name) { continue; } // not one of ours: left alone
             let to = e.path().join(".images").join(&name);
             if fs::create_dir_all(to.parent().unwrap()).is_ok() { let _ = fs::rename(f.path(), to); }
         }
@@ -117,7 +117,7 @@ fn percent_decode(s: &str) -> Option<String> {
 
 /// Stores a picture. The body is the bytes; the `x-dir` and `x-name` headers say where.
 #[tauri::command(async)]
-pub fn save_image(app: AppHandle, request: Request<'_>) -> Result<(), String> {
+pub fn save_picture(app: AppHandle, request: Request<'_>) -> Result<(), String> {
     let InvokeBody::Raw(bytes) = request.body() else { return Err("expected the picture's bytes".into()) };
     let header = |k: &str| request.headers().get(k).and_then(|v| v.to_str().ok()).map(str::to_owned).ok_or_else(|| format!("missing {k}"));
     let dir = percent_decode(&header("x-dir")?).ok_or("bad folder name")?;
@@ -141,14 +141,14 @@ fn unused_stats(ws: &Path) -> (usize, u64) {
 pub struct UnusedInfo { count: usize, bytes: u64 }
 
 #[tauri::command(async)]
-pub fn unused_images(app: AppHandle) -> Result<UnusedInfo, String> {
+pub fn unused_pictures(app: AppHandle) -> Result<UnusedInfo, String> {
     let (count, bytes) = unused_stats(&workspace_dir(&app)?);
     Ok(UnusedInfo { count, bytes })
 }
 
 /// Opens the folder of unused pictures in the file manager.
 #[tauri::command(async)]
-pub fn open_unused_images(app: AppHandle) -> Result<(), String> {
+pub fn open_unused_pictures(app: AppHandle) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
     let dir = workspace_dir(&app)?.join(UNUSED);
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -157,7 +157,7 @@ pub fn open_unused_images(app: AppHandle) -> Result<(), String> {
 
 /// Deletes every unused picture for good.
 #[tauri::command(async)]
-pub fn delete_unused_images(app: AppHandle) -> Result<usize, String> {
+pub fn delete_unused_pictures(app: AppHandle) -> Result<usize, String> {
     let ws = workspace_dir(&app)?;
     let (count, _) = unused_stats(&ws);
     match fs::remove_dir_all(ws.join(UNUSED)) { Ok(()) => Ok(count), Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(0), Err(e) => Err(e.to_string()) }
@@ -165,13 +165,13 @@ pub fn delete_unused_images(app: AppHandle) -> Result<usize, String> {
 
 /// Moves pictures that no note links to into the unused folder. `keep` maps a subject folder to the pictures still in use.
 #[tauri::command(async)]
-pub fn prune_images(app: AppHandle, keep: HashMap<String, Vec<String>>) -> Result<usize, String> {
+pub fn prune_pictures(app: AppHandle, keep: HashMap<String, Vec<String>>) -> Result<usize, String> {
     let keep = keep.into_iter().map(|(k, v)| (k, v.into_iter().collect())).collect();
     prune(&workspace_dir(&app)?, &keep).map_err(|e| e.to_string())
 }
 
 #[tauri::command(async)]
-pub fn read_image(app: AppHandle, dir: String, name: String) -> Result<Response, String> {
+pub fn read_picture(app: AppHandle, dir: String, name: String) -> Result<Response, String> {
     read(&workspace_dir(&app)?, &dir, &name).map(Response::new).map_err(|e| e.to_string())
 }
 
@@ -188,8 +188,8 @@ mod tests {
 
     #[test]
     fn only_content_names_are_accepted() {
-        for ok in ["0123456789abcdef.png", "ffffffffffffffff.webp", "0000000000000000.jpg"] { assert!(valid_image(ok), "{ok}"); }
-        for no in ["../0123456789abcdef.png", "0123456789ABCDEF.png", "short.png", "0123456789abcdef.exe", "0123456789abcdef", "0123456789abcdef.png/x", ""] { assert!(!valid_image(no), "{no}"); }
+        for ok in ["0123456789abcdef.png", "ffffffffffffffff.webp", "0000000000000000.jpg"] { assert!(valid_picture(ok), "{ok}"); }
+        for no in ["../0123456789abcdef.png", "0123456789ABCDEF.png", "short.png", "0123456789abcdef.exe", "0123456789abcdef", "0123456789abcdef.png/x", ""] { assert!(!valid_picture(no), "{no}"); }
     }
 
     #[test]

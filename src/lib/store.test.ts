@@ -252,7 +252,7 @@ describe('subject hubs', () => {
 
   it('keeps a date\'s end after its start when it is edited', () => {
     const s = store.addSubject('Math');
-    const id = store.addEvent(s, 'Lecture', '2026-12-10', '09:00', null, '10:00');
+    const id = store.addDate(s, 'Lecture', '2026-12-10', '09:00', null, '10:00');
     store.updateDate(id, { endTime: '08:00' });
     expect(store.events[0].endTime).toBeUndefined();
     store.updateDate(id, { endTime: '11:00' });
@@ -266,7 +266,7 @@ describe('subject hubs', () => {
 
   it('drops a blank description or color from a date', () => {
     const s = store.addSubject('Math');
-    const id = store.addEvent(s, 'Quiz', '2026-12-10', null, null, null, 'bring a pencil', '#112233');
+    const id = store.addDate(s, 'Quiz', '2026-12-10', null, null, null, 'bring a pencil', '#112233');
     store.updateDate(id, { description: '  ', color: null });
     expect(store.events[0]).not.toHaveProperty('description');
     expect(store.events[0]).not.toHaveProperty('color');
@@ -283,11 +283,11 @@ describe('subject hubs', () => {
 
   it('adds, edits and deletes a date, with undo', () => {
     const s = store.addSubject('Math');
-    const id = store.addEvent(s, 'Midterm', '2026-12-10', '09:30');
+    const id = store.addDate(s, 'Midterm', '2026-12-10', '09:30');
     expect(store.events).toHaveLength(1);
     store.updateDate(id, { title: 'Midterm 1' });
     expect(store.events[0].title).toBe('Midterm 1');
-    store.removeEvent(id);
+    store.removeDate(id);
     expect(store.events).toHaveLength(0);
     expect(history.toast?.message).toBe('Date deleted');
     history.undo();
@@ -362,7 +362,7 @@ describe('subject hubs', () => {
     const s = store.addSubject('Math');
     store.addTask('hw', null, s);
     const note = store.addNote(s);
-    store.addEvent(s, 'Exam', '2026-12-10');
+    store.addDate(s, 'Exam', '2026-12-10');
     store.addLink(s, 'Canvas', 'https://example.com');
     await store.addFiles(s, ['/x/a.pdf']);
     invokeMock.mockClear();
@@ -398,7 +398,7 @@ describe('moving things on the calendar', () => {
   beforeEach(() => { vi.setSystemTime(new Date('2026-12-01T12:00:00')); history.clear(); });
 
   it('moves a date to another day and time, and Undo puts it back', () => {
-    const id = store.addEvent(store.addSubject('Math'), 'Quiz', '2026-12-10', '09:00', null, '10:00');
+    const id = store.addDate(store.addSubject('Math'), 'Quiz', '2026-12-10', '09:00', null, '10:00');
     store.moveDate(id, { date: '2026-12-12', time: '14:00', endTime: '15:00' });
     expect(day(id)).toMatchObject({ date: '2026-12-12', time: '14:00', endTime: '15:00' });
     history.undo();
@@ -406,7 +406,7 @@ describe('moving things on the calendar', () => {
   });
 
   it('keeps the end time unless told otherwise, and null takes it away', () => {
-    const id = store.addEvent(store.addSubject('Math'), 'Quiz', '2026-12-10', '09:00', null, '10:00');
+    const id = store.addDate(store.addSubject('Math'), 'Quiz', '2026-12-10', '09:00', null, '10:00');
     store.moveDate(id, { date: '2026-12-11' });
     expect(day(id).endTime).toBe('10:00');
     store.moveDate(id, { endTime: null });

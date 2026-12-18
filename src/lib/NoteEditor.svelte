@@ -18,7 +18,7 @@
     activeFormats, clearFormatting, indentList, insertBlocks, insertCodeBlock, insertDivider, insertImage, insertLink, insertTable, setAlign, setBlock, setBullet, setNumbered, setStyle, stepSize, toggleBold, toggleCode, toggleItalic,
     toggleStrike, toggleSub, toggleSup, toggleUnderline, type Active, type Block, type Bullet, type Delimiter, type Spec
   } from './format/commands';
-  import type { NoteImages } from './format/image';
+  import type { NotePictures } from './format/picture';
   import { inSourceMode, toggleSourceMode } from './format/visibility';
   import type { Align } from './format/inline';
   import { moduleSlot, noteExtensions } from './latex/extensions';
@@ -36,7 +36,7 @@
     onchange: (doc: string) => void;
     onerror?: (message: string) => void;
     /** Where this note's pictures are kept. */
-    images?: NoteImages;
+    images?: NotePictures;
     /** The note's drawings (see `ink.ts`), and where to put them when they change. */
     ink?: string;
     oninkchange?: (ink: string) => void;

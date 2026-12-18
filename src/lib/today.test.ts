@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { SubjectEvent, Task } from './model';
+import type { SubjectDate, Task } from './model';
 import { addDays, ago, recentNotes, todayView, weekStrip } from './today';
 
 const task = (id: string, due: string | null, done = false, created = 0): Task =>
   ({ id, title: id, due, done, created, subjectId: null, description: '', repeat: null });
-const event = (id: string, date: string, time: string | null = null, repeat: SubjectEvent['repeat'] = null): SubjectEvent =>
+const event = (id: string, date: string, time: string | null = null, repeat: SubjectDate['repeat'] = null): SubjectDate =>
   ({ id, subjectId: 's', title: id, date, time, repeat });
 
 describe('addDays', () => {
@@ -73,7 +73,7 @@ describe('dayChip', () => {
 describe('dayItems', () => {
   it('puts all-day dates first, then timed things in order, then tasks with no time', async () => {
     const { dayItems } = await import('./today');
-    const ev = (id: string, time: string | null) => ({ id, subjectId: 's', title: id, date: '2026-12-07', time, repeat: null }) as SubjectEvent;
+    const ev = (id: string, time: string | null) => ({ id, subjectId: 's', title: id, date: '2026-12-07', time, repeat: null }) as SubjectDate;
     const tk = (id: string, dueTime?: string) => ({ id, title: id, due: '2026-12-07', done: false, created: 0, subjectId: 's', description: '', repeat: null, ...(dueTime && { dueTime }) }) as Task;
     const day = { date: '2026-12-07', events: [ev('late', '16:00'), ev('allday', null), ev('early', '09:00')], tasks: [tk('plain'), tk('noon', '12:00')], steps: [] };
     expect(dayItems(day).map((i) => i.id)).toEqual(['allday', 'early', 'noon', 'late', 'plain']);

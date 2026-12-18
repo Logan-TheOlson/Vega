@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { clock, dayLine, status, wait } from './dayline';
-import type { SubjectEvent } from './model';
+import type { SubjectDate } from './model';
 
-const ev = (id: string, date: string, time: string | null, endTime?: string, extra: Partial<SubjectEvent> = {}): SubjectEvent =>
+const ev = (id: string, date: string, time: string | null, endTime?: string, extra: Partial<SubjectDate> = {}): SubjectDate =>
   ({ id, subjectId: 's', title: id, date, time, endTime, repeat: null, ...extra });
 const T = '2026-12-06';
 

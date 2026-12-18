@@ -1,4 +1,4 @@
-import { addDays, eventOccurrences, formatTime, parseKey, ymd as keyOf, type SubjectEvent, type Task, type Step } from './model';
+import { addDays, dateOccurrences, formatTime, parseKey, ymd as keyOf, type SubjectDate, type Task, type Step } from './model';
 
 export const HOUR_PX = 52;
 export const STEP_MIN = 15;
@@ -36,7 +36,7 @@ export const formatSpan = (start: number, end: number) => `${formatTime(fromMinu
 export const slotSpan = (time: string, endTime: string | null): { start: number; end: number } => ({ start: toMinutes(time), end: endTime ? toMinutes(endTime) : toMinutes(time) + 60 });
 
 /** Where a timed date sits in its day, in minutes (end is capped at midnight). Null for an all-day date. */
-export function eventSpan(ev: Pick<SubjectEvent, 'time' | 'endTime'>): { start: number; end: number } | null {
+export function dateSpan(ev: Pick<SubjectDate, 'time' | 'endTime'>): { start: number; end: number } | null {
   if (!ev.time) return null;
   const start = toMinutes(ev.time);
   const end = ev.endTime ? toMinutes(ev.endTime) : start + DEFAULT_LEN;
@@ -63,18 +63,18 @@ export function layoutColumns(spans: { id: string; start: number; end: number }[
 }
 
 export type CalItem =
-  | { kind: 'event'; key: string; event: SubjectEvent; date: string; span: { start: number; end: number } | null }
+  | { kind: 'event'; key: string; event: SubjectDate; date: string; span: { start: number; end: number } | null }
   | { kind: 'task'; key: string; task: Task; date: string }
   | { kind: 'step'; key: string; task: Task; step: Step; date: string };
 export type DayItems = { allDay: CalItem[]; timed: Extract<CalItem, { kind: 'event' }>[] };
 
 /** Everything on the calendar between two days: dates (timed and all-day), open tasks and open project steps. */
-export function itemsByDay(tasks: Task[], events: SubjectEvent[], from: string, to: string): Map<string, DayItems> {
+export function itemsByDay(tasks: Task[], events: SubjectDate[], from: string, to: string): Map<string, DayItems> {
   const map = new Map<string, DayItems>();
   const day = (d: string) => { let v = map.get(d); if (!v) map.set(d, (v = { allDay: [], timed: [] })); return v; };
   for (const event of events) {
-    for (const date of eventOccurrences(event, from, to)) {
-      const span = eventSpan(event);
+    for (const date of dateOccurrences(event, from, to)) {
+      const span = dateSpan(event);
       const item = { kind: 'event' as const, key: `${event.id}@${date}`, event, date, span };
       if (span) day(date).timed.push(item); else day(date).allDay.push(item);
     }

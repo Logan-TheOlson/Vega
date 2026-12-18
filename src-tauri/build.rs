@@ -46,12 +46,12 @@ const COMMANDS: &[&str] = &[
         "open_file",
         "open_subject_folder",
         "open_link",
-        "save_image",
-        "read_image",
-        "prune_images",
-        "unused_images",
-        "open_unused_images",
-        "delete_unused_images",
+        "save_picture",
+        "read_picture",
+        "prune_pictures",
+        "unused_pictures",
+        "open_unused_pictures",
+        "delete_unused_pictures",
 ];
 
 fn main() {

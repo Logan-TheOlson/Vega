@@ -32,16 +32,16 @@
 
   /** Pictures no note links to any more are kept in a folder until they are deleted here. */
   let unused = $state<{ count: number; bytes: number } | null>(null);
-  const loadUnused = async () => { try { unused = await invoke<{ count: number; bytes: number }>('unused_images'); } catch { unused = null; } };
+  const loadUnused = async () => { try { unused = await invoke<{ count: number; bytes: number }>('unused_pictures'); } catch { unused = null; } };
   const size = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`);
   async function openUnused() {
-    try { await invoke('open_unused_images'); } catch (e) { history.notify(`${e}`, 10000); }
+    try { await invoke('open_unused_pictures'); } catch (e) { history.notify(`${e}`, 10000); }
   }
   async function deleteUnused() {
     if (!unused?.count) return;
     const ok = await ask(`Delete ${unused.count} unused picture${unused.count === 1 ? '' : 's'} (${size(unused.bytes)}) for good? This cannot be undone.`, { title: 'Delete unused pictures', kind: 'warning', okLabel: 'Delete', cancelLabel: 'Cancel' });
     if (!ok) return;
-    try { await invoke('delete_unused_images'); history.notify('Unused pictures deleted'); } catch (e) { history.notify(`${e}`, 10000); }
+    try { await invoke('delete_unused_pictures'); history.notify('Unused pictures deleted'); } catch (e) { history.notify(`${e}`, 10000); }
     await loadUnused();
   }
 

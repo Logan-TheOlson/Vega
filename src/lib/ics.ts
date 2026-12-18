@@ -1,9 +1,9 @@
 // Reading and writing iCalendar (.ics) files. Pure: text in, plain objects out; the app code decides what to do with them.
 // Vega keeps one local timezone, so times are converted to local time on the way in and written as floating local times on the way out.
 import { endOf, toMinutes } from './calendar';
-import { addDays, nextOccurrence, parseKey, ymd, type Repeat, type SubjectEvent, type Task } from './model';
+import { addDays, nextOccurrence, parseKey, ymd, type Repeat, type SubjectDate, type Task } from './model';
 
-export type IcsEvent = Omit<SubjectEvent, 'id' | 'subjectId' | 'uid'> & { uid: string };
+export type IcsEvent = Omit<SubjectDate, 'id' | 'subjectId' | 'uid'> & { uid: string };
 export type IcsTask = { uid: string; title: string; due: string | null; dueTime?: string; done: boolean; description: string; repeat: Repeat | null };
 export type IcsParsed = { events: IcsEvent[]; tasks: IcsTask[]; warnings: string[] };
 
@@ -221,7 +221,7 @@ function rrule(r: Repeat, startKey: string, timed: boolean): string {
 }
 
 /** Builds an .ics file. Tasks without a due date are left out. */
-export function toIcs(events: SubjectEvent[], tasks: Task[], subjectName: (id: string | null) => string | undefined, now = new Date()): string {
+export function toIcs(events: SubjectDate[], tasks: Task[], subjectName: (id: string | null) => string | undefined, now = new Date()): string {
   const out: string[] = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Vega//Calendar//EN', 'CALSCALE:GREGORIAN'];
   const dtstamp = now.toISOString().replace(/[-:]|\.\d{3}/g, '');
   const common = (uid: string, title: string, description: string | undefined, subject: string | undefined) => {

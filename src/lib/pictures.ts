@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
-import { prepareImage, type NoteImages } from './format/image';
-import { IMAGE_SRC, externalize, imageName, inline, mimeOf } from './images';
+import { preparePicture, type NotePictures } from './format/picture';
+import { PICTURE_SRC, externalize, pictureName, inline, mimeOf } from './picturelink';
 import type { Note } from './model';
 
 /** Where pictures are kept: files in a subject's folder, named after their content. */
@@ -8,7 +8,7 @@ export type PictureDisk = {
   save(dir: string, name: string, bytes: Uint8Array): Promise<void>;
   /** The file's bytes, or null if there is none. */
   read(dir: string, name: string): Promise<Uint8Array | null>;
-  /** Puts every picture not listed in `keep` (folder → names) in the trash (see `images.rs`). */
+  /** Puts every picture not listed in `keep` (folder → names) in the trash (see `pictures.rs`). */
   prune(keep: Record<string, string[]>): Promise<void>;
 };
 
@@ -16,12 +16,12 @@ export type PictureDisk = {
 export const tauriDisk: PictureDisk = {
   save: async (dir, name, bytes) => {
     // Header values are plain text; the folder name may not be.
-    await invoke('save_image', bytes, { headers: { 'x-dir': encodeURIComponent(dir), 'x-name': name } });
+    await invoke('save_picture', bytes, { headers: { 'x-dir': encodeURIComponent(dir), 'x-name': name } });
   },
   read: async (dir, name) => {
-    try { return new Uint8Array(await invoke<ArrayBuffer>('read_image', { dir, name })); } catch { return null; }
+    try { return new Uint8Array(await invoke<ArrayBuffer>('read_picture', { dir, name })); } catch { return null; }
   },
-  prune: async (keep) => { await invoke('prune_images', { keep }); }
+  prune: async (keep) => { await invoke('prune_pictures', { keep }); }
 };
 
 export type PicturesDeps = {
@@ -36,7 +36,7 @@ export type PicturesDeps = {
 
 /**
  * The pictures in notes: stores them, finds them again, and moves them between files and note text. A note keeps the
- * link `images/<name>`; this module is the only place that knows how a link becomes a file (see `images.ts` for the link).
+ * link `images/<name>`; this module is the only place that knows how a link becomes a file (see `picturelink.ts` for the link).
  * When to prune, and which folders exist on disk, are the caller's to decide.
  */
 export class Pictures {
@@ -51,14 +51,14 @@ export class Pictures {
   }
 
   async #store(dir: string, bytes: Uint8Array, mime: string): Promise<string> {
-    const name = await imageName(bytes, mime);
+    const name = await pictureName(bytes, mime);
     await this.d.serial(() => this.#disk.save(dir, name, bytes));
     return name;
   }
 
   /** An address the page can show for a note's picture link, or null if it is not one of ours or is missing. */
   async url(subjectId: string, src: string): Promise<string | null> {
-    const name = IMAGE_SRC.exec(src)?.[1];
+    const name = PICTURE_SRC.exec(src)?.[1];
     if (!name) return null;
     const dir = this.d.dirOf(subjectId);
     const key = `${dir}/${name}`;
@@ -74,11 +74,11 @@ export class Pictures {
   #read(dir: string, name: string) { return this.d.serial(() => this.#disk.read(dir, name)); }
 
   /** What the editor needs for a note: shrinks and stores a picked or pasted file, and shows stored ones. A note with no subject has nowhere to keep them. */
-  forSubject(subjectId: string | null): NoteImages {
+  forSubject(subjectId: string | null): NotePictures {
     return {
       save: async (file) => {
         if (!subjectId) throw new Error('Put this note in a subject to add pictures.');
-        const { bytes, mime } = await prepareImage(file);
+        const { bytes, mime } = await preparePicture(file);
         return this.add(subjectId, bytes, mime);
       },
       url: async (src) => (subjectId ? this.url(subjectId, src) : null)

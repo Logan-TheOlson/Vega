@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { parseIcs, planImport, toIcs } from './ics';
-import type { SubjectEvent, Task } from './model';
+import type { SubjectDate, Task } from './model';
 
 const wrap = (...body: string[]) => ['BEGIN:VCALENDAR', 'VERSION:2.0', ...body, 'END:VCALENDAR'].join('\r\n');
-const ev = (o: Partial<SubjectEvent>): SubjectEvent => ({ id: 'e1', subjectId: 's', title: 'Lecture', date: '2026-12-07', time: null, repeat: null, ...o });
+const ev = (o: Partial<SubjectDate>): SubjectDate => ({ id: 'e1', subjectId: 's', title: 'Lecture', date: '2026-12-07', time: null, repeat: null, ...o });
 const task = (o: Partial<Task>): Task => ({ id: 't1', title: 'Essay', due: null, done: false, created: 0, subjectId: 's', description: '', repeat: null, ...o });
 
 describe('parseIcs', () => {
@@ -76,7 +76,7 @@ describe('planImport', () => {
 });
 
 describe('toIcs', () => {
-  const out = (events: SubjectEvent[], tasks: Task[] = []) => toIcs(events, tasks, () => 'Maths', new Date('2026-12-13T10:00:00Z'));
+  const out = (events: SubjectDate[], tasks: Task[] = []) => toIcs(events, tasks, () => 'Maths', new Date('2026-12-13T10:00:00Z'));
 
   it('writes events with CRLF endings, escaped text and an hour-long default end', () => {
     const s = out([ev({ title: 'A, B', time: '09:00', description: 'x\ny' })]);
