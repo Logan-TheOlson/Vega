@@ -1609,8 +1609,10 @@ input.switch[type='checkbox']::after { content: ''; position: absolute; top: 2px
 input.switch[type='checkbox']:checked { background: rgba(var(--accent-rgb), .25); border-color: var(--accent); }
 input.switch[type='checkbox']:checked::after { transform: translateX(14px); background: var(--accent); }
 
-/* One innermost color for everything that sits inside a settings card (the tray behind the cloud providers sets it) */
-.set-grid { --set-inner: rgba(127, 127, 127, .09); }
-.set-grid .sel, .set-grid .seg, .set-grid .ws-path { background: var(--set-inner); }
-.sky-row, .sky-card .sky-pick, .sky-card .sky-sub { background: var(--set-inner); }
-.set-grid input.switch[type='checkbox']:not(:checked) { background: var(--set-inner); }
+/* Settings tiers: page, then cards (1), then trays inside a card (2, a soft gray), then what sits in a tray (3, the lighter cream of the cloud provider rows).
+   A field takes the tier one step in from whatever holds it: --set-field is tier 2 in a card and tier 3 inside a tray. */
+.set-grid { --t1: var(--raise); --t2: rgba(127, 127, 127, .09); --t3: var(--panel); --set-field: var(--t2); }
+.ws-card, .sky-card { background: var(--t1); }
+.sky-row, .sky-card .sky-pick, .sky-card .sky-sub { background: var(--t2); --set-field: var(--t3); }
+.set-grid .sel, .set-grid .seg, .set-grid .ws-path, .set-grid input.switch[type='checkbox']:not(:checked) { background: var(--set-field); }
+.set-grid .sky-pick .sel { background: var(--t3); }
