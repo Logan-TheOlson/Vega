@@ -25,8 +25,6 @@
 .cm-figure-row { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; margin: 1px 0; padding: 5px 6px; border-radius: 8px; transition: background .12s var(--ease); }
 .cm-figure-row:hover { background: rgba(var(--accent-rgb), .07); }
 .cm-figure-row:focus-within { background: rgba(var(--accent-rgb), .1); }
-.cm-figure-box { will-change: transform; } /* the drawing is painted once on a layer of its own and the note scrolls it as a picture, rather than painting it again as it comes into view */
-.cm-figure.is3d .cm-figure-box { will-change: auto; } /* (a 3D drawing on a layer of its own looked cut off at a fixed size) */
 .cm-figure-row.selected { background: rgba(var(--accent-rgb), .14); box-shadow: inset 2px 0 0 var(--accent); }
 .cm-figure .cm-selected { filter: drop-shadow(0 0 3px var(--accent)) drop-shadow(0 0 1px var(--accent)); } /* the element picked by double-clicking it */
 .cm-figure-row.bad { background: rgba(229, 72, 77, .09); box-shadow: inset 2px 0 0 #e5484d; }
@@ -58,7 +56,6 @@
 .cm-figure-field { display: inline-flex; align-items: center; gap: 2px; margin-right: 6px; white-space: nowrap; }
 .cm-figure-label { margin-right: 3px; font: .68rem system-ui, sans-serif; color: var(--muted); }
 .cm-figure-arg { padding: 2px 3px; border: 1px solid transparent; border-radius: 6px; background: rgba(127, 127, 127, .14); color: var(--text); font: inherit; outline: none; text-align: center; transition: border-color .12s var(--ease), background .12s var(--ease); }
-.cm-figure-arg::-webkit-calendar-picker-indicator { display: none !important; } /* (the points offered by name need no arrow taking up room) */
 .cm-figure-arg::placeholder { color: var(--muted); opacity: .6; font-style: italic; }
 .cm-figure-arg:hover { background: rgba(127, 127, 127, .2); }
 .cm-figure-arg:focus { border-color: var(--accent); background: transparent; }

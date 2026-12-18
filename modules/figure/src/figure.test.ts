@@ -372,6 +372,8 @@ describe('formulas as math', () => {
     expect(rowTex('f(x) = x^2/4 {color=red}')).toBe('f(x) = \\frac{x^{2}}{4}');
     expect(rowTex('y = 2x + 1')).toBe('y = 2 x + 1');
     expect(rowTex('A = (1, 2)')).toBeNull();
+    expect(rowTex('f(x) = e^{x}')).toBe('f(x) = e^{x}');
+    expect(rowTex('f(x) = e^{x} {color=red}')).toBe('f(x) = e^{x}');
   });
   it('reads LaTeX as a formula', () => {
     expect(fromLatex('\\frac{x^{2}}{4}')).toBe('((x^(2))/(4))');
