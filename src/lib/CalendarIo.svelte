@@ -51,7 +51,7 @@
   <span class="ws-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></span>
   <div class="ws-body">
   <h3>Calendar files</h3>
-  <p class="muted set-note">Bring in a timetable or calendar from another app (an .ics file), or save yours to use elsewhere. Dates and tasks with a due date are included; project steps are not. Importing the same file again skips what is already here.</p>
+  <p class="muted set-note">Import or export an .ics file. Dates and tasks with a due date are included; project steps are not. Re-importing skips what is already here.</p>
   <div class="io-row">
     <span class="muted">Import into</span>
     <div class="io-pick"><Select value={into} options={[{ value: null, label: 'A new subject' }, ...subjects]} onchange={(v) => (into = v)} label="Subject to import into" /></div>
@@ -66,7 +66,7 @@
 </div>
 
 <style>
-  .io-row { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.5rem; }
+  .io-row { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.3rem; }
   .io-row > span { width: 5.5rem; }
   .io-pick { flex: 1; max-width: 16rem; }
 </style>
