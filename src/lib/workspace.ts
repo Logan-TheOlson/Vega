@@ -25,7 +25,7 @@ export type Files = Map<string, string>;
 export const FORMAT = 7;
 
 const INDEX = 'vega.json';
-/** The folder where pictures that no note uses are kept (see images.rs); no subject can have this name. */
+/** The folder where pictures that no note uses are kept (see pictures.rs); no subject can have this name. */
 export const UNUSED_DIR = 'Unused images';
 const uid = () => crypto.randomUUID();
 const json = (x: unknown) => JSON.stringify(x, null, 2) + '\n';

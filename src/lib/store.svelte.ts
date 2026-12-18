@@ -127,7 +127,7 @@ class Store {
   }
 
   #pruneTimer: ReturnType<typeof setTimeout> | undefined;
-  /** Soon after the notes are saved, pictures that no note links to are put in the trash (see `images.rs`). */
+  /** Soon after the notes are saved, pictures that no note links to are put in the trash (see `pictures.rs`). */
   #schedulePrune(ms = 4000) {
     clearTimeout(this.#pruneTimer);
     this.#pruneTimer = setTimeout(() => void this.pruneImages(), ms);
