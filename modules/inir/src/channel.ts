@@ -2,8 +2,7 @@
  * The two files Vega and the iNiR widgets share (see docs/adr/0003-inir-file-channel.md), in the module's own folder:
  * a Snapshot Vega writes, and an Inbox the widgets append to. Written against the host's file functions so it can be tested.
  */
-import type { ModuleFiles } from '../../../src/lib/modules/files';
-import type { Snapshot } from '../../../src/lib/snapshot';
+import type { ModuleFiles, Snapshot } from '../../../src/lib/modules/host';
 
 export type Files = Pick<ModuleFiles, 'read' | 'write' | 'remove' | 'rename' | 'list'>;
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { KINDS, kind, values } from './catalog';
 import { cleanTheme, draw, tickKey } from './faces';
 import { Layout } from './layout';
-import type { Snapshot } from '../../../src/lib/snapshot';
+import type { Snapshot } from '../../../src/lib/modules/host';
 
 const tasks = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `t${i}`, stepId: null, title: `Task ${i}`, project: null, due: '2026-12-17', dueTime: null, subject: 'Math', color: '#123456' }));
 const snap = (n: number, extra: Partial<Snapshot> = {}): Snapshot => ({ version: 1, updated: 0, today: '2026-12-17', tasks: tasks(n), dates: [], ...extra });

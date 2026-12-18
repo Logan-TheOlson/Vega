@@ -1,5 +1,5 @@
 /** The iNiR widgets the module carries, and putting them into iNiR's widgets folder (or taking them out). */
-import type { ModuleFiles } from '../../../src/lib/modules/files';
+import type { ModuleFiles } from '../../../src/lib/modules/host';
 
 export type Files = Pick<ModuleFiles, 'write' | 'remove' | 'isDir' | 'path' | 'list'>;
 
