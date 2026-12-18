@@ -20,6 +20,7 @@
   import { cloud } from '$lib/cloud.svelte';
   import WhatsNewDialog from '$lib/WhatsNewDialog.svelte';
   import Logo from '$lib/Logo.svelte';
+  import Gutter from '$lib/Gutter.svelte';
   import { watchIdle } from '$lib/idle';
   import TitleBar from '$lib/TitleBar.svelte';
   import { titlebar } from '$lib/windowbar.svelte';
@@ -284,6 +285,7 @@
 {/snippet}
 <svelte:window onclick={onWindowClick} onkeydown={onWindowKey} />
 <div class="stars" aria-hidden="true"></div>
+<Gutter />
 <TitleBar collapsed={sbShrunk} {tools} />
 {#if store.workspace.loaded}
   <div class="shell" class:sb-collapsed={sbShrunk}>

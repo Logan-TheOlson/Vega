@@ -17,6 +17,7 @@
   let svg: SVGSVGElement | undefined = $state();
   let title = $state<[number, number] | null>(null);
   let line = $state<[number, number] | null>(null);
+  let lineY = $state<[number, number]>([0, 0]); // (the day line's top and bottom: stars may sit above and below it, just not behind it)
   onMount(() => {
     const head = svg?.parentElement;
     if (!head) return;
@@ -26,7 +27,11 @@
       const r = e.getBoundingClientRect();
       return r.width ? [r.left - me.left - pad, r.right - me.left + pad] : null;
     };
-    const measure = () => { title = span('h1', 12); line = span('.dl', 6); };
+    const measure = () => {
+      title = span('h1', 12); line = span('.dl', 6);
+      const d = head.querySelector<HTMLElement>(':scope > .dl')?.getBoundingClientRect(), me = svg!.getBoundingClientRect();
+      if (d) lineY = [d.top - me.top - 2, d.bottom - me.top + 2];
+    };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(head);
@@ -86,7 +91,7 @@
       if (out.length >= 80) break;
       const x = 8 + s.fx * (w - 16), k = room(s);
       if (Math.abs(x - mid) < piece.zone) continue;
-      if (line && x > line[0] * unit && x < line[1] * unit) continue; // (a star never shows through the day line)
+      if (line && x > line[0] * unit && x < line[1] * unit && s.y > lineY[0] * unit - k && s.y < lineY[1] * unit + k) continue; // (a star never shows through the day line, but may sit above or below it)
       if (links.some(([i, j]) => nearSegment(x, s.y, mid + lyra[i][0], lyra[i][1], mid + lyra[j][0], lyra[j][1]) < k + 3)) continue;
       if (placed.some((q) => Math.hypot(q.x - x, q.y - s.y) < q.k + k + GAP)) continue;
       placed.push({ x, y: s.y, k });

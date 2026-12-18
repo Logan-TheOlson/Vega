@@ -1573,3 +1573,6 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .fig-gloss-sig { margin-left: 6px; font: .72rem ui-monospace, monospace; color: var(--muted); }
 .fig-gloss-does { margin: 2px 0 4px; color: var(--muted); font-size: .8rem; }
 .fig-gloss-ex { display: block; padding: 3px 7px; border-radius: 6px; background: rgba(var(--accent-rgb), .1); font: .74rem ui-monospace, monospace; overflow-wrap: anywhere; }
+
+/* Stars in the page's gaps (see Gutter.svelte): only in bare spots, so they never sit behind a panel */
+.gutter { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; color: var(--accent2); opacity: var(--stars, .7); }
