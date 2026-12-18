@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-open-unused-images"
+description = "Enables the open_unused_images command without any pre-configured scope."
+commands.allow = ["open_unused_images"]
+
+[[permission]]
+identifier = "deny-open-unused-images"
+description = "Denies the open_unused_images command without any pre-configured scope."
+commands.deny = ["open_unused_images"]

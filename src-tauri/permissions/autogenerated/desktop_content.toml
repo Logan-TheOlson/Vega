@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-desktop-content"
+description = "Enables the desktop_content command without any pre-configured scope."
+commands.allow = ["desktop_content"]
+
+[[permission]]
+identifier = "deny-desktop-content"
+description = "Denies the desktop_content command without any pre-configured scope."
+commands.deny = ["desktop_content"]

@@ -3,7 +3,7 @@ use std::{path::PathBuf, sync::Mutex};
 
 /// A drive in memory: folders and files by id. `fail_after` makes it fail once that many uploads were made.
 #[derive(Default)]
-struct Fake { state: Mutex<FakeState>, fail_after: Mutex<Option<usize>>, corrupt: Mutex<bool>, glitch_once: Mutex<bool>, no_checksums: Mutex<bool>, with_sigs: Mutex<bool>, downloads: Mutex<usize> }
+struct Fake { state: Mutex<FakeState>, fail_after: Mutex<Option<usize>>, corrupt: Mutex<bool>, glitch_once: Mutex<bool>, no_checksums: Mutex<bool>, with_sigs: Mutex<bool>, downloads: Mutex<usize>, edit_on_download: Mutex<Option<(PathBuf, String)>> }
 #[derive(Default)]
 struct FakeState { next: usize, folders: HashMap<String, (Option<String>, String)>, files: HashMap<String, (String, String, Vec<u8>)>, puts: usize, trashes: usize }
 
@@ -74,6 +74,8 @@ impl Drive for Fake {
     }
     async fn download(&self, id: &str) -> Result<Vec<u8>, String> {
         *self.downloads.lock().unwrap() += 1;
+        // (a local edit landing after the scan, while the sync is busy)
+        if let Some((p, text)) = self.edit_on_download.lock().unwrap().take() { fs::write(p, text).unwrap(); }
         let mut b = self.state.lock().unwrap().files.get(id).map(|f| f.2.clone()).ok_or("gone")?;
         if *self.corrupt.lock().unwrap() || std::mem::take(&mut *self.glitch_once.lock().unwrap()) { b.push(b'!'); }
         Ok(b)
@@ -454,4 +456,33 @@ fn a_drive_with_change_tokens_but_no_hashes_is_not_read_again_while_nothing_chan
     assert_eq!(run(&d, &ws, &mut m).unwrap().uploaded, 1);
     let s = run(&d, &ws, &mut m).unwrap();
     assert_eq!((s.downloaded, s.uploaded, *d.downloads.lock().unwrap() - before), (0, 0, 0));
+}
+
+#[test]
+fn an_edit_made_after_the_scan_is_not_overwritten_by_a_download() {
+    let (ws, d, mut m) = synced("race-download");
+    d.set_remote("Math/notes/Limits.md", "from the drive");
+    *d.edit_on_download.lock().unwrap() = Some((ws.join("Math/notes/Limits.md"), "typed meanwhile".into()));
+    let s = run(&d, &ws, &mut m).unwrap();
+    assert_eq!((s.downloaded, s.conflicts), (0, 1));
+    assert_eq!(read(&ws, "Math/notes/Limits.md").unwrap(), "typed meanwhile");
+    assert_eq!(read(&ws, "Math/notes/Limits (conflicted copy 2026-12-15).md").unwrap(), "from the drive");
+    // the next run sends the local edit up
+    let s = run(&d, &ws, &mut m).unwrap();
+    assert_eq!(s.uploaded, 2); // the edit, and the conflicted copy
+    assert_eq!(d.content("Math/notes/Limits.md").unwrap(), "typed meanwhile");
+}
+
+#[test]
+fn a_file_edited_after_the_scan_is_not_trashed_when_the_drive_deleted_it() {
+    let (ws, d, mut m) = synced("race-trash");
+    d.remove_remote("Math/notes/Limits.md");
+    // a second remote file to download, whose download makes the edit
+    d.set_remote("Other.md", "new");
+    *d.edit_on_download.lock().unwrap() = Some((ws.join("Math/notes/Limits.md"), "typed meanwhile".into()));
+    let s = run(&d, &ws, &mut m).unwrap();
+    assert_eq!(s.removed_here, 0);
+    assert_eq!(read(&ws, "Math/notes/Limits.md").unwrap(), "typed meanwhile");
+    let s = run(&d, &ws, &mut m).unwrap();
+    assert_eq!(s.uploaded, 1);
 }

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-modules-install-folder"
+description = "Enables the modules_install_folder command without any pre-configured scope."
+commands.allow = ["modules_install_folder"]
+
+[[permission]]
+identifier = "deny-modules-install-folder"
+description = "Denies the modules_install_folder command without any pre-configured scope."
+commands.deny = ["modules_install_folder"]

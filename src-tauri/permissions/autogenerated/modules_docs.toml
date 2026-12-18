@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-modules-docs"
+description = "Enables the modules_docs command without any pre-configured scope."
+commands.allow = ["modules_docs"]
+
+[[permission]]
+identifier = "deny-modules-docs"
+description = "Denies the modules_docs command without any pre-configured scope."
+commands.deny = ["modules_docs"]

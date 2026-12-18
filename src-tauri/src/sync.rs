@@ -220,6 +220,15 @@ fn write_bytes(path: &Path, bytes: &[u8]) -> io::Result<u64> {
     Ok(mtime_of(&fs::metadata(path)?))
 }
 
+/// Whether the local file is still what the scan saw (`want` is its hash then; `None` if it was not there).
+fn unchanged_since(ws: &Path, rel: &str, want: Option<&str>) -> bool {
+    match fs::read(ws.join(rel)) {
+        Ok(b) => want == Some(hash_bytes(&b).as_str()),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => want.is_none(),
+        Err(_) => false,
+    }
+}
+
 /// Moves a file the drive deleted into `Deleted by sync`, and tidies away folders it leaves empty.
 fn trash_local(ws: &Path, rel: &str) -> io::Result<()> {
     let to = ws.join(SYNC_TRASH).join(rel);
@@ -339,17 +348,34 @@ async fn run<D: Drive>(d: &D, ws: &Path, m: &mut Manifest, today: &str, on_progr
             Act::Download => {
                 let rem = remote.expect("a download has a drive file");
                 let bytes = r.fetch(path, rem).await?;
-                let mtime = write_bytes(&ws.join(path), &bytes).map_err(|e| format!("Could not write {path}: {e}"))?;
-                r.m.files.insert(path.clone(), Entry { hash: hash_bytes(&bytes), size: bytes.len() as u64, mtime, remote_id: rem.id.clone(), remote_sig: rem.sig.clone() });
-                summary.downloaded += 1;
+                let seen = by_path.get(path.as_str()).map(|l| l.hash.as_str());
+                let entry = {
+                    // Under the workspace lock, and only if the file is still as it was scanned: else the drive's version goes beside it.
+                    let _lock = crate::workspace::write_lock();
+                    if unchanged_since(ws, path, seen) {
+                        let mtime = write_bytes(&ws.join(path), &bytes).map_err(|e| format!("Could not write {path}: {e}"))?;
+                        summary.downloaded += 1;
+                        Entry { hash: hash_bytes(&bytes), size: bytes.len() as u64, mtime, remote_id: rem.id.clone(), remote_sig: rem.sig.clone() }
+                    } else {
+                        let copy = conflicted_name(path, today, |p| ws.join(p).exists() || tree.files.contains_key(p));
+                        write_bytes(&ws.join(&copy), &bytes).map_err(|e| format!("Could not write {copy}: {e}"))?;
+                        summary.conflicts += 1;
+                        // The record is the drive's version, so the local edit goes up on the next run. (mtime 0: its hash is read afresh)
+                        Entry { hash: hash_bytes(&bytes), size: bytes.len() as u64, mtime: 0, remote_id: rem.id.clone(), remote_sig: rem.sig.clone() }
+                    }
+                };
+                r.m.files.insert(path.clone(), entry);
                 r.step().await?;
             }
             Act::Conflict => {
                 // The local version stays and goes up; the drive's version is kept beside it, so no text is lost.
                 let rem = remote.expect("a conflict has a drive file");
                 let bytes = r.fetch(path, rem).await?;
-                let copy = conflicted_name(path, today, |p| ws.join(p).exists() || tree.files.contains_key(p));
-                write_bytes(&ws.join(&copy), &bytes).map_err(|e| format!("Could not write {copy}: {e}"))?;
+                {
+                    let _lock = crate::workspace::write_lock();
+                    let copy = conflicted_name(path, today, |p| ws.join(p).exists() || tree.files.contains_key(p));
+                    write_bytes(&ws.join(&copy), &bytes).map_err(|e| format!("Could not write {copy}: {e}"))?;
+                }
                 r.upload(by_path[path.as_str()], Some(&rem.id)).await?;
                 summary.conflicts += 1;
                 r.step().await?;
@@ -362,9 +388,13 @@ async fn run<D: Drive>(d: &D, ws: &Path, m: &mut Manifest, today: &str, on_progr
     }
     // Deletions come last, so a file that was moved is in its new place before the old one goes.
     for path in trash_here {
-        trash_local(ws, path).map_err(|e| format!("Could not move {path} out of the workspace: {e}"))?;
-        r.m.files.remove(path);
-        summary.removed_here += 1;
+        let moved = {
+            let _lock = crate::workspace::write_lock();
+            // Edited since the scan: it stays, and goes up on the next run (the drive's copy is gone, its record is kept).
+            let seen = by_path.get(path.as_str()).map(|l| l.hash.as_str());
+            if unchanged_since(ws, path, seen) { trash_local(ws, path).map_err(|e| format!("Could not move {path} out of the workspace: {e}"))?; true } else { false }
+        };
+        if moved { r.m.files.remove(path); summary.removed_here += 1; }
         r.step().await?;
     }
     let mut touched = BTreeSet::new();

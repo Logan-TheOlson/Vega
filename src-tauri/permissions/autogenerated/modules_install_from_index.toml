@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-modules-install-from-index"
+description = "Enables the modules_install_from_index command without any pre-configured scope."
+commands.allow = ["modules_install_from_index"]
+
+[[permission]]
+identifier = "deny-modules-install-from-index"
+description = "Denies the modules_install_from_index command without any pre-configured scope."
+commands.deny = ["modules_install_from_index"]

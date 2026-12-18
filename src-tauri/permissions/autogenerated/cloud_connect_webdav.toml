@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-cloud-connect-webdav"
+description = "Enables the cloud_connect_webdav command without any pre-configured scope."
+commands.allow = ["cloud_connect_webdav"]
+
+[[permission]]
+identifier = "deny-cloud-connect-webdav"
+description = "Denies the cloud_connect_webdav command without any pre-configured scope."
+commands.deny = ["cloud_connect_webdav"]

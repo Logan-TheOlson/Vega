@@ -3,7 +3,7 @@
 //! the workspace and are checked so nothing can reach outside it.
 
 use serde::{Deserialize, Serialize};
-use std::{fs, io, path::{Path, PathBuf}, sync::Mutex};
+use std::{fs, io, path::{Path, PathBuf}, sync::{Mutex, MutexGuard}};
 use tauri::AppHandle;
 
 use crate::fsafe::{bad, write_atomic};
@@ -71,11 +71,17 @@ fn prune(base: &Path, mut dir: PathBuf) {
     }
 }
 
+/// The one lock for writes into the workspace, shared by `apply` and the sync's local writes so they never interleave.
+/// A panic while holding it does not lock everyone out.
+pub(crate) fn write_lock() -> MutexGuard<'static, ()> {
+    static LOCK: Mutex<()> = Mutex::new(());
+    LOCK.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 /// Renames subject folders, deletes files, then writes files and creates empty folders. A rename whose source is
 /// missing is skipped; one whose target exists is refused before anything changes.
 pub fn apply(base: &Path, renames: &[(String, String)], changes: &[Change]) -> io::Result<()> {
-    static LOCK: Mutex<()> = Mutex::new(());
-    let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = write_lock();
     for (from, to) in renames {
         if !valid_name(from) || !valid_name(to) { return Err(bad("invalid folder name")); }
         if base.join(from).exists() && base.join(to).exists() && !from.eq_ignore_ascii_case(to) {

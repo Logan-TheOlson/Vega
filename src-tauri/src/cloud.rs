@@ -190,6 +190,13 @@ pub struct Status {
 /// The sign-in being waited on, so it can be cancelled.
 static ACTIVE: Mutex<Option<Arc<AtomicBool>>> = Mutex::new(None);
 
+/// The open sign-in, if any. A panic elsewhere while the lock was held does not make it unusable.
+fn active() -> std::sync::MutexGuard<'static, Option<Arc<AtomicBool>>> { ACTIVE.lock().unwrap_or_else(|e| e.into_inner()) }
+
+/// Clears a "this is running" flag when dropped, so a panic or early return cannot leave it set.
+struct Reset<F: FnMut()>(F);
+impl<F: FnMut()> Drop for Reset<F> { fn drop(&mut self) { (self.0)() } }
+
 fn status_of<P: Provider>(p: &P, label: &'static str, syncable: bool) -> Status {
     Status { provider: P::ID, label, configured: p.auth_url("", "", "").is_some(), account: Keychain.get(P::ID).map(|a| a.email), syncable }
 }
@@ -203,16 +210,15 @@ pub fn cloud_status() -> Vec<Status> {
 #[tauri::command]
 pub async fn cloud_connect(app: AppHandle, provider: String) -> Result<String, String> {
     let cancel = Arc::new(AtomicBool::new(false));
-    { let mut a = ACTIVE.lock().unwrap(); if a.is_some() { return Err("A sign-in is already open.".into()); } *a = Some(cancel.clone()); }
+    { let mut a = active(); if a.is_some() { return Err("A sign-in is already open.".into()); } *a = Some(cancel.clone()); }
+    let _reset = Reset(|| *active() = None);
     let open = move |u: &str| app.opener().open_url(u, None::<&str>).map_err(|e| e.to_string());
-    let r = match provider.as_str() {
+    match provider.as_str() {
         Google::ID => connect(&Google, &Keychain, cancel, open).await,
         Microsoft::ID => connect(&Microsoft, &Keychain, cancel, open).await,
         Dropbox::ID => connect(&Dropbox, &Keychain, cancel, open).await,
         _ => Err("Unknown drive.".into()),
-    };
-    *ACTIVE.lock().unwrap() = None;
-    r
+    }
 }
 
 /// Connects a WebDAV folder: the address, name and password are tried before they are kept (in the keychain).
@@ -233,15 +239,14 @@ pub async fn cloud_sync(app: AppHandle, provider: String) -> Result<crate::sync:
     use crate::{cloud_dropbox::DropboxDrive, cloud_google::GoogleDrive, cloud_microsoft::MicrosoftDrive, cloud_webdav::WebDavDrive};
     static RUNNING: AtomicBool = AtomicBool::new(false);
     if RUNNING.swap(true, Ordering::SeqCst) { return Err("A sync is already running.".into()); }
-    let r = match provider.as_str() {
+    let _reset = Reset(|| RUNNING.store(false, Ordering::SeqCst));
+    match provider.as_str() {
         Google::ID => sync_with(&app, &Google, GoogleDrive::new).await,
         Microsoft::ID => sync_with(&app, &Microsoft, MicrosoftDrive::new).await,
         Dropbox::ID => sync_with(&app, &Dropbox, DropboxDrive::new).await,
         cloud_webdav::ID => match WebDavDrive::saved() { Ok(d) => sync_drive(&app, cloud_webdav::ID, &d).await, Err(e) => Err(e) },
         _ => Err("Unknown drive.".into()),
-    };
-    RUNNING.store(false, Ordering::SeqCst);
-    r
+    }
 }
 
 async fn sync_with<P: Provider, D: crate::sync::Drive>(app: &AppHandle, p: &P, make: impl FnOnce(String) -> D) -> Result<crate::sync::Summary, String> {
@@ -259,7 +264,7 @@ async fn sync_drive<D: crate::sync::Drive>(app: &AppHandle, id: &str, drive: &D)
 }
 
 #[tauri::command]
-pub fn cloud_cancel() { if let Some(c) = ACTIVE.lock().unwrap().as_ref() { c.store(true, Ordering::Relaxed); } }
+pub fn cloud_cancel() { if let Some(c) = active().as_ref() { c.store(true, Ordering::Relaxed); } }
 
 #[tauri::command]
 pub async fn cloud_disconnect(provider: String) -> Result<(), String> {
@@ -276,6 +281,19 @@ pub async fn cloud_disconnect(provider: String) -> Result<(), String> {
 mod tests {
     use super::*;
     use std::{cell::RefCell, collections::HashMap};
+
+    #[test]
+    fn a_flag_is_cleared_even_when_the_holder_panics() {
+        static FLAG: AtomicBool = AtomicBool::new(true);
+        let r = std::panic::catch_unwind(|| { let _reset = Reset(|| FLAG.store(false, Ordering::SeqCst)); panic!("boom"); });
+        assert!(r.is_err() && !FLAG.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn the_sign_in_lock_survives_a_panic_while_held() {
+        let _ = std::panic::catch_unwind(|| { let _g = ACTIVE.lock().unwrap(); panic!("boom"); });
+        assert!(active().is_none());
+    }
 
     #[derive(Default)]
     struct Mem(RefCell<HashMap<String, Account>>);

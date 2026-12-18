@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-modules-index"
+description = "Enables the modules_index command without any pre-configured scope."
+commands.allow = ["modules_index"]
+
+[[permission]]
+identifier = "deny-modules-index"
+description = "Denies the modules_index command without any pre-configured scope."
+commands.deny = ["modules_index"]

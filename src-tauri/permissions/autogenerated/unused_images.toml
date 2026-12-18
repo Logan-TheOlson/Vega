@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-unused-images"
+description = "Enables the unused_images command without any pre-configured scope."
+commands.allow = ["unused_images"]
+
+[[permission]]
+identifier = "deny-unused-images"
+description = "Denies the unused_images command without any pre-configured scope."
+commands.deny = ["unused_images"]

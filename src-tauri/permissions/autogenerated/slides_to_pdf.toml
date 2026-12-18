@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-slides-to-pdf"
+description = "Enables the slides_to_pdf command without any pre-configured scope."
+commands.allow = ["slides_to_pdf"]
+
+[[permission]]
+identifier = "deny-slides-to-pdf"
+description = "Denies the slides_to_pdf command without any pre-configured scope."
+commands.deny = ["slides_to_pdf"]

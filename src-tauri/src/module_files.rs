@@ -27,6 +27,10 @@ fn allowed(manifest: &Value, rel: &Path) -> bool {
     manifest["access"]["config"].as_array().is_some_and(|a| a.iter().any(|x| x.as_str() == Some(first)))
 }
 
+/// Removing needs a path inside an allowed folder (two names at least), never the folder itself: `"inir"` alone would
+/// wipe all of `~/.config/inir`, and a module may only touch what it made there.
+fn removable(rel: &Path) -> bool { rel.components().count() >= 2 }
+
 /// Does `op` on `rel` under `base`. Reading what is not there gives null, and removing it is fine.
 fn run(op: &str, base: &Path, rel: &str, text: Option<&str>, to: Option<&str>) -> Result<Value, String> {
     let at = base.join(clean(rel)?);
@@ -58,6 +62,8 @@ pub fn module_files(app: AppHandle, state: State<Modules>, id: String, op: Strin
         "config" => {
             let rel = clean(&path)?;
             if !allowed(&entry.manifest, &rel) { return Err("The module did not ask for that folder.".into()); }
+            // A module's whole config folder is never removed, only what is inside it.
+            if op == "remove" && !removable(&rel) { return Err("A whole config folder cannot be removed.".into()); }
             if let Some(t) = &to { if !allowed(&entry.manifest, &clean(t)?) { return Err("The module did not ask for that folder.".into()); } }
             config_home().ok_or("No config folder.")?
         }
@@ -90,6 +96,12 @@ mod tests {
         assert!(allowed(&m, Path::new("inir/widgets/x")) && allowed(&m, Path::new("inir")));
         assert!(!allowed(&m, Path::new("inirx/a")) && !allowed(&m, Path::new("other")) && !allowed(&m, Path::new("")));
         assert!(!allowed(&json!({}), Path::new("inir")));
+    }
+
+    #[test]
+    fn a_config_folder_itself_cannot_be_removed() {
+        assert!(!removable(Path::new("inir")) && !removable(Path::new("")));
+        assert!(removable(Path::new("inir/widgets")) && removable(Path::new("inir/a/b")));
     }
 
     #[test]

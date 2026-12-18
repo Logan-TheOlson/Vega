@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-finish-migration"
+description = "Enables the finish_migration command without any pre-configured scope."
+commands.allow = ["finish_migration"]
+
+[[permission]]
+identifier = "deny-finish-migration"
+description = "Denies the finish_migration command without any pre-configured scope."
+commands.deny = ["finish_migration"]

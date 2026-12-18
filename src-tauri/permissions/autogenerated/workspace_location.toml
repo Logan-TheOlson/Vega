@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-workspace-location"
+description = "Enables the workspace_location command without any pre-configured scope."
+commands.allow = ["workspace_location"]
+
+[[permission]]
+identifier = "deny-workspace-location"
+description = "Denies the workspace_location command without any pre-configured scope."
+commands.deny = ["workspace_location"]

@@ -29,21 +29,30 @@ pub(crate) fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(dir)
 }
 
-/// Reads a backup file chosen by the user. The frontend validates and upgrades it.
+/// Whether `p` ends in one of `exts` (any case). The save and open dialogs only offer these, so any other file is
+/// not one the user chose through them.
+fn has_ext(p: &Path, exts: &[&str]) -> bool {
+    p.extension().and_then(|e| e.to_str()).is_some_and(|e| exts.iter().any(|x| e.eq_ignore_ascii_case(x)))
+}
+
+/// Reads a backup (`.json`) or calendar (`.ics`) file chosen by the user. The frontend validates and upgrades it.
 #[tauri::command(async)]
 fn read_backup(path: String) -> Result<String, String> {
     const MAX: u64 = 64 * 1024 * 1024;
     let p = Path::new(&path);
+    if !has_ext(p, &["json", "ics"]) { return Err("That is not a Vega backup or calendar file.".into()); }
     if fs::metadata(p).map_err(|e| e.to_string())?.len() > MAX {
         return Err("That file is too large to be a Vega backup.".into());
     }
     fs::read_to_string(p).map_err(|e| e.to_string())
 }
 
-/// Writes a text file the user chose in a save dialog (a calendar export).
+/// Writes a calendar file (`.ics`) the user chose in a save dialog, whole or not at all.
 #[tauri::command(async)]
 fn write_text_file(path: String, text: String) -> Result<(), String> {
-    fs::write(path, text).map_err(|e| e.to_string())
+    let p = Path::new(&path);
+    if !has_ext(p, &["ics"]) { return Err("Only calendar (.ics) files can be saved here.".into()); }
+    fsafe::write_atomic(p, text).map_err(|e| e.to_string())
 }
 
 /// Keeps a copy of the current data (as a backup file) before an import replaces it. Each import gets its own
@@ -132,6 +141,28 @@ mod tests {
 
     fn read_data(path: &Path) -> io::Result<String> {
         fs::read_to_string(path)
+    }
+
+    /// `build.rs` lists every command for the app manifest; one missing there would be callable from any window.
+    #[test]
+    fn the_app_manifest_lists_every_command() {
+        let (lib, build) = (include_str!("lib.rs"), include_str!("../build.rs"));
+        let handler = lib.split("generate_handler![").nth(1).unwrap().split("])").next().unwrap();
+        for name in handler.split(',').map(|c| c.trim().rsplit("::").next().unwrap()).filter(|n| !n.is_empty()) {
+            assert!(build.contains(&format!("\"{name}\"")), "{name} is missing from build.rs COMMANDS");
+        }
+    }
+
+    #[test]
+    fn only_dialog_file_types_can_be_read_or_written() {
+        assert!(has_ext(Path::new("/x/a.ICS"), &["ics"]) && has_ext(Path::new("b.json"), &["json", "ics"]));
+        assert!(!has_ext(Path::new("/home/u/.bashrc"), &["json", "ics"]) && !has_ext(Path::new("/etc/passwd"), &["ics"]));
+        assert!(write_text_file("/tmp/vega-nope.sh".into(), "x".into()).is_err());
+        assert!(read_backup("/etc/passwd".into()).is_err());
+        let p = temp_path("cal.ics");
+        write_text_file(p.to_string_lossy().into_owned(), "BEGIN".into()).unwrap();
+        assert_eq!(read_backup(p.to_string_lossy().into_owned()).unwrap(), "BEGIN");
+        fs::remove_file(p).unwrap();
     }
 
     #[test]

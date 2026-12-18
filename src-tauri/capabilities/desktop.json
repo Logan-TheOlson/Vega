@@ -1,7 +1,15 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "desktop",
-  "description": "The widget panels on the desktop: they only listen for what to show",
-  "windows": ["dw-*"],
-  "permissions": ["core:event:default"]
+  "description": "The widget panels on the desktop (they show module-supplied content): they may only listen for what to show, and use their four commands",
+  "windows": [
+    "dw-*"
+  ],
+  "permissions": [
+    "core:event:default",
+    "allow-desktop-content",
+    "allow-desktop-action",
+    "allow-desktop-drag",
+    "allow-desktop-show-main"
+  ]
 }
