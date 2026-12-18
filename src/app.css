@@ -1609,10 +1609,20 @@ input.switch[type='checkbox']::after { content: ''; position: absolute; top: 2px
 input.switch[type='checkbox']:checked { background: rgba(var(--accent-rgb), .25); border-color: var(--accent); }
 input.switch[type='checkbox']:checked::after { transform: translateX(14px); background: var(--accent); }
 
-/* Settings tiers: page, then cards (1), then trays inside a card (2, a soft gray), then what sits in a tray (3, the lighter cream of the cloud provider rows).
-   A field takes the tier one step in from whatever holds it: --set-field is tier 2 in a card and tier 3 inside a tray. */
+/* Settings tiers: a card (1) holds trays (2, soft gray), a tray holds rows, fields and theme cards (3, the lighter cream of the cloud provider rows). */
 .set-grid { --t1: var(--raise); --t2: rgba(127, 127, 127, .09); --t3: var(--panel); --set-field: var(--t2); }
-.ws-card, .sky-card { background: var(--t1); }
-.sky-row, .sky-card .sky-pick, .sky-card .sky-sub { background: var(--t2); --set-field: var(--t3); }
+.ws-card, .tier-card { background: var(--t1); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px 16px; margin-bottom: 16px; max-width: 900px; }
+.tier-card > h3 { margin-top: 0; }
+.tray { padding: 10px 12px 12px; border-radius: 12px; background: var(--t2); --set-field: var(--t3); margin-top: 10px; }
+.tray .sky-cap { margin-bottom: 8px; }
+.tray .themes { margin: 0; }
+.tray .theme-card { background: var(--t3); }
+.tray .theme-colors { margin: 0; }
+.sky-grid { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: stretch; max-width: none; }
+.sky-grid > .tray { margin-top: 0; }
+.sky-pick { background: none; border: 0; padding: 0; max-width: none; margin: 0; grid-template-columns: max-content minmax(0, 1fr); }
+@media (max-width: 760px) { .sky-grid { grid-template-columns: minmax(0, 1fr); } }
+.sky-row { background: var(--t3); }
+.sky-more { margin-top: 6px; }
+.sky-sub { margin-top: 4px; }
 .set-grid .sel, .set-grid .seg, .set-grid .ws-path, .set-grid input.switch[type='checkbox']:not(:checked) { background: var(--set-field); }
-.set-grid .sky-pick .sel { background: var(--t3); }

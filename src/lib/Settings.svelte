@@ -101,7 +101,7 @@
     {#if group === 'look'}
     <section class="set-section" id="set-look">
   <h2 class="set-group">Appearance</h2>
-  <div class="set-block wide">
+  <div class="tier-card">
     <h3>Theme</h3>
     <p class="muted set-note">The colors of the whole app. Pick one, or change any color below to make your own.</p>
     {#snippet card(id: string, name: string, c: Colors, removable = false)}
@@ -115,12 +115,12 @@
         {#if removable}<button class="theme-x" aria-label="Delete the theme {name}" title="Delete this theme" onclick={() => themeStore.removeMine(id)}>×</button>{/if}
       </span>
     {/snippet}
-    <div class="themes">{@render card(SYSTEM_ID, 'Match system', themeStore.colors)}</div>
-    <p class="set-sub">Dark</p>
-    <div class="themes">{#each THEMES.filter((t) => !t.light) as t (t.id)}{@render card(t.id, t.name, t.colors)}{/each}</div>
-    <p class="set-sub">Light</p>
-    <div class="themes">{#each THEMES.filter((t) => t.light) as t (t.id)}{@render card(t.id, t.name, t.colors)}{/each}</div>
-    <p class="set-sub">Your own</p>
+    <div class="tray"><div class="themes">{@render card(SYSTEM_ID, 'Match system', themeStore.colors)}</div></div>
+    <div class="tray"><p class="sky-cap">Dark</p>
+    <div class="themes">{#each THEMES.filter((t) => !t.light) as t (t.id)}{@render card(t.id, t.name, t.colors)}{/each}</div></div>
+    <div class="tray"><p class="sky-cap">Light</p>
+    <div class="themes">{#each THEMES.filter((t) => t.light) as t (t.id)}{@render card(t.id, t.name, t.colors)}{/each}</div></div>
+    <div class="tray"><p class="sky-cap">Your own</p>
     <div class="themes">
       {@render card(CUSTOM_ID, 'Custom', themeStore.custom)}
       {#each themeStore.mine as m (m.id)}{@render card(m.id, m.name, m.colors, true)}{/each}
@@ -130,8 +130,11 @@
         <input bind:value={themeName} placeholder="Name this theme to keep it" maxlength="40" aria-label="Theme name" />
         <button type="submit">Save theme</button>
       </form>
-    {/if}
-    <p class="set-sub">Colors{themeStore.id === CUSTOM_ID ? ' (custom)' : ''}</p>
+    {/if}</div>
+  </div>
+  <div class="tier-card">
+    <h3>Colors{themeStore.id === CUSTOM_ID ? ' (custom)' : ''}</h3>
+    <div class="tray"><p class="sky-cap">App</p>
     <div class="theme-colors">
       {#each BASE_KEYS as [key, label] (key)}
         <label class="lrow hcolor">
@@ -139,8 +142,8 @@
           <span>{label}</span>
         </label>
       {/each}
-    </div>
-    <p class="set-sub">Note headings</p>
+    </div></div>
+    <div class="tray"><p class="sky-cap">Note headings</p>
     <div class="theme-colors">
       {#each HEADING_KEYS as [key, label] (key)}
         <label class="lrow hcolor">
@@ -148,12 +151,12 @@
           <span style:color={themeStore.colors[key]} style:font-weight="600">{label}</span>
         </label>
       {/each}
-    </div>
+    </div></div>
     {#if themeStore.id === CUSTOM_ID}
       <label class="lrow"><input type="checkbox" checked={themeStore.light} onchange={(e) => themeStore.setLight(e.currentTarget.checked)} />Light colors (dark text, no stars)</label>
     {/if}
   </div>
-  <div class="set-block">
+  <div class="tier-card">
     <h3>Night sky</h3>
     <p class="muted set-note">The little sky behind page headers. Switch off any part you don't want, and choose the scene for each page (or let it be random, a new one each time the page is opened).</p>
     {#snippet picker(value: string, onpick: (v: string) => void, same?: string)}
@@ -161,7 +164,7 @@
         onchange={(v) => onpick(v ?? '')} />
     {/snippet}
     <div class="sky-grid">
-      <div class="sky-card">
+      <div class="tray">
         <p class="sky-cap">Scene for each page</p>
         <div class="sky-pick">
           <span>Today</span>{@render picker(sky.scenes.today, (v) => sky.setPage('today', v as SceneChoice))}
@@ -182,12 +185,12 @@
           {/if}
         {/if}
       </div>
-      <div class="sky-card">
+      <div class="tray">
         <p class="sky-cap">Show</p>
         {#each SKY_PARTS as p (p.key)}
           <label class="sky-row"><span class="lr-t"><span>{p.label}</span><span class="muted">{p.note}</span></span><input class="switch" type="checkbox" checked={sky.parts[p.key]} onchange={(e) => sky.toggle(p.key, e.currentTarget.checked)} /></label>
         {/each}
-        <label class="sky-row"><span class="lr-t"><span>Vary the position</span><span class="muted">Somewhere different along the header each time a page opens (not the Calendar).</span></span><input class="switch" type="checkbox" checked={sky.varied} onchange={(e) => sky.setVaried(e.currentTarget.checked)} /></label>
+        <label class="sky-row"><span class="lr-t"><span>Vary the position</span><span class="muted">A new spot along the header each time a page opens.</span></span><input class="switch" type="checkbox" checked={sky.varied} onchange={(e) => sky.setVaried(e.currentTarget.checked)} /></label>
       </div>
     </div>
   </div>

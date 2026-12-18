@@ -4,9 +4,9 @@ import { isSceneId, SCENE_IDS, type SceneId } from './skyscenes';
 export type SkyParts = { stars: boolean; shooting: boolean; constellations: boolean };
 
 export const SKY_PARTS = [
-  { key: 'stars', label: 'Stars', note: 'The twinkling stars scattered across the sky.' },
+  { key: 'stars', label: 'Stars', note: 'Twinkling stars across the sky.' },
   { key: 'shooting', label: 'Shooting stars', note: 'The occasional shooting star.' },
-  { key: 'constellations', label: 'The scene', note: "The page's constellation, moon, aurora, comet, planets and orbits." }
+  { key: 'constellations', label: 'The scene', note: "Constellation, moon, aurora, comet or planets." }
 ] as const satisfies readonly { key: keyof SkyParts; label: string; note: string }[];
 
 /** A scene, or a different one each time the page is opened. */
