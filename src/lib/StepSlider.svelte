@@ -27,7 +27,7 @@
     <span class="fill" style="width: {(value / steps.length) * 100}%"></span>
     <span class="thumb" style="left: {((value + 0.5) / steps.length) * 100}%"></span>
   {:else}
-    <span class="fill" style="height: {value * ROW + ROW / 2}px"></span>
+    <span class="fill" style="height: {value * ROW}px"></span>
     <span class="thumb" style="top: {value * ROW + ROW / 2}px"></span>
   {/if}
   {#each steps as s, i (i)}
