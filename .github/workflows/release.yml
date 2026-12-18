@@ -21,9 +21,11 @@ jobs:
       - name: The tag matches the app's version
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
         run: |
           v=$(node -p "require('./package.json').version")
-          [ "v$v" = "${{ github.ref_name }}" ] || { echo "Tag ${{ github.ref_name }} does not match version $v (use npm run release -- X.Y.Z)"; exit 1; }
+          [ "v$v" = "$TAG" ] || { echo "Tag $TAG does not match version $v (use npm run release -- X.Y.Z)"; exit 1; }
       - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - uses: dtolnay/rust-toolchain@stable
@@ -35,10 +37,12 @@ jobs:
       - name: The release notes (the version's entry in CHANGELOG.md)
         id: notes
         shell: bash
+        env:
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          if [[ "${{ github.ref_name }}" == v* ]]; then body=$(node scripts/release-notes.mjs "${GITHUB_REF_NAME#v}"); else body="A build made by hand, not a release."; fi
+          if [[ "$REF_NAME" == v* ]]; then body=$(node scripts/release-notes.mjs "${GITHUB_REF_NAME#v}"); else body="A build made by hand, not a release."; fi
           { echo 'body<<NOTES_END'; echo "$body"; echo 'NOTES_END'; } >> "$GITHUB_OUTPUT"
-      - uses: tauri-apps/tauri-action@v0
+      - uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0 (pinned: it gets the signing key and tokens)
         id: tauri
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -75,8 +79,9 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run modules
-      - run: node scripts/publish-modules.mjs publish ${{ github.ref_name }}
+      - run: node scripts/publish-modules.mjs publish "$TAG"
         env:
+          TAG: ${{ github.ref_name }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VEGA_MODULES_KEY: ${{ secrets.VEGA_MODULES_KEY }}
           VEGA_MODULES_KEY_PASSWORD: ${{ secrets.VEGA_MODULES_KEY_PASSWORD }}
