@@ -1,5 +1,6 @@
 <script lang="ts">
   import Select from './Select.svelte';
+  import StepSlider from './StepSlider.svelte';
   import { nav } from './nav.svelte';
   import { onMount, tick } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
@@ -229,11 +230,7 @@
       <div class="ws-body">
         <h3>Saving</h3>
         <p class="muted set-note">Tasks and dates save as you change them. Notes save a moment after you stop typing, or, if you pick an interval, when you close them (open another, leave Notes, quit) and at that interval while open.</p>
-        <div class="seg">
-          {#each AUTOSAVE_MINUTES as m (m)}
-            <button class:on={autosave.minutes === m} aria-pressed={autosave.minutes === m} onclick={() => autosave.set(m)}>{m === 0 ? 'As you type' : m === 60 ? '1 hour' : `${m} min`}</button>
-          {/each}
-        </div>
+        <StepSlider horizontal label="Save notes" steps={AUTOSAVE_MINUTES.map((m) => (m === 0 ? 'As you type' : m === 60 ? '1 hour' : `${m} min`))} value={AUTOSAVE_MINUTES.indexOf(autosave.minutes as never)} onchange={(i) => autosave.set(AUTOSAVE_MINUTES[i])} />
       </div>
     </div>
     <div class="ws-row">
