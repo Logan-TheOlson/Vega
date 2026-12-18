@@ -11,7 +11,7 @@ use tauri_plugin_updater::UpdaterExt;
 
 /// The newest module API this app can run (see `API_VERSION` in `src/lib/modules/host.ts`).
 const API_VERSION: u64 = 4;
-/// The modules key's public half (the base64 of its `.pub` file). Replaced by the real key when modules are published.
+/// The modules key's public half (the base64 of its `.pub` file): `modules.pub` is the real key.
 const PUBKEY: &str = include_str!("../modules.pub");
 const MAX_PACKAGE: u64 = 64 * 1024 * 1024;
 
@@ -82,6 +82,18 @@ fn cache_path(root: &Path) -> PathBuf { root.join("index.json") }
 fn load_cached(root: &Path, key: &str) -> Option<Index> {
     let signed: Signed = serde_json::from_str(&std::fs::read_to_string(cache_path(root)).ok()?).ok()?;
     parse_index(&signed, key, 0).ok()
+}
+
+/// The highest list counter ever accepted, kept apart from the cached list: deleting `index.json` must not let an
+/// older signed list in.
+fn floor_path(root: &Path) -> PathBuf { root.join("index-floor") }
+
+fn load_floor(root: &Path) -> u64 {
+    std::fs::read_to_string(floor_path(root)).ok().and_then(|t| t.trim().parse().ok()).unwrap_or(0)
+}
+
+fn save_floor(root: &Path, counter: u64) -> Result<(), String> {
+    crate::fsafe::write_atomic(&floor_path(root), counter.to_string()).map_err(|e| e.to_string())
 }
 
 fn save_cached(root: &Path, signed: &Signed) -> Result<(), String> {
@@ -209,9 +221,10 @@ pub async fn update_check(app: AppHandle) -> CheckResult {
     let mut out = CheckResult { ok: true, modules: cached.clone(), ..Default::default() };
     if newer_app(&update.version, &update.current_version) { out.app = Some(AppUpdate { version: update.version.clone(), notes: update.body.clone() }); }
     if let Some(signed) = signed_from(&update.raw_json) {
-        match parse_index(&signed, &pubkey(), cached.as_ref().map_or(0, |i| i.counter)) {
+        let floor = root.as_deref().map_or(0, load_floor).max(cached.as_ref().map_or(0, |i| i.counter));
+        match parse_index(&signed, &pubkey(), floor) {
             Ok(index) => {
-                if let Some(r) = &root { let _ = save_cached(r, &signed); }
+                if let Some(r) = &root { let _ = save_floor(r, index.counter); let _ = save_cached(r, &signed); }
                 out.modules = Some(index);
             }
             Err(e) => out.modules_error = Some(e),
@@ -282,6 +295,19 @@ mod tests {
         let k = key();
         let e = entry_for(&k, &package(), "demo", "1.0.0", &["demo"]);
         assert_eq!(parse_index(&signed(&k, 5, &[e.clone()]), &k.pk, 0).unwrap(), Index { counter: 5, modules: vec![e] });
+    }
+
+    #[test]
+    fn the_counter_floor_outlives_the_cached_list() {
+        let root = temp("floor");
+        assert_eq!(load_floor(&root), 0);
+        save_floor(&root, 7).unwrap();
+        assert_eq!(load_floor(&root), 7);
+        // with index.json gone, an older signed list is still refused against the kept floor
+        let k = key();
+        let old = signed(&k, 3, &[]);
+        assert!(load_cached(&root, &k.pk).is_none());
+        assert!(parse_index(&old, &k.pk, load_floor(&root)).unwrap_err().contains("older"));
     }
 
     #[test]

@@ -26,6 +26,9 @@ pub struct Entry {
 pub struct Registry {
     pub modules: BTreeMap<String, Entry>,
     pub removed: Vec<String>,
+    /// Set (never saved) when `modules.json` could not be read at startup: it was kept as `modules.json.bad`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub load_error: Option<String>,
 }
 
 pub struct Modules(pub(crate) Mutex<Registry>);
@@ -48,12 +51,25 @@ pub(crate) fn root(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(crate::data_dir(app)?.join("modules"))
 }
 
+/// The saved registry. None saved yet is an empty one; one that cannot be read is moved aside to `modules.json.bad`
+/// (so what it held can be recovered, and is not overwritten by the next save) and an empty one is returned with `load_error` set.
 fn load(root: &Path) -> Registry {
-    fs::read_to_string(root.join("modules.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+    let path = root.join("modules.json");
+    let text = match fs::read_to_string(&path) {
+        Ok(t) => t,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Registry::default(),
+        Err(e) => return Registry { load_error: Some(format!("The module list could not be read: {e}")), ..Default::default() },
+    };
+    serde_json::from_str(&text).unwrap_or_else(|e| {
+        let kept = fs::rename(&path, root.join("modules.json.bad")).is_ok();
+        let msg = format!("The saved list of modules was damaged ({e}), so modules start afresh.{}", if kept { " The old file was kept as modules.json.bad." } else { "" });
+        eprintln!("{msg}");
+        Registry { load_error: Some(msg), ..Default::default() }
+    })
 }
 
 fn save(root: &Path, reg: &Registry) -> Result<(), String> {
-    let json = serde_json::to_string_pretty(reg).map_err(|e| e.to_string())?;
+    let json = serde_json::to_string_pretty(&Registry { load_error: None, ..reg.clone() }).map_err(|e| e.to_string())?;
     crate::fsafe::write_atomic(&root.join("modules.json"), &json).map_err(|e| e.to_string())
 }
 
@@ -97,19 +113,30 @@ pub(crate) fn install_folder(root: &Path, reg: &mut Registry, src: &Path) -> Res
     if let Some((other, f)) = reg.modules.iter().filter(|(o, _)| o.as_str() != id).find_map(|(o, e)| fences(&e.manifest).into_iter().find(|f| mine.contains(f)).map(|f| (o, f))) {
         return Err(format!("The \"{f}\" widget already belongs to the {other} module."));
     }
+    if let Some(old) = reg.modules.get(id) {
+        if newer(&old.version, version) { return Err(format!("Version {} is installed already, which is newer than {version}.", old.version)); }
+    }
     let dest = root.join(id).join(version);
     let staging = root.join(id).join(format!(".installing-{version}"));
     let _ = fs::remove_dir_all(&staging);
     let mut files = BTreeMap::new();
     if let Err(e) = copy_tree(src, &staging, "", &mut files) { let _ = fs::remove_dir_all(&staging); return Err(e); }
     if !files.contains_key("main.js") { let _ = fs::remove_dir_all(&staging); return Err("The module has no main.js.".into()); }
-    let _ = fs::remove_dir_all(&dest);
-    fs::rename(&staging, &dest).map_err(|e| e.to_string())?;
+    // The folder being replaced (the same version again) is set aside, not deleted, until the registry is saved: a
+    // failure or crash before that leaves it to be put back, not a registry that names files that are gone.
+    let aside = root.join(id).join(format!(".replaced-{version}"));
+    let _ = fs::remove_dir_all(&aside);
+    let had_dest = dest.exists();
+    if had_dest { fs::rename(&dest, &aside).map_err(|e| e.to_string())?; }
+    let undo = |dest: &Path| { if had_dest { let _ = fs::remove_dir_all(dest); let _ = fs::rename(&aside, dest); } else { let _ = fs::remove_dir_all(dest); } };
+    if let Err(e) = fs::rename(&staging, &dest) { undo(&dest); return Err(e.to_string()); }
+    let before = reg.clone();
     let old = reg.modules.get(id).cloned();
     let enabled = old.as_ref().map_or(true, |o| o.enabled);
     reg.modules.insert(id.to_string(), Entry { version: version.to_string(), manifest, enabled, files });
     reg.removed.retain(|r| r != id);
-    save(root, reg)?;
+    if let Err(e) = save(root, reg) { *reg = before; undo(&dest); return Err(e); }
+    let _ = fs::remove_dir_all(&aside);
     if let Some(o) = old.filter(|o| o.version != version) { let _ = fs::remove_dir_all(root.join(id).join(o.version)); }
     Ok(id.to_string())
 }
@@ -390,6 +417,53 @@ mod tests {
         assert!(!root.join("demo/1.0.0").exists());
         assert_eq!(serve(&root, &reg, "/demo/1.0.0/main.js").0, 404);
         assert_eq!(serve(&root, &reg, "/demo/1.1.0/main.js").2, b"two");
+    }
+
+    #[test]
+    fn a_damaged_registry_is_kept_aside_and_reported_not_silently_forgotten() {
+        let root = temp("bad");
+        assert_eq!(load(&root), Registry::default());
+        fs::write(root.join("modules.json"), "{ not json").unwrap();
+        let reg = load(&root);
+        assert!(reg.modules.is_empty() && reg.load_error.as_deref().is_some_and(|m| m.contains("modules.json.bad")));
+        assert_eq!(fs::read_to_string(root.join("modules.json.bad")).unwrap(), "{ not json");
+        assert!(!root.join("modules.json").exists());
+        // the notice is shown, never written back
+        save(&root, &reg).unwrap();
+        assert!(load(&root).load_error.is_none());
+    }
+
+    #[test]
+    fn an_older_version_never_replaces_a_newer_one_and_the_same_version_repairs() {
+        let (root, src) = (temp("down"), temp("down-src"));
+        let mut reg = Registry::default();
+        module(&src, "demo", "1.2.0", "new");
+        install_folder(&root, &mut reg, &src).unwrap();
+        module(&src, "demo", "1.1.0", "old");
+        assert!(install_folder(&root, &mut reg, &src).unwrap_err().contains("newer"));
+        assert_eq!(reg.modules["demo"].version, "1.2.0");
+        assert_eq!(serve(&root, &reg, "/demo/1.2.0/main.js").2, b"new");
+        fs::write(root.join("demo/1.2.0/main.js"), "tampered").unwrap();
+        module(&src, "demo", "1.2.0", "new");
+        install_folder(&root, &mut reg, &src).unwrap();
+        assert_eq!(serve(&root, &reg, "/demo/1.2.0/main.js").2, b"new");
+        assert!(!root.join("demo/.replaced-1.2.0").exists());
+    }
+
+    #[test]
+    fn a_failed_save_puts_the_old_install_back() {
+        let (root, src) = (temp("fail"), temp("fail-src"));
+        let mut reg = Registry::default();
+        module(&src, "demo", "1.0.0", "one");
+        install_folder(&root, &mut reg, &src).unwrap();
+        let before = reg.clone();
+        module(&src, "demo", "1.0.0", "two");
+        fs::remove_file(root.join("modules.json")).unwrap();
+        fs::create_dir(root.join("modules.json")).unwrap(); // (saving over a folder fails)
+        assert!(install_folder(&root, &mut reg, &src).is_err());
+        assert_eq!(reg, before);
+        assert_eq!(serve(&root, &reg, "/demo/1.0.0/main.js").2, b"one");
+        assert!(!root.join("demo/.replaced-1.0.0").exists());
     }
 
     #[test]

@@ -30,8 +30,8 @@ pub(crate) fn valid_name(name: &str) -> bool { valid_rel(name) && !name.contains
 
 fn is_text(name: &str) -> bool { name.ends_with(".json") || name.ends_with(".md") }
 
-/// Every text file the app owns, plus empty folders (as paths ending in "/"). Hidden entries, links and each
-/// subject's `files` folder are skipped.
+/// Every text file the app owns, plus empty folders (as paths ending in "/"). Hidden entries, links, the sync's
+/// trash and each subject's `files` folder are skipped.
 pub fn read_tree(base: &Path) -> io::Result<Vec<Entry>> {
     let mut out = Vec::new();
     if base.exists() { walk(base, "", &mut out)?; }
@@ -44,7 +44,8 @@ fn walk(dir: &Path, rel: &str, out: &mut Vec<Entry>) -> io::Result<()> {
         let e = e?;
         any = true;
         let name = e.file_name().to_string_lossy().into_owned();
-        if name.starts_with('.') { continue; }
+        // The sync's trash is not a subject: it holds what the drive deleted, and Vega never reads or empties it.
+        if name.starts_with('.') || (rel.is_empty() && name == crate::sync::SYNC_TRASH) { continue; }
         let kind = e.file_type()?;
         if kind.is_symlink() { continue; }
         let path = if rel.is_empty() { name.clone() } else { format!("{rel}/{name}") };
@@ -149,6 +150,8 @@ pub fn set_workspace_location(app: AppHandle, path: String) -> Result<(), String
     write_location(&crate::data_dir(&app)?, &p).map_err(|e| e.to_string())
 }
 
+/// (The zip keeps the sync's `Deleted by sync` folder on purpose: it holds files the drive deleted, and a backup that
+/// left them out could lose them. Only the undo `.trash` is left out.)
 fn zip_dir(z: &mut zip::ZipWriter<fs::File>, dir: &Path, rel: &str) -> io::Result<()> {
     let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
     let mut any = false;
@@ -299,6 +302,9 @@ mod tests {
         fs::write(base.join("S/notes.txt"), "mine").unwrap();
         fs::write(base.join("S/.hidden.json"), "{}").unwrap();
         fs::create_dir_all(base.join(".trash/x")).unwrap();
+        fs::create_dir_all(base.join(crate::sync::SYNC_TRASH)).unwrap();
+        fs::write(base.join(crate::sync::SYNC_TRASH).join("gone.md"), "deleted on the drive").unwrap();
+        fs::write(base.join("S").join(crate::sync::SYNC_TRASH), "a note of that name is not the trash").unwrap();
         assert_eq!(paths(&base), ["S/subject.json"]);
         fs::remove_dir_all(base).unwrap();
     }
@@ -353,12 +359,14 @@ mod tests {
         fs::write(ws.join("Math/.images/a.png"), [1u8, 2, 3]).unwrap();
         fs::write(ws.join("settings.json"), "{}").unwrap();
         fs::write(ws.join(".trash/x"), "x").unwrap();
+        fs::create_dir_all(ws.join(crate::sync::SYNC_TRASH)).unwrap();
+        fs::write(ws.join(crate::sync::SYNC_TRASH).join("gone.md"), "x").unwrap();
         let out = temp("zip-out").join("backup.zip");
         zip_workspace(&ws, &out).unwrap();
         let a = zip::ZipArchive::new(fs::File::open(&out).unwrap()).unwrap();
         let mut names: Vec<String> = (0..a.len()).map(|i| a.name_for_index(i).unwrap().unwrap().to_string()).collect();
         names.sort();
-        assert_eq!(names, vec!["Math/.images/a.png", "Math/notes/Empty/", "settings.json"]);
+        assert_eq!(names, vec!["Deleted by sync/gone.md", "Math/.images/a.png", "Math/notes/Empty/", "settings.json"]);
         assert!(zip_workspace(&ws, &ws.join("in.zip")).is_err());
         assert!(!out.with_extension("zip.part").exists());
     }
