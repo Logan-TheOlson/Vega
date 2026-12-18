@@ -7,7 +7,7 @@ blocked-by: []
 ---
 ## Question
 
-Rust `vegamod` custom scheme with a per-read hash check and CORS header; CSP `script-src` gains `vegamod: http://vegamod.localhost`; `modules.json` (installed/enabled/removed-by-user); load, enable and disable through an editor Compartment, with CSS injected and removed; failures isolated, CSP violations surfaced; signature check at install. Reference: the spike (`spike/PROTOTYPE-module-loading/`), tickets Trust and Contract. Done when a hand-placed test module loads, toggles live, and is refused when its file is changed.
+Rust `vegamod` custom scheme with a per-read hash check and CORS header; CSP `script-src` gains `vegamod: http://vegamod.localhost`; `modules.json` (installed/enabled/removed-by-user); load, enable and disable through an editor Compartment, with CSS injected and removed; failures isolated, CSP violations surfaced; signature check at install. Reference: the spike (removed from the tree; kept at the git tag `spike-prototypes`, folder `spike/PROTOTYPE-module-loading/`), tickets Trust and Contract. Done when a hand-placed test module loads, toggles live, and is refused when its file is changed.
 
 ## Resolution
 
