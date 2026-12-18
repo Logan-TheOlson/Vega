@@ -66,7 +66,7 @@
   const GROUPS = [
     { id: 'look', label: 'Appearance' },
     { id: 'notes', label: 'Notes & layout' },
-    { id: 'data', label: 'Workspace' },
+    { id: 'data', label: 'Data' },
     { id: 'modules', label: 'Modules' },
     { id: 'keys', label: 'Shortcuts' },
     { id: 'about', label: 'About' }
@@ -178,53 +178,69 @@
     {#if group === 'notes'}
     <section class="set-section" id="set-notes">
   <h2 class="set-group">Notes & layout</h2>
-  <div class="set-block">
-    <h3>Layout</h3>
-    <p class="muted set-note">How subject pages are arranged. Drag a tab to move a panel: onto another panel's tabs to join it, or to a panel's edge to place it beside or below. Drag the lines between panels to resize.</p>
-    <label class="lrow"><input type="checkbox" checked={layoutStore.locked} onchange={() => layoutStore.toggleLock()} />Lock layout</label>
-    <p class="set-sub">Show panels</p>
-    {#each PANELS as p (p)}
-      <label class="lrow">
-        <input type="checkbox" checked={!layoutStore.isHidden(p)} disabled={layoutStore.locked} onchange={() => layoutStore.toggle(p)} />
-        {PANEL_LABELS[p]}
-      </label>
-    {/each}
-    <div class="set-actions"><button disabled={layoutStore.locked} onclick={() => layoutStore.reset()}>Reset to default layout</button></div>
-  </div>
-  <div class="set-block">
-    <h3>Math snippets</h3>
-    <p class="muted set-note">Shortcuts that expand as you type math in notes: type a trigger and it becomes the replacement. {snippetStore.snippets.length} snippets.</p>
-    <div class="set-actions"><button onclick={() => (showSnippets = true)}>Edit snippets…</button></div>
-  </div>
-  <div class="set-block">
-    <h3>Typing position</h3>
-    <p class="muted set-note">Keeps the line you are typing on at the top, middle or bottom of the note as you write. Scroll with the wheel or scrollbar to move freely; click in the text to start following again.</p>
-    <div class="set-actions">
-      {#each TYPEWRITER_MODES as m (m)}
-        <button class:on={typewriter.mode === m} aria-pressed={typewriter.mode === m} onclick={() => typewriter.set(m)}>{TYPEWRITER_LABELS[m]}</button>
-      {/each}
+  <div class="ws-card">
+    <div class="ws-row">
+      <span class="ws-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg></span>
+      <div class="ws-body">
+        <h3>Layout</h3>
+        <p class="muted set-note">How subject pages are arranged. Drag a tab to move a panel: onto another panel's tabs to join it, or to a panel's edge to place it beside or below. Drag the lines between panels to resize.</p>
+        <label class="lrow"><input type="checkbox" checked={layoutStore.locked} onchange={() => layoutStore.toggleLock()} />Lock layout</label>
+        <p class="set-sub">Show panels</p>
+        <div class="chk-grid">
+          {#each PANELS as p (p)}
+            <label class="lrow">
+              <input type="checkbox" checked={!layoutStore.isHidden(p)} disabled={layoutStore.locked} onchange={() => layoutStore.toggle(p)} />
+              {PANEL_LABELS[p]}
+            </label>
+          {/each}
+        </div>
+        <div class="set-actions"><button disabled={layoutStore.locked} onclick={() => layoutStore.reset()}>Reset to default layout</button></div>
+      </div>
     </div>
-  </div>
-  <div class="set-block">
-    <h3>Saving</h3>
-    <p class="muted set-note">Tasks and dates save as you change them. Notes save a moment after you stop typing, or, if you pick an interval, when you close them (open another, leave Notes, quit) and at that interval while open.</p>
-    <div class="set-actions">
-      {#each AUTOSAVE_MINUTES as m (m)}
-        <button class:on={autosave.minutes === m} aria-pressed={autosave.minutes === m} onclick={() => autosave.set(m)}>{m === 0 ? 'As you type' : m === 60 ? '1 hour' : `${m} min`}</button>
-      {/each}
+    <div class="ws-row">
+      <span class="ws-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5h16v2M9 19h6M12 5v14"/></svg></span>
+      <div class="ws-body">
+        <h3>Math snippets</h3>
+        <p class="muted set-note">Shortcuts that expand as you type math in notes: type a trigger and it becomes the replacement. {snippetStore.snippets.length} snippets.</p>
+        <div class="set-actions"><button onclick={() => (showSnippets = true)}>Edit snippets…</button></div>
+      </div>
+    </div>
+    <div class="ws-row">
+      <span class="ws-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h16"/></svg></span>
+      <div class="ws-body">
+        <h3>Typing position</h3>
+        <p class="muted set-note">Keeps the line you are typing on at the top, middle or bottom of the note as you write. Scroll with the wheel or scrollbar to move freely; click in the text to start following again.</p>
+        <div class="seg">
+          {#each TYPEWRITER_MODES as m (m)}
+            <button class:on={typewriter.mode === m} aria-pressed={typewriter.mode === m} onclick={() => typewriter.set(m)}>{TYPEWRITER_LABELS[m]}</button>
+          {/each}
+        </div>
+      </div>
+    </div>
+    <div class="ws-row">
+      <span class="ws-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg></span>
+      <div class="ws-body">
+        <h3>Saving</h3>
+        <p class="muted set-note">Tasks and dates save as you change them. Notes save a moment after you stop typing, or, if you pick an interval, when you close them (open another, leave Notes, quit) and at that interval while open.</p>
+        <div class="seg">
+          {#each AUTOSAVE_MINUTES as m (m)}
+            <button class:on={autosave.minutes === m} aria-pressed={autosave.minutes === m} onclick={() => autosave.set(m)}>{m === 0 ? 'As you type' : m === 60 ? '1 hour' : `${m} min`}</button>
+          {/each}
+        </div>
+      </div>
     </div>
   </div>
     </section>
     {/if}
     {#if group === 'data'}
     <section class="set-section" id="set-data">
-  <h2 class="set-group">Workspace</h2>
-  <div class="ws-card">
+  <h2 class="set-group">Data</h2>
+  <div class="ws-card compact">
     <div class="ws-row">
       <span class="ws-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>
       <div class="ws-body">
-        <h3>Workspace folder</h3>
-        <p class="muted set-note">One folder holds your subjects, notes, files, pictures and settings. Open it from another computer, or a synced cloud folder, and it comes up as you left it.</p>
+        <h3>Workspace</h3>
+        <p class="muted set-note">One folder holds everything: subjects, notes, files, pictures and settings. Open it elsewhere and it comes up as you left it.</p>
         {#if workspace}<code class="ws-path">{workspace}</code>{/if}
         <div class="set-actions">
           <button onclick={changeWorkspace} disabled={switching}>Change workspace…</button>
@@ -238,10 +254,10 @@
       <span class="ws-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-8 8"/></svg></span>
       <div class="ws-body">
         <h3>Pictures</h3>
-        <p class="muted set-note">Pictures live in each subject's hidden <code>.images</code> folder. When no note uses a picture any more it is moved to the <b>Unused images</b> folder, where it stays until you delete it. Undo still brings a picture back.{unused ? ` Unused now: ${unused.count} (${size(unused.bytes)}).` : ''}</p>
+        <p class="muted set-note">Pictures no note uses any more move to the <b>Unused images</b> folder until you delete them.{unused ? ` Unused now: ${unused.count} (${size(unused.bytes)}).` : ''}</p>
         <div class="set-actions">
           <button onclick={openUnused}>Open the unused images folder</button>
-          <button onclick={deleteUnused} disabled={!unused?.count}>Delete unused pictures…</button>
+          <button onclick={deleteUnused} disabled={!unused?.count}>Delete unused…</button>
         </div>
       </div>
     </div>

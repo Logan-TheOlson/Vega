@@ -1533,3 +1533,24 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .ws-body h3 { margin: 0 0 4px; font-size: 1rem; font-weight: 500; }
 .ws-body .set-note { max-width: 760px; }
 .ws-path { display: inline-block; max-width: 100%; margin-top: 2px; padding: 3px 9px; border-radius: 7px; background: rgba(var(--accent-rgb), .08); border: 1px solid var(--line); color: var(--muted); font-size: .75rem; overflow-wrap: anywhere; user-select: text; }
+
+/* Settings: round check marks, rows as tall as the dropdowns */
+.set-grid .lrow { min-height: 32px; padding: 0 2px; gap: 11px; }
+.set-grid .lrow input[type='checkbox'] { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--line); background: var(--field); transition: background .12s, border-color .12s, box-shadow .12s; }
+.set-grid .lrow input[type='checkbox']:hover { border-color: var(--accent); }
+.set-grid .lrow input[type='checkbox']:checked { border-color: var(--accent); background: radial-gradient(circle, var(--accent) 0 38%, transparent 42%), var(--field); box-shadow: 0 0 0 3px rgba(var(--accent-rgb), .14); }
+.chk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 0 14px; max-width: 760px; }
+/* Segmented choice (typing position, saving) */
+.seg { display: inline-flex; flex-wrap: wrap; gap: 3px; padding: 3px; margin-top: 4px; border: 1px solid var(--line); border-radius: 11px; background: var(--field); }
+.seg button { border: 0; border-radius: 8px; padding: 5px 13px; color: var(--muted); }
+.seg button:hover { color: var(--text); }
+.seg button.on { background: rgba(var(--accent-rgb), .18); color: var(--text); box-shadow: inset 0 0 0 1px var(--accent); }
+/* Compact card (Data page) */
+.ws-card.compact .ws-row { padding: 11px 16px; gap: 12px; }
+.ws-card.compact .ws-ico { width: 30px; height: 30px; border-radius: 9px; }
+.ws-card.compact .ws-ico svg { width: 17px; height: 17px; }
+.ws-card.compact .ws-body h3 { margin: 0 0 2px; font-size: .95rem; }
+.ws-card.compact .set-note { margin: 0 0 6px; font-size: .8rem; }
+.ws-card.compact .set-actions { margin-top: 6px; gap: 6px; }
+.ws-card.compact button { padding: 4px 10px; font-size: .85rem; }
+.ws-card.compact .ws-path { font-size: .72rem; padding: 1px 7px; }
