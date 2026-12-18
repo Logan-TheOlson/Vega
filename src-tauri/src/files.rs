@@ -7,7 +7,7 @@ use std::{fs, io, path::{Path, PathBuf}};
 use tauri::AppHandle;
 use tauri_plugin_opener::OpenerExt;
 
-use crate::workspace::{valid_name, workspace_dir};
+use crate::{paths::valid_name, workspace::workspace_dir};
 
 const MAX_BYTES: u64 = 512 * 1024 * 1024;
 

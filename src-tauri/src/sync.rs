@@ -8,6 +8,7 @@
 //! workspace's `Deleted by sync` folder), and when both sides changed, the drive's version is kept beside the local one.
 
 use serde::{Deserialize, Serialize};
+use crate::paths::safe_path;
 use std::{collections::{BTreeSet, HashMap}, fs, future::Future, io, path::Path};
 
 /// Files above this are left out (they are held in memory while transferring) and reported instead.
@@ -105,12 +106,6 @@ fn mtime_of(meta: &fs::Metadata) -> u64 {
 }
 
 pub fn hash_bytes(b: &[u8]) -> String { crate::fsafe::sha256_hex(b) }
-
-/// A path that stays inside the workspace. The drive's names are not trusted. Deliberately allows dot-folders (unlike
-/// `workspace::valid_rel`): the synced workspace may hold hidden entries such as each subject's `.images`.
-pub fn safe_path(p: &str) -> bool {
-    !p.is_empty() && !p.contains('\\') && p.split('/').all(|c| !c.is_empty() && c != "." && c != ".." && !c.contains('\0'))
-}
 
 /// The files with their hashes. A file with the same size and time as last run is not read: its old hash stands.
 /// Files over the limit are returned apart. One that vanished since the scan is left out.

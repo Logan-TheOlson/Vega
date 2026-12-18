@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import paths from './fixtures/paths.json';
 import { applyRenames, assignDirs, diffTree, fromTree, owned, renamesFor, safeName, sameTree, toTree, uniqueAttachmentNames, type Files } from './workspace';
 import { CURRENT_VERSION, type Data } from './model';
 
@@ -8,6 +9,10 @@ const task = (id: string, subjectId: string | null, title = 'T') => ({ id, title
 const note = (id: string, subjectId: string, title: string, body = '', folderId: string | null = null) => ({ id, title, body, updated: 5, subjectId, folderId });
 
 describe('names', () => {
+  it('makes the folder names the shared fixture says (which the Rust side must also accept)', () => {
+    for (const c of paths.safeNames) expect(safeName(c.input, 'Untitled'), c.input).toBe(c.safe);
+  });
+
   it('makes names safe', () => {
     expect(safeName('Lab 3: results/draft', 'x')).toBe('Lab 3_ results_draft');
     expect(safeName('  ..hidden. ', 'x')).toBe('hidden');

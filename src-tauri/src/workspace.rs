@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use std::{fs, io, path::{Path, PathBuf}, sync::{Mutex, MutexGuard}};
 use tauri::AppHandle;
 
-use crate::fsafe::{bad, write_atomic};
+use crate::{fsafe::{bad, write_atomic}, paths::{valid_name, valid_rel}};
 
 const MAX_TEXT: u64 = 64 * 1024 * 1024;
 
@@ -15,18 +15,6 @@ pub struct Entry { pub path: String, pub content: String }
 
 #[derive(Deserialize)]
 pub struct Change { pub path: String, pub content: Option<String> }
-
-/// A relative path made of plain, visible names. A trailing "/" marks an empty folder. Dot-names are refused (the app
-/// keeps its own hidden entries in the workspace); `sync::safe_path` is looser and allows them, and
-/// `module_files::clean` checks path components instead of text.
-pub(crate) fn valid_rel(path: &str) -> bool {
-    let p = path.strip_suffix('/').unwrap_or(path);
-    !p.is_empty() && p.len() <= 1000 && !path.contains('\\') && !path.contains('\0')
-        && p.split('/').all(|c| !c.is_empty() && c != "." && c != ".." && !c.starts_with('.'))
-}
-
-/// One plain folder or file name (no slashes, not hidden).
-pub(crate) fn valid_name(name: &str) -> bool { valid_rel(name) && !name.contains('/') }
 
 fn is_text(name: &str) -> bool { name.ends_with(".json") || name.ends_with(".md") }
 
@@ -258,13 +246,6 @@ mod tests {
         let mut v: Vec<String> = read_tree(base).unwrap().into_iter().map(|e| e.path).collect();
         v.sort();
         v
-    }
-
-    #[test]
-    fn only_plain_relative_paths() {
-        for ok in ["vega.json", "Math/notes/a.md", "Math/notes/F/"] { assert!(valid_rel(ok), "{ok}"); }
-        for bad in ["", "/etc/passwd", "../x", "a/../b", "a//b", "a\\b", ".hidden", "a/.git/x", "a/./b", "/"] { assert!(!valid_rel(bad), "{bad:?}"); }
-        assert!(valid_name("Math") && !valid_name("a/b") && !valid_name(".x"));
     }
 
     #[test]

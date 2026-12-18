@@ -2,19 +2,11 @@
 //! manifest can ask for folders under the user's config folder (`"access": { "config": ["inir"] }`), which is how the
 //! iNiR module reaches iNiR. Nothing else on the disk is reachable, and paths cannot climb out of what is allowed.
 
-use std::{fs, io, path::{Component, Path, PathBuf}};
+use std::{fs, io, path::{Path, PathBuf}};
 use serde_json::{json, Value};
 use tauri::{AppHandle, State};
 
-use crate::{data_dir, fsafe::write_atomic, modules::Modules};
-
-/// A relative path with plain names only (no `..`, no root). Checks path components, not text like
-/// `workspace::valid_rel`; hidden names are allowed here since module files are the module's own.
-fn clean(rel: &str) -> Result<PathBuf, String> {
-    let p = Path::new(rel);
-    if p.components().any(|c| !matches!(c, Component::Normal(_))) { return Err("That path is not allowed.".into()); }
-    Ok(p.to_path_buf())
-}
+use crate::{data_dir, fsafe::write_atomic, modules::Modules, paths::clean};
 
 fn config_home() -> Option<PathBuf> {
     std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).filter(|p| p.is_absolute())
@@ -82,12 +74,6 @@ mod tests {
         let _ = fs::remove_dir_all(&p);
         fs::create_dir_all(&p).unwrap();
         p
-    }
-
-    #[test]
-    fn paths_cannot_climb_out_or_start_at_the_root() {
-        for bad in ["../x", "a/../../x", "/etc/passwd"] { assert!(clean(bad).is_err(), "{bad}"); }
-        assert!(clean("a/b.txt").is_ok() && clean("").is_ok());
     }
 
     #[test]

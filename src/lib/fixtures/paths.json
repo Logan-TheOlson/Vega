@@ -1,0 +1,28 @@
+{
+  "_about": "Shared by the Rust path checks (src-tauri/src/paths.rs) and the TypeScript safeName (src/lib/workspace.test.ts), so the two sides cannot drift apart. `cases`: each Rust validator's answer for a path. `safeNames`: what safeName makes of a title; Rust must accept every result as one folder name.",
+  "cases": [
+    { "path": "vega.json", "valid_rel": true, "safe_path": true, "clean": true },
+    { "path": "Math/notes/a.md", "valid_rel": true, "safe_path": true, "clean": true },
+    { "path": "Math/notes/F/", "valid_rel": true, "safe_path": false, "clean": true },
+    { "path": "Math/.images/x.png", "valid_rel": false, "safe_path": true, "clean": true },
+    { "path": ".hidden", "valid_rel": false, "safe_path": true, "clean": true },
+    { "path": "", "valid_rel": false, "safe_path": false, "clean": true },
+    { "path": "/", "valid_rel": false, "safe_path": false, "clean": false },
+    { "path": "/etc/passwd", "valid_rel": false, "safe_path": false, "clean": false },
+    { "path": "../x", "valid_rel": false, "safe_path": false, "clean": false },
+    { "path": "a/../b", "valid_rel": false, "safe_path": false, "clean": false },
+    { "path": "a/./b", "valid_rel": false, "safe_path": false, "clean": true },
+    { "path": "./a", "valid_rel": false, "safe_path": false, "clean": false },
+    { "path": "a//b", "valid_rel": false, "safe_path": false, "clean": true },
+    { "path": "a\\b", "valid_rel": false, "safe_path": false, "clean": true }
+  ],
+  "safeNames": [
+    { "input": "Lab 3: results/draft", "safe": "Lab 3_ results_draft" },
+    { "input": "  ..hidden. ", "safe": "hidden" },
+    { "input": "", "safe": "Untitled" },
+    { "input": "NUL", "safe": "_NUL" },
+    { "input": "../../etc", "safe": "_.._etc" },
+    { "input": "a\\b", "safe": "a_b" },
+    { "input": "...", "safe": "Untitled" }
+  ]
+}

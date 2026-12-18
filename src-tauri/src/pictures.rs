@@ -8,7 +8,7 @@
 use std::{collections::{HashMap, HashSet}, fs, io, path::{Path, PathBuf}};
 use tauri::{ipc::{InvokeBody, Request, Response}, AppHandle};
 
-use crate::{fsafe::{bad, write_atomic}, workspace::{valid_name, workspace_dir}};
+use crate::{fsafe::{bad, write_atomic}, paths::valid_name, workspace::workspace_dir};
 
 const MAX_BYTES: usize = 12 * 1024 * 1024;
 

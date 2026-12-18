@@ -169,12 +169,6 @@ fn conflicted_copies_are_named_beside_the_original_and_never_collide() {
 }
 
 #[test]
-fn only_paths_inside_the_workspace_are_safe() {
-    for ok in ["a.md", "Math/notes/a.md", "Math/.images/x.png"] { assert!(safe_path(ok), "{ok}"); }
-    for bad in ["", "../a", "a/../b", "/abs", "a//b", "a\\b", "./a"] { assert!(!safe_path(bad), "{bad}"); }
-}
-
-#[test]
 fn today_is_a_date() {
     let t = today();
     assert!(t.len() == 10 && t.starts_with("20") && &t[4..5] == "-" && &t[7..8] == "-", "{t}");

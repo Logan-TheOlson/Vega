@@ -11,6 +11,7 @@ mod pictures;
 mod module_files;
 mod modules;
 mod modules_net;
+mod paths;
 mod sync;
 mod workspace;
 
