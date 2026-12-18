@@ -47,7 +47,9 @@
   }
 </script>
 
-<div class="set-block">
+<div class="ws-row">
+  <span class="ws-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></span>
+  <div class="ws-body">
   <h3>Calendar files</h3>
   <p class="muted set-note">Bring in a timetable or calendar from another app (an .ics file), or save yours to use elsewhere. Dates and tasks with a due date are included; project steps are not. Importing the same file again skips what is already here.</p>
   <div class="io-row">
@@ -59,6 +61,7 @@
     <span class="muted">Export</span>
     <div class="io-pick"><Select value={from} options={[{ value: null, label: 'All subjects' }, ...subjects]} onchange={(v) => (from = v)} label="Subject to export" /></div>
     <button onclick={exportFile}>Export…</button>
+  </div>
   </div>
 </div>
 
