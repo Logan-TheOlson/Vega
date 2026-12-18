@@ -69,6 +69,7 @@
   <p class="set-note update-err">{modules.indexError}</p>
 {/if}
 
+<div class="tray">
 <h4 class="mp-h">Installed</h4>
 <ul class="mp">
   {#each modules.list as m (m.id)}
@@ -101,7 +102,9 @@
   {/each}
   {#if !modules.list.length}<li class="mp-empty muted">Nothing installed.</li>{/if}
 </ul>
+</div>
 
+<div class="tray">
 <h4 class="mp-h">Get more</h4>
 <ul class="mp">
   {#each available as r (r.id)}
@@ -119,12 +122,13 @@
   {/each}
   {#if !available.length}<li class="mp-empty muted">Everything is installed.</li>{/if}
 </ul>
+</div>
 
 <style>
-  .mp-h { margin: 28px 0 4px; font-size: .85rem; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+  .mp-h { margin: 0 0 8px; font-size: .72rem; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
   .mp { list-style: none; margin: 0; padding: 0; }
-  .mp > li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto; align-items: center; column-gap: 18px; padding: 20px 8px; border-bottom: 1px solid var(--line); }
-  .mp > li:last-child { border-bottom: 0; }
+  .mp > li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto; align-items: center; column-gap: 18px; padding: 14px 14px; margin-top: 8px; border-radius: 10px; background: var(--t3); border: 1px solid var(--line); }
+  .mp > li:first-child { margin-top: 0; }
   .mp > li.focus { outline: 2px solid var(--accent2); outline-offset: -2px; border-radius: 12px; }
   .mp > li.mp-empty { display: block; padding: 16px 8px; }
   .mp-ic { color: var(--accent); display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: rgba(var(--accent-rgb), .1); }

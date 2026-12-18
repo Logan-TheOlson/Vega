@@ -1626,3 +1626,25 @@ input.switch[type='checkbox']:checked::after { transform: translateX(14px); back
 .sky-more { margin-top: 6px; }
 .sky-sub { margin-top: 4px; }
 .set-grid .sel, .set-grid .seg, .set-grid .ws-path, .set-grid input.switch[type='checkbox']:not(:checked) { background: var(--set-field); }
+.kb-body .tray { margin-top: 0; }
+.kb-body .tray h4 { margin: 0 0 8px; }
+.tier-card.about { text-align: center; padding-top: 28px; }
+.data-tray { margin-top: 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: stretch; }
+@media (max-width: 1000px) { .data-tray { grid-template-columns: minmax(0, 1fr); } }
+.tcell { padding: 6px 8px; border-radius: 10px; background: var(--t3); border: 1px solid var(--line); --set-field: var(--t2); }
+.set-grid .set-block.bare { border-top: 0; padding-top: 4px; }
+.plain { margin-top: 4px; }
+.theme-dots i { box-shadow: inset 0 0 0 1px rgba(127, 127, 127, .3); }
+.about-tray .tcell { padding: 14px 16px; }
+.about-tray .tcell h3 { margin: 0 0 6px; }
+.about-head { grid-column: 1 / -1; display: flex; align-items: center; gap: 18px; }
+.about-tray .about-fine { grid-column: 1 / -1; margin: 0; padding: 0; border: 0; width: auto; }
+.about-tray .tcell:last-child { grid-column: 1 / -1; }
+.kb-body .tcell { padding: 10px 14px 14px; }
+.kb-body .tcell h4 { margin: 0 0 8px; }
+.snip-cell { padding: 14px 16px; }
+.snip-cell h3 { margin: 0 0 6px; }
+.about-tray .tcell { text-align: center; }
+.about-head { flex-direction: column; text-align: center; }
+.about-head .set-actions, .about-tray .lrow { justify-content: center; }
+.about-head .set-note { max-width: 560px; margin-left: auto; margin-right: auto; }

@@ -40,9 +40,9 @@
   ];
 </script>
 
-<div class="kb-body">
+<div class="tray kb-body">
   {#each sections as sec}
-    <section>
+    <section class="tcell">
       <h4>{sec.title}</h4>
       <dl>
         {#each sec.rows as [keys, what]}

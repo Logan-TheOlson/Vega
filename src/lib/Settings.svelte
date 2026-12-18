@@ -64,7 +64,6 @@
 
   const GROUPS = [
     { id: 'look', label: 'Appearance' },
-    { id: 'notes', label: 'Notes & layout' },
     { id: 'data', label: 'Data' },
     { id: 'modules', label: 'Modules' },
     { id: 'keys', label: 'Shortcuts' },
@@ -194,37 +193,23 @@
       </div>
     </div>
   </div>
-    </section>
-    {/if}
-    {#if group === 'notes'}
-    <section class="set-section" id="set-notes">
-  <h2 class="set-group">Notes & layout</h2>
-  <div class="ws-card">
-    <div class="ws-row">
-      <span class="ws-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg></span>
-      <div class="ws-body">
-        <h3>Layout</h3>
-        <p class="muted set-note">How subject pages are arranged. Drag a tab to move a panel: onto another panel's tabs to join it, or to a panel's edge to place it beside or below. Drag the lines between panels to resize.</p>
-        <label class="lrow"><input type="checkbox" checked={layoutStore.locked} onchange={() => layoutStore.toggleLock()} />Lock layout</label>
-        <p class="set-sub">Show panels</p>
-        <div class="chk-grid">
-          {#each PANELS as p (p)}
-            <label class="lrow">
-              <input type="checkbox" checked={!layoutStore.isHidden(p)} disabled={layoutStore.locked} onchange={() => layoutStore.toggle(p)} />
-              {PANEL_LABELS[p]}
-            </label>
-          {/each}
-        </div>
-        <div class="set-actions"><button disabled={layoutStore.locked} onclick={() => layoutStore.reset()}>Reset to default layout</button></div>
-      </div>
+  <div class="tier-card">
+    <h3>Layout</h3>
+    <p class="muted set-note">How subject pages are arranged. Drag a tab to move a panel: onto another panel's tabs to join it, or to a panel's edge to place it beside or below. Drag the lines between panels to resize.</p>
+    <div class="tray">
+      <label class="lrow"><input type="checkbox" checked={layoutStore.locked} onchange={() => layoutStore.toggleLock()} />Lock layout</label>
     </div>
-    <div class="ws-row">
-      <span class="ws-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5h16v2M9 19h6M12 5v14"/></svg></span>
-      <div class="ws-body">
-        <h3>Math snippets</h3>
-        <p class="muted set-note">Shortcuts that expand as you type math in notes: type a trigger and it becomes the replacement. {snippetStore.snippets.length} snippets.</p>
-        <div class="set-actions"><button onclick={() => (showSnippets = true)}>Edit snippets…</button></div>
+    <div class="tray">
+      <p class="sky-cap">Show panels</p>
+      <div class="chk-grid">
+        {#each PANELS as p (p)}
+          <label class="lrow">
+            <input type="checkbox" checked={!layoutStore.isHidden(p)} disabled={layoutStore.locked} onchange={() => layoutStore.toggle(p)} />
+            {PANEL_LABELS[p]}
+          </label>
+        {/each}
       </div>
+      <div class="set-actions"><button disabled={layoutStore.locked} onclick={() => layoutStore.reset()}>Reset to default layout</button></div>
     </div>
   </div>
     </section>
@@ -232,8 +217,8 @@
     {#if group === 'data'}
     <section class="set-section" id="set-data">
   <h2 class="set-group">Data</h2>
-  <div class="ws-card compact">
-    <div class="ws-row">
+  <div class="tray data-tray">
+    <div class="tcell"><div class="ws-row">
       <span class="ws-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>
       <div class="ws-body">
         <h3>Workspace</h3>
@@ -245,17 +230,17 @@
           <button onclick={() => store.importBackup()} title="For a .json backup made by an earlier version of Vega">Import an old backup…</button>
         </div>
       </div>
-    </div>
-    <CalendarIo />
-    <div class="ws-row">
+    </div></div>
+    <div class="tcell"><CalendarIo /></div>
+    <div class="tcell"><div class="ws-row">
       <span class="ws-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg></span>
       <div class="ws-body">
         <h3>Saving</h3>
         <p class="muted set-note">Tasks and dates save as you change them. Notes save a moment after you stop typing, or, if you pick an interval, when you close them (open another, leave Notes, quit) and at that interval while open.</p>
         <StepSlider horizontal label="Save notes" steps={AUTOSAVE_MINUTES.map((m) => (m === 0 ? 'As you type' : m === 60 ? '1 hour' : `${m} min`))} value={AUTOSAVE_MINUTES.indexOf(autosave.minutes as never)} onchange={(i) => autosave.set(AUTOSAVE_MINUTES[i])} />
       </div>
-    </div>
-    <div class="ws-row">
+    </div></div>
+    <div class="tcell"><div class="ws-row">
       <span class="ws-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-8 8"/></svg></span>
       <div class="ws-body">
         <h3>Pictures</h3>
@@ -265,7 +250,7 @@
           <button onclick={deleteUnused} disabled={!unused?.count}>Delete unused…</button>
         </div>
       </div>
-    </div>
+    </div></div>
   </div>
   <CloudAccounts />
     </section>
@@ -273,38 +258,51 @@
     {#if group === 'modules'}
     <section class="set-section" id="set-modules">
   <h2 class="set-group">Modules</h2>
-  <div class="set-block wide"><h3>Modules</h3><p class="muted set-note">Widgets you can add to your notes. Download the ones you want; switch them on and off any time.</p><ModulesPage /></div>
+  <div class="plain"><p class="muted set-note">Widgets you can add to your notes. Download the ones you want; switch them on and off any time.</p><ModulesPage /></div>
     </section>
     {/if}
     {#if group === 'keys'}
     <section class="set-section" id="set-keys">
   <h2 class="set-group">Shortcuts</h2>
-  <div class="set-block wide">
-    <h3>Keyboard shortcuts</h3>
-    <Shortcuts />
+  <Shortcuts />
+  <div class="tray">
+    <div class="tcell snip-cell">
+      <h3>Math snippets</h3>
+      <p class="muted set-note">Shortcuts that expand as you type math in notes: type a trigger and it becomes the replacement. {snippetStore.snippets.length} snippets.</p>
+      <div class="set-actions"><button onclick={() => (showSnippets = true)}>Edit snippets…</button></div>
+    </div>
   </div>
     </section>
     {/if}
     {#if group === 'about'}
     <section class="set-section" id="set-about">
   <h2 class="set-group">About</h2>
-  <div class="set-block about"><div class="about-body">
-    <img class="about-icon" src="/favicon.png" alt="" width="64" height="64" />
-    <h3>Vega {version && `v${version}`}</h3>
-    <p class="muted set-note">A small, fast, space-themed place for your notes, tasks, dates and projects. Everything stays in plain files on your computer.</p>
-    <div class="set-actions about-actions">
-      <button onclick={() => whatsNew.recent()}>What's new</button>
-      <button onclick={() => updater.check(true)} disabled={updater.status === 'checking' || updater.status === 'downloading'}>{updater.status === 'checking' ? 'Checking…' : 'Check for updates'}</button>
-      <button onclick={() => openUrl(`${REPO}/issues`)}>Report a problem</button>
+  <div class="tray data-tray about-tray">
+    <div class="tcell about-head">
+      <img class="about-icon" src="/favicon.png" alt="" width="64" height="64" />
+      <div>
+        <h3>Vega {version && `v${version}`}</h3>
+        <p class="muted set-note">A small, fast, space-themed place for your notes, tasks, dates and projects. Everything stays in plain files on your computer.</p>
+        <div class="set-actions">
+          <button onclick={() => whatsNew.recent()}>What's new</button>
+          <button onclick={() => updater.check(true)} disabled={updater.status === 'checking' || updater.status === 'downloading'}>{updater.status === 'checking' ? 'Checking…' : 'Check for updates'}</button>
+          <button onclick={() => openUrl(`${REPO}/issues`)}>Report a problem</button>
+        </div>
+      </div>
     </div>
-    <label class="lrow"><input type="checkbox" checked={updater.auto} onchange={(e) => updater.setAuto(e.currentTarget.checked)} />Check for updates automatically</label>
+    <div class="tcell">
+      <h3>Updates</h3>
+      <label class="lrow"><input type="checkbox" checked={updater.auto} onchange={(e) => updater.setAuto(e.currentTarget.checked)} />Check for updates automatically</label>
     <p class="muted set-note">{updater.auto ? 'Vega asks GitHub once, a little after it opens and then about every hour, whether there is a new version or module.' : 'Vega makes no network request on its own. Use the button above to check.'}</p>
     {#if updater.status === 'uptodate'}<p class="muted set-note">You're up to date.</p>
     {:else if updater.status === 'available' || updater.status === 'downloading' || updater.status === 'ready'}<p class="set-note">Vega {updater.version} is available. See the box at the bottom right.</p>
     {:else if updater.status === 'error' && updater.error}<p class="set-note update-err">{updater.error}</p>{/if}
     <p class="muted set-note">The .deb and .rpm installers can't update themselves; download a newer one from the releases page. Windows installers and the AppImage update from here.</p>
+    </div>
+    <div class="tcell">
     <p class="muted set-path about-fine">Math editing adapted from Obsidian Latex Suite (MIT). Other libraries are credited in the project's third-party notices.</p>
-  </div></div>
+    </div>
+  </div>
     </section>
     {/if}
   </div>

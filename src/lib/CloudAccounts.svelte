@@ -25,7 +25,7 @@
   }
 </script>
 
-<div class="set-block">
+<div class="set-block bare">
   <h3>Cloud accounts</h3>
   <p class="muted set-note">Keep your workspace in step with a drive, both ways. Vega only sees the files it makes there.</p>
   <div class="cols">
