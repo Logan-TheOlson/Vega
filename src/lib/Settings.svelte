@@ -155,20 +155,23 @@
   <div class="set-block">
     <h3>Night sky</h3>
     <p class="muted set-note">The little sky behind page headers. Switch off any part you don't want, and choose the scene for each page (or let it be random, a new one each time the page is opened).</p>
-    {#each SKY_PARTS as p (p.key)}
-      <label class="lrow"><input type="checkbox" checked={sky.parts[p.key]} onchange={(e) => sky.toggle(p.key, e.currentTarget.checked)} />{p.label}<span class="muted"> — {p.note}</span></label>
-    {/each}
-    <label class="lrow"><input type="checkbox" checked={sky.varied} onchange={(e) => sky.setVaried(e.currentTarget.checked)} />Vary the position<span class="muted"> — the scene sits somewhere different along the header each time a page is opened (the Calendar's stays put).</span></label>
+    <div class="sky-opts">
+      {#each SKY_PARTS as p (p.key)}
+        <label class="lrow"><input type="checkbox" checked={sky.parts[p.key]} onchange={(e) => sky.toggle(p.key, e.currentTarget.checked)} /><span class="lr-t"><span>{p.label}</span><span class="muted">{p.note}</span></span></label>
+      {/each}
+      <label class="lrow"><input type="checkbox" checked={sky.varied} onchange={(e) => sky.setVaried(e.currentTarget.checked)} /><span class="lr-t"><span>Vary the position</span><span class="muted">The scene sits somewhere different along the header each time a page is opened (the Calendar's stays put).</span></span></label>
+    </div>
     {#snippet picker(value: string, onpick: (v: string) => void, same?: string)}
       <Select float label="Night sky scene" value={value === '' ? null : value} options={[...(same ? [{ value: null, label: same }] : []), { value: 'random', label: 'Random' }, ...SCENES.map((sc) => ({ value: sc.id, label: sc.label + (sc.animated ? ' (animated)' : '') }))]}
         onchange={(v) => onpick(v ?? '')} />
     {/snippet}
+    <p class="set-sub">Scene for each page</p>
     <div class="sky-pick">
       <span>Today</span>{@render picker(sky.scenes.today, (v) => sky.setPage('today', v as SceneChoice))}
       <span>Calendar</span>{@render picker(sky.scenes.calendar, (v) => sky.setPage('calendar', v as SceneChoice))}
       <span>Subjects</span>{@render picker(sky.scenes.subjects, (v) => sky.setPage('subjects', v as SceneChoice))}
       {#each store.subjects as s (s.id)}
-        <span class="muted">↳ {s.name}</span>{@render picker(sky.scenes.bySubject[s.id] ?? '', (v) => sky.setSubject(s.id, v === '' ? null : (v as SceneChoice)), 'Same as subjects')}
+        <span class="muted sub">{s.name}</span>{@render picker(sky.scenes.bySubject[s.id] ?? '', (v) => sky.setSubject(s.id, v === '' ? null : (v as SceneChoice)), 'Same as subjects')}
       {/each}
     </div>
   </div>
