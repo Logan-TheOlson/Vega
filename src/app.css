@@ -1560,3 +1560,16 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 /* Notes tab bar: the list and focus buttons sit on the middle of the row */
 .seam-pair { align-items: center; align-self: center; }
 .dock-lead .hbtns, .dock-lead > span { align-items: center; }
+
+/* A module's reference page (opened from the sidebar) */
+.gloss-pop { position: fixed; z-index: 60; width: 380px; max-width: calc(100vw - 40px); max-height: min(70vh, 640px); display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 14px 40px rgba(0, 0, 0, .35); overflow: hidden; }
+.gloss-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid var(--line); font-weight: 500; }
+.gloss-head .x { opacity: 1; font-size: 1.1rem; }
+.gloss-body { overflow-y: auto; padding: 4px 14px 14px; }
+.fig-gloss-note { margin: 10px 0 0; font-size: .8rem; color: var(--muted); }
+.fig-gloss-h { margin: 16px 0 4px; font-size: .72rem; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.fig-gloss-item { padding: 7px 0; border-top: 1px solid rgba(var(--line-rgb), .5); font-size: .85rem; }
+.fig-gloss-item b { font-weight: 600; }
+.fig-gloss-sig { margin-left: 6px; font: .72rem ui-monospace, monospace; color: var(--muted); }
+.fig-gloss-does { margin: 2px 0 4px; color: var(--muted); font-size: .8rem; }
+.fig-gloss-ex { display: block; padding: 3px 7px; border-radius: 6px; background: rgba(var(--accent-rgb), .1); font: .74rem ui-monospace, monospace; overflow-wrap: anywhere; }
