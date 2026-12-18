@@ -1,3 +1,5 @@
+import { STYLE_KEYS } from './figure';
+
 /**
  * Formulas in a figure's list, as math. `toTex` makes what is typed in the figure's own way (`x^2/4 - 2`, `sin(pi x)`) into
  * LaTeX to show; `fromLatex` goes the other way, so a formula written in LaTeX (as the snippets write it: `\frac{x^{2}}{4}`)
@@ -166,7 +168,7 @@ export function toTex(formula: string): string | null {
 export function rowTex(text: string): string | null {
   const m = /^\s*([A-Za-z]\w*\s*\(\s*x(?:\s*,\s*y)?\s*\)|[yz])\s*=\s*(.+?)\s*(\{[^{}]*\})?\s*$/.exec(text);
   if (!m) return null;
-  const body = m[3] && /^\{\s*[a-z]+\s*(=|,|\})/i.test(m[3]) && !m[2].includes('\\') ? m[2] : m[3] ? m[2] + m[3] : m[2];
+  const body = m[3] && new RegExp(`^\\{\\s*(${STYLE_KEYS.join('|')})\\s*(=|,|\\})`, 'i').test(m[3]) && !m[2].includes('\\') ? m[2] : m[3] ? m[2] + m[3] : m[2];
   const right = toTex(body);
   return right && `${m[1].replace(/\s+/g, '')} = ${right}`;
 }

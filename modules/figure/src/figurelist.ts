@@ -85,6 +85,19 @@ function offerCommands(input: HTMLInputElement, done: (templated: boolean) => vo
   });
   input.addEventListener('blur', close);
 }
+/** The figure's point names offered under a field that takes a point (a datalist left such fields blank in the app's webview, so this is a small menu of our own). */
+function offerPoints(input: HTMLInputElement, names: () => string[], row: HTMLElement, save: () => void) {
+  const box = document.createElement('div'); box.className = 'cm-figure-suggest'; box.hidden = true;
+  const show = () => {
+    const q = input.value.trim().toLowerCase(), items = names().filter((n) => n.toLowerCase().startsWith(q) && n !== input.value.trim());
+    box.replaceChildren(...items.map((n) => { const o = document.createElement('div'); o.textContent = n; o.addEventListener('mousedown', (e) => { e.preventDefault(); input.value = n; size(input); box.hidden = true; save(); }); return o; }));
+    if (!box.parentElement) row.append(box);
+    box.hidden = !items.length;
+  };
+  input.addEventListener('focus', show); input.addEventListener('input', show);
+  input.addEventListener('blur', () => { box.hidden = true; });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !box.hidden) { e.preventDefault(); e.stopPropagation(); box.hidden = true; } });
+}
 const field = (parent: HTMLElement, done: (templated: boolean) => void = () => {}) => { const i = document.createElement('input'); i.className = 'cm-figure-row-text'; i.spellcheck = false; i.autocomplete = 'off'; parent.append(i); offerCommands(i, done); return i; };
 
 export class FigureList {
@@ -92,8 +105,7 @@ export class FigureList {
   private body = row('cm-figure-rows', this.dom);
   private rows: { el: HTMLElement; input: HTMLInputElement; dot: HTMLButtonElement; color: HTMLButtonElement; n: number; shown?: string; fields?: Fields; kind?: string; math: HTMLElement; info: HTMLElement; warn: HTMLElement; help: HTMLElement; timer?: ReturnType<typeof setTimeout> }[] = [];
   private add: HTMLInputElement;
-  private names = document.createElement('datalist'); // the figure's points, offered in the fields that take one
-  private static count = 0;
+  private names: string[] = []; // the figure's points, offered in the fields that take one
   private heads: { el: HTMLElement; name: HTMLInputElement; count: HTMLElement; n: number }[] = []; // the group headings (`# Name` lines)
   private collapsed = new Set<string>(); // the groups folded away, by name (kept as the figure is drawn again)
   private drag?: { n: number; head: boolean }; // the line being dragged to another place
@@ -104,8 +116,6 @@ export class FigureList {
 
   constructor(private change: TextChange) {
     this.dom.className = 'cm-figure-side';
-    this.names.id = `cm-figure-points-${FigureList.count++}`;
-    this.dom.append(this.names);
     this.dom.addEventListener('keydown', (e) => e.stopPropagation()); // (typing here is not typing in the note)
     this.add = Object.assign(document.createElement('input'), { className: 'cm-figure-row-text', spellcheck: false, autocomplete: 'off', placeholder: 'Add an Element' });
     row('cm-figure-row cm-figure-row-add', this.body).append(this.add);
@@ -181,7 +191,7 @@ export class FigureList {
     this.total = lines.length;
     this.text = body;
     const points = all.flatMap((r) => (['point', 'midpoint', 'intersect', 'glider'].includes(kinds.get(r.n) ?? '') ? [/^\s*([A-Za-z][\w']*)\s*=/.exec(r.text)?.[1] ?? ''] : [])).filter(Boolean);
-    if (this.names.dataset.v !== points.join()) { this.names.dataset.v = points.join(); this.names.replaceChildren(...points.map((p) => Object.assign(document.createElement('option'), { value: p }))); }
+    this.names = points;
     while (this.rows.length > items.length) { const r = this.rows.pop()!; clearTimeout(r.timer); r.el.remove(); }
     const heads = all.filter((r) => isHeader(r.text));
     while (this.heads.length > heads.length) this.heads.pop()!.el.remove();
@@ -343,7 +353,7 @@ export class FigureList {
         hints.forEach((hint, k) => {
           const a = document.createElement('input'); a.className = 'cm-figure-arg'; a.spellcheck = false; a.autocomplete = 'off';
           a.placeholder = hint; a.title = [label, hint].filter(Boolean).join(': ');
-          if (isPointPart(hint)) a.setAttribute('list', this.names.id);
+          if (isPointPart(hint)) offerPoints(a, () => this.names, r.el, () => save());
           a.addEventListener('input', () => { size(a); clearTimeout(timer); timer = setTimeout(save, 250); });
           a.addEventListener('blur', () => { if (timer) save(); });
           a.addEventListener('keydown', (e) => {

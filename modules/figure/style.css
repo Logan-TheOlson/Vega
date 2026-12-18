@@ -58,7 +58,6 @@
 .cm-figure-field { display: inline-flex; align-items: center; gap: 2px; margin-right: 6px; white-space: nowrap; }
 .cm-figure-label { margin-right: 3px; font: .68rem system-ui, sans-serif; color: var(--muted); }
 .cm-figure-arg { padding: 2px 3px; border: 1px solid transparent; border-radius: 6px; background: rgba(127, 127, 127, .14); color: var(--text); font: inherit; outline: none; text-align: center; transition: border-color .12s var(--ease), background .12s var(--ease); }
-.cm-figure-arg::-webkit-calendar-picker-indicator { display: none !important; } /* (the points offered by name need no arrow taking up room) */
 .cm-figure-arg::placeholder { color: var(--muted); opacity: .6; font-style: italic; }
 .cm-figure-arg:hover { background: rgba(127, 127, 127, .2); }
 .cm-figure-arg:focus { border-color: var(--accent); background: transparent; }
