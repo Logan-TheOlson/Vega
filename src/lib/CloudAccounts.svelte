@@ -70,7 +70,7 @@
    <div class="status">
     <div>
     <p class="set-sub" title="How soon Vega syncs by itself. It also syncs when it starts and when you come back online. This setting is for this computer only.">Sync automatically</p>
-    <StepSlider label="Sync automatically" steps={SYNC_LEVELS.map((l) => l.label)} value={cloud.level} onchange={(i) => cloud.setLevel(i)} />
+    <StepSlider horizontal label="Sync automatically" steps={SYNC_LEVELS.map((l) => l.label)} value={cloud.level} onchange={(i) => cloud.setLevel(i)} />
     </div>
     <div>
     <p class="set-sub status-title">Sync status</p>
