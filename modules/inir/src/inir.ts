@@ -1,6 +1,5 @@
 import type { Host } from '../../../src/lib/modules/host';
 import { clear, inboxDone, takeInbox, writeSnapshot } from './channel';
-import { applyTicks, buildSnapshot, DEFAULT_DATES_WINDOW, parseInbox } from '../../../src/lib/snapshot';
 import { installWidgets, removeWidgets, widgetStatus } from './widgets';
 
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -10,7 +9,7 @@ const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
  * and the Inbox is read every couple of seconds. Switching the module off removes the Snapshot (see docs/adr/0003).
  */
 export class Inir {
-  days = DEFAULT_DATES_WINDOW;
+  days: number;
   status = { found: false, installed: false };
   error = '';
   /** Called whenever something the panel shows changed. */
@@ -24,7 +23,7 @@ export class Inir {
 
   constructor(private host: Host) {
     const days = Number(host.storage.get('days'));
-    if (days > 0) this.days = days;
+    this.days = days > 0 ? days : host.snapshot.DEFAULT_DATES_WINDOW;
   }
 
   async start() {
@@ -69,7 +68,7 @@ export class Inir {
 
   async writeSnapshot() {
     if (this.#stopped) return;
-    try { await writeSnapshot(this.host.files, buildSnapshot(this.host.app.data(), ymd(new Date()), this.days, Date.now())); } catch (e) { this.error = String(e); this.onChange(); }
+    try { await writeSnapshot(this.host.files, this.host.snapshot.buildSnapshot(this.host.app.data(), ymd(new Date()), this.days, Date.now())); } catch (e) { this.error = String(e); this.onChange(); }
   }
 
   #soon() {
@@ -90,6 +89,7 @@ export class Inir {
       const text = await takeInbox(this.host.files);
       if (!text) return;
       const app = this.host.app; // (read afresh each time: a tick changes the tasks the next one is checked against)
+      const { applyTicks, parseInbox } = this.host.snapshot;
       applyTicks(parseInbox(text), { get tasks() { return app.data().tasks; }, tick: app.tick });
       await inboxDone(this.host.files);
     } catch (e) { this.error = String(e); this.onChange(); } finally { this.#busy = false; }

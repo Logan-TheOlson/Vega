@@ -1,5 +1,4 @@
 import type { Host } from '../../../src/lib/modules/host';
-import { DATES_WINDOW_DAYS } from '../../../src/lib/snapshot';
 import type { Inir } from './inir';
 
 /** The module's part of Settings → Modules: install or remove the widgets in iNiR, and how far ahead the dates reach. */
@@ -20,7 +19,7 @@ export function mountPanel(host: Host, inir: Inir) {
       const label = host.el('label', 'lrow', root);
       label.append('Dates shown: the next ');
       const select = host.el('select', '', label) as HTMLSelectElement;
-      for (const d of DATES_WINDOW_DAYS) select.append(Object.assign(new Option(`${d} days`, String(d)), { selected: d === inir.days }));
+      for (const d of host.snapshot.DATES_WINDOW_DAYS) select.append(Object.assign(new Option(`${d} days`, String(d)), { selected: d === inir.days }));
       select.onchange = () => inir.setDays(Number(select.value));
       if (inir.error) p(inir.error, 'set-note');
     };

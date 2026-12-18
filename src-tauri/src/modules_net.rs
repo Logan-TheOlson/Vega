@@ -10,7 +10,7 @@ use tauri::{AppHandle, State};
 use tauri_plugin_updater::UpdaterExt;
 
 /// The newest module API this app can run (see `API_VERSION` in `src/lib/modules/host.ts`).
-const API_VERSION: u64 = 3;
+const API_VERSION: u64 = 4;
 /// The modules key's public half (the base64 of its `.pub` file). Replaced by the real key when modules are published.
 const PUBKEY: &str = include_str!("../modules.pub");
 const MAX_PACKAGE: u64 = 64 * 1024 * 1024;

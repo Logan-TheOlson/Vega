@@ -1,4 +1,4 @@
-import type { Stroke } from '../../../src/lib/strokes';
+import type { Stroke } from '../../../src/lib/modules/host';
 import { host } from './host';
 
 /**

@@ -11,6 +11,7 @@ import { addPinchTarget } from '../format/pinch';
 import { ownsScroll, registerScrollOwner } from '../format/scroll';
 import { findSnippet, noteSnippets } from '../latex/snippets';
 import * as strokes from '../strokes';
+import * as snapshot from '../snapshot';
 import type { Subject, SubjectEvent, Task } from '../model';
 import { store } from '../store.svelte';
 import { desktop } from '../desktop';
@@ -25,7 +26,7 @@ import { panels, type Mount } from './panels.svelte';
  * the editor. (Modules built with `scripts/build-modules.mjs` get them without any effort: the build points their imports
  * of the editor libraries here.) Everything else it needs it bundles itself.
  */
-export const API_VERSION = 3;
+export const API_VERSION = 4;
 
 export function makeHost(moduleId = '') {
   return {
@@ -69,8 +70,14 @@ export function makeHost(moduleId = '') {
     /** (API 2) The module's part of its details in Settings → Modules: `panel(mount)` where `mount(root)` fills `root`; returns what removes the panel. */
     settings: { panel: (mount: Mount) => panels.add(moduleId, mount) },
     /** (API 3) Small windows pinned behind everything on the desktop, drawn from HTML and CSS the module gives, with Vega kept running in the tray while any are shown: `sync(panels, keepRunning)` makes them exactly the list; `onAction` and `onMoved` return what stops them. See `desktop.ts`. */
-    desktop
+    desktop,
+    /** (API 4) What the desktop widgets and iNiR show: `buildSnapshot(data, today, days, now)` makes the Snapshot of tasks and dates; `parseInbox(text)` and `applyTicks(ticks, store)` read the ticks made there; `DATES_WINDOW_DAYS` and `DEFAULT_DATES_WINDOW` are the choices for how far ahead the dates look. */
+    snapshot
   };
 }
 
 export type Host = ReturnType<typeof makeHost>;
+/** The types a module names, so it imports them from here and nowhere else in the app. */
+export type { Snapshot, SnapTask, SnapDate } from '../snapshot';
+export type { Stroke } from '../strokes';
+export type { ModuleFiles } from './files';
