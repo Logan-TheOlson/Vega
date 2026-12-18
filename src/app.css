@@ -942,7 +942,7 @@ li.task:hover .trow > .x, .trow > .x:focus-visible { opacity: 1; }
 .set-grid .set-group + .set-block { border-top: 0; padding-top: 8px; }
 .set-grid .set-block { border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 20px 0 22px; background: none; }
 /* (the rules run all the way across; the text and buttons inside keep a readable width) */
-.set-grid .set-block > p, .set-grid .set-block > .set-actions, .set-grid .set-block > label { max-width: 860px; }
+.set-grid .set-block > p, .set-grid .set-block > .set-actions, .set-grid .set-block > label { max-width: none; }
 /* About sits in the middle of the page (the selectors are specific on purpose, so nothing loaded later can pin it to one side) */
 .set-grid .set-block.about { max-width: none; padding-top: 28px; text-align: center; }
 .about-body { display: flex; flex-direction: column; align-items: center; gap: 14px; width: min(100%, 560px); margin: 0 auto; }
@@ -1531,7 +1531,7 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .ws-ico { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 11px; color: var(--accent); background: rgba(var(--accent-rgb), .14); }
 .ws-body { flex: 1; min-width: 0; }
 .ws-body h3 { margin: 0 0 4px; font-size: 1rem; font-weight: 500; }
-.ws-body .set-note { max-width: 760px; }
+.ws-body .set-note { max-width: none; }
 .ws-path { display: inline-block; max-width: 100%; margin-top: 2px; padding: 3px 9px; border-radius: 7px; background: rgba(var(--accent-rgb), .08); border: 1px solid var(--line); color: var(--muted); font-size: .75rem; overflow-wrap: anywhere; user-select: text; }
 
 /* Settings: round check marks, rows as tall as the dropdowns */
@@ -1539,7 +1539,7 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .set-grid .lrow input[type='checkbox'] { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--line); background: var(--field); transition: background .12s, border-color .12s, box-shadow .12s; }
 .set-grid .lrow input[type='checkbox']:hover { border-color: var(--accent); }
 .set-grid .lrow input[type='checkbox']:checked { border-color: var(--accent); background: radial-gradient(circle, var(--accent) 0 38%, transparent 42%), var(--field); box-shadow: 0 0 0 3px rgba(var(--accent-rgb), .14); }
-.chk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 0 14px; max-width: 760px; }
+.chk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 0 14px; }
 /* Segmented choice (typing position, saving) */
 .seg { display: inline-flex; flex-wrap: wrap; gap: 3px; padding: 3px; margin-top: 4px; border: 1px solid var(--line); border-radius: 11px; background: var(--field); }
 .seg button { border: 0; border-radius: 8px; padding: 5px 13px; color: var(--muted); }
@@ -1611,7 +1611,7 @@ input.switch[type='checkbox']:checked::after { transform: translateX(14px); back
 
 /* Settings tiers: a card (1) holds trays (2, soft gray), a tray holds rows, fields and theme cards (3, the lighter cream of the cloud provider rows). */
 .set-grid { --t1: var(--raise); --t2: rgba(127, 127, 127, .09); --t3: var(--panel); --set-field: var(--t2); }
-.ws-card, .tier-card { background: var(--t1); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px 16px; margin-bottom: 16px; max-width: 900px; }
+.ws-card, .tier-card { background: var(--t1); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px 16px; margin-bottom: 16px; }
 .tier-card > h3 { margin-top: 0; }
 .tray { padding: 10px 12px 12px; border-radius: 12px; background: var(--t2); --set-field: var(--t3); margin-top: 10px; }
 .tray .sky-cap { margin-bottom: 8px; }
