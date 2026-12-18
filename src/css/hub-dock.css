@@ -1,0 +1,145 @@
+/* Subject hub: files, dates */
+.hbtns { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.hbtns button, .addbtn { white-space: nowrap; }
+.hbtns .addbtn { margin-left: 0; }
+.linkform { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; padding: 10px; background: var(--raise); border: 1px solid var(--line); border-radius: 12px; }
+.linkform input { flex: 1; min-width: 160px; }
+.linkform .warn { flex-basis: 100%; margin: 0; color: var(--danger); font-size: .8rem; }
+.list li.file { padding: 0; }
+.fmain { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 9px 4px; text-align: left; border: 0; background: none; border-radius: 8px; }
+.fmain:hover .title { color: var(--accent); }
+.ficon2 { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; color: var(--accent); background: var(--surface); }
+.fname { display: grid; min-width: 0; }
+.fname .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.timefield { display: inline-flex; align-items: center; gap: 6px; padding: 0 6px 0 8px; color: var(--muted); border: 1px solid transparent; border-radius: 8px; }
+.timefield:hover, .timefield:focus-within { border-color: var(--line); background: var(--surface); }
+.timefield input { padding: 3px 4px; border: 0; background: transparent; color: var(--due); font-size: .88rem; color-scheme: var(--scheme); }
+.timefield input:focus { outline: none; }
+.timefield .x { padding: 0 4px; }
+.pasttoggle { margin-top: 10px; border-color: transparent; color: var(--muted); font-size: .85rem; }
+.pastlist { opacity: .7; }
+
+/* Subject hub */
+.hub { max-width: 980px; }
+.hub-head { min-width: 0; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.hub-head .qa { flex: 1 1 260px; min-width: 0; margin: 0; position: relative; }
+.hub-head h1 { margin: 0; font-size: 1.6rem; font-weight: 500; }
+/* a subject's day as a line, and what it is doing under it */
+.dl { display: flex; flex: 0 1 250px; flex-direction: column; gap: 2px; width: 250px; min-width: 0; max-width: 100%; box-sizing: border-box; padding: 6px 6px 3px; border: 1px solid var(--line); border-radius: 10px; background: rgba(127, 127, 127, .06); color: var(--muted); font-size: .78rem; }
+.dl-row { display: flex; align-items: center; gap: 6px; padding: 0 4px; font-size: .62rem; }
+.dl-row > span { flex: none; opacity: .7; }
+.dl-row .dl-bar { flex: 1; min-width: 0; }
+.dl-bar { position: relative; height: 12px; border-radius: 6px; background: rgba(127, 127, 127, .16); overflow: hidden; }
+.dl-block { position: absolute; padding: 0; border: 0; border-radius: 3px; min-width: 3px; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .07); }
+.dl-block.past { opacity: .4; }
+.dl-block:hover { filter: brightness(1.15); }
+/* what the day is doing: a button with a hover box of its own */
+.dl-text { display: block; width: 100%; min-width: 0; padding: 4px 6px; border: 0; border-radius: 7px; background: none; color: inherit; font: inherit; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; transition: background .12s var(--ease); }
+button.dl-text:hover { background: rgba(var(--accent-rgb), .12); }
+.dl-text b { color: var(--text); font-weight: 500; }
+.dl-text.quiet { white-space: normal; cursor: default; font-style: italic; }
+.dl .dl-text.quiet { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; } /* a long quote is cut short in the small card; the whole of it shows on hover */
+.dl-now { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text); }
+/* Dates on the selected calendar day */
+.evbar { width: 3px; border-radius: 3px; background: var(--c); }
+.evtext { display: grid; }
+input[type='time']::-webkit-calendar-picker-indicator { display: none; }
+
+/* One-page subject view */
+.sp { min-width: 0; max-width: none; display: flex; flex-direction: column; height: calc(100vh - 56px); min-height: 560px; }
+.sp > .dock { flex: 1; height: auto; min-height: 0; }
+.alldates { margin-top: 8px; border-color: transparent; color: var(--muted); font-size: .85rem; }
+.alldates:hover { color: var(--text); }
+
+/* Add bar */
+.qa { margin-bottom: 8px; }
+.qa-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 8px 6px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+.qa-bar:focus-within { border-color: var(--accent); }
+.qa-plus { color: var(--accent); font-size: 1.1rem; }
+.qa-bar input { flex: 1 1 140px; min-width: 0; padding: 8px 4px; background: transparent; border: 0; outline: none; font-size: .98rem; }
+.qa-preview { display: flex; align-items: center; gap: 12px; padding: 4px 6px 0; font-size: .82rem; }
+.hub-head .qa-preview { position: absolute; top: 100%; left: 0; right: 0; }
+.qa-kinds { display: inline-flex; gap: 2px; padding: 2px; background: var(--field); border: 1px solid var(--line); border-radius: 99px; }
+.qa-kind { padding: 2px 11px; border: 0; border-radius: 99px; color: var(--muted); font-size: .8rem; }
+.qa-kind:hover { color: var(--text); }
+.qa-kind.on { color: var(--deep); background: linear-gradient(135deg, var(--accent), var(--accent2)); font-weight: 500; }
+
+/* Timeline */
+.tl-count { margin-left: auto; font-size: .8rem; font-weight: 400; }
+.tl-day { margin: 14px 0 2px; font-size: .78rem; font-weight: 500; letter-spacing: .03em; color: var(--muted); }
+.tl-day:first-child { margin-top: 2px; }
+.tl-day.overdue { color: var(--danger); }
+.tl-empty { padding: 14px 0; }
+.tl-foot { margin-top: 10px; }
+.tl-foot button { border-color: transparent; color: var(--muted); font-size: .85rem; }
+.tl-foot button:hover { color: var(--text); }
+.evicon { flex: none; display: grid; place-items: center; width: 18px; height: 18px; color: var(--accent2); }
+
+/* Dock: the customizable panel layout */
+.dock { display: flex; align-items: stretch; height: max(520px, calc(100vh - 230px)); }
+.dock-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.dock-group { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.dock-tabs { user-select: none; -webkit-user-select: none; flex: none; display: flex; gap: 2px; padding: 6px 8px 0; border-bottom: 1px solid var(--line); overflow-x: auto; overflow-y: hidden; }
+.dock-tabs::-webkit-scrollbar { display: none; }
+.dock-tab { display: flex; align-items: center; gap: 7px; padding: 6px 10px; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; border-radius: 8px 8px 0 0; color: var(--muted); white-space: nowrap; cursor: grab; touch-action: none; }
+.dock-tab:hover { color: var(--text); background: rgba(var(--accent-rgb), .06); }
+.dock-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.dock-tab.dragged { opacity: .4; }
+.dock-tab .badge { font-size: .68rem; padding: 0 7px; }
+.dock-body { flex: 1; min-height: 0; overflow: auto; padding: 12px 14px 14px; }
+.dock-empty { margin: auto; color: var(--muted); }
+
+/* the lines between panels */
+.vdiv { flex: none; width: 12px; cursor: col-resize; position: relative; touch-action: none; }
+.hdiv { flex: none; height: 12px; cursor: row-resize; position: relative; touch-action: none; }
+.vdiv::after, .hdiv::after { content: ''; position: absolute; border-radius: 3px; background: transparent; transition: background .15s; }
+.vdiv::after { left: 4px; right: 4px; top: 25%; bottom: 25%; }
+.hdiv::after { top: 4px; bottom: 4px; left: 25%; right: 25%; }
+.vdiv:hover::after, .hdiv:hover::after, .vdiv:focus-visible::after, .hdiv:focus-visible::after { background: var(--accent); opacity: .7; }
+.vdiv:focus-visible, .hdiv:focus-visible { outline: none; }
+body.dock-resizing-x, body.dock-resizing-x * { cursor: col-resize !important; user-select: none; }
+body.dock-resizing-y, body.dock-resizing-y * { cursor: row-resize !important; user-select: none; }
+
+/* dragging a tab */
+body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-select: none; }
+.drag-ghost { position: fixed; z-index: 100; padding: 5px 14px; pointer-events: none; font-size: .88rem; color: var(--deep); font-weight: 500; background: linear-gradient(135deg, var(--accent), var(--accent2)); border-radius: 99px; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); }
+.dropzone { position: absolute; z-index: 20; display: grid; place-items: center; pointer-events: none; color: var(--accent); font-size: .85rem; background: rgba(var(--accent-rgb), .16); border: 2px solid var(--accent); border-radius: 10px; }
+.dz-tab { inset: 0; }
+.dz-left { top: 0; bottom: 0; left: 0; width: 50%; }
+.dz-right { top: 0; bottom: 0; right: 0; width: 50%; }
+.dz-top { left: 0; right: 0; top: 0; height: 50%; }
+.dz-bottom { left: 0; right: 0; bottom: 0; height: 50%; }
+
+/* panels inside the dock lose their own frame, and the tab already names them */
+.dock-body .panel { padding: 0; background: none; border: 0; backdrop-filter: none; }
+.dock-body h2.thead { font-size: 0; gap: 8px; padding-bottom: 10px; margin-bottom: 10px; }
+.dock-body h2.thead > *, .dock-body h2.thead button { font-size: .85rem; }
+.dock-body .panel.notes { display: flex; flex-direction: column; min-height: 100%; }
+.dock-body .panel.notes .notes-body { flex: 1; min-height: 0; }
+.dock-body .panel.notes .editor textarea { min-height: 200px; }
+.dates-panel { display: grid; gap: 4px; justify-items: start; }
+.dates-panel > :not(button) { justify-self: stretch; }
+
+.lrow { display: flex; align-items: center; gap: 10px; padding: 5px 2px; cursor: pointer; }
+
+@media (max-width: 800px) {
+  .dock { flex-direction: column; height: auto; }
+  .sp { height: auto; }
+  .sp > .dock { flex: none; }
+  .dock-col { flex: none !important; }
+  .dock-group { flex: none !important; min-height: 340px; max-height: 70vh; }
+  .vdiv, .hdiv { display: none; }
+}
+
+/* A narrow panel (see narrow.ts): a task's tag, repeat mark and date go on a line under its title */
+.dock-body.narrow .trow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 8px; row-gap: 0; }
+.dock-body.narrow .tmeta { grid-column: 2; grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.dock-body.narrow .trow > .x { grid-column: 3; grid-row: 1; }
+.dock-body.narrow .tmain .title { white-space: normal; overflow-wrap: anywhere; }
+
+/* Locked layout: tabs can still be opened, but not dragged, and the dividers go quiet */
+.dock.locked .dock-tab { cursor: pointer; }
+.dock.locked .vdiv, .dock.locked .hdiv { pointer-events: none; cursor: default; }
+.dock.locked .vdiv::after, .dock.locked .hdiv::after { display: none; }
+.lrow:has(input:disabled) { opacity: .5; cursor: default; }
+

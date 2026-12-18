@@ -1,0 +1,223 @@
+/* Note editor (CodeMirror) and typeset math */
+.note-editor { flex: 1; min-height: 220px; overflow: hidden; background: var(--field); border: 1px solid var(--line); border-radius: 8px; }
+.note-editor:focus-within { border-color: var(--accent); }
+.note-editor { display: flex; flex-direction: column; }
+/* The editor is as tall as its text, so the panel around it is what scrolls (and the toolbar stays put above the text). */
+.note-editor .cm-editor { flex: 1 0 auto; height: auto; }
+.note-editor .cm-scroller { flex: 1 0 auto; overflow-y: hidden; }
+.cm-math-rendered { border-radius: 4px; padding: 0 2px; cursor: text; }
+.cm-math-rendered:hover { background: rgba(var(--accent-rgb), .1); }
+.cm-math-rendered.cm-math-display { display: block; text-align: center; padding: 6px 0; }
+.cm-math-rendered .katex { color: var(--text); font-size: 1.12em; }
+.cm-math-rendered .katex-display { margin: .3em 0; }
+.cm-math-empty { color: var(--muted); }
+.cm-math-src { color: var(--accent2); font-family: ui-monospace, monospace; font-size: .93em; }
+.cm-math-src * { font-style: normal !important; font-weight: normal !important; text-decoration: none !important; font-size: inherit !important; font-family: inherit !important; background: none !important; }
+.cm-tx-cmd { color: var(--accent); }
+.cm-tx-env { color: var(--accent2); }
+.cm-tx-num { color: var(--due); }
+.cm-tx-op, .cm-tx-comment { color: var(--muted); }
+.cm-tx-b0 { color: var(--accent2); }
+.cm-tx-b1 { color: var(--accent); }
+.cm-tx-b2 { color: var(--due); }
+.cm-tx-b3 { color: var(--danger); }
+.cm-tx-err { color: var(--danger); background: rgba(var(--danger-rgb), .25) !important; border-radius: 2px; }
+.cm-math-src-display { background: rgba(var(--accent2-rgb), .06); }
+.cm-tooltip { color: var(--text) !important; border: 0 !important; background: transparent !important; z-index: 9999 !important; }
+.cm-tooltip.cm-math-popup { background: var(--raise) !important; border: 1px solid var(--line) !important; } /* (CM puts .cm-tooltip on the popup itself, so the rule above made it see-through) */
+.cm-math-popup { max-width: min(70vw, 640px); max-height: 40vh; overflow: auto; padding: 8px 14px; background: var(--raise); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); color: var(--text); }
+.cm-math-popup .katex { color: var(--text); }
+.cm-math-popup .katex-display { margin: .2em 0; }
+/* KaTeX numbers equations with a counter that only restarts at <body>, so every formula on the page counted on from the last
+   one ((3), (4)… in the preview). Restart it for each formula and for the preview. */
+.cm-math-rendered, .cm-math-popup { counter-reset: katexEqnNo mmlEqnNo; }
+/* wide enough that the equation numbers at the right edge don't land on top of the equation */
+.cm-math-popup { min-width: min(280px, 70vw); }
+.cm-tooltip:has(.cm-math-popup) { margin: 10px 0; }
+.note-editor .cm-content .cm-collapsed { height: 0; min-height: 0; padding: 0; margin: 0; overflow: hidden; line-height: 0; font-size: 0; }
+.cm-hr { background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat; }
+
+/* Snippets editor */
+.snippets-dlg { width: min(980px, 94vw); max-height: 90vh; display: flex; flex-direction: column; padding: 16px 20px 14px; background: var(--raise); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 24px 60px rgba(0, 0, 0, .30); }
+.snippets-dlg header { display: flex; align-items: center; justify-content: space-between; }
+.snippets-dlg h2 { margin: 0; }
+.snip-help { margin: 8px 0 12px; font-size: .85rem; line-height: 1.5; color: var(--muted); }
+.snip-help code, .snip-help kbd { font-size: .8rem; }
+.snip-help code { padding: 0 5px; background: var(--field); border: 1px solid var(--line); border-radius: 5px; font-family: ui-monospace, monospace; color: var(--text); }
+.snip-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.snip-bar input[type='search'] { flex: 1; min-width: 160px; }
+.snip-head, .snip { display: grid; grid-template-columns: 22px minmax(90px, 1fr) minmax(140px, 2fr) 128px minmax(190px, auto) 26px; gap: 8px; align-items: center; }
+.snip-head.simple, .snip.simple { grid-template-columns: 22px minmax(90px, 1fr) minmax(140px, 3fr) 26px; }
+.snip-help .link { background: none; border: 0; padding: 0; margin-left: 6px; color: var(--accent); font-size: inherit; cursor: pointer; }
+.opt-toggle { display: inline-flex; align-items: center; gap: 5px; font-size: .85rem; color: var(--muted); cursor: pointer; }
+.snip-head { padding: 0 4px 4px; font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.snip-list { list-style: none; margin: 0; padding: 0 4px 0 0; overflow-y: auto; min-height: 0; }
+.snip { padding: 5px 0; border-bottom: 1px solid var(--hi); }
+.snip.off input:not([type='checkbox']), .snip.off .snip-mode { opacity: .45; }
+.snip input:not([type='checkbox']) { padding: 5px 8px; font-size: .88rem; font-family: ui-monospace, monospace; }
+.snip-trigger.bad { border-color: var(--danger); }
+.snip-mode .sel { padding: 4px 8px; font-size: .82rem; }
+.snip-flags { display: flex; gap: 8px; flex-wrap: wrap; font-size: .76rem; color: var(--muted); }
+.snip-flags label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.snip-flags input { width: 14px; height: 14px; }
+.snip-problem { grid-column: 2 / -1; font-size: .78rem; color: var(--danger); }
+.snip-desc { grid-column: 2 / -1; font-size: .74rem; color: var(--muted); }
+.snip-flags .snip-prio input { width: 44px; height: auto; padding: 1px 4px; font-size: .76rem; }
+@media (max-width: 760px) { .snip-head { display: none; } .snip { grid-template-columns: 22px 1fr 26px; } .snip-repl, .snip-mode, .snip-flags { grid-column: 2 / -1; } }
+
+/* ---------- note formatting ---------- */
+.note-editor-wrap { flex: 1 0 auto; display: flex; flex-direction: column; gap: 6px; padding-bottom: 55vh; /* room to scroll the last lines up the screen */ }
+.note-editor-wrap .note-editor { flex: 1 0 auto; min-height: 200px; }
+.note-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 5px 8px; background: var(--field); border: 1px solid var(--line); border-radius: 8px; }
+.tb-group { display: flex; align-items: center; gap: 2px; }
+.tb-group + .tb-group { padding-left: 10px; border-left: 1px solid var(--hi); }
+.tb-group.tb-end { margin-left: auto; }
+.tb { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; padding: 0 6px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
+.tb:hover { color: var(--text); background: var(--surface); }
+.tb.on { color: var(--text); background: var(--hi); border-color: var(--line); }
+.tb-color { position: relative; flex-direction: column; gap: 0; padding-top: 2px; }
+.tb-color .bar { display: block; width: 16px; height: 3px; border-radius: 2px; margin-top: -2px; }
+.tb-sel .sel { padding: 3px 8px; font-size: .8rem; height: 28px; }
+
+.tb-pop-host { position: relative; display: inline-flex; }
+.tb-pop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 130; padding: 10px; background: var(--raise); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); }
+.tb-pop.colors { display: grid; grid-template-columns: repeat(6, 24px); gap: 6px; width: max-content; }
+.swatch { width: 24px; height: 24px; padding: 0; border-radius: 6px; border: 1px solid rgba(255, 255, 255, .25); cursor: pointer; }
+.swatch.custom { display: inline-flex; align-items: center; justify-content: center; color: var(--muted); position: relative; background: var(--field); }
+.swatch.custom input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.tb-none { grid-column: 1 / -1; padding: 4px 8px; font-size: .8rem; }
+.tb-pop.link { display: flex; gap: 6px; width: 300px; }
+.tb-pop.link input { flex: 1; }
+.tb-pop.table { display: flex; align-items: flex-end; gap: 10px; white-space: nowrap; }
+.tb-pop.table label { display: flex; flex-direction: column; gap: 3px; font-size: .78rem; color: var(--muted); }
+.tb-pop.table input { width: 60px; }
+
+/* A picture is three quarters of the note's width, unless it is smaller than that or was given a width (set on the wrapper). */
+.cm-img-wrap { position: relative; display: inline-block; width: min(75%, var(--nat, 75%)); max-width: 100%; line-height: 0; vertical-align: middle; }
+.cm-img-wrap.resizing { user-select: none; cursor: nwse-resize; }
+.cm-note-image { display: block; width: 100%; height: auto; border-radius: 6px; cursor: pointer; }
+.cm-img-handle { position: absolute; right: 4px; bottom: 4px; width: 14px; height: 14px; border-radius: 4px; cursor: nwse-resize; touch-action: none; opacity: 0; transition: opacity .15s;
+  background: var(--accent); border: 2px solid var(--bg, #000); box-shadow: 0 0 0 1px var(--line); }
+.cm-img-wrap:hover .cm-img-handle, .cm-img-wrap.resizing .cm-img-handle { opacity: .9; }
+@media (pointer: coarse) { .cm-img-handle { opacity: .6; width: 22px; height: 22px; } }
+.cm-quote-line { padding-left: 12px !important; border-left: 3px solid var(--line); }
+.cm-bullet { display: inline-block; width: 1em; text-align: center; color: var(--accent); }
+.cm-task-box { width: 15px; height: 15px; margin: 0 6px 0 0; vertical-align: -2px; accent-color: var(--accent); cursor: pointer; }
+.cm-task-done { color: var(--muted); }
+.cm-task-done .cm-task-box + * { text-decoration: line-through; }
+.cm-table-line { font-family: ui-monospace, monospace; font-size: .9em; background: rgba(var(--accent-rgb), .05); }
+.cm-table-head { font-weight: 600; background: rgba(var(--accent-rgb), .1); border-radius: 6px 6px 0 0; }
+.cm-table-rule { color: var(--muted); }
+.cm-table-pipe { color: var(--accent); opacity: .7; }
+
+/* ---------- note page header ---------- */
+.editor .ntitle { width: 100%; padding: 6px 0 2px; font-size: 2rem; font-weight: 700; line-height: 1.2; background: transparent; border: 0; border-radius: 0; box-shadow: none; color: var(--text); }
+.editor .ntitle:focus { outline: none; border: 0; box-shadow: none; }
+.editor .ntitle::placeholder { color: var(--muted); opacity: .6; }
+.nmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--hi); margin-bottom: 4px; }
+.nmeta .selwrap { width: auto; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; font-size: .82rem; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; color: var(--text); }
+.chip.muted { background: transparent; color: var(--muted); border-color: transparent; }
+.note-editor-wrap .note-editor { background: transparent; border: 0; border-radius: 0; }
+.note-editor-wrap .note-editor:focus-within { border: 0; }
+.note-editor .cm-content { padding: 10px 2px; }
+/* A little room between paragraphs, like a word processor; a wrapped line is still one paragraph. */
+.note-editor .cm-content .cm-line { padding-bottom: .45em; }
+.note-editor .cm-content .cm-table-line, .note-editor .cm-content .cm-hr { padding-bottom: 0; }
+/* code blocks: one shape, not a chip per line */
+.note-editor .cm-content .cm-codeblock { padding: 0 14px; font-family: ui-monospace, monospace; font-size: .9em; background: rgba(var(--accent-rgb), .07); }
+.note-editor .cm-content .cm-codeblock span { background: transparent; border-radius: 0; }
+.note-editor .cm-content .cm-code-first { padding-top: 8px; border-radius: 8px 8px 0 0; }
+.note-editor .cm-content .cm-code-last { padding-bottom: 8px; border-radius: 0 0 8px 8px; }
+.note-editor .cm-content .cm-code-first.cm-code-last { border-radius: 8px; }
+.note-editor .cm-content .cm-code-first.cm-fence-hidden { padding-top: 6px; padding-bottom: 0; color: var(--muted); font-size: .76em; line-height: 1.2; }
+.note-editor .cm-content .cm-code-first.cm-fence-hidden:empty, .note-editor .cm-content .cm-code-first.cm-fence-hidden:has(> br:only-child) { padding-top: 8px; }
+.note-editor .cm-content .cm-code-last.cm-fence-hidden { padding: 0; line-height: 8px; font-size: 0; }
+/* a table drawn as a table */
+.cm-table-render table { min-width: 50%; font-size: .95em; margin: 0 auto; } /* (centered unless it fills the width) */
+.cm-table-render th { background: rgba(var(--accent-rgb), .12); font-weight: 600; text-align: left; }
+.cm-table-render td { text-align: left; }
+.cm-table-render code { padding: 0 4px; border-radius: 4px; background: rgba(var(--accent-rgb), .12); font-family: ui-monospace, monospace; }
+
+/* a panel's buttons live on the tab row */
+.dock-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; padding: 0 0 6px 12px; }
+.dock-actions .hbtns { margin-left: 0; flex-wrap: nowrap; }
+.dock-body h2.thead:not(:has(> *)) { display: none; }
+
+/* ---------- notes as a file tree ---------- */
+.ntree { min-width: 0; overflow: auto; padding: 2px 0; outline: none; }
+.ntree:focus-visible { box-shadow: inset 0 0 0 1px var(--line); border-radius: 8px; }
+.nrow { display: flex; align-items: center; gap: 6px; height: 28px; padding-right: 8px; border-radius: 7px; border: 1px solid transparent; color: var(--muted); cursor: pointer; white-space: nowrap; user-select: none; -webkit-user-select: none; }
+.nrow:hover { color: var(--text); background: rgba(var(--accent-rgb), .06); }
+.nrow.root { color: var(--text); font-weight: 500; }
+.nrow.sel { border-color: var(--line); }
+.nrow.active { color: var(--accent); background: var(--surface); }
+.nrow.dragged { opacity: .4; }
+.nrow.drop { background: rgba(var(--accent-rgb), .2); border-color: var(--accent); color: var(--text); }
+.tchev { flex: none; width: 10px; height: 10px; transition: transform .12s; }
+.tchev.open { transform: rotate(90deg); }
+.tchev.none { opacity: 0; }
+.ticon { flex: none; }
+.tlabel { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tcount { flex: none; font-size: .72rem; color: var(--muted); opacity: .8; }
+.tree-rename { flex: 1; min-width: 0; height: 22px; padding: 0 6px; font-size: .88rem; }
+.nrow .dot { flex: none; }
+body.tree-dragging, body.tree-dragging * { cursor: grabbing !important; user-select: none; }
+.tree-menu { position: fixed; z-index: 140; min-width: 170px; padding: 5px; display: grid; gap: 1px; background: var(--raise); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); }
+.tree-menu button { text-align: left; padding: 6px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--text); font-size: .88rem; }
+.tree-menu button:hover { background: var(--hi); }
+.tree-menu button.danger { color: var(--danger); }
+
+/* the file list can be hidden */
+.nlist-wrap { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.nlist-body { min-height: 0; flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+.nlist-body[hidden] { display: none; }
+.listtoggle { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border-color: transparent; background: transparent; color: var(--muted); }
+.listtoggle:hover { color: var(--text); background: var(--surface); border-color: var(--line); }
+.nlist-body .ntree { flex: 1; min-height: 0; }
+
+/* toolbar dropdowns */
+.tb-drop { gap: 5px; padding: 0 7px; }
+.tb-chev { flex: none; opacity: .7; }
+.tb-label { font-size: .82rem; }
+.tb-insert { font-size: 1rem; line-height: 1; }
+.tb-color-a { position: relative; display: inline-flex; flex-direction: column; align-items: center; font-family: Georgia, serif; font-size: .92rem; line-height: 1.1; }
+.tb-color-a .bar { display: block; width: 14px; height: 3px; border-radius: 2px; }
+
+.tb-drop.tb-color { flex-direction: row; padding-top: 0; }
+.g { font-family: Georgia, serif; }
+.g-more { font-size: .85rem; font-weight: 600; letter-spacing: -.02em; }
+.tb-item-icon .g { min-width: 16px; text-align: center; font-size: .8rem; }
+.g-B { font-weight: 700; } .g-I { font-style: italic; } .g-U { text-decoration: underline; } .g-S { text-decoration: line-through; }
+.tb-pop.menu { display: grid; gap: 1px; min-width: 230px; padding: 5px; }
+.tb-item { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 8px; padding: 6px 8px; border: 0; border-radius: 6px; background: transparent; color: var(--text); font-size: .88rem; text-align: left; }
+.tb-item:hover { background: var(--hi); }
+.tb-item.on { color: var(--accent); }
+.tb-item.on .tb-item-icon { color: var(--accent); }
+.tb-item.plain { grid-template-columns: 1fr auto; } /* no icon: no empty column on the left */
+.tb-item-icon { display: inline-flex; justify-content: center; color: var(--muted); }
+.tb-item kbd { font-size: .72rem; color: var(--muted); }
+
+/* the file-list toggle sits before the panel's name */
+.dock-lead { display: flex; align-items: center; padding: 0 2px 6px 0; }
+.dock-lead:empty { display: none; }
+h2.thead .listtoggle { vertical-align: middle; margin-right: 6px; }
+.nlist-wrap { flex: 0 1 240px; min-width: 150px; margin-right: 10px; padding-right: 8px; overflow: hidden; border-right: 1px solid rgba(var(--text-rgb), .16); transition: flex-basis .22s var(--ease), min-width .22s var(--ease), margin .22s var(--ease), opacity .18s var(--ease); }
+.nlist-wrap > .nlist-body { min-width: 150px; } /* the list is clipped, not squeezed, while it slides shut */
+.list-closed .nlist-wrap { flex-basis: 0; min-width: 0; margin-right: 0; padding-right: 0; border-right-width: 0; opacity: 0; pointer-events: none; }
+.trashbtn { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-color: transparent; background: transparent; color: var(--muted); }
+.trashbtn.armed { width: auto; padding: 0 10px; gap: 6px; grid-auto-flow: column; color: var(--danger); background: rgba(var(--danger-rgb, 255, 122, 144), .12); border-color: var(--danger); font-size: .85rem; }
+.trashbtn:hover, .trashbtn:focus-visible { color: var(--danger); background: var(--surface); border-color: var(--line); }
+
+/* the note toolbar stays on one line; when it is narrow the Insert label goes first */
+.note-toolbar { flex-wrap: nowrap; gap: 4px 6px; overflow-x: auto; }
+.note-toolbar::-webkit-scrollbar { height: 8px; }
+.tb-group { flex: none; }
+.tb-group + .tb-group { padding-left: 6px; }
+.tb-sel.w-style { width: 98px; }
+.note-toolbar.narrow .tb-label { display: none; }
+.note-toolbar.narrow .tb-sel.w-style { width: 84px; }
+.note-toolbar.narrow .tb { min-width: 26px; padding: 0 4px; }
+.note-toolbar.narrow .tb-drop { gap: 3px; padding: 0 5px; }
+.note-toolbar.narrow .tb-group + .tb-group { padding-left: 4px; }
+

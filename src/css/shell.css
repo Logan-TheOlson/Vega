@@ -1,0 +1,118 @@
+:root {
+  --due: #b9bfee; --scheme: dark; --stars: .7;
+  --accent-rgb: 138, 180, 255; --accent2-rgb: 199, 155, 255; --danger-rgb: 255, 122, 144; --line-rgb: 38, 43, 90; --panel-rgb: 20, 24, 56; --sidebar-rgb: 6, 8, 24;
+  --glow: #151a45; --surface: #151a42; --raise: #10143a; --hi: #1a1f49; --chip: #1c2260; --field: #0d1030; --deep: #0a0c24; --sidebar: #060818;
+  --bg: #07091a; --panel: rgba(20, 24, 56, 0.72); --line: #262b5a; --text: #e6e9ff;
+  --muted: #8b90c0; --accent: #8ab4ff; --accent2: #c79bff; --danger: #ff7a90;
+}
+/* Windows draws its own title bar (TitleBar.svelte, which sets .has-titlebar): the page scrolls inside the room under it */
+html.has-titlebar { --tb: 34px; overflow: hidden; }
+html.has-titlebar body { height: calc(100vh - var(--tb)); min-height: 0; margin-top: var(--tb); overflow: auto; }
+html.has-titlebar .shell { min-height: calc(100vh - var(--tb)); }
+html.has-titlebar .sidebar { height: calc(100vh - var(--tb)); padding-top: 12px; }
+html.has-titlebar .sp, html.has-titlebar .fc { height: calc(100vh - var(--tb) - 56px); }
+/* While Vega is not in front (see idle.ts) nothing animates */
+html.idle *, html.idle *::before, html.idle *::after { animation-play-state: paused !important; }
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body {
+  margin: 0; background: var(--bg) radial-gradient(ellipse at top, var(--glow) 0%, var(--bg) 60%) fixed;
+  color: var(--text); font: 300 15px/1.4 system-ui, sans-serif; min-height: 100vh;
+}
+.stars {
+  position: fixed; inset: 0; pointer-events: none; opacity: var(--stars);
+  background-image:
+    radial-gradient(1px 1px at 20% 30%, #fff, transparent), radial-gradient(1px 1px at 70% 20%, #cfe0ff, transparent),
+    radial-gradient(1.5px 1.5px at 40% 80%, #fff, transparent), radial-gradient(1px 1px at 85% 65%, #e0d0ff, transparent),
+    radial-gradient(1px 1px at 10% 70%, #fff, transparent), radial-gradient(1px 1px at 55% 50%, #cfe0ff, transparent);
+  background-size: 380px 380px;
+}
+.err { color: var(--danger); }
+
+/* App shell: fixed sidebar + scrolling content */
+.shell { position: relative; display: grid; grid-template-columns: 230px 1fr; min-height: 100vh; }
+.sidebar {
+  display: flex; flex-direction: column;
+  position: sticky; top: 0; z-index: 5; height: 100vh; padding: 22px 14px; background: rgba(var(--sidebar-rgb), .82);
+  border-right: 1px solid var(--line); backdrop-filter: blur(10px);
+}
+.brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px 26px; font-size: 1.25rem; font-weight: 600; letter-spacing: .03em; }
+.logo { flex: none; color: var(--accent); }
+.navlist { display: grid; gap: 6px; }
+.navitem {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 10px 12px;
+  color: var(--muted); border: 1px solid transparent; border-radius: 12px; background: none; transition: color .15s, background .15s;
+}
+.navitem:hover { color: var(--text); background: rgba(var(--accent-rgb), .06); border-color: transparent; }
+.navitem.active {
+  color: var(--accent); border-color: rgba(var(--accent-rgb), .35);
+  background: linear-gradient(135deg, rgba(var(--accent-rgb), .16), rgba(var(--accent2-rgb), .08));
+  box-shadow: 0 0 18px rgba(var(--accent-rgb), .12), inset 0 0 12px rgba(var(--accent-rgb), .06);
+}
+.navitem.within { color: var(--text); }
+.navitem:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.syncdot { display: block; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); box-sizing: border-box; }
+.syncdot.idle { background: var(--accent); }
+.syncdot.syncing { background: var(--accent2); animation: syncpulse 1.2s ease-in-out infinite; }
+.syncdot.error { background: var(--danger); }
+.syncdot.offline, .syncdot.off { background: transparent; border: 2px solid var(--muted); }
+.syncdot.offline { border-color: var(--danger); }
+@keyframes syncpulse { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .syncdot.syncing { animation: none; } }
+.badge { margin-left: auto; font-size: .72rem; padding: 1px 8px; border-radius: 99px; background: var(--chip); color: var(--text); }
+main { position: relative; padding: 28px 32px; min-width: 0; }
+@media (max-width: 1000px) { main { padding: 20px 16px; } }
+@media (max-width: 640px) { .shell { grid-template-columns: 1fr; } .sidebar { position: static; height: auto; } }
+main > .panel { max-width: 900px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; backdrop-filter: blur(8px); }
+h2 { margin: 0 0 12px; font-size: 1rem; font-weight: 500; display: flex; align-items: center; gap: 8px; }
+input, textarea {
+  background: var(--field); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; min-width: 0;
+}
+input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+input[type='date'] { color-scheme: var(--scheme); color: var(--due); }
+input[type='date']::-webkit-datetime-edit,
+input[type='date']::-webkit-datetime-edit-month-field,
+input[type='date']::-webkit-datetime-edit-day-field,
+input[type='date']::-webkit-datetime-edit-year-field,
+input[type='date']::-webkit-datetime-edit-text { color: var(--due); -webkit-text-fill-color: var(--due); opacity: 1; }
+button { background: transparent; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; cursor: pointer; font: inherit; }
+button:hover { border-color: var(--accent); }
+button.primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: var(--deep); border: 0; font-weight: 500; }
+button.small { padding: 0 8px; margin-left: auto; }
+button.danger { color: var(--danger); }
+.chip { font-size: .75rem; padding: 2px 8px; border-radius: 99px; }
+.list { list-style: none; margin: 0; padding: 0; }
+.list li { display: flex; align-items: center; gap: 10px; padding: 9px 4px; border-bottom: 1px solid var(--hi); }
+/* The strike-through is a line that draws across the title, so ticking a task animates it. */
+.list li.done .title, .list li.completing .title { color: var(--muted); }
+.list li.done .title::after, .list li.completing .title::after { transform: scaleX(1); }
+.title { flex: 1; }
+.due { font-size: .8rem; color: var(--due); }
+.due.overdue { color: var(--danger); }
+.x { border: 0; color: var(--muted); padding: 2px 6px; }
+.empty { color: var(--muted); justify-content: center; }
+input[type='checkbox'] {
+  appearance: none; -webkit-appearance: none; flex: none; width: 18px; height: 18px; padding: 0; margin: 0; cursor: pointer;
+  background: var(--field); border: 1px solid var(--line); border-radius: 5px;
+}
+input[type='checkbox']:hover { border-color: var(--accent); }
+input[type='checkbox']:checked {
+  background: var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%238ab4ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E") center / 12px no-repeat;
+}
+input[type='checkbox']:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+
+.notes-body { display: flex; min-height: 240px; }
+/* "Saving… / Saved" in the note's header, just left of the trash button */
+.save-state { flex: none; pointer-events: none; }
+.save-state > span { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: .74rem; white-space: nowrap; color: var(--muted); border: 1px solid var(--line); transition: color .2s var(--ease); }
+.save-state > span.busy { color: var(--accent); }
+.save-state > span.err { color: var(--danger); border-color: var(--danger); }
+.notes-body > .editor { flex: 1; min-width: 0; }
+.nhead { display: flex; align-items: center; gap: 8px; }
+.nhead .ntitle { flex: 1; min-width: 0; }
+.editor { display: flex; flex-direction: column; gap: 8px; }
+.editor.empty { color: var(--muted); align-items: center; justify-content: center; }
+.editor textarea { flex: 1; resize: none; min-height: 300px; }
+
