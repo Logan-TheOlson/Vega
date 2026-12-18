@@ -1522,4 +1522,14 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: 4px; }
 
 /* Settings → Night sky: which scene each page has */
 .sky-pick { display: grid; grid-template-columns: max-content minmax(0, 260px); gap: 8px 14px; align-items: center; margin-top: 12px; }
-.sky-pick select { min-width: 0; }
+.sky-pick .selwrap { min-width: 0; }
+
+/* Workspace page: folder, calendar files and pictures share one card */
+.ws-card { margin: 12px 0 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--raise, transparent); overflow: hidden; }
+.ws-card > .ws-row + .ws-row { border-top: 1px solid var(--line); }
+.ws-row { display: flex; gap: 16px; align-items: flex-start; padding: 18px 20px; }
+.ws-ico { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 11px; color: var(--accent); background: rgba(var(--accent-rgb), .14); }
+.ws-body { flex: 1; min-width: 0; }
+.ws-body h3 { margin: 0 0 4px; font-size: 1rem; font-weight: 500; }
+.ws-body .set-note { max-width: 760px; }
+.ws-path { display: inline-block; max-width: 100%; margin-top: 2px; padding: 3px 9px; border-radius: 7px; background: rgba(var(--accent-rgb), .08); border: 1px solid var(--line); color: var(--muted); font-size: .75rem; overflow-wrap: anywhere; user-select: text; }

@@ -47,7 +47,7 @@
         {:else if signingIn === d.provider}
           <button onclick={() => invoke('cloud_cancel')}>Cancel</button>
         {:else if d.provider === 'webdav'}
-          <button onclick={() => (dav.open = !dav.open)}>{dav.open ? 'Cancel' : 'Connect…'}</button>
+          <button onclick={() => (dav.open = !dav.open)}>{dav.open ? 'Cancel' : 'Connect'}</button>
         {:else}
           <button onclick={() => connect(d)} disabled={!d.configured || !!signingIn} title={d.configured ? '' : 'This build of Vega has no sign-in set up for this drive'}>Connect</button>
         {/if}

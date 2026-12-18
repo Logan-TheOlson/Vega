@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Select from './Select.svelte';
   import { nav } from './nav.svelte';
   import { onMount, tick } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
@@ -73,10 +74,10 @@
   let themeName = $state('');
   /** The page shown. Each group is a page of its own; the list on the left switches between them. */
   let group = $state<(typeof GROUPS)[number]['id']>('look');
-  let scroller: HTMLElement | undefined = $state();
+  let top: HTMLElement | undefined = $state();
   function jump(id: (typeof GROUPS)[number]['id']) {
     group = id;
-    tick().then(() => scroller?.scrollIntoView({ block: 'nearest' }));
+    tick().then(() => top?.scrollIntoView({ block: 'start' }));
   }
   onMount(() => { if (nav.modulesFocus) group = 'modules'; });
   $effect(() => { if (nav.modulesRequest) jump('modules'); }); // (a dormant widget's card asked to see Modules)
@@ -87,7 +88,7 @@
   onMount(() => { loadUnused(); getVersion().then((v) => (version = v)).catch(() => {}); });
 </script>
 
-<section class="panel settings">
+<section class="panel settings" bind:this={top}>
   <h2 class="thead">Settings</h2>
   <div class="set-layout">
   <div class="set-nav" role="tablist" aria-orientation="vertical">
@@ -95,7 +96,7 @@
       <button role="tab" class:on={group === g.id} aria-selected={group === g.id} onclick={() => jump(g.id)}>{g.label}</button>
     {/each}
   </div>
-  <div class="set-grid" bind:this={scroller}>
+  <div class="set-grid">
 
     {#if group === 'look'}
     <section class="set-section" id="set-look">
@@ -160,11 +161,8 @@
     {/each}
     <label class="lrow"><input type="checkbox" checked={sky.varied} onchange={(e) => sky.setVaried(e.currentTarget.checked)} />Vary the position<span class="muted"> — the scene sits somewhere different along the header each time a page is opened (the Calendar's stays put).</span></label>
     {#snippet picker(value: string, onpick: (v: string) => void, same?: string)}
-      <select value={value} onchange={(e) => onpick(e.currentTarget.value)}>
-        {#if same}<option value="">{same}</option>{/if}
-        <option value="random">Random</option>
-        {#each SCENES as sc (sc.id)}<option value={sc.id}>{sc.label}{sc.animated ? ' (animated)' : ''}</option>{/each}
-      </select>
+      <Select float label="Night sky scene" value={value === '' ? null : value} options={[...(same ? [{ value: null, label: same }] : []), { value: 'random', label: 'Random' }, ...SCENES.map((sc) => ({ value: sc.id, label: sc.label + (sc.animated ? ' (animated)' : '') }))]}
+        onchange={(v) => onpick(v ?? '')} />
     {/snippet}
     <div class="sky-pick">
       <span>Today</span>{@render picker(sky.scenes.today, (v) => sky.setPage('today', v as SceneChoice))}
@@ -221,26 +219,34 @@
     {#if group === 'data'}
     <section class="set-section" id="set-data">
   <h2 class="set-group">Workspace</h2>
-  <div class="set-block">
-    <h3>Workspace</h3>
-    <p class="muted set-note">One folder holds your subjects, notes, files, pictures and settings. Open it from another computer, or a synced cloud folder, and it comes up as you left it.</p>
-    <div class="set-actions">
-      <button onclick={changeWorkspace} disabled={switching}>Change workspace…</button>
-      <button onclick={() => store.backupWorkspace()} title="A one-time copy of the workspace. To restore it, unzip it and choose that folder.">Back up to a zip…</button>
-      <button onclick={() => store.importBackup()} title="For a .json backup made by an earlier version of Vega">Import an old backup…</button>
+  <div class="ws-card">
+    <div class="ws-row">
+      <span class="ws-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>
+      <div class="ws-body">
+        <h3>Workspace folder</h3>
+        <p class="muted set-note">One folder holds your subjects, notes, files, pictures and settings. Open it from another computer, or a synced cloud folder, and it comes up as you left it.</p>
+        {#if workspace}<code class="ws-path">{workspace}</code>{/if}
+        <div class="set-actions">
+          <button onclick={changeWorkspace} disabled={switching}>Change workspace…</button>
+          <button onclick={() => store.backupWorkspace()} title="A one-time copy of the workspace. To restore it, unzip it and choose that folder.">Back up to a zip…</button>
+          <button onclick={() => store.importBackup()} title="For a .json backup made by an earlier version of Vega">Import an old backup…</button>
+        </div>
+      </div>
     </div>
-    {#if workspace}<p class="muted set-path">Folder: {workspace}</p>{/if}
+    <CalendarIo />
+    <div class="ws-row">
+      <span class="ws-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-8 8"/></svg></span>
+      <div class="ws-body">
+        <h3>Pictures</h3>
+        <p class="muted set-note">Pictures live in each subject's hidden <code>.images</code> folder. When no note uses a picture any more it is moved to the <b>Unused images</b> folder, where it stays until you delete it. Undo still brings a picture back.{unused ? ` Unused now: ${unused.count} (${size(unused.bytes)}).` : ''}</p>
+        <div class="set-actions">
+          <button onclick={openUnused}>Open the unused images folder</button>
+          <button onclick={deleteUnused} disabled={!unused?.count}>Delete unused pictures…</button>
+        </div>
+      </div>
+    </div>
   </div>
   <CloudAccounts />
-  <CalendarIo />
-  <div class="set-block">
-    <h3>Pictures</h3>
-    <p class="muted set-note">Pictures live in each subject's hidden <code>.images</code> folder. When no note uses a picture any more it is moved to the <b>Unused images</b> folder, where it stays until you delete it. Undo still brings a picture back.{unused ? ` Unused now: ${unused.count} (${size(unused.bytes)}).` : ''}</p>
-    <div class="set-actions">
-      <button onclick={openUnused}>Open the unused images folder</button>
-      <button onclick={deleteUnused} disabled={!unused?.count}>Delete unused pictures…</button>
-    </div>
-  </div>
     </section>
     {/if}
     {#if group === 'modules'}
