@@ -3,6 +3,17 @@
 What each version of Vega changed, newest first. Vega shows this inside the app when it updates (Settings → About → What's new).
 Add the next version's entry here before running `npm run release -- X.Y.Z`; the release is refused without one, and the entry becomes the release's notes.
 
+## 0.4.9
+
+- Settings are redesigned in tiers: a card holds soft gray trays, and the trays hold lighter boxes, in every tab. Round check marks and switches replace the square boxes, and cards fill the window's width.
+- Appearance now holds Theme, Colors, Night sky and Layout. The Notes & layout tab is gone: Math snippets moved to Shortcuts, Saving moved to Data, and Typing position (which the editor already sets) was removed.
+- Data is one tray with Workspace, Calendar files, Saving and Pictures. Cloud accounts follows it, and Sync automatically now starts at As you type.
+- Night sky settings: the scene for each page sits beside the switches, and the scenes for single subjects open from one row. The sky keeps clear of page titles and the Today day line, and stars now also dot the bare gaps beside the page boxes, on light themes too.
+- Graphing commands glossary: a button in the sidebar above Markdown syntax lists each command the Figure module understands, and its syntax tip now opens beside the element list so it no longer covers it.
+- Figure module: point fields no longer show blank in the app window, boards are painted without needing a click, and equations like e^{x} show as math.
+- Subject pages start from the notes-first layout once (Layout → Reset still works as before).
+- Modules now get the task and date snapshot, and the types they name, from the app's module host (module API 4). iNiR 1.0.5 and Windows widgets 1.1.4 are built for it.
+
 ## 0.4.8
 
 - Cloud accounts: Dropbox and WebDAV (Nextcloud, ownCloud, NAS boxes such as Synology) join Google Drive and OneDrive. For WebDAV you give the folder's address, a user name and a password; files Vega removes there go to a `Vega trash` folder. To keep the workspace in any other synced folder (iCloud Drive, Proton Drive, Syncthing), use Settings → Workspace → Change workspace….
